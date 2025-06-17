@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="//static.class4ever.com/layui/v2.11.0/css/layui.css">
+  <link rel="stylesheet" href="/video_copy.css">
+  <link rel="stylesheet" href="//static.class4ever.com/font-awesome/v5.15.2/css/all.min.css">
+</head>
+
+<body style="background:#000;">
+
+  <div id="app">
+    <div class="video-box" @wheel="handleWheel($event)">
+      <div class="video-list"
+        :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + currentIndex +'), 0px)'">
+
+        <template v-for="(video, k) in list">
+
+          <!-- 视频框 -->
+          <div v-if="k >= currentIndex - bufferBefore && k <= currentIndex + bufferAfter" :key="'v' + k" class="x-up">
+
+            <div class="bg"
+              :style="`background-image: url('${video.uri}?spm=a2c4e.11153940.blogcont573781.6.c1032027sQ46VG&x-oss-process=video/snapshot,t_50000,m_fast')`">
+            </div>
+
+            <video ref="videos" class="x" :data-id="video.id" :src="video.uri" controls loop preload="auto"
+              style="z-index:2" :class="fit?'video-fit':''"></video>
+
+            <!-- 底部信息 -->
+            <div class="info" v-show="infoVisible">
+              <div>
+                <span class="author author1">
+                  {{ video.metadata.author ? '#' + video.metadata.author : '' }}
+                </span>
+                <span class="time">
+                  ·{{ computeTime(video) }}
+                </span>
+              </div>
+              <div class="desc desc1" style="margin-top:3px;">
+                {{ video.title }}
+              </div>
+            </div>
+            <!-- /底部信息 -->
+
+
+            <!-- 右部按钮 -->
+            <div class="user-control">
+
+              <template v-if="infoVisible">
+                <i class="layui-icon layui-icon-heart-fill" @click="star=!star" :style="{color:star?'#fe2c55':''}"></i>
+                <div class="counter">
+                  222
+                </div>
+
+                <!-- <i class="layui-icon layui-icon-star-fill" @click="favorite=!favorite"
+                  :style="{color:favorite?'#fcb602':''}"></i>
+                <div class="counter">
+                  111
+                </div> -->
+
+                <i class="layui-icon layui-icon-about color-opacity" style="margin-top:15px;" @click="fit=!fit"></i>
+              </template>
+
+              <i class="fas color-opacity" :class="infoVisible?'fa-lock-open':'fa-lock'" @click="handleLock"
+                style="font-size:25px;margin-top:15px;"></i>
+            </div>
+            <!-- /右部按钮 -->
+
+          </div>
+          <!-- /视频框 -->
+
+          <!-- 占位符 -->
+          <div v-else class="placeholder" :key="'p' + k"></div>
+
+        </template>
+
+
+      </div>
+    </div>
+  </div>
+
+</body>
+<script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
+<script src="//static.class4ever.com/vuejs/v2.7.10/vue.min.js"></script>
+<script>
+  const $ = layui.$
+
+  const app = new Vue({
+    el: '#app',
+    data: {
+      currentIndex: 0,
+      stopMoving: true,
+      list: [],
+      star: false,
+      favorite: false,
+      infoVisible: true,
+      fit: true,
+      delayTime: 1000, //视频切换后等待时间
+      bufferBefore: 3, //往前刷视频, 保留的渲染数量; 此数量以前的视频, 将重新渲染, 播放位置将归0
+      bufferAfter: 6, //往后刷视频, 提前渲染的数量; 过大影响浏览器性能, 过小影响视频加载速度
+    },
+    mounted() {
+      this.getList()
+    },
+    methods: {
+      // 日期格式处理
+      date(format, unixtime) {
+        let t = new Date(unixtime * 1000)
+        let Y = t.getFullYear()
+        let m = (t.getMonth() + 1) < 10 ? ('0' + (t.getMonth() + 1)) : (t.getMonth() + 1)
+        let d = t.getDate() < 10 ? ('0' + t.getDate()) : t.getDate()
+        let H = t.getHours() < 10 ? '0' + t.getHours() : t.getHours()
+        let i = t.getMinutes() < 10 ? '0' + t.getMinutes() : t.getMinutes()
+        let s = t.getSeconds() < 10 ? '0' + t.getSeconds() : t.getSeconds()
+
+        let res = format.replace(/Y/g, Y).replace(/m/g, m).replace(/d/g, d).replace(/H/g, H).replace(/i/g, i).replace(/s/g, s)
+
+        return res
+      },
+
+      //计算time
+      computeTime(video) {
+        var metadata = video.metadata
+        var res
+
+        if (metadata.event_time !== undefined) {
+          res = '事件时间: ' + this.date('Y-m-d', parseInt(metadata.event_time))
+        }
+
+        else {
+          res = '上传: ' + this.date('Y-m-d H:i:s', parseInt(metadata.create_at))
+        }
+
+        return res
+      },
+
+      //取得列表
+      getList() {
+        $.get('/videos/list', {}, function (res) {
+          console.log(res)
+
+          if (res.code === 200) {
+            app.list = res.data
+            app.stopMoving = false
+
+            //读取列表后, 自动播放第1个视频
+            app.$nextTick(function () {
+              // app.$refs.videos[0].play()
+
+              // setTimeout(() => { app.playCurrent() }, 100);
+
+              app.playCurrent()
+            })
+          }
+        })
+      },
+
+      //锁定页面
+      handleLock() {
+        //隐藏底部信息
+        this.infoVisible = !this.infoVisible
+
+        //阻止视频滑动
+        this.stopMoving = this.infoVisible ? false : true
+      },
+
+      handleWheel(event) {
+        event.preventDefault()
+
+        //等待时不可用
+        if (this.stopMoving) return
+
+        if (event.deltaY > 0) {
+          this.move('next')
+        } else {
+          this.move('prev')
+        }
+      },
+
+      move(action) {
+        //取得下一个index
+        let gotoIndex = action === 'next' ? this.currentIndex + 1 : this.currentIndex - 1
+
+        //不允许index越界
+        if (gotoIndex < 0 || gotoIndex >= this.list.length) return
+
+        //操作index
+        this.currentIndex = gotoIndex
+        //开始播放
+        this.playCurrent()
+
+        //等待后, 可以继续滑动
+        this.stopMoving = true
+        setTimeout(() => {
+          this.stopMoving = false
+        }, this.delayTime);
+      },
+
+      playCurrent() {
+        let currentFileId = this.list[this.currentIndex].id + ''
+
+        // if (!this.list.length || this.currentIndex >= this.list.length) return;
+        if (!this.$refs.videos || this.$refs.videos.length === 0) return;
+
+        this.$refs.videos.forEach((videoEl, i) => {
+          if (currentFileId === videoEl.dataset.id) {
+            videoEl.play();
+          } else {
+            videoEl.pause();
+          }
+        });
+      },
+      test() {
+      }
+    }
+  })
+</script>
+
+</html>
