@@ -67,7 +67,7 @@ class Videos extends BaseController
 
 
     //乱序
-    $videos = $this->sortByWeightThenTime($videosById);
+    $videos = $this->sortByWeightThenTime2($videosById);
 
     // dd($videos);
 
@@ -115,4 +115,61 @@ class Videos extends BaseController
 
     return $items;
   }
+
+  function sortByWeightThenTime2(array $items)
+{
+    // 步骤1：拆成两组：weight=1 和 其余
+    $weightOne = [];
+    $others = [];
+
+    foreach ($items as $item) {
+        if ($item['weight'] == 1) {
+            $weightOne[] = $item;
+        } else {
+            $others[] = $item;
+        }
+    }
+
+    // 步骤2：准备 others 中的两个子集：
+    // - 时间降序部分
+    // - 随机部分
+    $othersByTime = $others;
+    usort($othersByTime, function ($a, $b) {
+        return $b['event_time'] <=> $a['event_time'];
+    });
+
+    $othersByRand = $others;
+    shuffle($othersByRand);
+
+    // 步骤3：合成最终结果
+    $result = [];
+
+    // 先放 weight=1 的
+    foreach ($weightOne as $item) {
+        $result[] = $item;
+    }
+
+    // 再分配 others：奇数位按 event_time，偶数位随机
+    $i = count($result); // 从当前位置开始继续添加
+    $timeIndex = 0;
+    $randIndex = 0;
+
+    while ($timeIndex < count($othersByTime) || $randIndex < count($othersByRand)) {
+        if ($i % 2 == 0) {
+            // 偶数位 -> 随机
+            if ($randIndex < count($othersByRand)) {
+                $result[] = $othersByRand[$randIndex++];
+            }
+        } else {
+            // 奇数位 -> 按时间
+            if ($timeIndex < count($othersByTime)) {
+                $result[] = $othersByTime[$timeIndex++];
+            }
+        }
+        $i++;
+    }
+
+    return $result;
+}
+
 }
