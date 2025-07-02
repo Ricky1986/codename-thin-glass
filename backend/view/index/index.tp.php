@@ -237,11 +237,6 @@
             <a href="/file.html" target="xxx"><span class="icon">🗄️</span>文件管理</a>
           </li>
 
-<!-- 
-          <li class="layui-nav-item">
-            <a href="http://web3.dev.class4ever.com/" target="xxx"><span class="icon">⭐️</span>我的收藏</a>
-          </li> -->
-
 
 
 
@@ -262,7 +257,17 @@
 
           <!-- 
           暂不提供的功能
+
+
+          <li class="layui-nav-item">
+            <a href="/note" target="xxx"><span class="icon">📒</span>笔记</a>
+          </li>
+
           
+
+            <li class="layui-nav-item">
+            <a href="http://web3.dev.class4ever.com/" target="xxx"><span class="icon">⭐️</span>我的收藏</a>
+          </li>
           
           <li class="layui-nav-item">
             <a href="/adworkspacemin" target="xxx"><span class="icon">🗂️</span>工作空间</a>
@@ -273,9 +278,7 @@
           </li>
 
 
-          <li class="layui-nav-item">
-            <a href="/note" target="xxx"><span class="icon">📒</span>笔记</a>
-          </li>
+       
 
           <li class="layui-nav-item">
             <a href="/audio" target="xxx"><span class="icon">🎼</span>音频</a>
@@ -357,7 +360,7 @@
             offset: [ // 为了便于演示，此处采用随机坐标
               // Math.random() * ($(window).height() - 30),
               // Math.random() * ($(window).width() - 39)
-              100,500
+              100, 500
             ],
             content: '/profile',
             yes: function() {

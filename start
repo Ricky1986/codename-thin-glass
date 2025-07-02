@@ -7,6 +7,7 @@ import { join } from 'path';
 const isWin = platform() === 'win32';
 const phpCmd = isWin ? 'php.exe' : 'php';
 const pyCmd = isWin ? 'python' : 'python3';
+const npmCmd = isWin ? 'npm.cmd' : 'npm';
 
 // 启动 backend/php 服务
 const runBackend = () => {
@@ -30,7 +31,18 @@ const runFrontend = () => {
   p.on('exit', (code) => console.log(`✅ dapp-frontend-voting 退出: ${code}`));
 };
 
-// 并发启动两个服务
+// 启动 profile（npm run dev）
+const runProfile = () => {
+  console.log('🚀 启动 profile（npm run dev）');
+  const p = spawn(npmCmd, ['run', 'dev'], {
+    cwd: join(process.cwd(), 'profile'),
+    stdio: 'inherit',
+    shell: true,
+  });
+  p.on('exit', (code) => console.log(`✅ profile 退出: ${code}`));
+};
+
+// 并发启动所有服务
 runBackend();
 runFrontend();
- 
+runProfile();
