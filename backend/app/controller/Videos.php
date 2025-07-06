@@ -66,8 +66,11 @@ class Videos extends BaseController
     }
 
 
+    // dd($videos);
+
+
     //乱序
-    $videos = $this->sortByWeightThenTime2($videosById);
+    $videos = $this->sortVideos($videosById);
 
     // dd($videos);
 
@@ -75,23 +78,111 @@ class Videos extends BaseController
     die_json(200, '', $videos);
   }
 
+  /*
+    weight == 1 的视频：
+      必须在前；
+      内部顺序每次随机；
 
-  // function sortByWeightWithShuffle(array $items)
-  // {
-  //   // 先整体打乱数组
-  //   shuffle($items);
+    其余视频：
+      每连续 10 个中，随机抽取 6 个“2018年以后的”，4 个“2018年以前的”；
+      这 6 和 4 不是先后顺序拼接，而是各自随机后合并；
+      整体顺序是拼接出来的一组一组；
+      每次刷新都应略有不同（不按 event_time 排序）。
+   */
 
-  //   usort($items, function ($a, $b) {
-  //     return $b['event_time'] <=> $a['event_time'];  // event_time 降序
-  //   });
+  function sortVideos(array $videos): array
+  {
+    $cutoffTime = strtotime('2018-01-01'); // 1514736000
 
-  //   // 按 weight 排序
-  //   usort($items, function ($a, $b) {
-  //     return $b['weight'] <=> $a['weight'];  // weight 降序
-  //   });
+    $recommended = [];
+    $newVideos = [];
+    $oldVideos = [];
 
-  //   return $items;
-  // }
+    foreach ($videos as $video) {
+      if (($video['weight'] ?? 0) == 1) {
+        $recommended[] = $video;
+      } else {
+        $et = intval($video['event_time'] ?? 0);
+        if ($et >= $cutoffTime) {
+          $newVideos[] = $video;
+        } else {
+          $oldVideos[] = $video;
+        }
+      }
+    }
+
+    // 推荐视频随机顺序
+    shuffle($recommended);
+
+    // 非推荐的随机选取，每组10个：随机6个new + 随机4个old
+    shuffle($newVideos);
+    shuffle($oldVideos);
+
+    $mixed = [];
+    while (!empty($newVideos) || !empty($oldVideos)) {
+      $chunk = [];
+
+      // 从新视频中随机拿最多6个
+      for ($i = 0; $i < 6 && !empty($newVideos); $i++) {
+        $chunk[] = array_pop($newVideos);
+      }
+
+      // 从旧视频中随机拿最多4个
+      for ($i = 0; $i < 4 && !empty($oldVideos); $i++) {
+        $chunk[] = array_pop($oldVideos);
+      }
+
+      // 如果不满10个，则尽量从剩下的补
+      while (count($chunk) < 10 && (!empty($newVideos) || !empty($oldVideos))) {
+        if (!empty($newVideos)) {
+          $chunk[] = array_pop($newVideos);
+        } elseif (!empty($oldVideos)) {
+          $chunk[] = array_pop($oldVideos);
+        }
+      }
+
+      // 再次打乱chunk内部顺序
+      shuffle($chunk);
+
+      $mixed = array_merge($mixed, $chunk);
+    }
+
+    return array_merge($recommended, $mixed);
+  }
+
+
+
+  function sortByWeightWithShuffle(array $items)
+  {
+    // 先整体打乱数组
+    shuffle($items);
+
+    // 按 weight 排序
+    usort($items, function ($a, $b) {
+      return $b['weight'] <=> $a['weight'];  // weight 降序
+    });
+
+    return $items;
+  }
+
+
+
+  function sortByWeightWithShuffle2(array $items)
+  {
+    // 先整体打乱数组
+    shuffle($items);
+
+    usort($items, function ($a, $b) {
+      return $b['event_time'] <=> $a['event_time'];  // event_time 降序
+    });
+
+    // 按 weight 排序
+    usort($items, function ($a, $b) {
+      return $b['weight'] <=> $a['weight'];  // weight 降序
+    });
+
+    return $items;
+  }
 
   function sortByWeightThenTime(array $items)
   {
@@ -117,17 +208,17 @@ class Videos extends BaseController
   }
 
   function sortByWeightThenTime2(array $items)
-{
+  {
     // 步骤1：拆成两组：weight=1 和 其余
     $weightOne = [];
     $others = [];
 
     foreach ($items as $item) {
-        if ($item['weight'] == 1) {
-            $weightOne[] = $item;
-        } else {
-            $others[] = $item;
-        }
+      if ($item['weight'] == 1) {
+        $weightOne[] = $item;
+      } else {
+        $others[] = $item;
+      }
     }
 
     // 步骤2：准备 others 中的两个子集：
@@ -135,7 +226,7 @@ class Videos extends BaseController
     // - 随机部分
     $othersByTime = $others;
     usort($othersByTime, function ($a, $b) {
-        return $b['event_time'] <=> $a['event_time'];
+      return $b['event_time'] <=> $a['event_time'];
     });
 
     $othersByRand = $others;
@@ -146,7 +237,7 @@ class Videos extends BaseController
 
     // 先放 weight=1 的
     foreach ($weightOne as $item) {
-        $result[] = $item;
+      $result[] = $item;
     }
 
     // 再分配 others：奇数位按 event_time，偶数位随机
@@ -155,21 +246,20 @@ class Videos extends BaseController
     $randIndex = 0;
 
     while ($timeIndex < count($othersByTime) || $randIndex < count($othersByRand)) {
-        if ($i % 2 == 0) {
-            // 偶数位 -> 随机
-            if ($randIndex < count($othersByRand)) {
-                $result[] = $othersByRand[$randIndex++];
-            }
-        } else {
-            // 奇数位 -> 按时间
-            if ($timeIndex < count($othersByTime)) {
-                $result[] = $othersByTime[$timeIndex++];
-            }
+      if ($i % 2 == 0) {
+        // 偶数位 -> 随机
+        if ($randIndex < count($othersByRand)) {
+          $result[] = $othersByRand[$randIndex++];
         }
-        $i++;
+      } else {
+        // 奇数位 -> 按时间
+        if ($timeIndex < count($othersByTime)) {
+          $result[] = $othersByTime[$timeIndex++];
+        }
+      }
+      $i++;
     }
 
     return $result;
-}
-
+  }
 }

@@ -62,6 +62,10 @@
                 </div> -->
 
                 <i class="layui-icon layui-icon-about color-opacity" style="margin-top:15px;" @click="fit=!fit"></i>
+
+                <i class="color-opacity" :class="fit?'fas fa-square-full':'far fa-square'"
+                  style="margin-top:15px;font-size:20px;margin-bottom:15px;"
+                  @click="fit=!fit"></i>
               </template>
 
               <i class="fas color-opacity" :class="infoVisible?'fa-lock-open':'fa-lock'" @click="handleLock"

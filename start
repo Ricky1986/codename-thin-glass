@@ -22,13 +22,13 @@ const runBackend = () => {
 
 // 启动前端 HTTP 服务（端口 3001）
 const runFrontend = () => {
-  console.log('🚀 启动 dapp-frontend-voting（python http.server 3001）');
+  console.log('🚀 启动 dapp-voting-frontend（python http.server 3001）');
   const p = spawn(pyCmd, ['-m', 'http.server', '3001'], {
-    cwd: join(process.cwd(), 'dapp-frontend-voting'),
+    cwd: join(process.cwd(), 'dapp-voting-frontend'),
     stdio: 'inherit',
     shell: true,
   });
-  p.on('exit', (code) => console.log(`✅ dapp-frontend-voting 退出: ${code}`));
+  p.on('exit', (code) => console.log(`✅ dapp-voting-frontend 退出: ${code}`));
 };
 
 // 启动 profile（npm run dev）

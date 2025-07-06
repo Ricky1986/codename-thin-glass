@@ -3188,7 +3188,7 @@
 
 
     .color-opacity {
-      color: rgba(255, 255, 255, .4) !important;
+      color: rgba(255, 255, 255, .3) !important;
     }
 
     .color-opacity:hover {
