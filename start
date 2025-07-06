@@ -35,7 +35,7 @@ const runFrontend = () => {
 const runProfile = () => {
   console.log('🚀 启动 profile（npm run dev）');
   const p = spawn(npmCmd, ['run', 'dev'], {
-    cwd: join(process.cwd(), 'profile'),
+    cwd: join(process.cwd(), 'web-profile'),
     stdio: 'inherit',
     shell: true,
   });
