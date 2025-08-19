@@ -5,7 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Profile</title>
-  <link href="//cdn.staticfile.net/layui/2.11.0/css/layui.css" rel="stylesheet">
+  <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
+  
   <style>
     html {
       background: grey;
@@ -29,7 +30,7 @@
       color: rgba(0, 0, 0, .4);
     }
   </style>
-  <script src="//cdn.staticfile.net/layui/2.11.0/layui.js"></script>
+  <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
 
 </head>
 
@@ -103,7 +104,7 @@
             <div class="title">业务拓展专员</div>
             <!-- <div class="title">Business Development Specialist</div> -->
             <div>可类云</div>
-            <div>2025年1月 至今·7个月</div>
+            <div>2025年1月 至今·8个月</div>
             <div>
                 契约研究, 编写MVP, 行政
             </div>

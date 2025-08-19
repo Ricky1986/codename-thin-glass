@@ -43,20 +43,11 @@
   <div class="as">
     <div class="layui-col-md4">
 
-      <div class="news-title">动态</div>
-
-      <div class="layui-card newsfeed">
+      <div class="layui-card">
+        <div class="layui-card-header">
+          动态
+        </div>
         <div class="layui-card-body">
-
-          <div class="x1">
-            <div class="avatar">
-
-            </div>
-            <div>
-
-            </div>
-
-          </div>
 
         </div>
       </div>
@@ -183,50 +174,52 @@
 
     <div class="layui-col-md2">
 
-      <div class="layui-collapse">
-        <div class="layui-  colla-item">
-          <div class="layui-colla-title">
-            站点与安全
-          </div>
-          <div class="layui-colla-content layui-show">
-            <p>
-              站点名: ClayCMS
-            </p>
-            <p>
-              用户文件数: 22222
-            </p>
-            <p>
-              用户文件占用: 141.3GB
-            </p>
-            <p>
-              用户数: 22
-            </p>
-            <hr>
-            <p>
-              形态: 混合私有云
-            </p>
 
-            <p>
-              存储: 阿里云(公有云)
-            </p>
+      <div class="layui-card">
+        <div class="layui-card-header">
+          站点与安全
+        </div>
+        <div class="layui-card-body">
+          <p>
+            站点名: ClayCMS
+          </p>
+          <p>
+            用户文件数: 22222
+          </p>
+          <p>
+            用户文件占用: 141.3GB
+          </p>
+          <p>
+            用户数: 22
+          </p>
+          <hr>
 
-            <p>
-              PaaS 环境: 腾讯云(公有云)
-            </p>
 
-            <p>
-              数据库: 腾讯云(公有云)
-            </p>
-            <p>
-              交付: 可类云
-            </p>
-            <hr>
-            <p>
-              安全等级: 普通
-            </p>
-          </div>
+          <p>
+            存储: 阿里云(公有云)
+          </p>
+
+          <p>
+            PaaS 环境: 腾讯云(公有云)
+          </p>
+
+          <p>
+            数据库: 腾讯云(公有云)
+          </p>
+          <p>
+            交付: 可类云
+          </p>
+          <hr>
+          <p>
+            形态: 混合私有云
+          </p>
+          <p>
+            安全等级: 普通
+          </p>
         </div>
       </div>
+
+
 
 
       <div class="layui-card">

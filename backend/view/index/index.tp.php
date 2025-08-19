@@ -252,16 +252,16 @@
           <li class="layui-nav-item">
             <a href="/manage" target="xxx"><span class="icon">💻️</span>站点管理</a>
           </li>
-
+  <li class="layui-nav-item">
+            <a href="/note" target="xxx"><span class="icon">📒</span>笔记</a>
+          </li>
 
 
           <!-- 
           暂不提供的功能
 
 
-          <li class="layui-nav-item">
-            <a href="/note" target="xxx"><span class="icon">📒</span>笔记</a>
-          </li>
+        
 
           
 
