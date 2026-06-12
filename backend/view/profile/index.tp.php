@@ -49,17 +49,18 @@
         <span style="font-size:30px;font-weight: 500;">张里琦</span>
       </div>
       <div style="margin:0 30px 10px">
-        可类云
         业务拓展专员
+
+        可类云
       </div>
       <div class="id">
-        <span class="layui-badge layui-bg-black">39岁</span>
+        <span class="layui-badge layui-bg-black">40岁</span>
         <span class="layui-badge layui-bg-black">北京城市学院</span>
         <span class="layui-badge layui-bg-black">获赞: 222</span>
       </div>
 
       <div class="id">
-        你若信, 就必看见神的荣耀
+        <!-- 做汉堡，送餐，做咖啡，写代码，装软件 -->
       </div>
 
 
@@ -104,26 +105,27 @@
             <div class="title">业务拓展专员</div>
             <!-- <div class="title">Business Development Specialist</div> -->
             <div>可类云</div>
-            <div>2025年1月 至今·9个月</div>
+            <div>2025年1月 至今 · 1年6个月</div>
             <div>
-                契约研究, 履约执行, 行政
+                - 契约研究, 行政, 寻找利益, 杂务 
+                <!-- 设计产品规则(architect), 交付 -->
             </div>
           </div>
 
           <div class="job">
             <div class="title">软件交付工程师</div>
             <div>北京南天软件有限公司</div>
-            <div>2021年11月 - 2024年12月·3年2个月</div>
+            <div>2021年11月 - 2024年12月 · 3年2个月</div>
             <div>
-              - 编写后台页面<br>
-              - 安装软件
+              - 安装软件<br>
+              - 编写后台页面
             </div>
           </div>
 
           <div class="job">
             <div class="title">技术员</div>
             <div>北京灵通经济咨询有限公司</div>
-            <div>2020年9月 - 2021年8月·1年</div>
+            <div>2020年9月 - 2021年8月 · 1年</div>
             <div>
               - 做网站<br>
               - 运维网站
@@ -133,7 +135,7 @@
           <div class="job">
             <div class="title">PHP程序员</div>
             <div>北京梦创义科技有限公司</div>
-            <div>2019年9月 - 2020年5月·9个月</div>
+            <div>2019年9月 - 2020年5月 · 9个月</div>
             <div>
               - 做网站, 这是外包公司
             </div>
@@ -142,7 +144,7 @@
           <div class="job">
             <div class="title">机票操作员</div>
             <div>北京言信航空服务有限公司</div>
-            <div>2018年4月 - 2018年12月·9个月</div>
+            <div>2018年4月 - 2018年12月 · 9个月</div>
             <div>
               - 预订机票
             </div>
@@ -151,7 +153,7 @@
           <div class="job">
             <div class="title">Shift Supervisor</div>
             <div>星巴克</div>
-            <div>2016年7月 - 2017年9月·1年3个月</div>
+            <div>2016年7月 - 2017年9月 · 1年3个月</div>
             <div>
               - 点单、做咖啡
             </div>
@@ -160,7 +162,7 @@
           <div class="job">
             <div class="title">Senior Barista</div>
             <div>Costa Coffee</div>
-            <div>2015年4月 - 2016年5月·1年2个月</div>
+            <div>2015年4月 - 2016年5月 · 1年2个月</div>
             <div>
               - 做咖啡
             </div>
@@ -169,7 +171,7 @@
           <div class="job">
             <div class="title">外勤</div>
             <div>江河国际旅行社有限公司</div>
-            <div>2012年7月 - 2014年11月·2年5个月</div>
+            <div>2012年7月 - 2014年11月 · 2年5个月</div>
             <div>
               - 送票、订机票
             </div>
@@ -178,7 +180,7 @@
           <div class="job">
             <div class="title">星级训练员</div>
             <div>肯德基</div>
-            <div>2007年12月 - 2012年3月·4年4个月</div>
+            <div>2007年12月 - 2012年3月 · 4年4个月</div>
             <div>
               - 做饮料、送餐
             </div>
@@ -216,11 +218,11 @@
         <div class="layui-card-header">居住历史</div>
         <div class="layui-card-body">
           <div class="edu">
-            <div class="school">西三旗街道</div>
-            <div>2004年 至今·21年</div>
+            <div class="school">西三旗街道·北京</div>
+            <div>2004年 至今·22年</div>
           </div>
           <div class="edu">
-            <div class="school">延庆镇</div>
+            <div class="school">延庆镇·北京</div>
             <div>1986年 - 2004年·18年</div>
           </div>
 
