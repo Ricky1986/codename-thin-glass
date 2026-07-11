@@ -111,6 +111,25 @@ function showTable(table: TableInfo) {
 function goBack() {
   currentTable.value = null
 }
+
+async function resetDatabase() {
+  const res = await uni.showModal({
+    title: '确认',
+    content: '将删除所有实例数据并恢复为初始状态，确定继续？',
+  })
+  if (!res.confirm) return
+
+  try {
+    const { instanceStore } = await import('@/stores/instanceStore')
+    await instanceStore.reset()
+    uni.showToast({ title: '数据库已初始化', icon: 'success' })
+  } catch (e: any) {
+    uni.showToast({ title: '初始化失败: ' + e.message, icon: 'none' })
+    return
+  }
+
+  await loadAll()
+}
 </script>
 
 <template>
@@ -129,6 +148,10 @@ function goBack() {
       >
         <text class="table-name">{{ t.name }}</text>
         <text class="table-count">{{ t.rows.length }} 行</text>
+      </view>
+
+      <view class="reset-btn" @tap="resetDatabase">
+        <text class="reset-btn-text">初始化数据库</text>
       </view>
     </template>
 
@@ -272,5 +295,18 @@ function goBack() {
 .td-num {
   color: #666;
   text-align: center;
+}
+
+.reset-btn {
+  margin-top: 40rpx;
+  padding: 24rpx 0;
+  background-color: #0a84ff;
+  border-radius: 12rpx;
+  text-align: center;
+}
+
+.reset-btn-text {
+  color: #fff;
+  font-size: 30rpx;
 }
 </style>

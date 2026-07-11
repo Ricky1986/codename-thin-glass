@@ -97,6 +97,13 @@ const sqliteBackend = {
     await initDB()
     await setSetting('currentInstanceId', String(id))
   },
+  async reset() {
+    await initDB()
+    await exec(`DELETE FROM ${TABLE}`)
+    await exec(`DELETE FROM ${SETTINGS_TABLE} WHERE key='currentInstanceId'`)
+    await exec(`INSERT INTO ${TABLE} (id, name, url, logo, access_token) VALUES (1, '本机', 'localhost', '', '1')`)
+    await exec(`INSERT INTO ${SETTINGS_TABLE} (key, value) VALUES ('currentInstanceId', '1')`)
+  },
 }
 
 // ---- storage fallback (H5 / no plus) ----
@@ -156,6 +163,10 @@ const storageBackend = {
   },
   async setCurrentId(id: number) {
     saveCurrentId(id)
+  },
+  async reset() {
+    storageSave([{ id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' }])
+    saveCurrentId(1)
   },
 }
 
@@ -224,6 +235,15 @@ function trySqliteFirst(): typeof backend {
         return storageBackend.setCurrentId(id)
       }
     },
+    async reset() {
+      if (initFailed) return storageBackend.reset()
+      try {
+        return await sqliteBackend.reset()
+      } catch {
+        initFailed = true
+        return storageBackend.reset()
+      }
+    },
   }
 }
 if (hasPlus) backend = trySqliteFirst()
@@ -257,6 +277,11 @@ export const instanceStore = reactive({
 
   async setToken(id: number, token: string) {
     await backend.setToken(id, token)
+    await this.load()
+  },
+
+  async reset() {
+    await backend.reset()
     await this.load()
   },
 })

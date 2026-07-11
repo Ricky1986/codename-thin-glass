@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
 import { instanceStore } from "@/stores/instanceStore";
@@ -26,6 +26,7 @@ interface Session {
   url: string;
   label: string;
   active: boolean;
+  currentUrl: string;
 }
 
 const sessions = ref<Session[]>([]);
@@ -37,8 +38,40 @@ function openUrl(url: string, label: string) {
     return;
   }
   sessions.value.forEach((s) => (s.active = false));
-  sessions.value.push({ id: nextId++, url, label, active: true });
+  sessions.value.push({ id: nextId++, url, label, active: true, currentUrl: url });
 }
+
+// Track the current URL of iframes as the user navigates inside them
+function onIframeLoad(session: Session, event: Event) {
+  const iframe = event.target as HTMLIFrameElement;
+  if (!iframe) return;
+  try {
+    const href = iframe.contentWindow?.location?.href;
+    if (href && href !== 'about:blank') {
+      session.currentUrl = href;
+    }
+  } catch (_e) {
+    // cross-origin — can't read the URL; keep currentUrl as-is
+  }
+}
+
+// Allow pages we control to voluntarily report URL changes via postMessage
+function handleIframeMessage(event: MessageEvent) {
+  if (event.data && typeof event.data === 'object' && event.data.type === 'url-change') {
+    const activeSession = sessions.value.find((s) => s.active);
+    if (activeSession && event.data.url) {
+      activeSession.currentUrl = event.data.url;
+    }
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('message', handleIframeMessage);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('message', handleIframeMessage);
+});
 
 function activate(session: Session) {
   sessions.value.forEach((s) => (s.active = s.id === session.id));
@@ -123,8 +156,19 @@ function goScan() {
 }
 
 const showTestMini = ref(false);
+const testMiniUrl = ref("https://www.baidu.com");
+const testMiniInput = ref("https://www.baidu.com");
+
 function toggleTestMini() {
   showTestMini.value = !showTestMini.value;
+}
+
+function goTestUrl() {
+  const input = testMiniInput.value.trim();
+  if (!input) return;
+  const url = /^https?:\/\//.test(input) ? input : "https://" + input;
+  testMiniUrl.value = url;
+  testMiniInput.value = url;
 }
 
 // 自动播放
@@ -234,10 +278,7 @@ function onTouchEnd() {
           <text class="drawer-item-icon">☁️</text>
           <text class="drawer-item-text">切换 / 添加实例</text>
         </view>
-        <view class="drawer-item" @tap="goScan">
-          <text class="drawer-item-icon">📷</text>
-          <text class="drawer-item-text">扫一扫</text>
-        </view>
+
         <view class="drawer-item" @tap="goSettings">
           <text class="drawer-item-icon">⚙️</text>
           <text class="drawer-item-text">设置</text>
@@ -252,10 +293,10 @@ function onTouchEnd() {
     <!-- + 按钮 -->
     <view class="bottom-bar">
       <view class="search-box">
-        <input class="search-input" placeholder="搜索" />
+        <input class="search-input" placeholder="键入网址以访问" />
       </view>
-      <view class="add-btn" @tap="toggleMenu">
-        <text class="add-icon">+</text>
+      <view class="add-btn" @tap="goScan">
+        <text class="add-icon">扫码</text>
       </view>
     </view>
 
@@ -372,6 +413,7 @@ function onTouchEnd() {
           :src="s.url"
           class="web-frame"
           sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-top-navigation"
+          @load="onIframeLoad(s, $event)"
         />
       </view>
       <view
@@ -384,7 +426,7 @@ function onTouchEnd() {
             <text class="action-icon">ⓘ</text>
           </view>
           <view v-if="infoSessionId === s.id" class="url-popup">
-            <text class="url-text">{{ s.url }}</text>
+            <text class="url-text">{{ s.currentUrl }}</text>
           </view>
         </view>
         <view class="action-btn" @tap="minimize(s)">
@@ -400,12 +442,21 @@ function onTouchEnd() {
     <view v-show="showTestMini" class="test-mini-overlay">
       <view class="test-mini-window">
         <view class="test-mini-topbar">
+          <input
+            v-model="testMiniInput"
+            class="test-mini-address"
+            placeholder="输入网址"
+            @confirm="goTestUrl"
+          />
+          <view class="action-btn" @tap="goTestUrl">
+            <text class="action-icon">→</text>
+          </view>
           <view class="action-btn" @tap="showTestMini = false">
             <text class="action-icon">✕</text>
           </view>
         </view>
         <iframe
-          src="https://www.baidu.com"
+          :src="testMiniUrl"
           class="test-mini-frame"
           sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-top-navigation"
         />
@@ -638,9 +689,9 @@ function onTouchEnd() {
 }
 
 .add-btn {
-  width: 60rpx;
   height: 60rpx;
-  border-radius: 50%;
+  padding: 0 28rpx;
+  border-radius: 30rpx;
   background-color: #0a84ff;
   display: flex;
   align-items: center;
@@ -651,9 +702,10 @@ function onTouchEnd() {
 
 .add-icon {
   color: #fff;
-  font-size: 40rpx;
-  font-weight: 300;
+  font-size: 28rpx;
+  font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
 }
 
 /* ---- 菜单 ---- */
@@ -829,12 +881,22 @@ function onTouchEnd() {
 
 .test-mini-topbar {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
+  gap: 12rpx;
   height: 72rpx;
   padding: 0 16rpx;
   background-color: #000;
   flex-shrink: 0;
+}
+
+.test-mini-address {
+  flex: 1;
+  height: 52rpx;
+  border-radius: 8rpx;
+  background-color: #2c2c2e;
+  color: #fff;
+  font-size: 24rpx;
+  padding: 0 20rpx;
 }
 
 .test-mini-frame {
