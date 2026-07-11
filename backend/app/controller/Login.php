@@ -10,34 +10,92 @@ class Login extends BaseController
 
   function doLogin()
   {
-    $username = input('param.username');
-    $password = input('param.password');
+    $mobile = input('param.mobile');
 
-    if (empty($username) || empty($password)) {
-      die_json(code: 400, msg: '用户名和密码不能为空');
+    if (empty($mobile)) {
+      die_json(code: 400, msg: '手机号不能为空');
     }
 
-    $user = Db::name('users')
-      ->where('username', $username)
+    $user = Db::name('vb_user')
+      ->where('mobile', $mobile)
+      ->find();
+
+    if (!$user) {
+      // 用户不存在，新增
+      $userId = Db::name('vb_user')
+        ->insertGetId([
+          'mobile' => $mobile,
+        ]);
+      $user = Db::name('vb_user')->where('id', $userId)->find();
+    }
+
+    // 生成4位随机数字验证码
+    $smsPassword = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+
+    Db::name('vb_user')
+      ->where('id', $user['id'])
+      ->update([
+        'sms_password' => $smsPassword,
+        'sms_password_create_at' => time(),
+      ]);
+
+    die_json(code: 200, msg: '验证码已发送', data: [
+      'user_id' => $user['id'],
+    ]);
+  }
+
+  function verifyCode()
+  {
+    $mobile = input('param.mobile');
+    $code = input('param.code');
+
+    if (empty($mobile) || empty($code)) {
+      die_json(code: 400, msg: '手机号和验证码不能为空');
+    }
+
+    $user = Db::name('vb_user')
+      ->where('mobile', $mobile)
       ->find();
 
     if (!$user) {
       die_json(code: 400, msg: '用户不存在');
     }
 
-    if (!password_verify($password, $user['password'])) {
-      die_json(code: 400, msg: '密码错误');
+    if (empty($user['sms_password']) || empty($user['sms_password_create_at'])) {
+      die_json(code: 400, msg: '请先获取验证码');
     }
 
-    // 登录成功，设置 session
-    session('user_id', $user['id']);
-    session('username', $user['username']);
+    // 验证码有效期 5 分钟
+    if (time() - $user['sms_password_create_at'] > 300) {
+      die_json(code: 400, msg: '验证码已过期，请重新获取');
+    }
 
-    die_json(code: 200, msg: '登录成功', data: [
+    if ($user['sms_password'] !== $code) {
+      die_json(code: 400, msg: '验证码错误');
+    }
+
+    // 验证成功，清除验证码
+    Db::name('vb_user')
+      ->where('id', $user['id'])
+      ->update([
+        'sms_password' => '',
+        'sms_password_create_at' => 0,
+      ]);
+
+    // 生成唯一 access_token
+    $accessToken = bin2hex(random_bytes(32));
+
+    Db::name('vb_access_token')
+      ->insert([
+        'access_token' => $accessToken,
+        'user_id' => $user['id'],
+        'update_at' => time(),
+      ]);
+
+    die_json(code: 200, msg: '验证成功', data: [
       'user_id' => $user['id'],
-      'username' => $user['username'],
+      'access_token' => $accessToken,
     ]);
   }
 
- 
 }

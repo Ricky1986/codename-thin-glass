@@ -7,6 +7,8 @@ const instanceUrl = ref('')
 const instanceName = ref('')
 const phone = ref('')
 const code = ref('')
+const codeFocus = ref(false)
+const codeInputRef = ref()
 
 onMounted(() => {
   const pages = getCurrentPages()
@@ -34,29 +36,90 @@ function genToken(): string {
 }
 
 async function handleNext() {
-  if (step.value === 3) {
-    // 验证码步骤 → 完成登录
-    const token = genToken()
-    const url = instanceUrl.value.trim().replace(/\/+$/, '')
-    const existing = instanceStore.instances.find(i => i.url === url)
-
-    if (existing) {
-      await instanceStore.setToken(existing.id, token)
-      instanceStore.setCurrent(existing.id)
-    } else {
-      const name = instanceName.value || url.replace(/^https?:\/\//, '')
-      await instanceStore.add(name, url, '', token)
-      // find the newly added instance
-      await instanceStore.load()
-      const inst = instanceStore.instances.find(i => i.url === url)
-      if (inst) instanceStore.setCurrent(inst.id)
+  if (step.value === 2) {
+    // 手机号步骤 → 调用后端发送验证码
+    if (!phone.value || !/^1\d{10}$/.test(phone.value)) {
+      uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+      return
     }
-
-    instanceStore.switchMessage = `已登录并切换至 ${instanceName.value || url}`
-    uni.reLaunch({ url: '/pages/browser/browser' })
+    try {
+      const url = instanceUrl.value.trim().replace(/\/+$/, '') + '/login/doLogin'
+      const res = await uni.request({
+        url,
+        method: 'POST',
+        data: { mobile: phone.value },
+      })
+      const body = (res as any).data
+      if (body.code === 200) {
+        uni.showToast({ title: '验证码已发送', icon: 'none' })
+        step.value++
+        // 自动聚焦验证码输入
+        setTimeout(() => { codeFocus.value = true }, 300)
+      } else {
+        uni.showToast({ title: body.msg || '发送失败', icon: 'none' })
+      }
+    } catch {
+      uni.showToast({ title: '请求失败，请检查网络', icon: 'none' })
+    }
     return
   }
+
   step.value++
+}
+
+function focusCodeInput() {
+  codeFocus.value = true
+}
+
+function onCodeInput() {
+  // 只允许数字
+  code.value = code.value.replace(/\D/g, '')
+  // 输入满4位自动验证
+  if (code.value.length === 4) {
+    doVerify()
+  }
+}
+
+async function doVerify() {
+  try {
+    const base = instanceUrl.value.trim().replace(/\/+$/, '')
+    const res = await uni.request({
+      url: base + '/login/verifyCode',
+      method: 'POST',
+      data: { mobile: phone.value, code: code.value },
+    })
+    const body = (res as any).data
+    if (body.code !== 200) {
+      uni.showToast({ title: body.msg || '验证失败', icon: 'none' })
+      code.value = ''
+      codeFocus.value = true
+      return
+    }
+  } catch {
+    uni.showToast({ title: '请求失败，请检查网络', icon: 'none' })
+    code.value = ''
+    codeFocus.value = true
+    return
+  }
+
+  // 验证通过 → 保存实例并登录
+  const token = body.data.access_token
+  const url = instanceUrl.value.trim().replace(/\/+$/, '')
+  const existing = instanceStore.instances.find(i => i.url === url)
+
+  if (existing) {
+    await instanceStore.setToken(existing.id, token)
+    instanceStore.setCurrent(existing.id)
+  } else {
+    const name = instanceName.value || url.replace(/^https?:\/\//, '')
+    await instanceStore.add(name, url, '', token)
+    await instanceStore.load()
+    const inst = instanceStore.instances.find(i => i.url === url)
+    if (inst) instanceStore.setCurrent(inst.id)
+  }
+
+  instanceStore.switchMessage = `已登录并切换至 ${instanceName.value || url}`
+  uni.reLaunch({ url: '/pages/browser/browser' })
 }
 </script>
 
@@ -104,15 +167,26 @@ async function handleNext() {
     <view v-if="step === 3" class="form">
       <view class="field">
         <text class="label">验证码</text>
+        <view class="code-wrap" @tap="focusCodeInput">
+          <view
+            v-for="i in 4"
+            :key="i"
+            class="code-box"
+          >
+            <text class="code-dot">{{ code[i - 1] || '' }}</text>
+          </view>
+        </view>
         <input
+          ref="codeInputRef"
           v-model="code"
-          class="input"
-          placeholder="请输入验证码"
+          class="code-input"
           type="number"
+          maxlength="4"
+          :focus="codeFocus"
+          @focus="codeFocus = true"
+          @blur="codeFocus = false"
+          @input="onCodeInput"
         />
-      </view>
-      <view class="btn" @tap="handleNext">
-        <text class="btn-text">下一步</text>
       </view>
     </view>
   </view>
@@ -168,5 +242,36 @@ async function handleNext() {
   padding: 0 24rpx;
   color: #fff;
   font-size: 28rpx;
+}
+
+.code-wrap {
+  display: flex;
+  gap: 24rpx;
+  justify-content: center;
+}
+
+.code-box {
+  width: 120rpx;
+  height: 120rpx;
+  background-color: #1c1c1e;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.code-dot {
+  color: #fff;
+  font-size: 48rpx;
+  font-weight: bold;
+}
+
+.code-input {
+  position: fixed;
+  left: -9999rpx;
+  top: -9999rpx;
+  width: 0;
+  height: 0;
+  opacity: 0;
 }
 </style>

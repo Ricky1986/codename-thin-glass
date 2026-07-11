@@ -86,6 +86,14 @@ function goAddInstance() {
 function goDebugDb() {
   uni.navigateTo({ url: "/pages/debug-db/debug-db" });
 }
+function goLogout() {
+  const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
+  if (inst) {
+    instanceStore.setToken(inst.id, '');
+  }
+  instanceStore.setCurrent(1);
+  showDrawer.value = false;
+}
 function goScan() {
   showMenu.value = false;
   showDrawer.value = false;
@@ -225,6 +233,10 @@ function onTouchEnd() {
           <text class="drawer-item-icon">⚙️</text>
           <text class="drawer-item-text">设置</text>
         </view>
+      </view>
+      <view v-if="!isLocalInstance" class="drawer-logout" @tap="goLogout">
+        <text class="drawer-item-icon">🚪</text>
+        <text class="drawer-item-text">登出</text>
       </view>
     </view>
 
@@ -496,6 +508,19 @@ function onTouchEnd() {
 .drawer-item-text {
   color: #fff;
   font-size: 28rpx;
+}
+
+.drawer-logout {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 32rpx;
+  margin-top: auto;
+  border-top: 1rpx solid #333;
+
+  &:active {
+    background-color: #3a3a3c;
+  }
 }
 
 /* ---- 网格 ---- */

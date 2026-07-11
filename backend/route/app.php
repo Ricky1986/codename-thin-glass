@@ -15,3 +15,6 @@ Route::get('think', function () {
 });
 
 Route::get('hello/:name', 'index/hello');
+
+Route::post('login/doLogin', 'Login/doLogin');
+Route::post('login/verifyCode', 'Login/verifyCode');
