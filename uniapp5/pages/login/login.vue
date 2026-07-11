@@ -1,16 +1,61 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { instanceStore } from '@/stores/instanceStore'
 
 const step = ref(0)
 const instanceUrl = ref('')
+const instanceName = ref('')
 const phone = ref('')
 const code = ref('')
+
+onMounted(() => {
+  const pages = getCurrentPages()
+  const page = pages[pages.length - 1] as any
+  const url = page?.$page?.options?.url
+  const name = page?.$page?.options?.name
+  if (url) {
+    instanceUrl.value = decodeURIComponent(url)
+    if (name) instanceName.value = decodeURIComponent(name)
+    step.value = 2 // 跳过实例地址输入，直接到手机号
+  }
+})
 
 function handleAddInstance() {
   step.value = 1
 }
 
-function handleNext() {
+function genToken(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  let token = ''
+  for (let i = 0; i < 32; i++) {
+    token += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return token
+}
+
+async function handleNext() {
+  if (step.value === 3) {
+    // 验证码步骤 → 完成登录
+    const token = genToken()
+    const url = instanceUrl.value.trim().replace(/\/+$/, '')
+    const existing = instanceStore.instances.find(i => i.url === url)
+
+    if (existing) {
+      await instanceStore.setToken(existing.id, token)
+      instanceStore.setCurrent(existing.id)
+    } else {
+      const name = instanceName.value || url.replace(/^https?:\/\//, '')
+      await instanceStore.add(name, url, '', token)
+      // find the newly added instance
+      await instanceStore.load()
+      const inst = instanceStore.instances.find(i => i.url === url)
+      if (inst) instanceStore.setCurrent(inst.id)
+    }
+
+    instanceStore.switchMessage = `已登录并切换至 ${instanceName.value || url}`
+    uni.reLaunch({ url: '/pages/browser/browser' })
+    return
+  }
   step.value++
 }
 </script>

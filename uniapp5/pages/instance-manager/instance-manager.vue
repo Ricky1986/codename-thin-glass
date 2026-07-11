@@ -97,6 +97,14 @@ async function handleAdd() {
 function handleSelect(inst: Instance) {
   if (isManaging.value) return
   if (inst.id === instanceStore.currentId) return
+
+  // 未登录 → 打开登录页
+  if (!inst.access_token) {
+    uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(inst.url)}&name=${encodeURIComponent(inst.name)}` })
+    return
+  }
+
+  // 已登录 → 询问是否切换
   uni.showModal({
     title: '切换实例',
     content: `您确定要切换到实例「${inst.name}」吗？`,
@@ -139,7 +147,12 @@ function handleSelect(inst: Instance) {
           <text v-else class="inst-logo-text">{{ inst.name.charAt(0) }}</text>
         </view>
         <view class="inst-info">
-          <text class="inst-name">{{ inst.name }}</text>
+          <view class="inst-name-row">
+            <text class="inst-name">{{ inst.name }}</text>
+            <text class="login-status" :class="inst.access_token ? 'logged-in' : 'logged-out'">
+              {{ inst.access_token ? '已登录' : '未登录' }}
+            </text>
+          </view>
           <text v-if="inst.url" class="inst-url">{{ inst.url }}</text>
         </view>
         <text v-if="inst.id === instanceStore.currentId" class="current-tag">当前实例</text>
@@ -218,12 +231,31 @@ function handleSelect(inst: Instance) {
   overflow: hidden;
 }
 
+.inst-name-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
 .inst-name {
   color: #fff;
   font-size: 30rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.login-status {
+  font-size: 22rpx;
+  flex-shrink: 0;
+}
+
+.login-status.logged-in {
+  color: #30d158;
+}
+
+.login-status.logged-out {
+  color: #8e8e93;
 }
 
 .inst-url {

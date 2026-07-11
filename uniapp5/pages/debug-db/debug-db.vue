@@ -15,13 +15,22 @@ onMounted(async () => {
 })
 
 async function loadAll() {
+  // 先确保 instanceStore 已初始化（会执行 CREATE TABLE + ALTER TABLE migration）
+  // 否则 db-debug 自己打开数据库时 instanceStore 可能还持有连接，导致 ALTER TABLE 被锁
+  try {
+    const { instanceStore } = await import('@/stores/instanceStore')
+    await instanceStore.load()
+  } catch {}
+
   const hasPlus = typeof plus !== 'undefined' && plus.sqlite
 
   if (hasPlus) {
-    await loadFromSqlite()
-  } else {
-    loadFromStorage()
+    try {
+      await loadFromSqlite()
+      if (tables.value.length > 0) return
+    } catch {}
   }
+  loadFromStorage()
 }
 
 // ---- Android SQLite ----
@@ -33,6 +42,12 @@ function openDB(): Promise<any> {
       success: (d: any) => resolve(d),
       fail: reject,
     })
+  })
+}
+
+function dbExec(db: any, sql: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    db.executeSql(sql, [], () => resolve(), reject)
   })
 }
 
@@ -63,24 +78,28 @@ async function loadFromSqlite() {
   }
 }
 
-// ---- H5 localStorage ----
+// ---- uni 本地存储回退（Android / H5 / 小程序） ----
 function loadFromStorage() {
   const list: TableInfo[] = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)!
-    // 只展示 claycms 相关的
-    if (!key.startsWith('instanceStore_') && !key.startsWith('claycms_')) continue
-    try {
-      const raw = localStorage.getItem(key)!
-      const parsed = JSON.parse(raw)
-      const rows = Array.isArray(parsed) ? parsed : [parsed]
-      const columnSet = new Set<string>()
-      rows.forEach(r => Object.keys(r).forEach(k => columnSet.add(k)))
-      const columns = [...columnSet]
-      list.push({ name: key, rows, columns })
-    } catch {
-      list.push({ name: key, rows: [{ value: localStorage.getItem(key) }], columns: ['value'] })
+  try {
+    const { keys } = uni.getStorageInfoSync()
+    for (const key of keys) {
+      // 只展示 claycms 相关的
+      if (!key.startsWith('instanceStore_') && !key.startsWith('claycms_') && !key.startsWith('siteStore_')) continue
+      try {
+        const raw = uni.getStorageSync(key)
+        const parsed = JSON.parse(raw)
+        const rows = Array.isArray(parsed) ? parsed : [parsed]
+        const columnSet = new Set<string>()
+        rows.forEach((r: any) => Object.keys(r).forEach(k => columnSet.add(k)))
+        const columns = [...columnSet]
+        list.push({ name: key, rows, columns })
+      } catch {
+        list.push({ name: key, rows: [{ value: String(raw) }], columns: ['value'] })
+      }
     }
+  } catch (e: any) {
+    console.error('storage load failed:', e.message)
   }
   tables.value = list
 }
@@ -127,16 +146,22 @@ function goBack() {
       </view>
 
       <scroll-view v-else class="table-wrap" scroll-x scroll-y>
-        <table class="table">
-          <tr>
-            <th>#</th>
-            <th v-for="col in currentTable.columns" :key="col">{{ col }}</th>
-          </tr>
-          <tr v-for="(row, i) in currentTable.rows" :key="i">
-            <td class="td-num">{{ i + 1 }}</td>
-            <td v-for="col in currentTable.columns" :key="col">{{ row[col] }}</td>
-          </tr>
-        </table>
+        <view class="table">
+          <!-- 表头 -->
+          <view class="table-row table-header">
+            <view class="table-cell td-num"><text>#</text></view>
+            <view v-for="col in currentTable.columns" :key="col" class="table-cell th-cell">
+              <text>{{ col }}</text>
+            </view>
+          </view>
+          <!-- 数据行 -->
+          <view v-for="(row, i) in currentTable.rows" :key="i" class="table-row">
+            <view class="table-cell td-num"><text>{{ i + 1 }}</text></view>
+            <view v-for="col in currentTable.columns" :key="col" class="table-cell td-cell">
+              <text>{{ row[col] }}</text>
+            </view>
+          </view>
+        </view>
       </scroll-view>
     </template>
   </view>
@@ -208,29 +233,44 @@ function goBack() {
 }
 
 .table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
+}
+
+.table-row {
+  display: table-row;
   white-space: nowrap;
+}
 
-  th, td {
-    padding: 16rpx 20rpx;
-    font-size: 24rpx;
-    border: 1rpx solid #222;
-    text-align: left;
-  }
+.table-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
 
-  th {
-    color: #999;
-    font-weight: bold;
-    background-color: #1a1a1a;
-  }
+.table-cell {
+  display: table-cell;
+  padding: 16rpx 20rpx;
+  font-size: 24rpx;
+  border: 1rpx solid #222;
+  text-align: left;
+  white-space: nowrap;
+}
 
-  td {
-    color: #fff;
-  }
+.th-cell {
+  color: #999;
+  font-weight: bold;
+  background-color: #1a1a1a;
+}
 
-  .td-num {
-    color: #666;
-    text-align: center;
-  }
+.td-cell {
+  color: #fff;
+}
+
+.td-num {
+  color: #666;
+  text-align: center;
 }
 </style>

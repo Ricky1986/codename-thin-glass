@@ -5,6 +5,7 @@ export interface Instance {
   name: string
   url: string
   logo: string
+  access_token: string
 }
 
 const DB_NAME = 'claycms'
@@ -42,18 +43,16 @@ const SETTINGS_TABLE = 'settings'
 
 async function initDB() {
   await openDB()
+  await exec(`DROP TABLE IF EXISTS ${TABLE}`)
   await exec(
     `CREATE TABLE IF NOT EXISTS ${TABLE} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       url TEXT NOT NULL DEFAULT '',
-      logo TEXT NOT NULL DEFAULT ''
+      logo TEXT NOT NULL DEFAULT '',
+      access_token TEXT NOT NULL DEFAULT ''
     )`,
   )
-  // 迁移：旧表可能没有 logo 列
-  try {
-    await exec(`ALTER TABLE ${TABLE} ADD COLUMN logo TEXT NOT NULL DEFAULT ''`)
-  } catch {}
   await exec(
     `CREATE TABLE IF NOT EXISTS ${SETTINGS_TABLE} (
       key TEXT PRIMARY KEY,
@@ -62,8 +61,8 @@ async function initDB() {
   )
   const rows = await select(`SELECT COUNT(*) as cnt FROM ${TABLE}`)
   if (rows[0].cnt === 0) {
-    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES ('本机', 'localhost', '')`)
-    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES ('可类云', 'http://192.168.31.157:8000', '')`)
+    await exec(`INSERT INTO ${TABLE} (name, url, logo, access_token) VALUES ('本机', 'localhost', '', '1')`)
+    await exec(`INSERT INTO ${TABLE} (name, url, logo, access_token) VALUES ('可类云', 'http://192.168.31.157:8000', '', '')`)
   }
 }
 
@@ -81,11 +80,14 @@ const sqliteBackend = {
     await initDB()
     return (await select(`SELECT * FROM ${TABLE} ORDER BY id`)) as Instance[]
   },
-  async add(name: string, url: string, logo: string) {
-    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES (?, ?, ?)`, [name, url, logo])
+  async add(name: string, url: string, logo: string, access_token: string = '') {
+    await exec(`INSERT INTO ${TABLE} (name, url, logo, access_token) VALUES (?, ?, ?, ?)`, [name, url, logo, access_token])
   },
   async remove(id: number) {
     await exec(`DELETE FROM ${TABLE} WHERE id=?`, [id])
+  },
+  async setToken(id: number, token: string) {
+    await exec(`UPDATE ${TABLE} SET access_token=? WHERE id=?`, [token, id])
   },
   async getCurrentId(): Promise<number> {
     await initDB()
@@ -105,8 +107,8 @@ function storageLoad(): Instance[] {
     if (raw) return JSON.parse(raw)
   } catch {}
   return [
-    { id: 1, name: '本机', url: 'localhost', logo: '' },
-    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '' },
+    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' },
+    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '' },
   ]
 }
 
@@ -136,13 +138,19 @@ const storageBackend = {
     storageId = list.reduce((max, i) => Math.max(max, i.id), 0)
     return list
   },
-  async add(name: string, url: string, logo: string) {
+  async add(name: string, url: string, logo: string, access_token: string = '') {
     const list = storageLoad()
-    list.push({ id: ++storageId, name, url, logo })
+    list.push({ id: ++storageId, name, url, logo, access_token })
     storageSave(list)
   },
   async remove(id: number) {
     storageSave(storageLoad().filter(i => i.id !== id))
+  },
+  async setToken(id: number, token: string) {
+    const list = storageLoad()
+    const inst = list.find(i => i.id === id)
+    if (inst) inst.access_token = token
+    storageSave(list)
   },
   async getCurrentId(): Promise<number> {
     return loadCurrentId()
@@ -154,6 +162,14 @@ const storageBackend = {
 
 // ---- pick backend with fallback ----
 const hasPlus = typeof plus !== 'undefined' && plus.sqlite
+
+// 重建 instanceStore_instances 表
+uni.removeStorageSync(STORAGE_KEY)
+storageSave([
+  { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' },
+  { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '' },
+])
+
 let backend = hasPlus ? sqliteBackend : storageBackend
 let initFailed = false
 
@@ -169,14 +185,14 @@ function trySqliteFirst(): typeof backend {
         return storageBackend.load()
       }
     },
-    async add(name: string, url: string, logo: string) {
-      if (initFailed) return storageBackend.add(name, url, logo)
+    async add(name: string, url: string, logo: string, access_token: string = '') {
+      if (initFailed) return storageBackend.add(name, url, logo, access_token)
       try {
-        return await sqliteBackend.add(name, url, logo)
+        return await sqliteBackend.add(name, url, logo, access_token)
       } catch (e: any) {
         console.error('sqlite add failed:', e.message)
         initFailed = true
-        return storageBackend.add(name, url, logo)
+        return storageBackend.add(name, url, logo, access_token)
       }
     },
     async remove(id: number) {
@@ -187,6 +203,15 @@ function trySqliteFirst(): typeof backend {
         console.error('sqlite remove failed:', e.message)
         initFailed = true
         return storageBackend.remove(id)
+      }
+    },
+    async setToken(id: number, token: string) {
+      if (initFailed) return storageBackend.setToken(id, token)
+      try {
+        return await sqliteBackend.setToken(id, token)
+      } catch {
+        initFailed = true
+        return storageBackend.setToken(id, token)
       }
     },
     async getCurrentId() {
@@ -228,13 +253,18 @@ export const instanceStore = reactive({
     this.ready = true
   },
 
-  async add(name: string, url: string, logo: string = '') {
-    await backend.add(name, url, logo)
+  async add(name: string, url: string, logo: string = '', access_token: string = '') {
+    await backend.add(name, url, logo, access_token)
     await this.load()
   },
 
   async remove(id: number) {
     await backend.remove(id)
+    await this.load()
+  },
+
+  async setToken(id: number, token: string) {
+    await backend.setToken(id, token)
     await this.load()
   },
 })

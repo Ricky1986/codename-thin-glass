@@ -16,6 +16,7 @@ interface NoteItem {
 const notes = ref<NoteItem[]>([])
 const loading = ref(true)
 const error = ref(false)
+const firstLoad = ref(true)
 
 function formatTime(ts: number): string {
   const d = new Date(ts)
@@ -23,8 +24,10 @@ function formatTime(ts: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-async function fetchNotes() {
-  loading.value = true
+async function fetchNotes(showLoading = true) {
+  if (showLoading) {
+    loading.value = true
+  }
   error.value = false
   try {
     const res = await request({
@@ -40,7 +43,7 @@ async function fetchNotes() {
     }))
     noteStore.notes = notes.value
   } catch {
-    error.value = true
+    if (showLoading) error.value = true
   } finally {
     loading.value = false
   }
@@ -51,7 +54,11 @@ onLoad(() => {
 })
 
 onShow(() => {
-  fetchNotes()
+  if (firstLoad.value) {
+    firstLoad.value = false
+    return
+  }
+  fetchNotes(false)
 })
 
 const pinnedNotes = computed(() => notes.value.filter(n => n.pinned))
