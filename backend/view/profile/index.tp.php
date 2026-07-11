@@ -105,9 +105,9 @@
             <div class="title">业务拓展专员</div>
             <!-- <div class="title">Business Development Specialist</div> -->
             <div>可类云</div>
-            <div>2025年1月 至今 · 1年6个月</div>
+            <div>2025年1月 至今 · 1年7个月</div>
             <div>
-                - 契约研究, 行政, 寻找利益, 杂务 
+                - BD, 契约研究, 核心业务落地, 杂务
                 <!-- 设计产品规则(architect), 交付 -->
             </div>
           </div>

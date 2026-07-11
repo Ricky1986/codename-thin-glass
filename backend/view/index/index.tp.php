@@ -259,6 +259,12 @@
           <li class="layui-nav-item">
             <a href="/se" target="xxx"><span class="icon">🆑</span>可类云SE</a>
           </li>
+          <li class="layui-nav-item">
+            <a href="/snake" target="xxx"><span class="icon">🐍</span>贪吃蛇</a>
+          </li>
+          <li class="layui-nav-item">
+            <a href="/pccolor" target="xxx"><span class="icon">🎨</span>电脑变色</a>
+          </li>
 
 
           <!-- 

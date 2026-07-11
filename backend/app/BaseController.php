@@ -52,7 +52,10 @@ abstract class BaseController
 
     // 初始化
     protected function initialize()
-    {}
+    {
+header("Access-Control-Allow-Origin: *");
+
+    }
 
     /**
      * 验证数据

@@ -19,7 +19,6 @@ class Note extends BaseController
 
   function list()
   {
-
     // $d = Db::name('vb_note')
     //   ->select();
 
@@ -113,7 +112,7 @@ SQL;
     $noteId = input('param.note_id');
 
 
-    $isCreate = $noteId === '-1';
+    $isCreate = $noteId === '-1' || $noteId === -1;
 
     if ($isCreate) {
       // $noteId = Db::name('vb_note')
