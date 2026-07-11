@@ -1,0 +1,64 @@
+{
+  "pages": [
+    {
+      "path": "pages/browser/browser",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "可类云"
+      }
+    },
+    {
+      "path": "pages/instance-manager/instance-manager",
+      "style": {
+        "navigationBarTitleText": "实例管理器"
+      }
+    },
+    {
+      "path": "pages/settings/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
+      }
+    },
+    {
+      "path": "pages/add-site/add-site",
+      "style": {
+        "navigationBarTitleText": "添加站点"
+      }
+    },
+    {
+      "path": "pages/note/note",
+      "style": {
+        "navigationBarTitleText": "笔记"
+      }
+    },
+    {
+      "path": "pages/note-detail/note-detail",
+      "style": {
+        "navigationBarTitleText": "笔记详情"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "ClayCMS",
+    "navigationBarBackgroundColor": "#1c1c1e",
+    "backgroundColor": "#111111"
+  },
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^u-(.*)": "@/components/u-$1/u-$1.vue"
+    }
+  }
+}
