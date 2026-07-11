@@ -8,7 +8,8 @@ class Home extends BaseController
 {
   public function index()
   {
-    return view();
+    $siteUrl = "http://192.168.31.157:8000";
+    return view('', ['siteUrl' => $siteUrl]);
   }
 
   function test()

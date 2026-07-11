@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -sS -o /Users/ricky/code/claycms-m2026/backend/public/static/js/qrcode.min.js \"https://cdn.staticfile.net/qrcodejs/1.0.0/qrcode.min.js\")",
+      "Bash(curl -sS -o /Users/ricky/code/claycms-m2026/backend/public/static/js/qrcanvas.js \"https://cdn.jsdelivr.net/npm/qrcanvas@3\")"
+    ]
+  }
+}

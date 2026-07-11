@@ -59,8 +59,40 @@ async function handleAdd() {
     return
   }
 
-  if (instanceStore.instances.some((i: Instance) => i.url === url)) {
-    uni.showToast({ title: '该实例已存在', icon: 'none' })
+  const existing = instanceStore.instances.find((i: Instance) => i.url === url)
+  if (existing) {
+    showAdd.value = false
+    if (existing.id === instanceStore.currentId) {
+      uni.showToast({ title: `${existing.name} 是当前实例`, icon: 'none' })
+      return
+    }
+    if (!existing.access_token) {
+      uni.showModal({
+        title: '实例',
+        content: `实例 ${existing.name} 已添加，现在登录该实例吗？`,
+        cancelText: '稍后',
+        confirmText: '登录',
+        success: (modalRes: any) => {
+          if (modalRes.confirm) {
+            uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(existing.url)}&name=${encodeURIComponent(existing.name)}` })
+          }
+        },
+      })
+    } else {
+      uni.showModal({
+        title: '切换实例',
+        content: `您确定要切换到实例「${existing.name}」吗？`,
+        cancelText: '取消',
+        confirmText: '确定',
+        success: (modalRes: any) => {
+          if (modalRes.confirm) {
+            instanceStore.setCurrent(existing.id)
+            instanceStore.switchMessage = `已切换至 ${existing.name}`
+            uni.reLaunch({ url: '/pages/browser/browser' })
+          }
+        },
+      })
+    }
     return
   }
 
@@ -87,7 +119,17 @@ async function handleAdd() {
     const logo = info.logo || ''
     await instanceStore.add(name, url, logo)
     showAdd.value = false
-    uni.showToast({ title: '添加成功', icon: 'success' })
+    uni.showModal({
+      title: '添加成功',
+      content: `实例 ${name} 已添加，现在登录该实例吗？`,
+      cancelText: '稍后',
+      confirmText: '登录',
+      success: (modalRes: any) => {
+        if (modalRes.confirm) {
+          uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}` })
+        }
+      },
+    })
   } catch {
     uni.hideLoading()
     uni.showToast({ title: `${url} 不是有效的可类云实例`, icon: 'none' })

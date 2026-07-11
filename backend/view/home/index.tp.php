@@ -5,8 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Document</title>
-  <link href="//cdn.staticfile.net/layui/2.11.0/css/layui.css" rel="stylesheet">
-  <script src="//cdn.staticfile.net/layui/2.11.0/layui.js"></script>
+  <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
+  <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
+  <script src="/static/js/qrcanvas.js"></script>
   <style>
     .layui-card {
       /* margin: 10px; */
@@ -224,15 +225,26 @@
 
       <div class="layui-card">
         <div class="layui-card-header">
-          登录二维码
+          本站网址
         </div>
         <div class="layui-card-body">
-
           <p>
-            <img src="https://pic3.zhimg.com/v2-56cc25c89ee74ff4b9080d4abd4c25ce_b.jpg" style="width:100%">
+            <a href="<?php echo htmlspecialchars($siteUrl); ?>" target="_blank" style="color: #5fb878;">
+              <?php echo htmlspecialchars($siteUrl); ?>
+            </a>
           </p>
-          <p style="text-align: center;">
-            ClayCMS
+        </div>
+      </div>
+
+
+      <div class="layui-card">
+        <div class="layui-card-header">
+          本站二维码
+        </div>
+        <div class="layui-card-body" style="text-align: center;">
+          <div id="qrcode" style="display: inline-block;"></div>
+          <p style="margin-top: 8px;">
+            <?php echo htmlspecialchars($siteUrl); ?>
           </p>
         </div>
       </div>
@@ -314,6 +326,12 @@
 
 
 
+  <script>
+    var canvas = qrcanvas.qrcanvas({
+      data: "<?php echo htmlspecialchars($siteUrl); ?>"
+    });
+    document.getElementById("qrcode").appendChild(canvas);
+  </script>
 </body>
 
 </html>
