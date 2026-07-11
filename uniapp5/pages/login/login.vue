@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { instanceStore } from '@/stores/instanceStore'
 
 const step = ref(0)
+const instanceId = ref('')
 const instanceUrl = ref('')
 const instanceName = ref('')
 const phone = ref('')
@@ -10,14 +11,34 @@ const code = ref('')
 const codeFocus = ref(false)
 const codeInputRef = ref()
 
+const displayName = computed(() => {
+  if (instanceName.value) return instanceName.value
+  const url = instanceUrl.value.trim()
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+  }
+})
+
+const logoUrl = computed(() => {
+  // 优先从前端数据库取 logo
+  const url = instanceUrl.value.trim().replace(/\/+$/, '')
+  const inst = instanceStore.instances.find(i => i.url === url || i.url === instanceUrl.value.trim())
+  if (inst?.logo) return inst.logo
+  return ''
+})
+
 onMounted(() => {
   const pages = getCurrentPages()
   const page = pages[pages.length - 1] as any
   const url = page?.$page?.options?.url
   const name = page?.$page?.options?.name
+  const id = page?.$page?.options?.id
   if (url) {
     instanceUrl.value = decodeURIComponent(url)
     if (name) instanceName.value = decodeURIComponent(name)
+    if (id) instanceId.value = decodeURIComponent(id)
     step.value = 2 // 跳过实例地址输入，直接到手机号
   }
 })
@@ -81,6 +102,7 @@ function onCodeInput() {
 }
 
 async function doVerify() {
+  let body: any
   try {
     const base = instanceUrl.value.trim().replace(/\/+$/, '')
     const res = await uni.request({
@@ -88,7 +110,7 @@ async function doVerify() {
       method: 'POST',
       data: { mobile: phone.value, code: code.value },
     })
-    const body = (res as any).data
+    body = (res as any).data
     if (body.code !== 200) {
       uni.showToast({ title: body.msg || '验证失败', icon: 'none' })
       code.value = ''
@@ -146,6 +168,16 @@ async function doVerify() {
       </view>
     </view>
 
+    <!-- 顶部实例信息 -->
+    <view v-if="step >= 2" class="instance-header">
+      <view class="instance-logo-wrap">
+        <image v-if="logoUrl" class="instance-logo" :src="logoUrl" mode="aspectFill" />
+        <text v-else class="instance-logo-text">{{ displayName.charAt(0) }}</text>
+      </view>
+      <text class="instance-name">{{ displayName }}</text>
+      <text class="instance-url">{{ instanceUrl }}</text>
+    </view>
+
     <!-- 步骤2: 手机号 -->
     <view v-if="step === 2" class="form">
       <view class="field">
@@ -180,7 +212,7 @@ async function doVerify() {
           ref="codeInputRef"
           v-model="code"
           class="code-input"
-          type="number"
+          type="tel"
           maxlength="4"
           :focus="codeFocus"
           @focus="codeFocus = true"
@@ -197,10 +229,10 @@ async function doVerify() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   height: 100vh;
   background-color: #111;
-  padding: 48rpx;
+  padding: 400rpx 48rpx 48rpx;
 }
 
 .btn {
@@ -273,5 +305,59 @@ async function doVerify() {
   width: 0;
   height: 0;
   opacity: 0;
+}
+
+.instance-header {
+  position: absolute;
+  top: 80rpx;
+  left: 48rpx;
+  right: 48rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 32rpx 24rpx;
+}
+
+.instance-logo-wrap {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background-color: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.instance-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.instance-logo-text {
+  color: #fff;
+  font-size: 48rpx;
+  font-weight: bold;
+}
+
+.instance-name {
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-url {
+  color: #999;
+  font-size: 24rpx;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

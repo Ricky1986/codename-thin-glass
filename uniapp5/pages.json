@@ -9,7 +9,7 @@
     {
       "path": "pages/login/login",
       "style": {
-        "navigationBarTitleText": "可类云"
+        "navigationBarTitleText": "登录"
       }
     },
     {

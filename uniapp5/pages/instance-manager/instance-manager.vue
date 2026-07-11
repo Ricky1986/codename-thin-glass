@@ -89,7 +89,7 @@ async function handleAdd() {
         confirmText: '登录',
         success: (modalRes: any) => {
           if (modalRes.confirm) {
-            uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(existing.url)}&name=${encodeURIComponent(existing.name)}` })
+            uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(existing.url)}&name=${encodeURIComponent(existing.name)}&id=${existing.id}` })
           }
         },
       })
@@ -134,6 +134,7 @@ async function handleAdd() {
     const logo = info.logo || ''
     await instanceStore.add(name, url, logo)
     showAdd.value = false
+    const newInst = instanceStore.instances.find(i => i.url === url)
     uni.showModal({
       title: '添加成功',
       content: `实例 ${name} 已添加，现在登录该实例吗？`,
@@ -141,7 +142,7 @@ async function handleAdd() {
       confirmText: '登录',
       success: (modalRes: any) => {
         if (modalRes.confirm) {
-          uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}` })
+          uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}&id=${newInst?.id || ''}` })
         }
       },
     })
@@ -157,7 +158,7 @@ function handleSelect(inst: Instance) {
 
   // 未登录 → 打开登录页
   if (!inst.access_token) {
-    uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(inst.url)}&name=${encodeURIComponent(inst.name)}` })
+    uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(inst.url)}&name=${encodeURIComponent(inst.name)}&id=${inst.id}` })
     return
   }
 

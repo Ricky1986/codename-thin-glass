@@ -43,7 +43,6 @@ const SETTINGS_TABLE = 'settings'
 
 async function initDB() {
   await openDB()
-  await exec(`DROP TABLE IF EXISTS ${TABLE}`)
   await exec(
     `CREATE TABLE IF NOT EXISTS ${TABLE} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -162,13 +161,6 @@ const storageBackend = {
 
 // ---- pick backend with fallback ----
 const hasPlus = typeof plus !== 'undefined' && plus.sqlite
-
-// 重建 instanceStore_instances 表
-uni.removeStorageSync(STORAGE_KEY)
-storageSave([
-  { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' },
-  { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '' },
-])
 
 let backend = hasPlus ? sqliteBackend : storageBackend
 let initFailed = false

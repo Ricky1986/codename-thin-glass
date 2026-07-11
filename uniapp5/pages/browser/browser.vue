@@ -87,12 +87,21 @@ function goDebugDb() {
   uni.navigateTo({ url: "/pages/debug-db/debug-db" });
 }
 function goLogout() {
-  const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
-  if (inst) {
-    instanceStore.setToken(inst.id, '');
-  }
-  instanceStore.setCurrent(1);
   showDrawer.value = false;
+  uni.showModal({
+    title: '确认登出',
+    content: '登出后将切换至实例 本机，您确定登出吗？',
+    success: (res) => {
+      if (res.confirm) {
+        const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
+        if (inst) {
+          instanceStore.setToken(inst.id, '');
+        }
+        instanceStore.setCurrent(1);
+        uni.showToast({ title: '已切换至 本机', icon: 'none' });
+      }
+    },
+  });
 }
 function goScan() {
   showMenu.value = false;
