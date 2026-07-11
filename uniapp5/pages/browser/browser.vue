@@ -75,7 +75,7 @@ function goSettings() {
   uni.navigateTo({ url: "/pages/settings/settings" });
 }
 function goNotes() {
-  uni.redirectTo({ url: "/pages/note/note" });
+  uni.navigateTo({ url: "/pages/note/note" });
 }
 function goProfile() {
   uni.navigateTo({ url: "/pages/profile/profile" });
@@ -807,36 +807,5 @@ function onTouchEnd() {
   flex: 1;
   width: 100%;
   border: none;
-}
-
-/* ---- 最小化恢复条 ---- */
-.restore-list {
-  position: fixed;
-  top: 24rpx;
-  left: 120rpx;
-  right: 100rpx;
-  z-index: 10000;
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-.restore-bar {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  padding: 16rpx 20rpx;
-  background-color: #2c2c2e;
-  border-radius: 12rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.4);
-}
-
-.restore-url {
-  flex: 1;
-  font-size: 24rpx;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

@@ -4,6 +4,8 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { noteStore } from '@/stores/noteStore'
 import { request } from '@/utils/api'
 
+const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0
+
 interface NoteItem {
   id: number
   content: string
@@ -80,18 +82,24 @@ function goCompose() {
   uni.navigateTo({ url: '/pages/note-detail/note-detail?id=-1' })
 }
 function goHome() {
-  uni.reLaunch({ url: '/pages/browser/browser' })
+  uni.navigateBack()
 }
 </script>
 
 <template>
-  <view class="page">
-    <view class="top-actions">
-      <view class="test-btn" @tap="fetchNotes">
-        <text class="test-btn-text">测试</text>
-      </view>
-      <view class="close-btn" @tap="goHome">
-        <view class="close-dot" />
+  <view class="page" :style="{ paddingTop: `calc(${statusBarHeight}px + 88rpx)` }">
+    <!-- 自定义导航栏 -->
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner">
+        <text class="nav-title">笔记</text>
+        <view class="nav-actions">
+          <view class="test-btn" @tap="fetchNotes">
+            <text class="test-btn-text">测试</text>
+          </view>
+          <view class="close-btn" @tap="goHome">
+            <view class="close-dot" />
+          </view>
+        </view>
       </view>
     </view>
     <!-- 加载中 -->
@@ -261,11 +269,33 @@ function goHome() {
   color: $uni-text-color-grey;
 }
 
-.top-actions {
+.nav-bar {
   position: fixed;
-  top: 24rpx;
-  right: 24rpx;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 9999;
+  background-color: #000;
+}
+
+.nav-inner {
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24rpx;
+  position: relative;
+}
+
+.nav-title {
+  color: #fff;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.nav-actions {
+  position: absolute;
+  right: 24rpx;
   display: flex;
   align-items: center;
   gap: 16rpx;
@@ -318,10 +348,10 @@ function goHome() {
 
 .compose-btn {
   position: fixed;
-  right: 48rpx;
-  bottom: 48rpx;
-  width: 100rpx;
-  height: 100rpx;
+  right: 80rpx;
+  bottom: 120rpx;
+  width: 120rpx;
+  height: 120rpx;
   border-radius: 50%;
   background-color: $uni-color-primary;
   box-shadow: 0 4rpx 20rpx rgba(10, 132, 255, 0.4);
@@ -333,6 +363,6 @@ function goHome() {
 
 .compose-icon {
   color: #fff;
-  font-size: 48rpx;
+  font-size: 56rpx;
 }
 </style>

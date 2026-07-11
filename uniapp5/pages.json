@@ -33,13 +33,13 @@
     {
       "path": "pages/note/note",
       "style": {
-        "navigationBarTitleText": "笔记"
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/note-detail/note-detail",
       "style": {
-        "navigationBarTitleText": "笔记详情"
+        "navigationStyle": "custom"
       }
     },
     {
@@ -64,7 +64,7 @@
   "globalStyle": {
     "navigationBarTextStyle": "white",
     "navigationBarTitleText": "ClayCMS",
-    "navigationBarBackgroundColor": "#1c1c1e",
+    "navigationBarBackgroundColor": "#000000",
     "backgroundColor": "#111111"
   },
   "easycom": {

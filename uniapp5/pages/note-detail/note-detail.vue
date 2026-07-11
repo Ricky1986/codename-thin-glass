@@ -4,6 +4,8 @@ import { onLoad } from '@dcloudio/uni-app'
 import { noteStore } from '@/stores/noteStore'
 import { request } from '@/utils/api'
 
+const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0
+
 interface NoteItem {
   id: number
   content: string
@@ -115,16 +117,29 @@ async function unpin() {
   }
 }
 
+function goBack() {
+  uni.navigateBack()
+}
+
 function goHome() {
-  uni.reLaunch({ url: '/pages/browser/browser' })
+  uni.navigateBack({ delta: 2 })
 }
 
 </script>
 
 <template>
-  <view class="page">
-    <view class="close-btn" @tap="goHome">
-      <view class="close-dot" />
+  <view class="page" :style="{ paddingTop: `calc(${statusBarHeight}px + 88rpx)` }">
+    <!-- 自定义导航栏 -->
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner">
+        <view class="back-btn" @tap="goBack">
+          <text class="back-arrow">‹</text>
+        </view>
+        <text class="nav-title">笔记详情</text>
+        <view class="close-btn" @tap="goHome">
+          <view class="close-dot" />
+        </view>
+      </view>
     </view>
     <!-- 未找到 -->
     <view v-if="!note" class="status">
@@ -291,11 +306,49 @@ function goHome() {
   z-index: 99;
 }
 
-.close-btn {
+.nav-bar {
   position: fixed;
-  top: 24rpx;
-  right: 24rpx;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 9999;
+  background-color: #000;
+}
+
+.nav-inner {
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24rpx;
+  position: relative;
+}
+
+.nav-title {
+  color: #fff;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.back-btn {
+  position: absolute;
+  left: 24rpx;
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.back-arrow {
+  color: #fff;
+  font-size: 48rpx;
+  line-height: 1;
+}
+
+.close-btn {
+  position: absolute;
+  right: 24rpx;
   width: 60rpx;
   height: 60rpx;
   border-radius: 50%;
