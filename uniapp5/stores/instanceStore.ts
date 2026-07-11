@@ -4,6 +4,7 @@ export interface Instance {
   id: number
   name: string
   url: string
+  logo: string
 }
 
 const DB_NAME = 'claycms'
@@ -45,9 +46,14 @@ async function initDB() {
     `CREATE TABLE IF NOT EXISTS ${TABLE} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      url TEXT NOT NULL DEFAULT ''
+      url TEXT NOT NULL DEFAULT '',
+      logo TEXT NOT NULL DEFAULT ''
     )`,
   )
+  // 迁移：旧表可能没有 logo 列
+  try {
+    await exec(`ALTER TABLE ${TABLE} ADD COLUMN logo TEXT NOT NULL DEFAULT ''`)
+  } catch {}
   await exec(
     `CREATE TABLE IF NOT EXISTS ${SETTINGS_TABLE} (
       key TEXT PRIMARY KEY,
@@ -56,8 +62,8 @@ async function initDB() {
   )
   const rows = await select(`SELECT COUNT(*) as cnt FROM ${TABLE}`)
   if (rows[0].cnt === 0) {
-    await exec(`INSERT INTO ${TABLE} (name, url) VALUES ('本机', 'localhost')`)
-    await exec(`INSERT INTO ${TABLE} (name, url) VALUES ('可类云', 'http://192.168.31.157:8000')`)
+    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES ('本机', 'localhost', '')`)
+    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES ('可类云', 'http://192.168.31.157:8000', '')`)
   }
 }
 
@@ -75,8 +81,8 @@ const sqliteBackend = {
     await initDB()
     return (await select(`SELECT * FROM ${TABLE} ORDER BY id`)) as Instance[]
   },
-  async add(name: string, url: string) {
-    await exec(`INSERT INTO ${TABLE} (name, url) VALUES (?, ?)`, [name, url])
+  async add(name: string, url: string, logo: string) {
+    await exec(`INSERT INTO ${TABLE} (name, url, logo) VALUES (?, ?, ?)`, [name, url, logo])
   },
   async remove(id: number) {
     await exec(`DELETE FROM ${TABLE} WHERE id=?`, [id])
@@ -99,8 +105,8 @@ function storageLoad(): Instance[] {
     if (raw) return JSON.parse(raw)
   } catch {}
   return [
-    { id: 1, name: '本机', url: 'localhost' },
-    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000' },
+    { id: 1, name: '本机', url: 'localhost', logo: '' },
+    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '' },
   ]
 }
 
@@ -130,9 +136,9 @@ const storageBackend = {
     storageId = list.reduce((max, i) => Math.max(max, i.id), 0)
     return list
   },
-  async add(name: string, url: string) {
+  async add(name: string, url: string, logo: string) {
     const list = storageLoad()
-    list.push({ id: ++storageId, name, url })
+    list.push({ id: ++storageId, name, url, logo })
     storageSave(list)
   },
   async remove(id: number) {
@@ -163,14 +169,14 @@ function trySqliteFirst(): typeof backend {
         return storageBackend.load()
       }
     },
-    async add(name: string, url: string) {
-      if (initFailed) return storageBackend.add(name, url)
+    async add(name: string, url: string, logo: string) {
+      if (initFailed) return storageBackend.add(name, url, logo)
       try {
-        return await sqliteBackend.add(name, url)
+        return await sqliteBackend.add(name, url, logo)
       } catch (e: any) {
         console.error('sqlite add failed:', e.message)
         initFailed = true
-        return storageBackend.add(name, url)
+        return storageBackend.add(name, url, logo)
       }
     },
     async remove(id: number) {
@@ -222,8 +228,8 @@ export const instanceStore = reactive({
     this.ready = true
   },
 
-  async add(name: string, url: string) {
-    await backend.add(name, url)
+  async add(name: string, url: string, logo: string = '') {
+    await backend.add(name, url, logo)
     await this.load()
   },
 

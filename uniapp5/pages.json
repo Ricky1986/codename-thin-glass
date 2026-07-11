@@ -47,6 +47,18 @@
       "style": {
         "navigationBarTitleText": "我的"
       }
+    },
+    {
+      "path": "pages/debug-db/debug-db",
+      "style": {
+        "navigationBarTitleText": "数据库"
+      }
+    },
+    {
+      "path": "pages/debug-instances/debug-instances",
+      "style": {
+        "navigationBarTitleText": "实例数据"
+      }
     }
   ],
   "globalStyle": {

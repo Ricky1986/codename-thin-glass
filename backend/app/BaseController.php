@@ -53,8 +53,14 @@ abstract class BaseController
     // 初始化
     protected function initialize()
     {
-header("Access-Control-Allow-Origin: *");
+        header("Access-Control-Allow-Origin: *");
+        header("Access-Control-Allow-Headers: *");
+        header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
+        header("Access-Control-Max-Age: 86400");
 
+        if ($this->request->method() === 'OPTIONS') {
+            exit;
+        }
     }
 
     /**

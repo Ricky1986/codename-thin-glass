@@ -83,6 +83,9 @@ function goProfile() {
 function goAddInstance() {
   uni.navigateTo({ url: "/pages/instance-manager/instance-manager" });
 }
+function goDebugDb() {
+  uni.navigateTo({ url: "/pages/debug-db/debug-db" });
+}
 function goScan() {
   showMenu.value = false;
   showDrawer.value = false;
@@ -292,6 +295,16 @@ function onTouchEnd() {
             <text class="icon-text">☁️</text>
           </view>
           <text class="icon-label">添加实例</text>
+        </view>
+      </view>
+
+      <!-- 数据库debug -->
+      <view class="grid-cell">
+        <view class="icon-item" @tap="goDebugDb">
+          <view class="icon-circle debug-icon">
+            <text class="icon-text">🗄️</text>
+          </view>
+          <text class="icon-label">数据库</text>
         </view>
       </view>
 
@@ -535,6 +548,9 @@ function onTouchEnd() {
 }
 .instance-icon {
   background-color: #30d158;
+}
+.debug-icon {
+  background-color: #5e5ce6;
 }
 
 .icon-text {
