@@ -2,7 +2,11 @@
   "permissions": {
     "allow": [
       "Bash(curl -sS -o /Users/ricky/code/claycms-m2026/backend/public/static/js/qrcode.min.js \"https://cdn.staticfile.net/qrcodejs/1.0.0/qrcode.min.js\")",
-      "Bash(curl -sS -o /Users/ricky/code/claycms-m2026/backend/public/static/js/qrcanvas.js \"https://cdn.jsdelivr.net/npm/qrcanvas@3\")"
+      "Bash(curl -sS -o /Users/ricky/code/claycms-m2026/backend/public/static/js/qrcanvas.js \"https://cdn.jsdelivr.net/npm/qrcanvas@3\")",
+      "Bash(sed -n '47,50l' /Users/ricky/code/claycms-m2026/uniapp5/pages/instance-manager/instance-manager.vue)"
+    ],
+    "additionalDirectories": [
+      "/Users/ricky/code/claycms-m2026/uniapp5/pages/instance-manager"
     ]
   }
 }

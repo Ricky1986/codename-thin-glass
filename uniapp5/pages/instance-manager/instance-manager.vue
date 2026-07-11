@@ -47,6 +47,21 @@ async function handleDelete(inst: Instance) {
   })
 }
 
+async function handleLogout(inst: Instance) {
+  uni.showModal({
+    title: '登出',
+    content: `确定要登出「${inst.name}」吗？`,
+    cancelText: '取消',
+    confirmText: '登出',
+    success: async (res: any) => {
+      if (res.confirm) {
+        await instanceStore.setToken(inst.id, '')
+        uni.showToast({ title: '已登出', icon: 'success' })
+      }
+    },
+  })
+}
+
 async function handleAdd() {
   let url = newUrl.value.trim().replace(/\/+$/, '')
   if (!url) {
@@ -198,6 +213,9 @@ function handleSelect(inst: Instance) {
           <text v-if="inst.url" class="inst-url">{{ inst.url }}</text>
         </view>
         <text v-if="inst.id === instanceStore.currentId" class="current-tag">当前实例</text>
+        <view v-if="isManaging && canDelete(inst) && inst.access_token" class="logout-btn" @tap.stop="handleLogout(inst)">
+          <text class="logout-btn-text">登出</text>
+        </view>
         <view v-if="isManaging && canDelete(inst)" class="delete-btn" @tap.stop="handleDelete(inst)">
           <text class="delete-btn-text">删除</text>
         </view>
@@ -346,6 +364,20 @@ function handleSelect(inst: Instance) {
 
 .top-btn-hidden {
   visibility: hidden;
+}
+
+/* ---- logout ---- */
+.logout-btn {
+  padding: 10rpx 24rpx;
+  border-radius: 8rpx;
+  background-color: #ff9500;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+.logout-btn-text {
+  color: #fff;
+  font-size: 24rpx;
 }
 
 /* ---- delete ---- */
