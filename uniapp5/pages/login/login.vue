@@ -92,9 +92,9 @@ function focusCodeInput() {
   codeFocus.value = true
 }
 
-function onCodeInput() {
+function onCodeInput(e: any) {
   // 只允许数字
-  code.value = code.value.replace(/\D/g, '')
+  code.value = (e.detail.value || '').replace(/\D/g, '')
   // 输入满4位自动验证
   if (code.value.length === 4) {
     doVerify()
@@ -207,18 +207,18 @@ async function doVerify() {
           >
             <text class="code-dot">{{ code[i - 1] || '' }}</text>
           </view>
+          <input
+            ref="codeInputRef"
+            :value="code"
+            class="code-input"
+            type="tel"
+            maxlength="4"
+            :focus="codeFocus"
+            @focus="codeFocus = true"
+            @blur="codeFocus = false"
+            @input="onCodeInput"
+          />
         </view>
-        <input
-          ref="codeInputRef"
-          v-model="code"
-          class="code-input"
-          type="tel"
-          maxlength="4"
-          :focus="codeFocus"
-          @focus="codeFocus = true"
-          @blur="codeFocus = false"
-          @input="onCodeInput"
-        />
       </view>
     </view>
   </view>
@@ -277,6 +277,7 @@ async function doVerify() {
 }
 
 .code-wrap {
+  position: relative;
   display: flex;
   gap: 24rpx;
   justify-content: center;
@@ -299,12 +300,13 @@ async function doVerify() {
 }
 
 .code-input {
-  position: fixed;
-  left: -9999rpx;
-  top: -9999rpx;
-  width: 0;
-  height: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
+  z-index: 1;
 }
 
 .instance-header {
