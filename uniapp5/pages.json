@@ -25,12 +25,6 @@
       }
     },
     {
-      "path": "pages/add-site/add-site",
-      "style": {
-        "navigationBarTitleText": "添加站点"
-      }
-    },
-    {
       "path": "pages/note/note",
       "style": {
         "navigationStyle": "custom"
@@ -52,12 +46,6 @@
       "path": "pages/debug-db/debug-db",
       "style": {
         "navigationBarTitleText": "数据库"
-      }
-    },
-    {
-      "path": "pages/debug-instances/debug-instances",
-      "style": {
-        "navigationBarTitleText": "实例数据"
       }
     }
   ],

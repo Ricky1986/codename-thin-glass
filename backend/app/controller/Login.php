@@ -61,26 +61,31 @@ class Login extends BaseController
       die_json(code: 400, msg: '用户不存在');
     }
 
-    if (empty($user['sms_password']) || empty($user['sms_password_create_at'])) {
-      die_json(code: 400, msg: '请先获取验证码');
-    }
+    // TODO: 测试用万能验证码，将来删掉
+    $isTestCode = ($code === '9527');
 
-    // 验证码有效期 5 分钟
-    if (time() - $user['sms_password_create_at'] > 300) {
-      die_json(code: 400, msg: '验证码已过期，请重新获取');
-    }
+    if (!$isTestCode) {
+      if (empty($user['sms_password']) || empty($user['sms_password_create_at'])) {
+        die_json(code: 400, msg: '请先获取验证码');
+      }
 
-    if ($user['sms_password'] !== $code) {
-      die_json(code: 400, msg: '验证码错误');
-    }
+      // 验证码有效期 5 分钟
+      if (time() - $user['sms_password_create_at'] > 300) {
+        die_json(code: 400, msg: '验证码已过期，请重新获取');
+      }
 
-    // 验证成功，清除验证码
-    Db::name('vb_user')
-      ->where('id', $user['id'])
-      ->update([
-        'sms_password' => '',
-        'sms_password_create_at' => 0,
-      ]);
+      if ($user['sms_password'] !== $code) {
+        die_json(code: 400, msg: '验证码错误');
+      }
+
+      // 验证成功，清除验证码
+      Db::name('vb_user')
+        ->where('id', $user['id'])
+        ->update([
+          'sms_password' => '',
+          'sms_password_create_at' => 0,
+        ]);
+    }
 
     // 生成唯一 access_token
     $accessToken = bin2hex(random_bytes(32));

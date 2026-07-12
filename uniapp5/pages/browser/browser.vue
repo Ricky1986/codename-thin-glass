@@ -93,18 +93,9 @@ const infoSessionId = ref<number | null>(null);
 function toggleUrlInfo(session: Session) {
   infoSessionId.value = infoSessionId.value === session.id ? null : session.id;
 }
-const showMenu = ref(false);
 const showDrawer = ref(false);
 
-function toggleMenu() {
-  showMenu.value = !showMenu.value;
-}
-function goAddSite() {
-  showMenu.value = false;
-  uni.navigateTo({ url: "/pages/add-site/add-site" });
-}
 function goSettings() {
-  showMenu.value = false;
   uni.navigateTo({ url: "/pages/settings/settings" });
 }
 function goNotes() {
@@ -137,7 +128,6 @@ function goLogout() {
   });
 }
 function goScan() {
-  showMenu.value = false;
   showDrawer.value = false;
   uni.scanCode({
     success: (res: any) => {
@@ -153,6 +143,27 @@ function goScan() {
       }
     },
   });
+}
+
+// 底部搜索栏
+const searchInput = ref("");
+
+function isValidHttpUrl(str: string): boolean {
+  if (!/^https?:\/\//i.test(str)) return false;
+  const hostname = str.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
+  return hostname.includes(".") || hostname === "localhost";
+}
+
+function goSearchUrl() {
+  const input = searchInput.value.trim();
+  if (!input) return;
+  const url = /^https?:\/\//i.test(input) ? input : "https://" + input;
+  if (isValidHttpUrl(url)) {
+    openUrl(url, url);
+    searchInput.value = "";
+  } else {
+    uni.showToast({ title: "地址不合法", icon: "none" });
+  }
 }
 
 const showTestMini = ref(false);
@@ -293,28 +304,10 @@ function onTouchEnd() {
     <!-- + 按钮 -->
     <view class="bottom-bar">
       <view class="search-box">
-        <input class="search-input" placeholder="键入网址以访问" />
+        <input v-model="searchInput" class="search-input" placeholder="键入网址以访问" @confirm="goSearchUrl" />
       </view>
       <view class="add-btn" @tap="goScan">
         <text class="add-icon">扫码</text>
-      </view>
-    </view>
-
-    <!-- 弹出菜单 -->
-    <view v-if="showMenu" class="menu-mask" @tap="showMenu = false" />
-    <view v-if="showMenu" class="popup-menu">
-      <view class="popup-item" @tap="goScan">
-        <text class="popup-icon">📷</text>
-        <text>扫一扫</text>
-      </view>
-      <view class="popup-item" @tap="goAddSite">
-        <text class="popup-icon">🔗</text>
-        <text>手动添加</text>
-      </view>
-      <view class="popup-divider" />
-      <view class="popup-item" @tap="goSettings">
-        <text class="popup-icon">⚙️</text>
-        <text>设置</text>
       </view>
     </view>
 
@@ -706,48 +699,6 @@ function onTouchEnd() {
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-
-/* ---- 菜单 ---- */
-.menu-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 12000;
-}
-
-.popup-menu {
-  position: fixed;
-  bottom: 120rpx;
-  right: 24rpx;
-  z-index: 12001;
-  background-color: #2c2c2e;
-  border-radius: 12rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.4);
-  min-width: 260rpx;
-  overflow: hidden;
-}
-
-.popup-item {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding: 28rpx 32rpx;
-  font-size: 28rpx;
-  color: #fff;
-  white-space: nowrap;
-
-  &:active {
-    background-color: #3a3a3c;
-  }
-  &.disabled {
-    color: #555;
-  }
-}
-
-.popup-divider {
-  height: 1px;
-  background-color: #333;
-  margin: 0 24rpx;
 }
 
 /* ---- webview 覆盖层 ---- */
