@@ -43,9 +43,9 @@
       }
     },
     {
-      "path": "pages/debug-db/debug-db",
+      "path": "pages/storage-manager/storage-manager",
       "style": {
-        "navigationBarTitleText": "数据库"
+        "navigationBarTitleText": "Storage 管理"
       }
     }
   ],

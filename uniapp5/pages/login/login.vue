@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { instanceStore } from '@/stores/instanceStore'
+const LIST_KEY = 'instance_list'
+const CURRENT_KEY = 'instance_current_id'
 
 const step = ref(0)
 const instanceId = ref('')
@@ -22,10 +23,15 @@ const displayName = computed(() => {
 })
 
 const logoUrl = computed(() => {
-  // 优先从前端数据库取 logo
   const url = instanceUrl.value.trim().replace(/\/+$/, '')
-  const inst = instanceStore.instances.find(i => i.url === url || i.url === instanceUrl.value.trim())
-  if (inst?.logo) return inst.logo
+  try {
+    const raw = uni.getStorageSync(LIST_KEY)
+    if (raw) {
+      const list = JSON.parse(raw)
+      const inst = list.find((i: any) => i.url === url || i.url === instanceUrl.value.trim())
+      if (inst?.logo) return inst.logo
+    }
+  } catch {}
   return ''
 })
 
@@ -124,24 +130,34 @@ async function doVerify() {
     return
   }
 
-  // 验证通过 → 保存实例并登录
+  // 验证通过 → 保存到 instance_list
   const token = body.data.access_token
   const url = instanceUrl.value.trim().replace(/\/+$/, '')
-  const existing = instanceStore.instances.find(i => i.url === url)
+  const name = instanceName.value || url.replace(/^https?:\/\//, '')
 
-  if (existing) {
-    await instanceStore.setToken(existing.id, token)
-    instanceStore.setCurrent(existing.id)
-  } else {
-    const name = instanceName.value || url.replace(/^https?:\/\//, '')
-    await instanceStore.add(name, url, '', token)
-    await instanceStore.load()
-    const inst = instanceStore.instances.find(i => i.url === url)
-    if (inst) instanceStore.setCurrent(inst.id)
-  }
+  saveToList(url, name, token)
+  uni.setStorageSync('switch_message', `已登录并切换至 ${name}`)
 
-  instanceStore.switchMessage = `已登录并切换至 ${instanceName.value || url}`
   uni.reLaunch({ url: '/pages/browser/browser' })
+}
+
+function saveToList(url: string, name: string, token: string) {
+  let list: any[] = []
+  try {
+    const raw = uni.getStorageSync(LIST_KEY)
+    if (raw) list = JSON.parse(raw)
+  } catch {}
+
+  const existing = list.find((i: any) => i.url === url)
+  if (existing) {
+    existing.access_token = token
+    uni.setStorageSync(CURRENT_KEY, existing.id)
+  } else {
+    const maxId = list.reduce((max: number, i: any) => Math.max(max, i.id), 0)
+    list.push({ id: maxId + 1, name, url, logo: '', access_token: token })
+    uni.setStorageSync(CURRENT_KEY, maxId + 1)
+  }
+  uni.setStorageSync(LIST_KEY, JSON.stringify(list))
 }
 </script>
 

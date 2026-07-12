@@ -1,13 +1,58 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { instanceStore, type Instance } from '@/stores/instanceStore'
+import { ref, onMounted } from 'vue'
 
+interface Instance {
+  id: number
+  name: string
+  url: string
+  logo: string
+  access_token: string
+}
+
+const STORAGE_KEY = 'instance_list'
+const CURRENT_KEY = 'instance_current_id'
+
+const instances = ref<Instance[]>([])
+const currentId = ref(1)
 const showAdd = ref(false)
 const newUrl = ref('')
 const isManaging = ref(false)
 
+let nextId = 0
+
+function loadList(): Instance[] {
+  try {
+    const raw = uni.getStorageSync(STORAGE_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  const defaults = [
+    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' },
+    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '' },
+  ]
+  saveList(defaults)
+  return defaults
+}
+
+function saveList(list: Instance[]) {
+  uni.setStorageSync(STORAGE_KEY, JSON.stringify(list))
+}
+
+function loadCurrentId(): number {
+  try {
+    const v = uni.getStorageSync(CURRENT_KEY)
+    if (v != null) return Number(v)
+  } catch {}
+  return 1
+}
+
+function saveCurrentId(id: number) {
+  uni.setStorageSync(CURRENT_KEY, id)
+}
+
 onMounted(() => {
-  instanceStore.load()
+  instances.value = loadList()
+  nextId = instances.value.reduce((max, i) => Math.max(max, i.id), 0)
+  currentId.value = loadCurrentId()
 })
 
 function openAdd() {
@@ -29,7 +74,7 @@ function handleManage() {
 }
 
 function canDelete(inst: Instance) {
-  return inst.url !== 'localhost' && inst.id !== instanceStore.currentId
+  return inst.url !== 'localhost' && inst.id !== currentId.value
 }
 
 async function handleDelete(inst: Instance) {
@@ -40,7 +85,8 @@ async function handleDelete(inst: Instance) {
     confirmText: '删除',
     success: async (res: any) => {
       if (res.confirm) {
-        await instanceStore.remove(inst.id)
+        instances.value = instances.value.filter(i => i.id !== inst.id)
+        saveList(instances.value)
         uni.showToast({ title: '已删除', icon: 'success' })
       }
     },
@@ -55,7 +101,8 @@ async function handleLogout(inst: Instance) {
     confirmText: '登出',
     success: async (res: any) => {
       if (res.confirm) {
-        await instanceStore.setToken(inst.id, '')
+        inst.access_token = ''
+        saveList(instances.value)
         uni.showToast({ title: '已登出', icon: 'success' })
       }
     },
@@ -74,10 +121,10 @@ async function handleAdd() {
     return
   }
 
-  const existing = instanceStore.instances.find((i: Instance) => i.url === url)
+  const existing = instances.value.find((i: Instance) => i.url === url)
   if (existing) {
     showAdd.value = false
-    if (existing.id === instanceStore.currentId) {
+    if (existing.id === currentId.value) {
       uni.showToast({ title: `${existing.name} 是当前实例`, icon: 'none' })
       return
     }
@@ -101,8 +148,8 @@ async function handleAdd() {
         confirmText: '确定',
         success: (modalRes: any) => {
           if (modalRes.confirm) {
-            instanceStore.setCurrent(existing.id)
-            instanceStore.switchMessage = `已切换至 ${existing.name}`
+            currentId.value = existing.id
+            saveCurrentId(currentId.value)
             uni.reLaunch({ url: '/pages/browser/browser' })
           }
         },
@@ -132,9 +179,10 @@ async function handleAdd() {
 
     const name = info.name || url
     const logo = info.logo || ''
-    await instanceStore.add(name, url, logo)
+    const newId = ++nextId
+    instances.value.push({ id: newId, name, url, logo, access_token: '' })
+    saveList(instances.value)
     showAdd.value = false
-    const newInst = instanceStore.instances.find(i => i.url === url)
     uni.showModal({
       title: '添加成功',
       content: `实例 ${name} 已添加，现在登录该实例吗？`,
@@ -142,7 +190,7 @@ async function handleAdd() {
       confirmText: '登录',
       success: (modalRes: any) => {
         if (modalRes.confirm) {
-          uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}&id=${newInst?.id || ''}` })
+          uni.navigateTo({ url: `/pages/login/login?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}&id=${newId}` })
         }
       },
     })
@@ -152,9 +200,23 @@ async function handleAdd() {
   }
 }
 
+async function handleBackup() {
+  const json = JSON.stringify(instances.value, null, 2)
+  try {
+    await uni.setStorage({
+      key: 'instance_list_backup',
+      data: json,
+    })
+    uni.showToast({ title: '已备份到本地存储', icon: 'success' })
+  } catch {
+    uni.setStorageSync('instance_list_backup', json)
+    uni.showToast({ title: '已备份到本地存储', icon: 'success' })
+  }
+}
+
 function handleSelect(inst: Instance) {
   if (isManaging.value) return
-  if (inst.id === instanceStore.currentId) return
+  if (inst.id === currentId.value) return
 
   // 未登录 → 打开登录页
   if (!inst.access_token) {
@@ -170,8 +232,8 @@ function handleSelect(inst: Instance) {
     confirmText: '确定',
     success: (res: any) => {
       if (res.confirm) {
-        instanceStore.setCurrent(inst.id)
-        instanceStore.switchMessage = `已切换至 ${inst.name}`
+        currentId.value = inst.id
+        saveCurrentId(currentId.value)
         uni.reLaunch({ url: '/pages/browser/browser' })
       }
     },
@@ -188,14 +250,14 @@ function handleSelect(inst: Instance) {
       <view class="top-btn" :class="{ 'top-btn-hidden': isManaging }" @tap="openAdd">
         <text class="top-btn-label">手动添加</text>
       </view>
-      <view class="top-btn" :class="{ 'top-btn-active': isManaging }" @tap="handleManage">
+<view class="top-btn" :class="{ 'top-btn-active': isManaging }" @tap="handleManage">
         <text class="top-btn-label">{{ isManaging ? '完成' : '管理' }}</text>
       </view>
     </view>
 
     <scroll-view class="list" scroll-y>
       <view
-        v-for="inst in instanceStore.instances"
+        v-for="inst in instances"
         :key="inst.id"
         class="inst-item"
         @tap="handleSelect(inst)"
@@ -213,7 +275,7 @@ function handleSelect(inst: Instance) {
           </view>
           <text v-if="inst.url" class="inst-url">{{ inst.url }}</text>
         </view>
-        <text v-if="inst.id === instanceStore.currentId" class="current-tag">当前实例</text>
+        <text v-if="inst.id === currentId" class="current-tag">当前实例</text>
         <view v-if="isManaging && canDelete(inst) && inst.access_token" class="logout-btn" @tap.stop="handleLogout(inst)">
           <text class="logout-btn-text">登出</text>
         </view>

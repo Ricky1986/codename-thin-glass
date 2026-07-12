@@ -1,18 +1,36 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
-import { instanceStore } from "@/stores/instanceStore";
+
+const LIST_KEY = 'instance_list'
+const CURRENT_KEY = 'instance_current_id'
+const MSG_KEY = 'switch_message'
+
+function readList(): any[] {
+  try { const raw = uni.getStorageSync(LIST_KEY); if (raw) return JSON.parse(raw) } catch {}
+  return [{ id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' }]
+}
+function readCurrent(): number {
+  try { const v = uni.getStorageSync(CURRENT_KEY); if (v != null) return Number(v) } catch {}
+  return 1
+}
+function writeCurrent(id: number) {
+  uni.setStorageSync(CURRENT_KEY, id)
+}
+function writeList(list: any[]) {
+  uni.setStorageSync(LIST_KEY, JSON.stringify(list))
+}
 
 const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0;
 
 const currentInstanceName = computed(() => {
-  const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
+  const inst = readList().find((i: any) => i.id === readCurrent());
   return inst ? inst.name : "本机";
 });
 
 const isLocalInstance = computed(() => {
-  const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
+  const inst = readList().find((i: any) => i.id === readCurrent());
   return inst ? inst.url === 'localhost' : true;
 });
 
@@ -95,6 +113,25 @@ function toggleUrlInfo(session: Session) {
 }
 const showDrawer = ref(false);
 
+const DEBUG_KEY = 'desktop_debug'
+const GRID_KEY = 'desktop_grid'
+
+function readDebug(): Record<string, boolean> {
+  try { const raw = uni.getStorageSync(DEBUG_KEY); if (raw) return JSON.parse(raw) } catch {}
+  return {}
+}
+function writeDebug(obj: Record<string, boolean>) {
+  uni.setStorageSync(DEBUG_KEY, JSON.stringify(obj))
+}
+
+const debugMode = ref(false);
+debugMode.value = readDebug()['grid_visible'] === true
+watch(debugMode, (v) => {
+  const obj = readDebug()
+  obj['grid_visible'] = v
+  writeDebug(obj)
+});
+
 function goSettings() {
   uni.navigateTo({ url: "/pages/settings/settings" });
 }
@@ -107,8 +144,8 @@ function goProfile() {
 function goAddInstance() {
   uni.navigateTo({ url: "/pages/instance-manager/instance-manager" });
 }
-function goDebugDb() {
-  uni.navigateTo({ url: "/pages/debug-db/debug-db" });
+function goStorageManager() {
+  uni.navigateTo({ url: "/pages/storage-manager/storage-manager" });
 }
 function goLogout() {
   showDrawer.value = false;
@@ -117,11 +154,14 @@ function goLogout() {
     content: '登出后将切换至实例 本机，您确定登出吗？',
     success: (res) => {
       if (res.confirm) {
-        const inst = instanceStore.instances.find((i) => i.id === instanceStore.currentId);
+        const currentId = readCurrent()
+        const list = readList()
+        const inst = list.find((i: any) => i.id === currentId);
         if (inst) {
-          instanceStore.setToken(inst.id, '');
+          inst.access_token = ''
+          writeList(list)
         }
-        instanceStore.setCurrent(1);
+        writeCurrent(1);
         uni.showToast({ title: '已切换至 本机', icon: 'none' });
       }
     },
@@ -185,17 +225,32 @@ function goTestUrl() {
 // 自动播放
 const autoPlayed = ref(false);
 onShow(() => {
-  instanceStore.load();
-  if (instanceStore.switchMessage) {
-    uni.showToast({ title: instanceStore.switchMessage, icon: 'none' })
-    instanceStore.switchMessage = ''
-  }
+  try {
+    const msg = uni.getStorageSync(MSG_KEY)
+    if (msg) {
+      uni.showToast({ title: msg, icon: 'none' })
+      uni.removeStorageSync(MSG_KEY)
+    }
+  } catch {}
   if (!autoPlayed.value && siteStore.autoPlaySiteId) {
     autoPlayed.value = true;
     const site = siteStore.sites.find((s) => s.id === siteStore.autoPlaySiteId);
     if (site) openUrl(site.url, site.name);
   }
 });
+
+// --- 前端持久化 ---
+function saveGrid() {
+  uni.setStorageSync(GRID_KEY, JSON.stringify(grid.map(s => s.siteId)))
+}
+
+function loadGridOrder(): (number | null)[] | null {
+  try {
+    const raw = uni.getStorageSync(GRID_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return null
+}
 
 // --- 网格 ---
 interface Slot {
@@ -206,30 +261,64 @@ const grid = reactive<Slot[]>([]);
 const ROWS = 6;
 
 // 固定图标（负数 ID 与站点 site.id 区分）
+const FIXED_IDS = [-1, -2, -3, -4, -6];
 const FIXED_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void; visible: () => boolean }> = {
   [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes, visible: () => !isLocalInstance.value },
   [-2]: { name: '测试', emoji: '\u{1F9EA}', color: '#ff9500', cssClass: 'test-icon', action: toggleTestMini, visible: () => true },
   [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile, visible: () => true },
   [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance, visible: () => true },
-  [-5]: { name: '数据库', emoji: '\u{1F5C4}️', color: '#5e5ce6', cssClass: 'debug-icon', action: goDebugDb, visible: () => true },
+  [-6]: { name: 'Storage', emoji: '\u{1F4BE}', color: '#ff375f', cssClass: 'storage-icon', action: goStorageManager, visible: () => true },
 };
 
-function initGrid() {
+async function initGrid() {
   grid.length = 0;
   const total = COLS * ROWS;
+  const saved = loadGridOrder();
 
-  // 固定图标
-  for (const id of [-1, -2, -3, -4, -5]) {
-    grid.push({ siteId: id });
+  if (saved) {
+    const validIds = new Set([
+      ...FIXED_IDS,
+      ...siteStore.sites.map(s => s.id),
+    ]);
+
+    // 恢复有效 ID，失效的变 null（去重）
+    const seen = new Set<number>();
+    const restored: (number | null)[] = [];
+    for (const id of saved) {
+      if (id === null) {
+        restored.push(null);
+      } else if (validIds.has(id) && !seen.has(id)) {
+        restored.push(id);
+        seen.add(id);
+      }
+      // 跳过无效/重复 ID
+    }
+
+    // 补充缺失的固定图标
+    for (const id of FIXED_IDS) {
+      if (!seen.has(id)) restored.unshift(id);
+      seen.add(id);
+    }
+
+    // 补充新增的站点图标（替换 null 位，不够再追加）
+    const newSites = siteStore.sites.map(s => s.id).filter(id => !seen.has(id));
+    let ni = 0;
+    for (let i = 0; i < restored.length && ni < newSites.length; i++) {
+      if (restored[i] === null) restored[i] = newSites[ni++];
+    }
+    while (ni < newSites.length) restored.push(newSites[ni++]);
+
+    for (const id of restored) {
+      if (grid.length < total) grid.push({ siteId: id });
+    }
+    while (grid.length < total) grid.push({ siteId: null });
+  } else {
+    // 默认：固定图标 → 站点 → 空位
+    for (const id of FIXED_IDS) grid.push({ siteId: id });
+    siteStore.sites.forEach(s => grid.push({ siteId: s.id }));
+    while (grid.length < total) grid.push({ siteId: null });
+    saveGrid();
   }
-
-  // 站点图标
-  siteStore.sites.forEach((site) => {
-    grid.push({ siteId: site.id });
-  });
-
-  // 填充空位
-  while (grid.length < total) grid.push({ siteId: null });
 }
 initGrid();
 
@@ -253,6 +342,7 @@ function onTouchStart(id: number, e: any) {
 
 function onTouchMove(e: any) {
   if (!dragging.value) return;
+  e.preventDefault();
   const touch = e.touches[0];
   dragOffset.x = touch.clientX - dragPos.x;
   dragOffset.y = touch.clientY - dragPos.y;
@@ -272,6 +362,7 @@ function onTouchEnd() {
   if (fromIdx !== -1 && safeIdx !== fromIdx && grid[safeIdx].siteId === null) {
     grid[fromIdx].siteId = null;
     grid[safeIdx].siteId = dragging.value.id;
+    saveGrid();
   }
   dragging.value = null;
   dragOffset.x = 0;
@@ -314,6 +405,11 @@ function onTouchEnd() {
           <text class="drawer-item-icon">⚙️</text>
           <text class="drawer-item-text">设置</text>
         </view>
+
+        <view class="drawer-item" @tap="debugMode = !debugMode">
+          <text class="drawer-item-icon">{{ debugMode ? '🟢' : '⚪' }}</text>
+          <text class="drawer-item-text">调试模式</text>
+        </view>
       </view>
       <view v-if="!isLocalInstance" class="drawer-logout" @tap="goLogout">
         <text class="drawer-item-icon">🚪</text>
@@ -333,7 +429,7 @@ function onTouchEnd() {
 
     <!-- 图标网格 -->
     <view class="icon-grid" @touchmove="onTouchMove" @touchend="onTouchEnd">
-      <view v-for="(slot, idx) in grid" :key="idx" class="grid-cell">
+      <view v-for="(slot, idx) in grid" :key="idx" :class="['grid-cell', { 'debug-cell': debugMode }]">
         <!-- 固定图标 -->
         <template v-if="slot.siteId && slot.siteId < 0 && FIXED_ICONS[slot.siteId].visible()">
           <view
@@ -562,6 +658,7 @@ function onTouchEnd() {
   margin-top: auto;
   margin-bottom: auto;
   padding: 0 24rpx;
+  touch-action: none;
 }
 
 .grid-cell {
@@ -569,6 +666,9 @@ function onTouchEnd() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.debug-cell {
   border: 1rpx solid #333;
 }
 
@@ -607,8 +707,8 @@ function onTouchEnd() {
 .instance-icon {
   background-color: #30d158;
 }
-.debug-icon {
-  background-color: #5e5ce6;
+.storage-icon {
+  background-color: #ff375f;
 }
 
 .icon-text {
