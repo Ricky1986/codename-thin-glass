@@ -203,13 +203,33 @@ interface Slot {
 }
 const grid = reactive<Slot[]>([]);
 
+const ROWS = 6;
+
+// 固定图标（负数 ID 与站点 site.id 区分）
+const FIXED_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void; visible: () => boolean }> = {
+  [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes, visible: () => !isLocalInstance.value },
+  [-2]: { name: '测试', emoji: '\u{1F9EA}', color: '#ff9500', cssClass: 'test-icon', action: toggleTestMini, visible: () => true },
+  [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile, visible: () => true },
+  [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance, visible: () => true },
+  [-5]: { name: '数据库', emoji: '\u{1F5C4}️', color: '#5e5ce6', cssClass: 'debug-icon', action: goDebugDb, visible: () => true },
+};
+
 function initGrid() {
   grid.length = 0;
-  const total = Math.max(siteStore.sites.length + 2, COLS * 2);
-  for (let i = 0; i < total; i++) grid.push({ siteId: null });
-  siteStore.sites.forEach((site, idx) => {
-    if (idx < grid.length) grid[idx].siteId = site.id;
+  const total = COLS * ROWS;
+
+  // 固定图标
+  for (const id of [-1, -2, -3, -4, -5]) {
+    grid.push({ siteId: id });
+  }
+
+  // 站点图标
+  siteStore.sites.forEach((site) => {
+    grid.push({ siteId: site.id });
   });
+
+  // 填充空位
+  while (grid.length < total) grid.push({ siteId: null });
 }
 initGrid();
 
@@ -222,8 +242,8 @@ const dragging = ref<any>(null);
 const dragPos = reactive({ x: 0, y: 0 });
 const dragOffset = reactive({ x: 0, y: 0 });
 
-function onTouchStart(site: any, e: any) {
-  dragging.value = site;
+function onTouchStart(id: number, e: any) {
+  dragging.value = { id };
   const touch = e.touches[0];
   dragPos.x = touch.clientX;
   dragPos.y = touch.clientY;
@@ -249,7 +269,7 @@ function onTouchEnd() {
   const toRow = Math.max(0, fromRow + row);
   const toIdx = toRow * COLS + toCol;
   const safeIdx = Math.min(Math.max(0, toIdx), grid.length - 1);
-  if (fromIdx !== -1 && safeIdx !== fromIdx) {
+  if (fromIdx !== -1 && safeIdx !== fromIdx && grid[safeIdx].siteId === null) {
     grid[fromIdx].siteId = null;
     grid[safeIdx].siteId = dragging.value.id;
   }
@@ -313,85 +333,43 @@ function onTouchEnd() {
 
     <!-- 图标网格 -->
     <view class="icon-grid" @touchmove="onTouchMove" @touchend="onTouchEnd">
-      <!-- 笔记入口 -->
-      <view v-if="!isLocalInstance" class="grid-cell">
-        <view class="icon-item" @tap="goNotes">
-          <view class="icon-circle notes-icon">
-            <text class="icon-text">📝</text>
-          </view>
-          <text class="icon-label">笔记</text>
-        </view>
-      </view>
-
-      <!-- 测试入口 -->
-      <view class="grid-cell">
-        <view class="icon-item" @tap="toggleTestMini">
-          <view class="icon-circle test-icon">
-            <text class="icon-text">🧪</text>
-          </view>
-          <text class="icon-label">测试</text>
-        </view>
-      </view>
-
-      <!-- 我的入口 -->
-      <view class="grid-cell">
-        <view class="icon-item" @tap="goProfile">
-          <view class="icon-circle profile-icon">
-            <text class="icon-text">👤</text>
-          </view>
-          <text class="icon-label">我的</text>
-        </view>
-      </view>
-
-      <!-- 添加实例入口 -->
-      <view class="grid-cell">
-        <view class="icon-item" @tap="goAddInstance">
-          <view class="icon-circle instance-icon">
-            <text class="icon-text">☁️</text>
-          </view>
-          <text class="icon-label">添加实例</text>
-        </view>
-      </view>
-
-      <!-- 数据库debug -->
-      <view class="grid-cell">
-        <view class="icon-item" @tap="goDebugDb">
-          <view class="icon-circle debug-icon">
-            <text class="icon-text">🗄️</text>
-          </view>
-          <text class="icon-label">数据库</text>
-        </view>
-      </view>
-
       <view v-for="(slot, idx) in grid" :key="idx" class="grid-cell">
-        <view
-          v-if="slot.siteId && getSiteById(slot.siteId)"
-          class="icon-item"
-          :class="{ dragging: dragging?.id === slot.siteId }"
-          :style="
-            dragging?.id === slot.siteId
-              ? {
-                  transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
-                  zIndex: 300,
-                  opacity: 0.8,
-                }
-              : {}
-          "
-          @tap="openUrl(getSiteById(slot.siteId).url, getSiteById(slot.siteId).name)"
-          @touchstart="onTouchStart(getSiteById(slot.siteId), $event)"
-        >
+        <!-- 固定图标 -->
+        <template v-if="slot.siteId && slot.siteId < 0 && FIXED_ICONS[slot.siteId].visible()">
           <view
-            class="icon-circle"
-            :style="{ backgroundColor: getSiteById(slot.siteId).color }"
+            class="icon-item"
+            :class="{ dragging: dragging?.id === slot.siteId }"
+            :style="dragging?.id === slot.siteId ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`, zIndex: 300, opacity: 0.8 } : {}"
+            @touchstart="onTouchStart(slot.siteId, $event)"
           >
-            <text class="icon-text">{{ getSiteById(slot.siteId).name.charAt(0) }}</text>
+            <view :class="['icon-circle', FIXED_ICONS[slot.siteId].cssClass]" @tap="FIXED_ICONS[slot.siteId].action">
+              <text class="icon-text">{{ FIXED_ICONS[slot.siteId].emoji }}</text>
+            </view>
+            <text class="icon-label" @tap="FIXED_ICONS[slot.siteId].action">{{ FIXED_ICONS[slot.siteId].name }}</text>
           </view>
-          <text
-            class="icon-label"
-            :class="{ 'icon-label-boxed': isMinimized(getSiteById(slot.siteId).url) }"
-            >{{ getSiteById(slot.siteId).name }}</text
+        </template>
+        <!-- 站点图标 -->
+        <template v-else-if="slot.siteId && slot.siteId > 0 && getSiteById(slot.siteId)">
+          <view
+            class="icon-item"
+            :class="{ dragging: dragging?.id === slot.siteId }"
+            :style="dragging?.id === slot.siteId ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`, zIndex: 300, opacity: 0.8 } : {}"
+            @touchstart="onTouchStart(slot.siteId, $event)"
           >
-        </view>
+            <view
+              class="icon-circle"
+              :style="{ backgroundColor: getSiteById(slot.siteId).color }"
+              @tap="openUrl(getSiteById(slot.siteId).url, getSiteById(slot.siteId).name)"
+            >
+              <text class="icon-text">{{ getSiteById(slot.siteId).name.charAt(0) }}</text>
+            </view>
+            <text
+              class="icon-label"
+              :class="{ 'icon-label-boxed': isMinimized(getSiteById(slot.siteId).url) }"
+              @tap="openUrl(getSiteById(slot.siteId).url, getSiteById(slot.siteId).name)"
+            >{{ getSiteById(slot.siteId).name }}</text>
+          </view>
+        </template>
       </view>
     </view>
 
@@ -582,7 +560,8 @@ function onTouchEnd() {
   grid-template-columns: repeat(4, 1fr);
   gap: 16rpx;
   margin-top: auto;
-  padding: 80rpx 24rpx 40rpx;
+  margin-bottom: auto;
+  padding: 0 24rpx;
 }
 
 .grid-cell {
@@ -590,6 +569,7 @@ function onTouchEnd() {
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1rpx solid #333;
 }
 
 /* ---- 图标 ---- */
