@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { request } from '@/utils/api'
 
 const STORAGE_KEY_SITES = 'siteStore_sites'
 const STORAGE_KEY_AUTO = 'siteStore_autoPlay'
@@ -42,19 +43,89 @@ let nextId = (() => {
   } catch { return 4 }
 })()
 
+// --- remote mode helpers ---
+let _remote = false
+
+async function fetchSitesFromRemote() {
+  return new Promise((resolve) => {
+    request({
+      url: '/desktop/loadSites',
+      method: 'GET',
+      success: (res) => {
+        const data = res.data
+        if (data && data.code === 200 && Array.isArray(data.data)) {
+          resolve(data.data)
+        } else {
+          resolve(null)
+        }
+      },
+      fail: () => resolve(null),
+    })
+  })
+}
+
+async function pushSitesToRemote(sitesArr) {
+  return new Promise((resolve) => {
+    request({
+      url: '/desktop/saveSites',
+      method: 'POST',
+      data: { sites: sitesArr },
+      success: (res) => {
+        const data = res.data
+        resolve(data && data.code === 200)
+      },
+      fail: () => resolve(false),
+    })
+  })
+}
+
 export const siteStore = reactive({
   sites: sites,
   autoPlaySiteId: loadAutoPlay(),
+  _remoteReady: false,
+
+  /**
+   * 切换到远程模式，从远程 API 加载站点数据
+   */
+  async useRemote() {
+    _remote = true
+    const remoteSites = await fetchSitesFromRemote()
+    if (remoteSites !== null && remoteSites.length > 0) {
+      this.sites.length = 0
+      this.sites.push(...remoteSites)
+      // 同步 nextId
+      const maxId = remoteSites.reduce((max, s) => Math.max(max, s.id || 0), 0)
+      if (maxId >= nextId) {
+        nextId = maxId + 1
+      }
+    }
+    this._remoteReady = true
+  },
+
+  /**
+   * 是否处于远程模式
+   */
+  get isRemote() {
+    return _remote
+  },
 
   add(name, url, color) {
     this.sites.push({ id: nextId++, name, url, color })
-    uni.setStorageSync(STORAGE_KEY_NEXT, nextId)
-    saveSites(this.sites)
+    if (_remote) {
+      pushSitesToRemote(this.sites)
+    } else {
+      uni.setStorageSync(STORAGE_KEY_NEXT, nextId)
+      saveSites(this.sites)
+    }
   },
 
   remove(id) {
     this.sites = this.sites.filter(s => s.id !== id)
-    saveSites(this.sites)
+    if (_remote) {
+      pushSitesToRemote(this.sites)
+    } else {
+      saveSites(this.sites)
+    }
   },
 
   setAutoPlay(id) {

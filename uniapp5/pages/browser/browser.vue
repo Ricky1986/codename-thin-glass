@@ -2,6 +2,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
+import { request } from "@/utils/api";
 
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
@@ -241,7 +242,12 @@ onShow(() => {
 
 // --- 前端持久化 ---
 function saveGrid() {
-  uni.setStorageSync(GRID_KEY, JSON.stringify(grid.map(s => s.siteId ?? 0)))
+  const gridData = grid.map(s => s.siteId ?? 0);
+  if (isLocalInstance.value) {
+    uni.setStorageSync(GRID_KEY, JSON.stringify(gridData));
+  } else {
+    saveGridRemote(gridData);
+  }
 }
 
 function loadGridOrder(): number[] | null {
@@ -250,6 +256,32 @@ function loadGridOrder(): number[] | null {
     if (raw) return JSON.parse(raw)
   } catch {}
   return null
+}
+
+async function loadGridRemote(): Promise<number[] | null> {
+  return new Promise((resolve) => {
+    request({
+      url: '/desktop/loadGrid',
+      method: 'GET',
+      success: (res) => {
+        const data = res.data as any;
+        if (data && data.code === 200 && Array.isArray(data.data)) {
+          resolve(data.data);
+        } else {
+          resolve(null);
+        }
+      },
+      fail: () => resolve(null),
+    });
+  });
+}
+
+function saveGridRemote(gridData: number[]) {
+  request({
+    url: '/desktop/saveGrid',
+    method: 'POST',
+    data: { grid: gridData },
+  });
 }
 
 // --- 网格 ---
@@ -273,7 +305,18 @@ const FIXED_ICONS: Record<number, { name: string; emoji: string; color: string; 
 async function initGrid() {
   grid.length = 0;
   const total = COLS * ROWS;
-  const saved = loadGridOrder();
+  let saved: number[] | null = null;
+
+  if (!isLocalInstance.value) {
+    // 远程模式：只从 API 加载，不回退 uni.storage
+    saved = await loadGridRemote();
+    if (!siteStore._remoteReady) {
+      await siteStore.useRemote();
+    }
+  } else {
+    // 本地模式：从 uni.storage 加载
+    saved = loadGridOrder();
+  }
 
   if (saved) {
     const validIds = new Set([
