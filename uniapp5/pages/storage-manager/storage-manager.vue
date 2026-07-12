@@ -315,6 +315,13 @@ async function handleClearAll() {
   background-color: #1c1c1e;
   border-radius: 12rpx;
   padding: 24rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.editor-wrap {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .detail-text {
@@ -334,6 +341,7 @@ async function handleClearAll() {
   border-radius: 12rpx;
   padding: 24rpx;
   width: 100%;
+  box-sizing: border-box;
   min-height: 400rpx;
 }
 
