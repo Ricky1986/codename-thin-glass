@@ -247,6 +247,9 @@
             <a href="/launchpad" target="xxx"><span class="icon">🚀</span>LaunchPad</a>
           </li>
           <li class="layui-nav-item">
+            <a href="/workspace" target="xxx"><span class="icon">🗂️</span>工作空间</a>
+          </li>
+          <li class="layui-nav-item">
             <a href="http://localhost:3001" target="xxx"><span class="icon">👨‍💼</span>投票插件</a>
           </li>
           <li class="layui-nav-item">
