@@ -241,10 +241,10 @@ onShow(() => {
 
 // --- 前端持久化 ---
 function saveGrid() {
-  uni.setStorageSync(GRID_KEY, JSON.stringify(grid.map(s => s.siteId)))
+  uni.setStorageSync(GRID_KEY, JSON.stringify(grid.map(s => s.siteId ?? 0)))
 }
 
-function loadGridOrder(): (number | null)[] | null {
+function loadGridOrder(): number[] | null {
   try {
     const raw = uni.getStorageSync(GRID_KEY)
     if (raw) return JSON.parse(raw)
@@ -254,7 +254,7 @@ function loadGridOrder(): (number | null)[] | null {
 
 // --- 网格 ---
 interface Slot {
-  siteId: number | null;
+  siteId: number;
 }
 const grid = reactive<Slot[]>([]);
 
@@ -281,12 +281,12 @@ async function initGrid() {
       ...siteStore.sites.map(s => s.id),
     ]);
 
-    // 恢复有效 ID，失效的变 null（去重）
+    // 恢复有效 ID，失效的变 0（去重）
     const seen = new Set<number>();
-    const restored: (number | null)[] = [];
+    const restored: number[] = [];
     for (const id of saved) {
-      if (id === null) {
-        restored.push(null);
+      if (id === 0) {
+        restored.push(0);
       } else if (validIds.has(id) && !seen.has(id)) {
         restored.push(id);
         seen.add(id);
@@ -300,23 +300,23 @@ async function initGrid() {
       seen.add(id);
     }
 
-    // 补充新增的站点图标（替换 null 位，不够再追加）
+    // 补充新增的站点图标（替换 0 位，不够再追加）
     const newSites = siteStore.sites.map(s => s.id).filter(id => !seen.has(id));
     let ni = 0;
     for (let i = 0; i < restored.length && ni < newSites.length; i++) {
-      if (restored[i] === null) restored[i] = newSites[ni++];
+      if (restored[i] === 0) restored[i] = newSites[ni++];
     }
     while (ni < newSites.length) restored.push(newSites[ni++]);
 
     for (const id of restored) {
       if (grid.length < total) grid.push({ siteId: id });
     }
-    while (grid.length < total) grid.push({ siteId: null });
+    while (grid.length < total) grid.push({ siteId: 0 });
   } else {
     // 默认：固定图标 → 站点 → 空位
     for (const id of FIXED_IDS) grid.push({ siteId: id });
     siteStore.sites.forEach(s => grid.push({ siteId: s.id }));
-    while (grid.length < total) grid.push({ siteId: null });
+    while (grid.length < total) grid.push({ siteId: 0 });
     saveGrid();
   }
 }
@@ -359,8 +359,8 @@ function onTouchEnd() {
   const toRow = Math.max(0, fromRow + row);
   const toIdx = toRow * COLS + toCol;
   const safeIdx = Math.min(Math.max(0, toIdx), grid.length - 1);
-  if (fromIdx !== -1 && safeIdx !== fromIdx && grid[safeIdx].siteId === null) {
-    grid[fromIdx].siteId = null;
+  if (fromIdx !== -1 && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
+    grid[fromIdx].siteId = 0;
     grid[safeIdx].siteId = dragging.value.id;
     saveGrid();
   }
