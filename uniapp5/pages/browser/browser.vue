@@ -292,76 +292,36 @@ const grid = reactive<Slot[]>([]);
 
 const ROWS = 6;
 
-// 固定图标（负数 ID 与站点 site.id 区分）
-const FIXED_IDS = [-1, -2, -3, -4, -6];
-const FIXED_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void; visible: () => boolean }> = {
-  [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes, visible: () => !isLocalInstance.value },
-  [-2]: { name: '测试', emoji: '\u{1F9EA}', color: '#ff9500', cssClass: 'test-icon', action: toggleTestMini, visible: () => true },
-  [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile, visible: () => true },
-  [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance, visible: () => true },
-  [-6]: { name: 'Storage', emoji: '\u{1F4BE}', color: '#ff375f', cssClass: 'storage-icon', action: goStorageManager, visible: () => true },
+
+const BUILTIN_IDS = [-1, -2, -3, -4, -6];
+const BUILTIN_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void }> = {
+  [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes },
+  [-2]: { name: '测试', emoji: '\u{1F9EA}', color: '#ff9500', cssClass: 'test-icon', action: toggleTestMini },
+  [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
+  [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance },
+  [-6]: { name: 'Storage', emoji: '\u{1F4BE}', color: '#ff375f', cssClass: 'storage-icon', action: goStorageManager },
 };
 
 async function initGrid() {
   grid.length = 0;
   const total = COLS * ROWS;
-  let saved: number[] | null = null;
+  let ids: number[] | null = null;
 
   if (!isLocalInstance.value) {
-    // 远程模式：只从 API 加载，不回退 uni.storage
-    saved = await loadGridRemote();
+    ids = await loadGridRemote();
     if (!siteStore._remoteReady) {
       await siteStore.useRemote();
     }
   } else {
-    // 本地模式：从 uni.storage 加载
-    saved = loadGridOrder();
+    ids = loadGridOrder();
   }
 
-  if (saved) {
-    const validIds = new Set([
-      ...FIXED_IDS,
-      ...siteStore.sites.map(s => s.id),
-    ]);
-
-    // 恢复有效 ID，失效的变 0（去重）
-    const seen = new Set<number>();
-    const restored: number[] = [];
-    for (const id of saved) {
-      if (id === 0) {
-        restored.push(0);
-      } else if (validIds.has(id) && !seen.has(id)) {
-        restored.push(id);
-        seen.add(id);
-      }
-      // 跳过无效/重复 ID
-    }
-
-    // 补充缺失的固定图标
-    for (const id of FIXED_IDS) {
-      if (!seen.has(id)) restored.unshift(id);
-      seen.add(id);
-    }
-
-    // 补充新增的站点图标（替换 0 位，不够再追加）
-    const newSites = siteStore.sites.map(s => s.id).filter(id => !seen.has(id));
-    let ni = 0;
-    for (let i = 0; i < restored.length && ni < newSites.length; i++) {
-      if (restored[i] === 0) restored[i] = newSites[ni++];
-    }
-    while (ni < newSites.length) restored.push(newSites[ni++]);
-
-    for (const id of restored) {
+  if (ids) {
+    for (const id of ids) {
       if (grid.length < total) grid.push({ siteId: id });
     }
-    while (grid.length < total) grid.push({ siteId: 0 });
-  } else {
-    // 默认：固定图标 → 站点 → 空位
-    for (const id of FIXED_IDS) grid.push({ siteId: id });
-    siteStore.sites.forEach(s => grid.push({ siteId: s.id }));
-    while (grid.length < total) grid.push({ siteId: 0 });
-    saveGrid();
   }
+  while (grid.length < total) grid.push({ siteId: 0 });
 }
 initGrid();
 
@@ -474,17 +434,17 @@ function onTouchEnd() {
     <view class="icon-grid" @touchmove="onTouchMove" @touchend="onTouchEnd">
       <view v-for="(slot, idx) in grid" :key="idx" :class="['grid-cell', { 'debug-cell': debugMode }]">
         <!-- 固定图标 -->
-        <template v-if="slot.siteId && slot.siteId < 0 && FIXED_ICONS[slot.siteId].visible()">
+        <template v-if="slot.siteId && slot.siteId < 0 && BUILTIN_ICONS[slot.siteId]">
           <view
             class="icon-item"
             :class="{ dragging: dragging?.id === slot.siteId }"
             :style="dragging?.id === slot.siteId ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`, zIndex: 300, opacity: 0.8 } : {}"
             @touchstart="onTouchStart(slot.siteId, $event)"
           >
-            <view :class="['icon-circle', FIXED_ICONS[slot.siteId].cssClass]" @tap="FIXED_ICONS[slot.siteId].action">
-              <text class="icon-text">{{ FIXED_ICONS[slot.siteId].emoji }}</text>
+            <view :class="['icon-circle', BUILTIN_ICONS[slot.siteId].cssClass]" @tap="BUILTIN_ICONS[slot.siteId].action">
+              <text class="icon-text">{{ BUILTIN_ICONS[slot.siteId].emoji }}</text>
             </view>
-            <text class="icon-label" @tap="FIXED_ICONS[slot.siteId].action">{{ FIXED_ICONS[slot.siteId].name }}</text>
+            <text class="icon-label" @tap="BUILTIN_ICONS[slot.siteId].action">{{ BUILTIN_ICONS[slot.siteId].name }}</text>
           </view>
         </template>
         <!-- 站点图标 -->
