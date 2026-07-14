@@ -121,6 +121,41 @@ async function handleClearAll() {
     uni.showToast({ title: '清空失败', icon: 'none' })
   }
 }
+
+async function handleInit() {
+  const res = await uni.showModal({
+    title: '初始化',
+    content: '将覆盖写入默认初始化数据，确定继续？',
+    cancelText: '取消',
+    confirmText: '初始化',
+  })
+  if (!res.confirm) return
+  try {
+    uni.setStorageSync('instance_current_id', 1)
+    uni.setStorageSync('instance_list', JSON.stringify([
+      {
+        id: 1,
+        name: '本机',
+        url: 'localhost',
+        logo: '',
+        access_token: '1',
+        alias_name: '',
+        mobile: '',
+      },
+    ]))
+    uni.setStorageSync('siteStore_site', JSON.stringify([
+      { id: 1, name: '百度', url: 'https://www.baidu.com', color: '#4e6ef2' },
+      { id: 2, name: 'QQ', url: 'https://www.qq.com', color: '#12b7f5' },
+      { id: 3, name: '清泉音乐', url: 'http://josephbee.cn', color: '#34c759' },
+      { id: 4, name: '哈哈', url: 'https://www.hao123.com', color: '#ff9500' },
+    ]))
+    uni.setStorageSync('desktop_grid', JSON.stringify([2, -2, 4, -6, -1, 0, 0, 0, -3, -4, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    uni.showToast({ title: '初始化完成', icon: 'success' })
+    loadKeys()
+  } catch {
+    uni.showToast({ title: '初始化失败', icon: 'none' })
+  }
+}
 </script>
 
 <template>
@@ -152,8 +187,13 @@ async function handleClearAll() {
         </view>
       </scroll-view>
 
-      <view class="clear-btn" @tap="handleClearAll">
-        <text class="clear-btn-text">清空全部存储</text>
+      <view class="action-btns">
+        <view class="init-btn" @tap="handleInit">
+          <text class="action-btn-text">初始化</text>
+        </view>
+        <view class="clear-btn" @tap="handleClearAll">
+          <text class="action-btn-text">清空全部存储</text>
+        </view>
       </view>
     </template>
 
@@ -271,15 +311,29 @@ async function handleClearAll() {
   font-size: 22rpx;
 }
 
-.clear-btn {
+.action-btns {
   margin-top: 40rpx;
+  display: flex;
+  gap: 24rpx;
+}
+
+.init-btn {
+  flex: 1;
+  padding: 24rpx 0;
+  background-color: #0a84ff;
+  border-radius: 12rpx;
+  text-align: center;
+}
+
+.clear-btn {
+  flex: 1;
   padding: 24rpx 0;
   background-color: #e53e3e;
   border-radius: 12rpx;
   text-align: center;
 }
 
-.clear-btn-text {
+.action-btn-text {
   color: #fff;
   font-size: 30rpx;
 }

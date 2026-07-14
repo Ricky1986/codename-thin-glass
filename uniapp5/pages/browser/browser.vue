@@ -409,6 +409,11 @@ function onTouchEnd() {
           <text class="drawer-item-text">设置</text>
         </view>
 
+        <view class="drawer-item" @tap="goStorageManager">
+          <text class="drawer-item-icon">💾</text>
+          <text class="drawer-item-text">存储管理</text>
+        </view>
+
         <view class="drawer-item" @tap="debugMode = !debugMode">
           <text class="drawer-item-icon">{{ debugMode ? '🟢' : '⚪' }}</text>
           <text class="drawer-item-text">调试模式</text>

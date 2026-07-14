@@ -19,41 +19,7 @@ class Note extends BaseController
 
   function list()
   {
-    // $d = Db::name('vb_note')
-    //   ->select();
-
-    // dd($d);
-
-    // $sql = <<<SQL
-    //   SELECT a.*
-    //   FROM your_table a
-    //   JOIN (
-    //       SELECT category, MAX(value_column) AS max_value
-    //       FROM your_table
-    //       GROUP BY category
-    //   ) b ON a.category = b.category AND a.value_column = b.max_value;
-    // SQL;
-
-
-    /*
-    chatgpt说: 可以简化为如下sql
-    SELECT
-      note.id AS note_id,
-      note.created_time,
-      latest.created_time AS updated_time
-    FROM
-      vb_note AS note
-      JOIN vb_note_wikilog AS latest 
-        ON note.id = latest.note_id
-        AND latest.created_time = (
-          SELECT MAX(created_time) 
-          FROM vb_note_wikilog 
-          WHERE note_id = note.id
-        )
-    ORDER BY
-      note.created_time DESC;
-    */
-
+    $userId = get_current_user_id();
 
     $sql = <<<SQL
     SELECT
@@ -76,18 +42,13 @@ class Note extends BaseController
       ) AS latest ON note.id = latest.note_id
       JOIN vb_note_wikilog AS wikilog ON wikilog.note_id = latest.note_id
       AND wikilog.created_time = latest.created_time
+    WHERE
+      note.user_id = $userId
     ORDER BY
       note.is_pinned DESC, note.created_time DESC;
 SQL;
 
-
-
-    // $data = $this->safe(function () use ($sql) {
-    //   return Db::query($sql);
-    // });
-
     $data = safe(fn() => Db::query($sql));
-
 
     die_json(data: $data);
   }
@@ -106,6 +67,8 @@ SQL;
 
   function save()
   {
+    $userId = get_current_user_id();
+
     $now = intval(microtime(1) * 1000);
 
     $content = input('param.content');
@@ -115,16 +78,19 @@ SQL;
     $isCreate = $noteId === '-1' || $noteId === -1;
 
     if ($isCreate) {
-      // $noteId = Db::name('vb_note')
-      //   ->insertGetId([
-      //     'created_time' => $now,
-      //   ]);
-
-
       $noteId = safe(fn() => Db::name('vb_note')
         ->insertGetId([
           'created_time' => $now,
+          'user_id' => $userId,
         ]));
+    } else {
+      $existing = Db::name('vb_note')->where('id', $noteId)->find();
+      if (!$existing) {
+        die_json(404, '笔记不存在');
+      }
+      if ((int)$existing['user_id'] !== $userId) {
+        die_json(403, '无权操作此笔记');
+      }
     }
 
     $data = [
@@ -132,15 +98,6 @@ SQL;
       'content' => $content,
       'created_time' => $now
     ];
-
-
-    // $res = Db::name('vb_note_wikilog')
-    //   ->insert($data);
-
-    // $res = $this->safe(function () use ($data) {
-    //   return  Db::name('vb_note_wikilog')
-    //     ->insert($data);
-    // });
 
     $res = safe(fn() => Db::name('vb_note_wikilog')
       ->insert($data));
@@ -153,8 +110,18 @@ SQL;
 
   function op()
   {
+    $userId = get_current_user_id();
+
     $noteId = input('param.note_id');
     $action = input('param.action');
+
+    $note = Db::name('vb_note')->where('id', $noteId)->find();
+    if (!$note) {
+      die_json(404, '笔记不存在');
+    }
+    if ((int)$note['user_id'] !== $userId) {
+      die_json(403, '无权操作此笔记');
+    }
 
     if ($action === 'pin') {
       $data = [
