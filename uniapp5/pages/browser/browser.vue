@@ -79,6 +79,19 @@ function createNativeWebview(url: string, id: string, label: string) {
           }
         },
         {
+          text: '',
+          fontSize: '20px',
+          width: '44px',
+          float: 'right' as any,
+          fontSrc: '_www/static/fonts/guanbi/Untitled-nocolor.ttf',
+          onclick: function () {
+            const w = plus.webview.getWebviewById(id);
+            if (w) w.close('pop-out', 200);
+            // remove from tracking
+            webviewInstances.delete(id);
+          }
+        },
+        {
           text: '—',
           fontSize: '22px',
           fontWeight: 'bold' as any,
@@ -87,18 +100,6 @@ function createNativeWebview(url: string, id: string, label: string) {
           onclick: function () {
             const w = plus.webview.getWebviewById(id);
             if (w) w.hide('pop-out', 200);
-          }
-        },
-        {
-          text: '✕',
-          fontSize: '16px',
-          width: '44px',
-          float: 'right' as any,
-          onclick: function () {
-            const w = plus.webview.getWebviewById(id);
-            if (w) w.close('pop-out', 200);
-            // remove from tracking
-            webviewInstances.delete(id);
           }
         }
       ] as any
