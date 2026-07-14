@@ -98,7 +98,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
   }
 
   const wv = plus.webview.create(url, id, {
-    top: '0px',
+    top: '-8px',
     bottom: '0px',
     scrollIndicator: 'vertical' as any,
     titleNView: {
