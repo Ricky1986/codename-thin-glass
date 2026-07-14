@@ -43,12 +43,6 @@
       }
     },
     {
-      "path": "pages/browser/webview",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/storage-manager/storage-manager",
       "style": {
         "navigationBarTitleText": "Storage 管理"

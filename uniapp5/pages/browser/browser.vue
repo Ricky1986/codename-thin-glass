@@ -50,14 +50,94 @@ interface Session {
 
 const sessions = ref<Session[]>([]);
 
+// #ifdef APP-PLUS
+const webviewInstances = new Map<string, { id: string; url: string; label: string; showTitle: string }>();
+
+function createNativeWebview(url: string, id: string, label: string) {
+  const wv = plus.webview.create(url, id, {
+    top: '0px',
+    bottom: '0px',
+    scrollIndicator: 'vertical' as any,
+    titleNView: {
+      backgroundColor: '#000000',
+      titleText: label,
+      titleColor: '#ffffff',
+      titleSize: '14px',
+      autoStyle: false,
+      buttons: [
+        {
+          text: 'ⓘ',
+          fontSize: '18px',
+          fontWeight: 'bold' as any,
+          width: '44px',
+          float: 'left' as any,
+          onclick: function () {
+            const w = plus.webview.getWebviewById(id);
+            if (w) {
+              plus.nativeUI.toast(w.getURL?.() || url, { duration: 'long' });
+            }
+          }
+        },
+        {
+          text: '—',
+          fontSize: '22px',
+          fontWeight: 'bold' as any,
+          width: '44px',
+          float: 'right' as any,
+          onclick: function () {
+            const w = plus.webview.getWebviewById(id);
+            if (w) w.hide('pop-out', 200);
+          }
+        },
+        {
+          text: '✕',
+          fontSize: '16px',
+          width: '44px',
+          float: 'right' as any,
+          onclick: function () {
+            const w = plus.webview.getWebviewById(id);
+            if (w) w.close('pop-out', 200);
+            // remove from tracking
+            webviewInstances.delete(id);
+          }
+        }
+      ] as any
+    }
+  });
+  return wv;
+}
+
+function hideAllAppWebviews() {
+  webviewInstances.forEach((_inst, id) => {
+    const w = plus.webview.getWebviewById(id);
+    if (w) w.hide();
+  });
+}
+// #endif
+
 function openUrl(url: string, label: string) {
   // #ifdef APP-PLUS
-  uni.navigateTo({ url: "/pages/browser/webview?url=" + encodeURIComponent(url) });
+  hideAllAppWebviews();
+  // check if webview for this URL already exists
+  const existing = [...webviewInstances.values()].find(i => i.url === url);
+  if (existing) {
+    const wv = plus.webview.getWebviewById(existing.id);
+    if (wv) {
+      wv.show('pop-in', 200);
+      return;
+    }
+    webviewInstances.delete(existing.id);
+  }
+  // create new webview
+  const wvId = 'ext_wv_' + (nextId++);
+  const wv = createNativeWebview(url, wvId, label);
+  wv.show('pop-in', 200);
+  webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label });
   // #endif
   // #ifndef APP-PLUS
-  const existing = sessions.value.find((s) => s.url === url);
-  if (existing) {
-    sessions.value.forEach((s) => (s.active = s.id === existing.id));
+  const existing2 = sessions.value.find((s) => s.url === url);
+  if (existing2) {
+    sessions.value.forEach((s) => (s.active = s.id === existing2.id));
     return;
   }
   sessions.value.forEach((s) => (s.active = false));
@@ -112,7 +192,12 @@ function closeSession(session: Session) {
 }
 
 function isMinimized(url: string): boolean {
+  // #ifdef APP-PLUS
+  return [...webviewInstances.values()].some(i => i.url === url);
+  // #endif
+  // #ifndef APP-PLUS
   return sessions.value.some((s) => s.url === url && !s.active);
+  // #endif
 }
 
 const infoSessionId = ref<number | null>(null);
@@ -219,6 +304,10 @@ function goSearchUrl() {
 // 自动播放
 const autoPlayed = ref(false);
 onShow(() => {
+  // #ifdef APP-PLUS
+  // When returning to desktop, hide all webviews
+  hideAllAppWebviews();
+  // #endif
   try {
     const msg = uni.getStorageSync(MSG_KEY)
     if (msg) {
