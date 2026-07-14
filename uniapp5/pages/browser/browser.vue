@@ -51,7 +51,7 @@ interface Session {
 const sessions = ref<Session[]>([]);
 
 // #ifdef APP-PLUS
-const webviewInstances = new Map<string, { id: string; url: string; label: string; showTitle: string }>();
+const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string }>());
 
 function createNativeWebview(url: string, id: string, label: string) {
   const wv = plus.webview.create(url, id, {
