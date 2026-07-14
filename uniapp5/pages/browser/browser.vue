@@ -51,6 +51,10 @@ interface Session {
 const sessions = ref<Session[]>([]);
 
 function openUrl(url: string, label: string) {
+  // #ifdef APP-PLUS
+  uni.navigateTo({ url: "/pages/browser/webview?url=" + encodeURIComponent(url) });
+  // #endif
+  // #ifndef APP-PLUS
   const existing = sessions.value.find((s) => s.url === url);
   if (existing) {
     sessions.value.forEach((s) => (s.active = s.id === existing.id));
@@ -58,8 +62,10 @@ function openUrl(url: string, label: string) {
   }
   sessions.value.forEach((s) => (s.active = false));
   sessions.value.push({ id: nextId++, url, label, active: true, currentUrl: url });
+  // #endif
 }
 
+// #ifndef APP-PLUS
 // Track the current URL of iframes as the user navigates inside them
 function onIframeLoad(session: Session, event: Event) {
   const iframe = event.target as HTMLIFrameElement;
@@ -91,6 +97,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('message', handleIframeMessage);
 });
+// #endif
 
 function activate(session: Session) {
   sessions.value.forEach((s) => (s.active = s.id === session.id));
@@ -207,21 +214,7 @@ function goSearchUrl() {
   }
 }
 
-const showTestMini = ref(false);
-const testMiniUrl = ref("https://www.baidu.com");
-const testMiniInput = ref("https://www.baidu.com");
 
-function toggleTestMini() {
-  showTestMini.value = !showTestMini.value;
-}
-
-function goTestUrl() {
-  const input = testMiniInput.value.trim();
-  if (!input) return;
-  const url = /^https?:\/\//.test(input) ? input : "https://" + input;
-  testMiniUrl.value = url;
-  testMiniInput.value = url;
-}
 
 // 自动播放
 const autoPlayed = ref(false);
@@ -293,10 +286,9 @@ const grid = reactive<Slot[]>([]);
 const ROWS = 6;
 
 
-const BUILTIN_IDS = [-1, -2, -3, -4, -6];
+const BUILTIN_IDS = [-1, -3, -4, -6];
 const BUILTIN_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void }> = {
   [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes },
-  [-2]: { name: '测试', emoji: '\u{1F9EA}', color: '#ff9500', cssClass: 'test-icon', action: toggleTestMini },
   [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
   [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance },
   [-6]: { name: 'Storage', emoji: '\u{1F4BE}', color: '#ff375f', cssClass: 'storage-icon', action: goStorageManager },
@@ -477,6 +469,7 @@ function onTouchEnd() {
       </view>
     </view>
 
+    <!-- #ifndef APP-PLUS -->
     <!-- 所有 session 的 webview -->
     <template v-for="s in sessions" :key="s.id">
       <view
@@ -512,31 +505,8 @@ function onTouchEnd() {
         </view>
       </view>
     </template>
+    <!-- #endif -->
 
-    <!-- 测试小窗 -->
-    <view v-show="showTestMini" class="test-mini-overlay">
-      <view class="test-mini-window">
-        <view class="test-mini-topbar">
-          <input
-            v-model="testMiniInput"
-            class="test-mini-address"
-            placeholder="输入网址"
-            @confirm="goTestUrl"
-          />
-          <view class="action-btn" @tap="goTestUrl">
-            <text class="action-icon">→</text>
-          </view>
-          <view class="action-btn" @tap="showTestMini = false">
-            <text class="action-icon">✕</text>
-          </view>
-        </view>
-        <iframe
-          :src="testMiniUrl"
-          class="test-mini-frame"
-          sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-top-navigation"
-        />
-      </view>
-    </view>
   </view>
 </template>
 
@@ -705,9 +675,6 @@ function onTouchEnd() {
 
 .notes-icon {
   background-color: #8e8e93;
-}
-.test-icon {
-  background-color: #ff9500;
 }
 .profile-icon {
   background-color: #0a84ff;
@@ -893,54 +860,4 @@ function onTouchEnd() {
   z-index: 1;
 }
 
-/* ---- 测试小窗 ---- */
-.test-mini-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 11500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
-.test-mini-window {
-  width: 600rpx;
-  height: 800rpx;
-  background-color: #000;
-  border-radius: 16rpx;
-  overflow: hidden;
-  box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-}
-
-.test-mini-topbar {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  height: 72rpx;
-  padding: 0 16rpx;
-  background-color: #000;
-  flex-shrink: 0;
-}
-
-.test-mini-address {
-  flex: 1;
-  height: 52rpx;
-  border-radius: 8rpx;
-  background-color: #2c2c2e;
-  color: #fff;
-  font-size: 24rpx;
-  padding: 0 20rpx;
-}
-
-.test-mini-frame {
-  flex: 1;
-  width: 100%;
-  border: none;
-}
 </style>
