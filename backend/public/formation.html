@@ -1,0 +1,488 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>站队排列</title>
+<style>
+  :root {
+    --bg: #111;
+    --card: #1c1c1e;
+    --text: #fff;
+    --text-secondary: #999;
+    --accent: #0a84ff;
+    --accent-dim: rgba(10, 132, 255, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  /* ---- header ---- */
+  .header {
+    text-align: center;
+    padding-top: 20px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .header .icon {
+    font-size: 28px;
+    margin-bottom: 6px;
+  }
+
+  /* ---- controls ---- */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+  }
+
+  /* stepper */
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .step-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--text);
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+    border: none;
+    line-height: 1;
+  }
+  .step-btn:hover { background: #2c2c2e; }
+  .step-btn:active { background: #3a3a3c; }
+
+  .number-input {
+    width: 90px;
+    height: 56px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--card);
+    border: 2px solid transparent;
+    border-radius: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: inherit;
+  }
+  .number-input:focus {
+    border-color: var(--accent);
+  }
+  /* hide number-input spinners */
+  .number-input::-webkit-inner-spin-button,
+  .number-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .number-input[type=number] { -moz-appearance: textfield; }
+
+  /* row-options */
+  .row-options {
+    display: flex;
+    gap: 8px;
+  }
+
+  .row-option {
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    background: var(--card);
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s;
+    border: 1.5px solid transparent;
+  }
+  .row-option:hover { color: var(--text); background: #2c2c2e; }
+  .row-option.active {
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* ---- preview zone ---- */
+  .preview {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 28px 20px 24px;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    overflow: hidden;
+  }
+
+  .formation-row {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    overflow: hidden;
+  }
+
+  .formation-row .ellipsis {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    opacity: 0.6;
+    flex-shrink: 0;
+  }
+
+  .person-dot {
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.82;
+    transition: width 0.25s, height 0.25s, opacity 0.25s;
+    flex-shrink: 0;
+  }
+
+  /* ---- info zone ---- */
+  .info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .info-row {
+    font-size: 20px;
+    color: var(--text-secondary);
+  }
+  .info-row .count {
+    color: var(--text);
+    font-weight: 700;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .info-summary {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    opacity: 0.7;
+  }
+
+  /* ---- empty / error state ---- */
+  .preview .placeholder {
+    color: var(--text-secondary);
+    opacity: 0.4;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="icon">🔻</div>
+    <h1>站队排列</h1>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <span class="label">总人数</span>
+      <div class="stepper">
+        <button class="step-btn" id="btn-minus" title="减少">−</button>
+        <input class="number-input" id="input-total" type="number" min="1" max="999" value="39" inputmode="numeric">
+        <button class="step-btn" id="btn-plus" title="增加">+</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <span class="label">排数</span>
+      <div class="row-options" id="row-options">
+        <span class="row-option" data-rows="1">1排</span>
+        <span class="row-option" data-rows="2">2排</span>
+        <span class="row-option" data-rows="3">3排</span>
+        <span class="row-option active" data-rows="0">自动</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="preview" id="preview"></div>
+
+  <div class="info" id="info"></div>
+
+</div>
+
+<script>
+(function () {
+  // ---- DOM refs ----
+  const inputTotal = document.getElementById('input-total');
+  const btnMinus  = document.getElementById('btn-minus');
+  const btnPlus   = document.getElementById('btn-plus');
+  const rowOpts   = document.getElementById('row-options');
+  const previewEl = document.getElementById('preview');
+  const infoEl    = document.getElementById('info');
+
+  let selectedRows = 0; // 0 means auto
+  let lastValidTotal = 39; // restore on invalid input
+
+  // ---- Row auto-detection ----
+  function autoRows(N) {
+    if (N < 9) return 1;
+    if (N <= 17) return 2;
+    return 3;
+  }
+
+  // ---- Core distribution algorithm ----
+  function distribute(N, K) {
+    const base = Math.floor(N / K);
+    const rem = N % K;
+
+    // K=3: explicit rules for the 3 most common patterns
+    if (K === 3) {
+      if (rem === 0) {
+        if (base >= 2) {
+          return [base - 1, base, base + 1];      // slope: 39→(12,13,14)
+        }
+        return [base, base, base];                 // too small: 3→(1,1,1)
+      }
+      if (rem === 1) return [base, base + 1, base];  // middle peak: 34→(11,12,11)
+      return [base + 1, base, base + 1];              // edge peaks: 41→(14,13,14)
+    }
+
+    // K=2: back row always gets the extra
+    if (K === 2) {
+      if (rem === 0) return [base, base];
+      return [base, base + 1];                     // 9→(4,5)
+    }
+
+    // General K algorithm
+    const rows = new Array(K).fill(base);
+
+    if (rem === 0 && base >= 2) {
+      // slope: shift from front to back
+      const mid = Math.floor((K - 1) / 2);
+      for (let i = 0; i < K; i++) {
+        if (i < mid) rows[i]--;
+        else if (i > K - 1 - mid) rows[i]++;
+      }
+    } else if (rem > 0) {
+      // symmetric: distribute remainder from center outward
+      // equal distance → prefer higher index (back rows first)
+      const mid = Math.floor((K - 1) / 2);
+      const indices = Array.from({ length: K }, (_, i) => i)
+        .sort((a, b) =>
+          Math.abs(a - mid) - Math.abs(b - mid) || b - a
+        );
+      for (let i = 0; i < rem; i++) {
+        rows[indices[i]]++;
+      }
+    }
+
+    // guard: no row should be empty (edge case: N < K)
+    if (rows.some(r => r <= 0)) {
+      return new Array(N).fill(1);
+    }
+
+    return rows;
+  }
+
+  // ---- Circle size calculation ----
+  function calcCircleSize(maxCount) {
+    const containerWidth = previewEl.clientWidth - 40; // padding
+    if (containerWidth <= 0) return 24;
+    const raw = (containerWidth - (maxCount - 1) * 3) / maxCount; // 3px gap
+    return Math.min(40, Math.max(12, Math.floor(raw)));
+  }
+
+  // ---- Row label helper ----
+  function rowLabel(idx, total) {
+    if (total === 1) return '单排';
+    if (total === 2) return idx === 0 ? '前排' : '后排';
+    if (total === 3) return ['前排', '中排', '后排'][idx];
+    return `第${idx + 1}排`;
+  }
+
+  // ---- Render ----
+  function render() {
+    let N = parseInt(inputTotal.value, 10);
+    if (isNaN(N) || N < 0) N = 0;
+
+    // Determine K
+    let K = selectedRows === 0 ? autoRows(N) : selectedRows;
+    if (N < K) K = Math.max(1, N); // can't have more rows than people
+
+    if (N <= 0) {
+      previewEl.innerHTML = '<span class="placeholder">请输入人数</span>';
+      infoEl.innerHTML = '';
+      return;
+    }
+
+    const rows = distribute(N, K);
+    const maxCount = Math.max(...rows);
+    const size = calcCircleSize(maxCount);
+
+    // Build preview: back row (largest) at top, front row (smallest) at bottom
+    // Stagger logic (new rule):
+    //   Compare current row with the row in front of it (one row closer to camera):
+    //     rows[i] > rows[i-1] → back row has more people → offset LEFT  (halfStep)
+    //     rows[i] < rows[i-1] → back row has fewer people → offset RIGHT (halfStep)
+    //     rows[i] == rows[i-1] → offset RIGHT (alternate)
+    //   This keeps the visual center of mass stable: wider rows extend further left AND right.
+    let previewHTML = '';
+    const gapPx = 3;
+    const halfStep = (size + gapPx) / 2;
+    const frontWidth = rows[0] * size + (rows[0] - 1) * gapPx;
+
+    // Precompute cumulative stagger (front → back)
+    let cumStagger = 0;
+    const staggers = [0]; // row 0 (front) is reference
+    for (let i = 1; i < K; i++) {
+      if (rows[i] > rows[i - 1]) {
+        cumStagger -= halfStep; // more people → offset left
+      } else {
+        cumStagger += halfStep; // fewer or equal → offset right
+      }
+      staggers.push(cumStagger);
+    }
+    // staggers[i] = cumulative offset for row i relative to front row
+
+    for (let i = 0; i < K; i++) {
+      const count = rows[i];
+      const rowWidth = count * size + (count - 1) * gapPx;
+      const widthAdjust = (rowWidth - frontWidth) / 2;
+      const translateX = widthAdjust + staggers[i];
+
+      // How many circles fit? (container width - 40px padding)
+      const contentWidth = previewEl.clientWidth - 40;
+      const maxFit = Math.max(1, Math.floor((contentWidth + gapPx) / (size + gapPx)));
+      const overflow = count > maxFit;
+
+      let dots = '';
+      if (overflow) {
+        for (let j = 0; j < maxFit - 1; j++) {
+          dots += `<span class="person-dot" style="width:${size}px;height:${size}px;"></span>`;
+        }
+        dots += `<span class="ellipsis" style="width:${size}px;height:${size}px;">···</span>`;
+      } else {
+        for (let j = 0; j < count; j++) {
+          dots += `<span class="person-dot" style="width:${size}px;height:${size}px;"></span>`;
+        }
+      }
+      const style = translateX !== 0
+        ? ` style="justify-content:center;transform:translateX(${translateX.toFixed(1)}px)"`
+        : ` style="justify-content:center"`;
+      previewHTML += `<div class="formation-row"${style}>${dots}</div>`;
+    }
+    previewEl.innerHTML = previewHTML;
+
+    // Build info (front to back)
+    let infoHTML = '';
+    for (let i = 0; i < K; i++) {
+      const label = rowLabel(i, K);
+      infoHTML += `<div class="info-row">${label} <span class="count">${rows[i]}</span> 人</div>`;
+    }
+    infoHTML += `<div class="info-summary">共 ${K} 排 · ${N} 人</div>`;
+    infoEl.innerHTML = infoHTML;
+
+    // Update row-option active state
+    const opts = rowOpts.querySelectorAll('.row-option');
+    opts.forEach(o => {
+      const val = parseInt(o.dataset.rows, 10);
+      o.classList.toggle('active', val === selectedRows);
+    });
+  }
+
+  // ---- Events ----
+  inputTotal.addEventListener('input', () => {
+    let v = parseInt(inputTotal.value, 10);
+    if (v > 999) { inputTotal.value = 999; }
+    if (!isNaN(v) && v >= 1) lastValidTotal = v;
+    render();
+  });
+
+  inputTotal.addEventListener('change', () => {
+    let v = parseInt(inputTotal.value, 10);
+    if (isNaN(v) || v < 1) {
+      inputTotal.value = lastValidTotal;
+    } else if (v > 999) {
+      inputTotal.value = 999;
+    }
+    if (!isNaN(parseInt(inputTotal.value, 10))) {
+      lastValidTotal = parseInt(inputTotal.value, 10);
+    }
+    render();
+  });
+
+  btnMinus.addEventListener('click', () => {
+    let v = parseInt(inputTotal.value, 10);
+    if (isNaN(v)) v = lastValidTotal;
+    if (v > 1) { inputTotal.value = v - 1; lastValidTotal = v - 1; render(); }
+  });
+
+  btnPlus.addEventListener('click', () => {
+    let v = parseInt(inputTotal.value, 10);
+    if (isNaN(v)) v = lastValidTotal;
+    if (v < 999) { inputTotal.value = v + 1; lastValidTotal = v + 1; render(); }
+  });
+
+  rowOpts.addEventListener('click', (e) => {
+    const opt = e.target.closest('.row-option');
+    if (!opt) return;
+    selectedRows = parseInt(opt.dataset.rows, 10);
+    render();
+  });
+
+  // Handle window resize (recalc circle size)
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(render, 100);
+  });
+
+  // ---- Init ----
+  render();
+})();
+</script>
+</body>
+</html>
