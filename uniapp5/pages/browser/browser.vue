@@ -53,20 +53,62 @@ const sessions = ref<Session[]>([]);
 // #ifdef APP-PLUS
 const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string }>());
 
-function createNativeWebview(url: string, id: string, label: string) {
+function createNativeWebview(url: string, id: string, label: string, showSaveButton?: boolean) {
+  const rightButtons: any[] = [
+    {
+      text: '',
+      color: '#ffffff',
+      fontSize: '23px',
+      width: '52px',
+      float: 'right' as any,
+      fontSrc: '_www/static/fonts/guanbi/Untitled-nocolor.ttf',
+      onclick: function () {
+        const w = plus.webview.getWebviewById(id);
+        if (w) w.close('pop-out', 200);
+        // remove from tracking
+        webviewInstances.delete(id);
+      }
+    },
+  ];
+  if (showSaveButton) {
+    rightButtons.push({
+      text: '',
+      color: '#ffffff',
+      fontSize: '20px',
+      width: '44px',
+      float: 'right' as any,
+      fontSrc: '_www/static/fonts/fa-solid-900.ttf',
+      onclick: function () {
+        // TODO: save functionality
+      }
+    });
+  } else {
+    rightButtons.push({
+      text: '—',
+      color: '#ffffff',
+      fontSize: '16px',
+      fontWeight: 'bold' as any,
+      width: '36px',
+      float: 'right' as any,
+      onclick: function () {
+        const w = plus.webview.getWebviewById(id);
+        if (w) w.hide('pop-out', 200);
+      }
+    });
+  }
+
   const wv = plus.webview.create(url, id, {
     top: '0px',
     bottom: '0px',
     scrollIndicator: 'vertical' as any,
     titleNView: {
       backgroundColor: '#000000',
-      titleText: label,
-      titleColor: '#ffffff',
-      titleSize: '14px',
+      titleText: '',
       autoStyle: false,
       buttons: [
         {
           text: 'ⓘ',
+          color: '#ffffff',
           fontSize: '18px',
           fontWeight: 'bold' as any,
           width: '44px',
@@ -78,30 +120,7 @@ function createNativeWebview(url: string, id: string, label: string) {
             }
           }
         },
-        {
-          text: '',
-          fontSize: '20px',
-          width: '44px',
-          float: 'right' as any,
-          fontSrc: '_www/static/fonts/guanbi/Untitled-nocolor.ttf',
-          onclick: function () {
-            const w = plus.webview.getWebviewById(id);
-            if (w) w.close('pop-out', 200);
-            // remove from tracking
-            webviewInstances.delete(id);
-          }
-        },
-        {
-          text: '—',
-          fontSize: '22px',
-          fontWeight: 'bold' as any,
-          width: '44px',
-          float: 'right' as any,
-          onclick: function () {
-            const w = plus.webview.getWebviewById(id);
-            if (w) w.hide('pop-out', 200);
-          }
-        }
+        ...rightButtons,
       ] as any
     }
   });
@@ -116,7 +135,8 @@ function hideAllAppWebviews() {
 }
 // #endif
 
-function openUrl(url: string, label: string) {
+function openUrl(url: string, label: string, opts?: { showSave?: boolean }) {
+  const showSave = opts?.showSave ?? false;
   // #ifdef APP-PLUS
   hideAllAppWebviews();
   // check if webview for this URL already exists
@@ -131,7 +151,7 @@ function openUrl(url: string, label: string) {
   }
   // create new webview
   const wvId = 'ext_wv_' + (nextId++);
-  const wv = createNativeWebview(url, wvId, label);
+  const wv = createNativeWebview(url, wvId, label, showSave);
   wv.show('pop-in', 200);
   webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label });
   // #endif
@@ -288,12 +308,23 @@ function isValidHttpUrl(str: string): boolean {
   return hostname.includes(".") || hostname === "localhost";
 }
 
+function findMatchingSite(url: string) {
+  const normalize = (u: string) => u.replace(/\/+$/, '').toLowerCase();
+  const target = normalize(url);
+  return siteStore.sites.find((s: any) => normalize(s.url) === target);
+}
+
 function goSearchUrl() {
   const input = searchInput.value.trim();
   if (!input) return;
   const url = /^https?:\/\//i.test(input) ? input : "https://" + input;
   if (isValidHttpUrl(url)) {
-    openUrl(url, url);
+    const matchedSite = findMatchingSite(url);
+    if (matchedSite) {
+      openUrl(url, matchedSite.name);
+    } else {
+      openUrl(url, url, { showSave: true });
+    }
     searchInput.value = "";
   } else {
     uni.showToast({ title: "地址不合法", icon: "none" });
@@ -305,10 +336,6 @@ function goSearchUrl() {
 // 自动播放
 const autoPlayed = ref(false);
 onShow(() => {
-  // #ifdef APP-PLUS
-  // When returning to desktop, hide all webviews
-  hideAllAppWebviews();
-  // #endif
   try {
     const msg = uni.getStorageSync(MSG_KEY)
     if (msg) {
