@@ -116,7 +116,11 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
           onclick: function () {
             const w = plus.webview.getWebviewById(id);
             if (w) {
-              plus.nativeUI.toast(w.getURL?.() || url, { duration: 'long' });
+              const currentUrl = w.getURL?.() || url;
+              const line2 = showSaveButton
+                ? '未保存至首页'
+                : '保存自 ' + url;
+              plus.nativeUI.alert('当前地址: ' + currentUrl + '\n\n' + line2, function () {}, '站点信息');
             }
           }
         },
