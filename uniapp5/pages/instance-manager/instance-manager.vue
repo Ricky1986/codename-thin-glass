@@ -7,6 +7,8 @@ interface Instance {
   url: string
   logo: string
   access_token: string
+  alias_name: string
+  mobile: string
 }
 
 const STORAGE_KEY = 'instance_list'
@@ -26,8 +28,8 @@ function loadList(): Instance[] {
     if (raw) return JSON.parse(raw)
   } catch {}
   const defaults = [
-    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1' },
-    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '' },
+    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1', alias_name: '', mobile: '' },
+    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '', alias_name: '', mobile: '' },
   ]
   saveList(defaults)
   return defaults
@@ -75,6 +77,11 @@ function handleManage() {
 
 function canDelete(inst: Instance) {
   return inst.url !== 'localhost' && inst.id !== currentId.value
+}
+
+function maskMobile(mobile: string): string {
+  if (!mobile || mobile.length < 7) return mobile
+  return mobile.slice(0, 3) + '****' + mobile.slice(-4)
 }
 
 async function handleDelete(inst: Instance) {
@@ -269,8 +276,8 @@ function handleSelect(inst: Instance) {
         <view class="inst-info">
           <view class="inst-name-row">
             <text class="inst-name">{{ inst.name }}</text>
-            <text class="login-status" :class="inst.access_token ? 'logged-in' : 'logged-out'">
-              {{ inst.access_token ? '已登录' : '未登录' }}
+            <text v-if="inst.url !== 'localhost'" class="login-status" :class="inst.access_token ? 'logged-in' : 'logged-out'">
+              {{ !inst.access_token ? '未登录' : (inst.alias_name ? '@' + inst.alias_name : '登录为' + maskMobile(inst.mobile)) }}
             </text>
           </view>
           <text v-if="inst.url" class="inst-url">{{ inst.url }}</text>
@@ -374,7 +381,7 @@ function handleSelect(inst: Instance) {
 }
 
 .login-status.logged-in {
-  color: #30d158;
+  color: #0a84ff;
 }
 
 .login-status.logged-out {

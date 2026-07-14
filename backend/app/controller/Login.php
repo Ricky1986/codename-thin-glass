@@ -100,6 +100,8 @@ class Login extends BaseController
     die_json(code: 200, msg: '验证成功', data: [
       'user_id' => $user['id'],
       'access_token' => $accessToken,
+      'alias_name' => $user['alias_name'] ?? '',
+      'mobile' => $user['mobile'] ?? '',
     ]);
   }
 

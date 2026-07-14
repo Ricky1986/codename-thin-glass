@@ -132,16 +132,18 @@ async function doVerify() {
 
   // 验证通过 → 保存到 instance_list
   const token = body.data.access_token
+  const alias_name = body.data.alias_name || ''
+  const mobile = body.data.mobile || ''
   const url = instanceUrl.value.trim().replace(/\/+$/, '')
   const name = instanceName.value || url.replace(/^https?:\/\//, '')
 
-  saveToList(url, name, token)
+  saveToList(url, name, token, alias_name, mobile)
   uni.setStorageSync('switch_message', `已登录并切换至 ${name}`)
 
   uni.reLaunch({ url: '/pages/browser/browser' })
 }
 
-function saveToList(url: string, name: string, token: string) {
+function saveToList(url: string, name: string, token: string, alias_name: string, mobile: string) {
   let list: any[] = []
   try {
     const raw = uni.getStorageSync(LIST_KEY)
@@ -151,10 +153,12 @@ function saveToList(url: string, name: string, token: string) {
   const existing = list.find((i: any) => i.url === url)
   if (existing) {
     existing.access_token = token
+    existing.alias_name = alias_name
+    existing.mobile = mobile
     uni.setStorageSync(CURRENT_KEY, existing.id)
   } else {
     const maxId = list.reduce((max: number, i: any) => Math.max(max, i.id), 0)
-    list.push({ id: maxId + 1, name, url, logo: '', access_token: token })
+    list.push({ id: maxId + 1, name, url, logo: '', access_token: token, alias_name, mobile })
     uni.setStorageSync(CURRENT_KEY, maxId + 1)
   }
   uni.setStorageSync(LIST_KEY, JSON.stringify(list))
