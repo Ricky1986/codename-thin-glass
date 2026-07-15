@@ -364,6 +364,14 @@ function goHome() {
           <text class="back-arrow">‹</text>
         </view>
         <text class="nav-title">笔记详情</text>
+        <button
+          class="nav-save-btn"
+          :disabled="!hasChanges() || saving"
+          :loading="saving"
+          @tap="handleSave"
+        >
+          {{ hasChanges() ? '保存' : '已保存' }}
+        </button>
         <view class="nav-more-wrapper">
           <text class="more-btn" @tap="handleMore">···</text>
           <view v-if="menuVisible" class="popup-menu">
@@ -423,16 +431,7 @@ function goHome() {
     <view v-else class="detail">
       <view class="meta">
         <text class="date">{{ note.date }}</text>
-        <view class="meta-actions">
-          <button
-            class="save-btn"
-            :disabled="!hasChanges() || saving"
-            :loading="saving"
-            @tap="handleSave"
-          >
-            {{ hasChanges() ? '保存' : '已保存' }}
-          </button>
-        </view>
+        <view class="meta-actions" />
       </view>
 
       <view class="editor-wrap">
@@ -680,6 +679,18 @@ function goHome() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.nav-save-btn {
+  position: absolute;
+  right: 170rpx;
+  font-size: 22rpx;
+  background-color: $uni-color-primary;
+  color: #fff;
+  border-radius: 8rpx;
+  padding: 4rpx 20rpx;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .close-dot {
