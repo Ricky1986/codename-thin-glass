@@ -212,7 +212,7 @@ function goHome() {
 }
 
 .status-text {
-  font-size: $uni-font-size-base;
+  font-size: 36rpx;
   color: $uni-text-color-grey;
 }
 
@@ -231,7 +231,7 @@ function goHome() {
 }
 
 .date {
-  font-size: $uni-font-size-sm;
+  font-size: 28rpx;
   color: $uni-text-color-grey;
 }
 
@@ -246,7 +246,7 @@ function goHome() {
 .editor {
   width: 100%;
   min-height: 500rpx;
-  font-size: $uni-font-size-base;
+  font-size: 32rpx;
   color: $uni-text-color;
   line-height: 2;
   padding: 16rpx 0;
@@ -292,7 +292,7 @@ function goHome() {
 
 .popup-item {
   padding: 24rpx 32rpx;
-  font-size: $uni-font-size-base;
+  font-size: 30rpx;
   color: #333;
   white-space: nowrap;
   text-align: center;
