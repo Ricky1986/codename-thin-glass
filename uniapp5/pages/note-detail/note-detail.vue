@@ -208,6 +208,20 @@ function goHome() {
   background-color: $uni-bg-color;
   overflow-y: auto;
   padding: 32rpx;
+
+  // 强制滚动条始终显示（Android 默认会自动隐藏）
+  &::-webkit-scrollbar {
+    width: 8rpx;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.25);
+    border-radius: 4rpx;
+  }
 }
 
 .status {
@@ -223,7 +237,7 @@ function goHome() {
 }
 
 .detail {
-  margin: 0 32rpx;
+  margin: 0;
 }
 
 .meta {
