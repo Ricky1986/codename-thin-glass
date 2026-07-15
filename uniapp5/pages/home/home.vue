@@ -303,36 +303,31 @@ function goScan() {
   });
 }
 
-// 底部搜索栏
-const searchInput = ref("");
-
-function isValidHttpUrl(str: string): boolean {
-  if (!/^https?:\/\//i.test(str)) return false;
-  const hostname = str.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
-  return hostname.includes(".") || hostname === "localhost";
-}
-
+// 底部搜索栏（假搜索框，点击打开搜索页）
 function findMatchingSite(url: string) {
   const normalize = (u: string) => u.replace(/\/+$/, '').toLowerCase();
   const target = normalize(url);
   return siteStore.sites.find((s: any) => normalize(s.url) === target);
 }
 
-function goSearchUrl() {
-  const input = searchInput.value.trim();
-  if (!input) return;
-  const url = /^https?:\/\//i.test(input) ? input : "https://" + input;
-  if (isValidHttpUrl(url)) {
-    const matchedSite = findMatchingSite(url);
-    if (matchedSite) {
-      openUrl(url, matchedSite.name);
-    } else {
-      openUrl(url, url, { showSave: true });
+function goSearchPage() {
+  uni.navigateTo({ url: "/pages/search/search" });
+}
+
+// 从搜索页返回后打开 URL
+function checkSearchResult() {
+  try {
+    const url = uni.getStorageSync('search_open_url');
+    if (url) {
+      uni.removeStorageSync('search_open_url');
+      const matchedSite = findMatchingSite(url);
+      if (matchedSite) {
+        openUrl(url, matchedSite.name);
+      } else {
+        openUrl(url, url, { showSave: true });
+      }
     }
-    searchInput.value = "";
-  } else {
-    uni.showToast({ title: "地址不合法", icon: "none" });
-  }
+  } catch (_) {}
 }
 
 
@@ -352,6 +347,7 @@ onShow(() => {
     const site = siteStore.sites.find((s) => s.id === siteStore.autoPlaySiteId);
     if (site) openUrl(site.url, site.name);
   }
+  checkSearchResult();
 });
 
 // --- 前端持久化 ---
@@ -407,12 +403,10 @@ const grid = reactive<Slot[]>([]);
 const ROWS = 6;
 
 
-const BUILTIN_IDS = [-1, -3, -4, -6];
+const BUILTIN_IDS = [-1, -3];
 const BUILTIN_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void }> = {
   [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes },
   [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
-  [-4]: { name: '添加实例', emoji: '☁️', color: '#30d158', cssClass: 'instance-icon', action: goAddInstance },
-  [-6]: { name: 'Storage', emoji: '\u{1F4BE}', color: '#ff375f', cssClass: 'storage-icon', action: goStorageManager },
 };
 
 async function initGrid() {
@@ -540,8 +534,8 @@ function onTouchEnd() {
 
     <!-- + 按钮 -->
     <view class="bottom-bar">
-      <view class="search-box">
-        <input v-model="searchInput" class="search-input" placeholder="键入网址以打开" @confirm="goSearchUrl" />
+      <view class="search-box" @tap="goSearchPage">
+        <text class="search-placeholder">键入网址以打开</text>
       </view>
       <view class="add-btn" @tap="goScan">
         <text class="add-icon">扫码</text>
@@ -851,9 +845,9 @@ function onTouchEnd() {
   padding: 0 32rpx;
 }
 
-.search-input {
+.search-placeholder {
   flex: 1;
-  color: #fff;
+  color: #8e8e93;
   font-size: 28rpx;
 }
 

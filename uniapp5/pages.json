@@ -47,6 +47,15 @@
       "style": {
         "navigationBarTitleText": "Storage 管理"
       }
+    },
+    {
+      "path": "pages/search/search",
+      "style": {
+        "navigationStyle": "custom",
+        "app-plus": {
+          "titleNView": false
+        }
+      }
     }
   ],
   "globalStyle": {
