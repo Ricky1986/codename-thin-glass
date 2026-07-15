@@ -116,6 +116,10 @@
     transition: transform 0.12s ease;
   }
 
+  .cell.future {
+    visibility: hidden;
+  }
+
   .cell:hover {
     transform: scale(1.5);
     z-index: 2;
@@ -291,20 +295,24 @@
       d.setDate(d.getDate() + col * 7 + row);
 
       const key = fmtDate(d);
-      const count = dataMap[key] || 0;
-      const level = getLevel(count);
+      // 未来日期不显示数据，但保留空位
+      const isFuture = d > today;
+      const count = isFuture ? 0 : (dataMap[key] || 0);
+      const level = isFuture ? 0 : getLevel(count);
 
       const cell = document.createElement('div');
-      cell.className = 'cell';
+      cell.className = 'cell' + (isFuture ? ' future' : '');
       cell.dataset.level = level;
       cell.dataset.date = key;
       cell.dataset.count = count;
 
       // tooltips
       cell.addEventListener('mouseenter', (e) => {
-        const txt = count > 0
-          ? `<strong>${count} 次提交</strong> · ${key}`
-          : `无提交 · ${key}`;
+        const txt = isFuture
+          ? `${key}`
+          : (count > 0
+            ? `<strong>${count} 次提交</strong> · ${key}`
+            : `无提交 · ${key}`);
         tooltip.innerHTML = txt;
         tooltip.style.display = 'block';
       });
