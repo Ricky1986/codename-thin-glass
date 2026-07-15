@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { siteStore } from '@/stores/siteStore'
 
 function selectAutoPlay(id: number) {
@@ -8,6 +9,25 @@ function selectAutoPlay(id: number) {
     siteStore.setAutoPlay(id)
   }
 }
+
+// 调试模式
+const DEBUG_KEY = 'desktop_debug'
+
+function readDebug(): Record<string, boolean> {
+  try { const raw = uni.getStorageSync(DEBUG_KEY); if (raw) return JSON.parse(raw) } catch {}
+  return {}
+}
+function writeDebug(obj: Record<string, boolean>) {
+  uni.setStorageSync(DEBUG_KEY, JSON.stringify(obj))
+}
+
+const debugMode = ref(false)
+debugMode.value = readDebug()['grid_visible'] === true
+watch(debugMode, (v) => {
+  const obj = readDebug()
+  obj['grid_visible'] = v
+  writeDebug(obj)
+})
 </script>
 
 <template>
@@ -35,6 +55,18 @@ function selectAutoPlay(id: number) {
           <text class="site-name">{{ site.name }}</text>
         </view>
         <view :class="['radio', { checked: siteStore.autoPlaySiteId === site.id }]" />
+      </view>
+    </view>
+
+    <view class="section" style="margin-top: 32rpx;">
+      <text class="section-title">调试</text>
+      <text class="section-hint">开启后，首页图标和笔记将显示辅助信息，并显示存储管理入口</text>
+    </view>
+
+    <view class="list">
+      <view class="list-item">
+        <text class="site-name">调试模式</text>
+        <switch :checked="debugMode" @change="debugMode = $event.detail.value" color="#0a84ff" />
       </view>
     </view>
   </view>

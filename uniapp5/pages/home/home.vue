@@ -342,6 +342,8 @@ onShow(() => {
       uni.removeStorageSync(MSG_KEY)
     }
   } catch {}
+  // 从 settings 页面返回后同步调试模式状态
+  debugMode.value = readDebug()['grid_visible'] === true
   if (!autoPlayed.value && siteStore.autoPlaySiteId) {
     autoPlayed.value = true;
     const site = siteStore.sites.find((s) => s.id === siteStore.autoPlaySiteId);
@@ -503,6 +505,7 @@ function onTouchEnd() {
       :style="{ paddingTop: statusBarHeight + 'px' }"
     >
       <view class="drawer-header">
+        <text v-if="debugMode" class="drawer-alias">调试模式</text>
         <text class="drawer-title">当前实例: {{ currentInstanceName }}</text>
       </view>
       <view class="drawer-items">
@@ -511,24 +514,25 @@ function onTouchEnd() {
           <text class="drawer-item-text">切换 / 添加实例</text>
         </view>
 
+        <view v-if="debugMode" class="drawer-item" @tap="goStorageManager">
+          <text class="drawer-item-icon">💾</text>
+          <text class="drawer-item-text">存储管理</text>
+        </view>
+
         <view class="drawer-item" @tap="goSettings">
           <text class="drawer-item-icon">⚙️</text>
           <text class="drawer-item-text">设置</text>
         </view>
 
-        <view class="drawer-item" @tap="goStorageManager">
-          <text class="drawer-item-icon">💾</text>
-          <text class="drawer-item-text">存储管理</text>
-        </view>
-
-        <view class="drawer-item" @tap="debugMode = !debugMode">
-          <text class="drawer-item-icon">{{ debugMode ? '🟢' : '⚪' }}</text>
-          <text class="drawer-item-text">调试模式</text>
-        </view>
       </view>
-      <view v-if="!isLocalInstance" class="drawer-logout" @tap="goLogout">
-        <text class="drawer-item-icon">🚪</text>
-        <text class="drawer-item-text">登出</text>
+      <view class="drawer-bottom">
+        <view v-if="!isLocalInstance" class="drawer-logout" @tap="goLogout">
+          <text class="drawer-item-icon">🚪</text>
+          <text class="drawer-item-text">登出</text>
+        </view>
+        <view class="debug-badge">
+          <text class="debug-badge-text">@xiaoming</text>
+        </view>
       </view>
     </view>
 
@@ -696,14 +700,33 @@ function onTouchEnd() {
 }
 
 .drawer-header {
+  display: flex;
+  flex-direction: column;
   padding: 48rpx 32rpx 32rpx;
   border-bottom: 1rpx solid #333;
+}
+
+.drawer-alias {
+  color: #ff9f0a;
+  font-size: 26rpx;
+  margin-bottom: 12rpx;
 }
 
 .drawer-title {
   color: #fff;
   font-size: 34rpx;
   font-weight: bold;
+}
+
+.debug-badge {
+  padding: 28rpx 32rpx;
+  margin-left: auto;
+}
+
+.debug-badge-text {
+  color: #30d158;
+  font-size: 22rpx;
+  font-weight: 500;
 }
 
 .drawer-items {
@@ -730,13 +753,19 @@ function onTouchEnd() {
   font-size: 28rpx;
 }
 
+.drawer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  border-top: 1rpx solid #333;
+}
+
 .drawer-logout {
   display: flex;
   align-items: center;
   gap: 20rpx;
   padding: 28rpx 32rpx;
-  margin-top: auto;
-  border-top: 1rpx solid #333;
 
   &:active {
     background-color: #3a3a3c;
