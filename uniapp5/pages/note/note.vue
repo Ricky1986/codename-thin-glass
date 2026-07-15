@@ -295,6 +295,8 @@ function goHome() {
 }
 
 .nav-title {
+  position: absolute;
+  left: 24rpx;
   color: #fff;
   font-size: 34rpx;
   font-weight: 600;

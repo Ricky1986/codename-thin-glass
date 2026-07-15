@@ -345,7 +345,10 @@ async function unpin() {
   }
 }
 
-function goBack() {
+async function goBack() {
+  if (hasChanges()) {
+    await handleSave()
+  }
   uni.navigateBack()
 }
 
@@ -585,10 +588,10 @@ function goHome() {
 }
 
 .more-btn {
-  font-size: 40rpx;
+  font-size: 32rpx;
   color: $uni-text-color-grey;
   padding: 0 8rpx;
-  letter-spacing: 4rpx;
+  letter-spacing: 2rpx;
 }
 
 .popup-menu {
@@ -640,6 +643,8 @@ function goHome() {
 }
 
 .nav-title {
+  position: absolute;
+  left: 120rpx;
   color: #fff;
   font-size: 34rpx;
   font-weight: 600;
@@ -648,8 +653,8 @@ function goHome() {
 .back-btn {
   position: absolute;
   left: 24rpx;
-  width: 60rpx;
-  height: 60rpx;
+  width: 80rpx;
+  height: 80rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -657,7 +662,7 @@ function goHome() {
 
 .back-arrow {
   color: #fff;
-  font-size: 48rpx;
+  font-size: 60rpx;
   line-height: 1;
 }
 
@@ -675,7 +680,7 @@ function goHome() {
 
 .nav-more-wrapper {
   position: absolute;
-  right: 100rpx;
+  right: 90rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -683,14 +688,14 @@ function goHome() {
 
 .nav-save-btn {
   position: absolute;
-  right: 170rpx;
-  font-size: 22rpx;
+  left: 270rpx;
+  font-size: 24rpx;
   background-color: $uni-color-primary;
   color: #fff;
   border-radius: 8rpx;
-  padding: 4rpx 20rpx;
+  padding: 10rpx 14rpx;
   margin: 0;
-  line-height: 1.4;
+  line-height: 1.2;
 }
 
 .close-dot {

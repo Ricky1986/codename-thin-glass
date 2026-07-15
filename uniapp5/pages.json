@@ -68,7 +68,12 @@
     "navigationBarTextStyle": "white",
     "navigationBarTitleText": "ClayCMS",
     "navigationBarBackgroundColor": "#000000",
-    "backgroundColor": "#111111"
+    "backgroundColor": "#111111",
+    "app-plus": {
+      "titleNView": {
+        "titleAlign": "left"
+      }
+    }
   },
   "easycom": {
     "autoscan": true,
