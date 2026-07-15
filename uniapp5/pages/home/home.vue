@@ -759,6 +759,7 @@ function onTouchEnd() {
   justify-content: space-between;
   margin-top: auto;
   border-top: 1rpx solid #333;
+  padding-bottom: 28rpx;
 }
 
 .drawer-logout {
