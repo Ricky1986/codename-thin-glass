@@ -50,22 +50,77 @@ function scrollUp100() {
   scrollByPx(100)
 }
 
+// 记录每次 scrollDownForKeyboard 调用前后的值
+interface ScrollLog {
+  time: string
+  before: {
+    scrollTop: number
+    taPageTop: number
+    cursorTop: number
+    xTop: number
+    xBottom: number
+    keyboardHeight: number
+    xToMove: number
+  }
+  after: {
+    scrollTop: number
+    taPageTop: number
+    cursorTop: number
+    xTop: number
+    xBottom: number
+    keyboardHeight: number
+    xToMove: number
+  }
+}
+const scrollLogs = ref<ScrollLog[]>([])
+
 // 将屏幕向下滚动 xToMove 的距离
 function scrollDownForKeyboard() {
+  const before = {
+    scrollTop: parseFloat(scrollTop.value.toFixed(2)),
+    taPageTop: parseFloat(taPageTop.value.toFixed(2)),
+    cursorTop: parseFloat(cursorTop.value.toFixed(2)),
+    xTop: parseFloat(xTop.value.toFixed(2)),
+    xBottom: parseFloat(xBottom.value.toFixed(2)),
+    keyboardHeight: parseFloat(keyboardHeight.value.toFixed(2)),
+    xToMove: parseFloat(xToMove.value.toFixed(2)),
+  }
+
   const target = scrollTop.value + xToMove.value
   scrollTo.value = -1
   setTimeout(() => {
     scrollTo.value = target
+
+    // 等 1s 滚动稳定后记录 after
+    setTimeout(() => {
+      updateTaPageTop()
+      updateXTop()
+      const after = {
+        scrollTop: parseFloat(scrollTop.value.toFixed(2)),
+        taPageTop: parseFloat(taPageTop.value.toFixed(2)),
+        cursorTop: parseFloat(cursorTop.value.toFixed(2)),
+        xTop: parseFloat(xTop.value.toFixed(2)),
+        xBottom: parseFloat(xBottom.value.toFixed(2)),
+        keyboardHeight: parseFloat(keyboardHeight.value.toFixed(2)),
+        xToMove: parseFloat(xToMove.value.toFixed(2)),
+      }
+      const now = new Date()
+      scrollLogs.value = [{
+        time: `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`,
+        before,
+        after,
+      }]
+    }, 1000)
   }, 30)
 }
 
 function onKeyboardChange(e: any) {
   keyboardHeight.value = e.detail.height
   updateXTop()
-  // 键盘弹出时，光标被挡住就向下滚
-  if (keyboardHeight.value > 0 && xToMove.value > 0) {
-    scrollDownForKeyboard()
-  }
+  // 键盘弹出时，光标被挡住就向下滚（暂时关闭）
+  // if (keyboardHeight.value > 0 && xToMove.value > 0) {
+  //   scrollDownForKeyboard()
+  // }
 }
 
 function onPageScroll(e: any) {
@@ -259,6 +314,32 @@ function goHome() {
         </view>
       </view>
     </view>
+
+    <!-- 滚动日志 -->
+    <view v-if="scrollLogs.length" class="log-area">
+      <view v-for="(log, i) in scrollLogs" :key="i" class="log-card">
+        <text class="log-title">#{{ i + 1 }} {{ log.time }}  xToMove={{ log.before.xToMove }}px</text>
+        <view class="log-row">
+          <view class="log-col">
+            <text class="log-col-title">调用前</text>
+            <text class="log-item">滚动: {{ log.before.scrollTop }}</text>
+            <text class="log-item">xTop: {{ log.before.xTop }}</text>
+            <text class="log-item">xBottom: {{ log.before.xBottom }}</text>
+            <text class="log-item">键盘: {{ log.before.keyboardHeight }}</text>
+            <text class="log-item">xToMove: {{ log.before.xToMove }}</text>
+          </view>
+          <view class="log-col">
+            <text class="log-col-title">调用后</text>
+            <text class="log-item">滚动: {{ log.after.scrollTop }}</text>
+            <text class="log-item">xTop: {{ log.after.xTop }}</text>
+            <text class="log-item">xBottom: {{ log.after.xBottom }}</text>
+            <text class="log-item">键盘: {{ log.after.keyboardHeight }}</text>
+            <text class="log-item">xToMove: {{ log.after.xToMove }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <!-- 未找到 -->
     <view v-if="!note" class="status">
       <text class="status-text">笔记不存在</text>
@@ -551,6 +632,57 @@ function goHome() {
   height: 8rpx;
   border-radius: 50%;
   background-color: #fff;
+}
+
+.log-area {
+  position: fixed;
+  left: 24rpx;
+  top: 200rpx;
+  z-index: 998;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  max-width: 500rpx;
+  pointer-events: none;
+}
+
+.log-card {
+  background-color: rgba(0, 0, 0, 0.75);
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+}
+
+.log-title {
+  color: #4a90d9;
+  font-size: 24rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+  display: block;
+}
+
+.log-row {
+  display: flex;
+  flex-direction: row;
+  gap: 24rpx;
+}
+
+.log-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.log-col-title {
+  color: #f0a040;
+  font-size: 22rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+
+.log-item {
+  color: #ddd;
+  font-size: 22rpx;
 }
 
 .float-area {
