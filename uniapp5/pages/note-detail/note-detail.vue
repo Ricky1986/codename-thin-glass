@@ -366,7 +366,7 @@ function goHome() {
         <view class="back-btn" @tap="goBack">
           <text class="back-arrow">‹</text>
         </view>
-        <text class="nav-title">笔记详情</text>
+        <text class="nav-title">{{ note && note.id === -1 ? '新建笔记' : '笔记详情' }}</text>
         <button
           class="nav-save-btn"
           :disabled="!hasChanges() || saving"
@@ -689,13 +689,14 @@ function goHome() {
 .nav-save-btn {
   position: absolute;
   left: 270rpx;
-  font-size: 24rpx;
-  background-color: $uni-color-primary;
+  height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 22rpx;
+  background-color: rgba(255, 255, 255, 0.2);
   color: #fff;
-  border-radius: 8rpx;
-  padding: 10rpx 14rpx;
+  font-size: 22rpx;
   margin: 0;
-  line-height: 1.2;
+  line-height: 44rpx;
 }
 
 .close-dot {

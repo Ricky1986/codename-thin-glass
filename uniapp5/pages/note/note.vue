@@ -99,10 +99,10 @@ function goHome() {
     <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="nav-inner">
         <text class="nav-title">笔记</text>
+        <view class="nav-refresh-btn" @tap="fetchNotes">
+          <text class="nav-refresh-text">刷新</text>
+        </view>
         <view class="nav-actions">
-          <view class="test-btn" @tap="fetchNotes">
-            <text class="test-btn-text">测试</text>
-          </view>
           <view class="close-btn" @tap="goHome">
             <view class="close-dot" />
           </view>
@@ -232,7 +232,7 @@ function goHome() {
 .note-list {
   display: flex;
   flex-direction: column;
-  gap: 20rpx;
+  gap: 12rpx;
 }
 
 .note-card {
@@ -242,7 +242,7 @@ function goHome() {
 }
 
 .note-line-one {
-  font-size: $uni-font-size-base;
+  font-size: 32rpx;
   font-weight: 600;
   color: $uni-text-color;
   line-height: 1.6;
@@ -253,7 +253,7 @@ function goHome() {
 }
 
 .note-line-two {
-  font-size: $uni-font-size-sm;
+  font-size: 28rpx;
   color: $uni-text-color-grey;
   line-height: 1.6;
   display: block;
@@ -268,7 +268,7 @@ function goHome() {
 
 .note-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .note-date {
@@ -296,7 +296,7 @@ function goHome() {
 
 .nav-title {
   position: absolute;
-  left: 24rpx;
+  left: 40rpx;
   color: #fff;
   font-size: 34rpx;
   font-weight: 600;
@@ -310,17 +310,19 @@ function goHome() {
   gap: 16rpx;
 }
 
-.test-btn {
-  height: 48rpx;
-  padding: 0 20rpx;
-  border-radius: 24rpx;
+.nav-refresh-btn {
+  position: absolute;
+  left: 124rpx;
+  height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 22rpx;
   background-color: rgba(255, 255, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.test-btn-text {
+.nav-refresh-text {
   color: #fff;
   font-size: 22rpx;
 }
