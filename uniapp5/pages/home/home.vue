@@ -545,7 +545,7 @@ function onTouchEnd() {
       :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
     >
       <text class="delete-zone-icon">🗑️</text>
-      <text class="delete-zone-text">拖到此处删除碎片</text>
+      <text class="delete-zone-text">拖到此处删除网络碎片</text>
     </view>
 
     <!-- 抽屉菜单 -->
