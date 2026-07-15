@@ -442,6 +442,20 @@ function getSiteById(id: number) {
 const dragging = ref<any>(null);
 const dragPos = reactive({ x: 0, y: 0 });
 const dragOffset = reactive({ x: 0, y: 0 });
+const targetCellIdx = ref<number | null>(null);
+
+function computeTargetIdx(dragId: number): number | null {
+  const col = Math.round(dragOffset.x / (CELL_W / 2));
+  const row = Math.round(dragOffset.y / (CELL_H / 2));
+  const fromIdx = grid.findIndex((s) => s.siteId === dragId);
+  if (fromIdx === -1) return null;
+  const fromCol = fromIdx % COLS;
+  const fromRow = Math.floor(fromIdx / COLS);
+  const toCol = Math.max(0, fromCol + col);
+  const toRow = Math.max(0, fromRow + row);
+  const toIdx = toRow * COLS + toCol;
+  return Math.min(Math.max(0, toIdx), grid.length - 1);
+}
 
 function onTouchStart(id: number, e: any) {
   dragging.value = { id };
@@ -458,25 +472,27 @@ function onTouchMove(e: any) {
   const touch = e.touches[0];
   dragOffset.x = touch.clientX - dragPos.x;
   dragOffset.y = touch.clientY - dragPos.y;
+  if (!debugMode.value) return;
+  const idx = computeTargetIdx(dragging.value.id);
+  // 只高亮空格子或自身
+  if (idx !== null && (grid[idx].siteId === 0 || grid[idx].siteId === dragging.value.id)) {
+    targetCellIdx.value = idx;
+  } else {
+    targetCellIdx.value = null;
+  }
 }
 
 function onTouchEnd() {
   if (!dragging.value) return;
-  const col = Math.round(dragOffset.x / (CELL_W / 2));
-  const row = Math.round(dragOffset.y / (CELL_H / 2));
+  const safeIdx = computeTargetIdx(dragging.value.id);
   const fromIdx = grid.findIndex((s) => s.siteId === dragging.value.id);
-  const fromCol = fromIdx % COLS;
-  const fromRow = Math.floor(fromIdx / COLS);
-  const toCol = Math.max(0, fromCol + col);
-  const toRow = Math.max(0, fromRow + row);
-  const toIdx = toRow * COLS + toCol;
-  const safeIdx = Math.min(Math.max(0, toIdx), grid.length - 1);
-  if (fromIdx !== -1 && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
+  if (fromIdx !== -1 && safeIdx !== null && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
     grid[fromIdx].siteId = 0;
     grid[safeIdx].siteId = dragging.value.id;
     saveGrid();
   }
   dragging.value = null;
+  targetCellIdx.value = null;
   dragOffset.x = 0;
   dragOffset.y = 0;
 }
@@ -548,7 +564,7 @@ function onTouchEnd() {
 
     <!-- 图标网格 -->
     <view class="icon-grid" @touchmove="onTouchMove" @touchend="onTouchEnd">
-      <view v-for="(slot, idx) in grid" :key="idx" :class="['grid-cell', { 'debug-cell': debugMode }]">
+      <view v-for="(slot, idx) in grid" :key="idx" :class="['grid-cell', { 'debug-cell': debugMode, 'drop-target': targetCellIdx === idx }]">
         <!-- 固定图标 -->
         <template v-if="slot.siteId && slot.siteId < 0 && BUILTIN_ICONS[slot.siteId]">
           <view
@@ -793,6 +809,12 @@ function onTouchEnd() {
 
 .debug-cell {
   border: 1rpx solid #333;
+}
+
+.drop-target {
+  border: 2rpx solid #0a84ff;
+  background-color: rgba(10, 132, 255, 0.12);
+  border-radius: 16rpx;
 }
 
 /* ---- 图标 ---- */
