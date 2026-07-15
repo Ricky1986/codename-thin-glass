@@ -443,6 +443,7 @@ const dragOffset = reactive({ x: 0, y: 0 });
 const lastTouch = reactive({ x: 0, y: 0 });
 const targetCellIdx = ref<number | null>(null);
 const gridRect = ref<{ left: number; top: number; width: number; height: number } | null>(null);
+const showDeleteZone = ref(false);
 
 function updateGridRect() {
   const query = uni.createSelectorQuery();
@@ -488,6 +489,12 @@ function onTouchMove(e: any) {
   dragOffset.y = touch.clientY - dragPos.y;
   lastTouch.x = touch.clientX;
   lastTouch.y = touch.clientY;
+
+  // 图标离开初始位置时显示删除区域（仅网站图标，built-in 不显示）
+  if (dragging.value.id > 0 && (Math.abs(dragOffset.x) > 5 || Math.abs(dragOffset.y) > 5)) {
+    showDeleteZone.value = true;
+  }
+
   if (!debugMode.value) return;
   const idx = computeTargetIdx(touch.clientX, touch.clientY);
   // 只高亮空格子或自身
@@ -509,6 +516,7 @@ function onTouchEnd() {
   }
   dragging.value = null;
   targetCellIdx.value = null;
+  showDeleteZone.value = false;
   dragOffset.x = 0;
   dragOffset.y = 0;
 }
@@ -528,6 +536,16 @@ function onTouchEnd() {
         <view class="menu-line" />
       </view>
       <text class="top-left-label">{{ currentInstanceName }}</text>
+    </view>
+
+    <!-- 删除区域（拖动时出现） -->
+    <view
+      v-if="showDeleteZone"
+      class="delete-zone"
+      :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
+    >
+      <text class="delete-zone-icon">🗑️</text>
+      <text class="delete-zone-text">拖到此处删除碎片</text>
     </view>
 
     <!-- 抽屉菜单 -->
@@ -803,6 +821,44 @@ function onTouchEnd() {
   &:active {
     background-color: #3a3a3c;
   }
+}
+
+/* ---- 删除区域 ---- */
+.delete-zone {
+  position: fixed;
+  top: 24rpx;
+  right: 24rpx;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 20rpx 28rpx;
+  background-color: rgba(255, 59, 48, 0.12);
+  border: 2rpx dashed #ff3b30;
+  border-radius: 18rpx;
+  animation: deleteZoneIn 0.25s ease-out;
+}
+
+@keyframes deleteZoneIn {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.delete-zone-icon {
+  font-size: 34rpx;
+}
+
+.delete-zone-text {
+  color: #ff3b30;
+  font-size: 26rpx;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 /* ---- 网格 ---- */
