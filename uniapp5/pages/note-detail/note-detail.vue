@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref, onUnmounted, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { noteStore } from '@/stores/noteStore'
 import { request } from '@/utils/api'
@@ -17,6 +17,92 @@ const note = ref<NoteItem | null>(null)
 const content = ref('')
 const savedContent = ref('')
 const saving = ref(false)
+const scrollTop = ref(0)
+const scrollTo = ref(0) // 编程式滚动目标
+const screenHeight = uni.getSystemInfoSync().windowHeight
+const keyboardHeight = ref(0) // 键盘高度
+const taPageTop = ref(0) // textarea 距页面顶部的距离
+const xTop = ref(0)      // 光标距顶 + ta距顶 - 滚动
+const xBottom = ref(0)    // 屏幕 - xTop
+
+function updateTaPageTop() {
+  // rect.top 是相对视口的距离，加 scrollTop 得到相对文档顶部的绝对距离
+  uni.createSelectorQuery()
+    .select('.editor')
+    .boundingClientRect((rect: any) => {
+      if (rect) {
+        taPageTop.value = Math.round(rect.top + scrollTop.value)
+      }
+    })
+    .exec()
+}
+
+function scrollUp100() {
+  scrollTo.value = Math.max(0, scrollTop.value - 100)
+}
+
+function onPageScroll(e: any) {
+  scrollTop.value = e.detail.scrollTop
+  updateTaPageTop()
+  updateXTop()
+}
+
+// ---- 光标位置 ----
+const cursorPos = ref(0)     // 光标字符索引
+const cursorLine = ref(1)    // 光标所在行号 (1-based)
+const cursorTop = ref(0)     // 光标距 textarea 顶部 px
+
+const EDITOR_FONT_SIZE = 32  // rpx
+const EDITOR_LINE_MULT = 2   // line-height: 2
+const EDITOR_PADDING = 16    // rpx
+
+function rpxToPx(rpx: number): number {
+  return rpx * (uni.getSystemInfoSync().windowWidth / 750)
+}
+
+function calcCursorFromPos(pos: number) {
+  cursorPos.value = pos
+  const textBefore = content.value.substring(0, pos)
+  const lines = textBefore.split('\n')
+  cursorLine.value = lines.length
+  const lineHeightPx = rpxToPx(EDITOR_FONT_SIZE * EDITOR_LINE_MULT)
+  cursorTop.value = (lines.length - 1) * lineHeightPx + rpxToPx(EDITOR_PADDING)
+  updateXTop()
+}
+
+function updateXTop() {
+  xTop.value = Math.round(cursorTop.value + taPageTop.value - scrollTop.value)
+  xBottom.value = screenHeight - xTop.value
+}
+
+function updateCursorPos(e: any) {
+  const detail = e.detail || {}
+
+  // 方式1：事件直接带 cursor 字符索引（H5 / 小程序）
+  const pos = detail.cursor ?? detail.selectionStart ?? detail.cursorPos
+  if (typeof pos === 'number') {
+    calcCursorFromPos(pos)
+    return
+  }
+
+  // 方式2：点击坐标 y ÷ 行高 → 行号（Android 原生 textarea）
+  if (typeof detail.y === 'number') {
+    const lineHeightPx = rpxToPx(EDITOR_FONT_SIZE * EDITOR_LINE_MULT)
+    const paddingPx = rpxToPx(EDITOR_PADDING)
+    const yInTextarea = detail.y - paddingPx
+    const lineIndex = Math.max(0, Math.floor(yInTextarea / lineHeightPx))
+
+    // 算该行起始字符索引（越过前面所有行）
+    const allLines = content.value.split('\n')
+    let charIdx = 0
+    for (let i = 0; i < Math.min(lineIndex, allLines.length - 1); i++) {
+      charIdx += allLines[i].length + 1 // +1 for \n
+    }
+    charIdx = Math.min(charIdx, content.value.length)
+
+    calcCursorFromPos(charIdx)
+  }
+}
 
 const AUTO_SAVE_INTERVAL = 30
 const timer = setInterval(() => {
@@ -27,6 +113,10 @@ const timer = setInterval(() => {
 
 onUnmounted(() => {
   clearInterval(timer)
+})
+
+onMounted(() => {
+  updateTaPageTop()
 })
 
 onLoad((options) => {
@@ -128,7 +218,7 @@ function goHome() {
 </script>
 
 <template>
-  <view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }">
+  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" @scroll="onPageScroll">
     <!-- 自定义导航栏 -->
     <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="nav-inner">
@@ -189,12 +279,35 @@ function goHome() {
         auto-height
         cursor-spacing="120"
         :adjust-position="false"
+        @focus="updateCursorPos"
+        @input="updateCursorPos"
+        @tap="updateCursorPos"
+        @click="updateCursorPos"
+        @keyboardheightchange="keyboardHeight = $event.detail.height"
       />
     </view>
 
     <!-- 点击遮罩关闭菜单 -->
     <view v-if="menuVisible" class="menu-mask" @tap="menuVisible = false" />
-  </view>
+
+    <!-- 右下角浮动区域 -->
+    <view class="float-area">
+      <view class="float-btn" @tap="scrollUp100">
+        <text class="float-btn-text">↑100</text>
+      </view>
+
+      <view class="scroll-indicator">
+        <text class="scroll-indicator-text">屏幕: {{ screenHeight }}px</text>
+        <text class="scroll-indicator-text">键盘: {{ keyboardHeight }}px</text>
+        <text class="scroll-indicator-text">滚动: {{ Math.round(scrollTop) }}px</text>
+        <text class="scroll-indicator-text">ta距顶: {{ taPageTop }}px</text>
+        <text class="scroll-indicator-text">行号: {{ cursorLine }}</text>
+        <text class="scroll-indicator-text">光标距顶: {{ cursorTop }}px</text>
+        <text class="scroll-indicator-text">xTop: {{ xTop }}px</text>
+        <text class="scroll-indicator-text">xBottom: {{ xBottom }}px</text>
+      </view>
+    </view>
+  </scroll-view>
 </template>
 
 <style lang="scss" scoped>
@@ -397,5 +510,51 @@ function goHome() {
   height: 8rpx;
   border-radius: 50%;
   background-color: #fff;
+}
+
+.float-area {
+  position: fixed;
+  right: 24rpx;
+  bottom: 48rpx;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16rpx;
+}
+
+.float-btn {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.float-btn:active {
+  background-color: rgba(0, 0, 0, 0.85);
+}
+
+.float-btn-text {
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.scroll-indicator {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  background-color: rgba(0, 0, 0, 0.65);
+  border-radius: 16rpx;
+  padding: 12rpx 20rpx;
+  pointer-events: none;
+}
+
+.scroll-indicator-text {
+  color: #fff;
+  font-size: 24rpx;
 }
 </style>
