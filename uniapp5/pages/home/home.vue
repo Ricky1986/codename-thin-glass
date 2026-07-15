@@ -37,8 +37,6 @@ const isLocalInstance = computed(() => {
 
 let nextId = 1;
 const COLS = 4;
-const CELL_W = 160;
-const CELL_H = 160;
 
 interface Session {
   id: number;
@@ -442,19 +440,32 @@ function getSiteById(id: number) {
 const dragging = ref<any>(null);
 const dragPos = reactive({ x: 0, y: 0 });
 const dragOffset = reactive({ x: 0, y: 0 });
+const lastTouch = reactive({ x: 0, y: 0 });
 const targetCellIdx = ref<number | null>(null);
+const gridRect = ref<{ left: number; top: number; width: number; height: number } | null>(null);
 
-function computeTargetIdx(dragId: number): number | null {
-  const col = Math.round(dragOffset.x / (CELL_W / 2));
-  const row = Math.round(dragOffset.y / (CELL_H / 2));
-  const fromIdx = grid.findIndex((s) => s.siteId === dragId);
-  if (fromIdx === -1) return null;
-  const fromCol = fromIdx % COLS;
-  const fromRow = Math.floor(fromIdx / COLS);
-  const toCol = Math.max(0, fromCol + col);
-  const toRow = Math.max(0, fromRow + row);
-  const toIdx = toRow * COLS + toCol;
-  return Math.min(Math.max(0, toIdx), grid.length - 1);
+function updateGridRect() {
+  const query = uni.createSelectorQuery();
+  query.select('.icon-grid').boundingClientRect((rect: any) => {
+    if (rect) {
+      gridRect.value = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
+    }
+  }).exec();
+}
+
+// 绝对坐标吸附：根据手指在屏幕上的绝对位置计算所在格子
+function computeTargetIdx(clientX: number, clientY: number): number | null {
+  if (!gridRect.value) return null;
+  const { left, top, width, height } = gridRect.value;
+  const col = Math.floor((clientX - left) / (width / COLS));
+  const row = Math.floor((clientY - top) / (height / ROWS));
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+  return row * COLS + col;
 }
 
 function onTouchStart(id: number, e: any) {
@@ -464,6 +475,9 @@ function onTouchStart(id: number, e: any) {
   dragPos.y = touch.clientY;
   dragOffset.x = 0;
   dragOffset.y = 0;
+  lastTouch.x = touch.clientX;
+  lastTouch.y = touch.clientY;
+  updateGridRect();
 }
 
 function onTouchMove(e: any) {
@@ -472,8 +486,10 @@ function onTouchMove(e: any) {
   const touch = e.touches[0];
   dragOffset.x = touch.clientX - dragPos.x;
   dragOffset.y = touch.clientY - dragPos.y;
+  lastTouch.x = touch.clientX;
+  lastTouch.y = touch.clientY;
   if (!debugMode.value) return;
-  const idx = computeTargetIdx(dragging.value.id);
+  const idx = computeTargetIdx(touch.clientX, touch.clientY);
   // 只高亮空格子或自身
   if (idx !== null && (grid[idx].siteId === 0 || grid[idx].siteId === dragging.value.id)) {
     targetCellIdx.value = idx;
@@ -484,7 +500,7 @@ function onTouchMove(e: any) {
 
 function onTouchEnd() {
   if (!dragging.value) return;
-  const safeIdx = computeTargetIdx(dragging.value.id);
+  const safeIdx = computeTargetIdx(lastTouch.x, lastTouch.y);
   const fromIdx = grid.findIndex((s) => s.siteId === dragging.value.id);
   if (fromIdx !== -1 && safeIdx !== null && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
     grid[fromIdx].siteId = 0;
