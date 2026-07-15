@@ -37,7 +37,8 @@
 		"disableScroll": true,
         "app-plus": {
           "softinputMode": "adjustResize",
-		  "bounce": "none"
+          "bounce": "none",
+          "backgroundColor": "#1c1c1e"
         }
       }
     },
