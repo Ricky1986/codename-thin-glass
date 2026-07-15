@@ -69,6 +69,10 @@ watch(debugMode, (v) => {
         <switch :checked="debugMode" @change="debugMode = $event.detail.value" color="#0a84ff" />
       </view>
     </view>
+
+    <view class="slogan">
+      <text class="slogan-text">行车走路, 注意安全</text>
+    </view>
   </view>
 </template>
 
@@ -153,5 +157,17 @@ watch(debugMode, (v) => {
     background-color: $uni-color-primary;
     box-shadow: inset 0 0 0 6rpx #1c1c1e;
   }
+}
+
+.slogan {
+  display: flex;
+  justify-content: center;
+  padding: 48rpx 24rpx;
+  margin-top: 32rpx;
+}
+
+.slogan-text {
+  font-size: 24rpx;
+  color: $uni-text-color-grey;
 }
 </style>
