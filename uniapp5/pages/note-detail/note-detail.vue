@@ -128,7 +128,7 @@ function goHome() {
 </script>
 
 <template>
-  <view class="page" :style="{ paddingTop: `calc(${statusBarHeight}px + 88rpx)` }">
+  <view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }">
     <!-- 自定义导航栏 -->
     <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="nav-inner">
@@ -201,9 +201,11 @@ function goHome() {
 .page {
 	  display: flex;
   flex-direction: column;
-  height: 100vh;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background-color: $uni-bg-color;
-    position: relative;
   overflow-y: auto;
   padding: 32rpx;
 }
