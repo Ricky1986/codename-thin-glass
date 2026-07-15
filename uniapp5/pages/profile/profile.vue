@@ -13,9 +13,16 @@ const handleSave = () => {
 
 <template>
   <view class="page">
+    <!-- 手机号 -->
+    <view class="info-card">
+      <text class="info-label">手机号</text>
+      <text class="info-value">13240480413</text>
+    </view>
+
     <!-- 别名设置区域 -->
     <view class="form-card">
       <text class="form-label">设置别名</text>
+      <text class="form-tip">设置别名以代替手机号的显示</text>
       <input
         v-model="alias"
         class="alias-input"
@@ -36,6 +43,27 @@ const handleSave = () => {
   padding: 32rpx;
 }
 
+.info-card {
+  background-color: $uni-bg-color;
+  border-radius: 16rpx;
+  padding: 32rpx 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.info-label {
+  font-size: $uni-font-size-base;
+  color: $uni-text-color;
+}
+
+.info-value {
+  font-size: $uni-font-size-base;
+  color: $uni-text-color-grey;
+}
+
 .form-card {
   background-color: $uni-bg-color;
   border-radius: 16rpx;
@@ -47,6 +75,13 @@ const handleSave = () => {
   font-size: $uni-font-size-base;
   color: $uni-text-color;
   font-weight: 600;
+  margin-bottom: 24rpx;
+  display: block;
+}
+
+.form-tip {
+  font-size: $uni-font-size-sm;
+  color: $uni-text-color-grey;
   margin-bottom: 24rpx;
   display: block;
 }
