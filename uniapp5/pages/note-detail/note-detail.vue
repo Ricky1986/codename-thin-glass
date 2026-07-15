@@ -364,6 +364,25 @@ function goHome() {
           <text class="back-arrow">‹</text>
         </view>
         <text class="nav-title">笔记详情</text>
+        <view class="nav-more-wrapper">
+          <text class="more-btn" @tap="handleMore">···</text>
+          <view v-if="menuVisible" class="popup-menu">
+            <view
+              v-if="!note || !note.pinned"
+              class="popup-item"
+              @tap="handleMenuClick('pin')"
+            >
+              <text>置顶</text>
+            </view>
+            <view
+              v-if="note && note.pinned"
+              class="popup-item"
+              @tap="handleMenuClick('unpin')"
+            >
+              <text>取消置顶</text>
+            </view>
+          </view>
+        </view>
         <view class="close-btn" @tap="goHome">
           <view class="close-dot" />
         </view>
@@ -413,25 +432,6 @@ function goHome() {
           >
             {{ hasChanges() ? '保存' : '已保存' }}
           </button>
-          <view class="more-wrapper">
-            <text class="more-btn" @tap="handleMore">···</text>
-            <view v-if="menuVisible" class="popup-menu">
-              <view
-                v-if="!note.pinned"
-                class="popup-item"
-                @tap="handleMenuClick('pin')"
-              >
-                <text>置顶</text>
-              </view>
-              <view
-                v-if="note.pinned"
-                class="popup-item"
-                @tap="handleMenuClick('unpin')"
-              >
-                <text>取消置顶</text>
-              </view>
-            </view>
-          </view>
         </view>
       </view>
 
@@ -600,7 +600,7 @@ function goHome() {
   border-radius: 12rpx;
   box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.15);
   z-index: 100;
-  min-width: 180rpx;
+  min-width: 240rpx;
   overflow: hidden;
 }
 
@@ -669,6 +669,14 @@ function goHome() {
   height: 60rpx;
   border-radius: 50%;
   background-color: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-more-wrapper {
+  position: absolute;
+  right: 100rpx;
   display: flex;
   align-items: center;
   justify-content: center;
