@@ -187,6 +187,8 @@ function goHome() {
         placeholder="输入内容..."
         maxlength="10000"
         auto-height
+        cursor-spacing="120"
+        :adjust-position="false"
       />
     </view>
 

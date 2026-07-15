@@ -33,7 +33,10 @@
     {
       "path": "pages/note-detail/note-detail",
       "style": {
-        "navigationStyle": "custom"
+        "navigationStyle": "custom",
+        "app-plus": {
+          "softinputMode": "adjustResize"
+        }
       }
     },
     {
