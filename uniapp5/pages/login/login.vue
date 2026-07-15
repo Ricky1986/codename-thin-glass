@@ -140,7 +140,7 @@ async function doVerify() {
   saveToList(url, name, token, alias_name, mobile)
   uni.setStorageSync('switch_message', `已登录并切换至 ${name}`)
 
-  uni.reLaunch({ url: '/pages/browser/browser' })
+  uni.reLaunch({ url: '/pages/home/home' })
 }
 
 function saveToList(url: string, name: string, token: string, alias_name: string, mobile: string) {

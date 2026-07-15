@@ -157,7 +157,7 @@ async function handleAdd() {
           if (modalRes.confirm) {
             currentId.value = existing.id
             saveCurrentId(currentId.value)
-            uni.reLaunch({ url: '/pages/browser/browser' })
+            uni.reLaunch({ url: '/pages/home/home' })
           }
         },
       })
@@ -241,7 +241,7 @@ function handleSelect(inst: Instance) {
       if (res.confirm) {
         currentId.value = inst.id
         saveCurrentId(currentId.value)
-        uni.reLaunch({ url: '/pages/browser/browser' })
+        uni.reLaunch({ url: '/pages/home/home' })
       }
     },
   })

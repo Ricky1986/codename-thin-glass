@@ -541,7 +541,7 @@ function onTouchEnd() {
     <!-- + 按钮 -->
     <view class="bottom-bar">
       <view class="search-box">
-        <input v-model="searchInput" class="search-input" placeholder="键入网址以访问" @confirm="goSearchUrl" />
+        <input v-model="searchInput" class="search-input" placeholder="键入网址以打开" @confirm="goSearchUrl" />
       </view>
       <view class="add-btn" @tap="goScan">
         <text class="add-icon">扫码</text>
