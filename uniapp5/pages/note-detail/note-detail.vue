@@ -17,6 +17,15 @@ const note = ref<NoteItem | null>(null)
 const content = ref('')
 const savedContent = ref('')
 const saving = ref(false)
+
+// 调试模式 —— 从 storage 读取，与 home.vue 共享
+const DEBUG_KEY = 'desktop_debug'
+function readDebugFlag(): boolean {
+  try { const raw = uni.getStorageSync(DEBUG_KEY); if (raw) return JSON.parse(raw).grid_visible === true } catch {}
+  return false
+}
+const showDebug = ref(readDebugFlag())
+
 const scrollTop = ref(0)
 const scrollTo = ref(0) // 编程式滚动目标
 const screenHeight = uni.getSystemInfoSync().windowHeight
@@ -362,7 +371,7 @@ function goHome() {
     </view>
 
     <!-- 滚动日志 -->
-    <view v-if="scrollLogs.length" class="log-area">
+    <view v-if="showDebug && scrollLogs.length" class="log-area">
       <view v-for="(log, i) in scrollLogs" :key="i" class="log-card">
         <text class="log-title">#{{ i + 1 }} {{ log.time }}  xToMove={{ log.before.xToMove }}px</text>
         <view class="log-row">
@@ -449,7 +458,7 @@ function goHome() {
     <view v-if="menuVisible" class="menu-mask" @tap="menuVisible = false" />
 
     <!-- 右下角浮动区域 -->
-    <view class="float-area">
+    <view v-if="showDebug" class="float-area">
       <view class="float-btn" @tap="scrollUp100">
         <text class="float-btn-text">↑100</text>
       </view>
