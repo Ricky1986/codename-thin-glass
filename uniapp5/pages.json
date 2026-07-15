@@ -34,8 +34,10 @@
       "path": "pages/note-detail/note-detail",
       "style": {
         "navigationStyle": "custom",
+		"disableScroll": true,
         "app-plus": {
-          "softinputMode": "adjustResize"
+          "softinputMode": "adjustResize",
+		  "bounce": "none"
         }
       }
     },

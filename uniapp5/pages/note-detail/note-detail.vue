@@ -199,8 +199,12 @@ function goHome() {
 
 <style lang="scss" scoped>
 .page {
-  min-height: 100vh;
+	  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background-color: $uni-bg-color;
+    position: relative;
+  overflow-y: auto;
   padding: 32rpx;
 }
 
@@ -217,8 +221,7 @@ function goHome() {
 }
 
 .detail {
-  max-width: 720rpx;
-  margin: 0 auto;
+  margin: 0 32rpx;
 }
 
 .meta {
