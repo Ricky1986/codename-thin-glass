@@ -38,7 +38,12 @@ function updateTaPageTop() {
 }
 
 function scrollUp100() {
-  scrollTo.value = Math.max(0, scrollTop.value - 100)
+  const target = Math.max(0, scrollTop.value - 100)
+  // uni-app scroll-view 连续相同值不会触发，先用 -1 强制重置再跳目标
+  scrollTo.value = -1
+  setTimeout(() => {
+    scrollTo.value = target
+  }, 30)
 }
 
 function onPageScroll(e: any) {
@@ -218,7 +223,7 @@ function goHome() {
 </script>
 
 <template>
-  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" @scroll="onPageScroll">
+  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" :scroll-with-animation="true" @scroll="onPageScroll">
     <!-- 自定义导航栏 -->
     <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="nav-inner">
@@ -271,20 +276,22 @@ function goHome() {
         </view>
       </view>
 
-      <textarea
-        v-model="content"
-        class="editor"
-        placeholder="输入内容..."
-        maxlength="10000"
-        auto-height
-        cursor-spacing="120"
-        :adjust-position="false"
-        @focus="updateCursorPos"
-        @input="updateCursorPos"
-        @tap="updateCursorPos"
-        @click="updateCursorPos"
-        @keyboardheightchange="keyboardHeight = $event.detail.height"
-      />
+      <view class="editor-wrap">
+        <textarea
+          v-model="content"
+          class="editor"
+          placeholder="输入内容..."
+          maxlength="10000"
+          auto-height
+          cursor-spacing="120"
+          :adjust-position="false"
+          @focus="updateCursorPos"
+          @input="updateCursorPos"
+          @tap="updateCursorPos"
+          @click="updateCursorPos"
+          @keyboardheightchange="keyboardHeight = $event.detail.height"
+        />
+      </view>
     </view>
 
     <!-- 点击遮罩关闭菜单 -->
@@ -319,8 +326,10 @@ function goHome() {
   right: 0;
   bottom: 0;
   background-color: $uni-bg-color;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 32rpx;
+  box-sizing: border-box;
+  padding: 24rpx;
 
   // 强制滚动条始终显示（Android 默认会自动隐藏）
   &::-webkit-scrollbar {
@@ -373,6 +382,11 @@ function goHome() {
   background-color: rgba(0, 122, 255, 0.1);
   padding: 4rpx 16rpx;
   border-radius: 8rpx;
+}
+
+.editor-wrap {
+  width: 100%;
+  overflow: hidden;
 }
 
 .editor {
