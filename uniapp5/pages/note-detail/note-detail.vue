@@ -24,6 +24,7 @@ const keyboardHeight = ref(0) // 键盘高度
 const taPageTop = ref(0) // textarea 距页面顶部的距离
 const xTop = ref(0)      // 光标距顶 + ta距顶 - 滚动
 const xBottom = ref(0)    // 屏幕 - xTop
+const xToMove = ref(0)   // 键盘高度 - xBottom
 
 function updateTaPageTop() {
   // rect.top 是相对视口的距离，加 scrollTop 得到相对文档顶部的绝对距离
@@ -37,13 +38,34 @@ function updateTaPageTop() {
     .exec()
 }
 
-function scrollUp100() {
-  const target = Math.max(0, scrollTop.value - 100)
-  // uni-app scroll-view 连续相同值不会触发，先用 -1 强制重置再跳目标
+function scrollByPx(px: number) {
+  const target = Math.max(0, scrollTop.value - px)
   scrollTo.value = -1
   setTimeout(() => {
     scrollTo.value = target
   }, 30)
+}
+
+function scrollUp100() {
+  scrollByPx(100)
+}
+
+// 将屏幕向下滚动 xToMove 的距离
+function scrollDownForKeyboard() {
+  const target = scrollTop.value + xToMove.value
+  scrollTo.value = -1
+  setTimeout(() => {
+    scrollTo.value = target
+  }, 30)
+}
+
+function onKeyboardChange(e: any) {
+  keyboardHeight.value = e.detail.height
+  updateXTop()
+  // 键盘弹出时，光标被挡住就向下滚
+  if (keyboardHeight.value > 0 && xToMove.value > 0) {
+    scrollDownForKeyboard()
+  }
 }
 
 function onPageScroll(e: any) {
@@ -78,6 +100,7 @@ function calcCursorFromPos(pos: number) {
 function updateXTop() {
   xTop.value = Math.round(cursorTop.value + taPageTop.value - scrollTop.value)
   xBottom.value = screenHeight - xTop.value
+  xToMove.value = keyboardHeight.value - xBottom.value
 }
 
 function updateCursorPos(e: any) {
@@ -289,7 +312,7 @@ function goHome() {
           @input="updateCursorPos"
           @tap="updateCursorPos"
           @click="updateCursorPos"
-          @keyboardheightchange="keyboardHeight = $event.detail.height"
+          @keyboardheightchange="onKeyboardChange($event)"
         />
       </view>
     </view>
@@ -304,16 +327,20 @@ function goHome() {
       </view>
 
       <view class="scroll-indicator">
-        <text class="scroll-indicator-text">屏幕: {{ screenHeight }}px</text>
-        <text class="scroll-indicator-text">键盘: {{ keyboardHeight }}px</text>
-        <text class="scroll-indicator-text">滚动: {{ Math.round(scrollTop) }}px</text>
-        <text class="scroll-indicator-text">ta距顶: {{ taPageTop }}px</text>
+        <text class="scroll-indicator-text">屏幕: {{ screenHeight.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">键盘: {{ keyboardHeight.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">滚动: {{ scrollTop.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">ta距顶: {{ taPageTop.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">行号: {{ cursorLine }}</text>
-        <text class="scroll-indicator-text">光标距顶: {{ cursorTop }}px</text>
-        <text class="scroll-indicator-text">xTop: {{ xTop }}px</text>
-        <text class="scroll-indicator-text">xBottom: {{ xBottom }}px</text>
+        <text class="scroll-indicator-text">光标距顶: {{ cursorTop.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">xTop: {{ xTop.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">xBottom: {{ xBottom.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">xToMove: {{ xToMove.toFixed(2) }}px</text>
       </view>
     </view>
+
+    <!-- 底部留白，确保有足够空间上滚 -->
+    <view :style="{ height: `${screenHeight / 2}px` }" />
   </scroll-view>
 </template>
 
