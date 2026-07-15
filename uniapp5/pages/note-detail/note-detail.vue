@@ -25,6 +25,7 @@ const taPageTop = ref(0) // textarea 距页面顶部的距离
 const xTop = ref(0)      // 光标距顶 + ta距顶 - 滚动
 const xBottom = ref(0)    // 屏幕 - xTop
 const xToMove = ref(0)   // 键盘高度 - xBottom
+const detailY = ref(0)   // 最近一次点击的 detail.y
 
 function updateTaPageTop() {
   // rect.top 是相对视口的距离，加 scrollTop 得到相对文档顶部的绝对距离
@@ -114,13 +115,23 @@ function scrollDownForKeyboard() {
   }, 30)
 }
 
+function onLineChange(e: any) {
+  // @linechange 给的 lineHeight 是原生实际视觉行高，最准
+  if (e.detail.lineHeight) {
+    nativeLineHeight.value = e.detail.lineHeight
+  }
+  if (e.detail.lineCount) {
+    visualLineCount.value = e.detail.lineCount
+  }
+}
+
 function onKeyboardChange(e: any) {
   keyboardHeight.value = e.detail.height
   updateXTop()
-  // 键盘弹出时，光标被挡住就向下滚（暂时关闭）
-  // if (keyboardHeight.value > 0 && xToMove.value > 0) {
-  //   scrollDownForKeyboard()
-  // }
+  // 键盘弹出时，光标被挡住就向下滚
+  if (keyboardHeight.value > 0 && xToMove.value > 0) {
+    scrollDownForKeyboard()
+  }
 }
 
 function onPageScroll(e: any) {
@@ -133,6 +144,9 @@ function onPageScroll(e: any) {
 const cursorPos = ref(0)     // 光标字符索引
 const cursorLine = ref(1)    // 光标所在行号 (1-based)
 const cursorTop = ref(0)     // 光标距 textarea 顶部 px
+const editorHeight = ref(0)   // textarea 实际渲染高度
+const nativeLineHeight = ref(0) // @linechange 上报的实际视觉行高
+const visualLineCount = ref(0) // @linechange 上报的视觉行数
 
 const EDITOR_FONT_SIZE = 32  // rpx
 const EDITOR_LINE_MULT = 2   // line-height: 2
@@ -142,20 +156,43 @@ function rpxToPx(rpx: number): number {
   return rpx * (uni.getSystemInfoSync().windowWidth / 750)
 }
 
+// 运行时测量 textarea 实际高度
+function measureEditorHeight() {
+  uni.createSelectorQuery()
+    .select('.editor')
+    .boundingClientRect((rect: any) => {
+      if (rect && rect.height > 0) {
+        editorHeight.value = rect.height
+      }
+    })
+    .exec()
+}
+
+function getLineHeightPx(): number {
+  // 优先用 @linechange 上报的实际视觉行高
+  if (nativeLineHeight.value > 0) return nativeLineHeight.value
+  // 回退：用实测 editor 高度 / 视觉行数估算
+  if (editorHeight.value > 0 && visualLineCount.value > 0) {
+    const paddingPx = rpxToPx(EDITOR_PADDING)
+    return (editorHeight.value - paddingPx * 2) / visualLineCount.value
+  }
+  // 最后回退：CSS 理论值
+  return rpxToPx(EDITOR_FONT_SIZE * EDITOR_LINE_MULT)
+}
+
 function calcCursorFromPos(pos: number) {
   cursorPos.value = pos
   const textBefore = content.value.substring(0, pos)
   const lines = textBefore.split('\n')
   cursorLine.value = lines.length
-  const lineHeightPx = rpxToPx(EDITOR_FONT_SIZE * EDITOR_LINE_MULT)
-  cursorTop.value = (lines.length - 1) * lineHeightPx + rpxToPx(EDITOR_PADDING)
+  cursorTop.value = (lines.length - 1) * getLineHeightPx() + rpxToPx(EDITOR_PADDING)
   updateXTop()
 }
 
 function updateXTop() {
   xTop.value = Math.round(cursorTop.value + taPageTop.value - scrollTop.value)
   xBottom.value = screenHeight - xTop.value
-  xToMove.value = keyboardHeight.value - xBottom.value
+  xToMove.value = keyboardHeight.value - xBottom.value + 70
 }
 
 function updateCursorPos(e: any) {
@@ -170,20 +207,28 @@ function updateCursorPos(e: any) {
 
   // 方式2：点击坐标 y ÷ 行高 → 行号（Android 原生 textarea）
   if (typeof detail.y === 'number') {
-    const lineHeightPx = rpxToPx(EDITOR_FONT_SIZE * EDITOR_LINE_MULT)
+    detailY.value = detail.y
     const paddingPx = rpxToPx(EDITOR_PADDING)
-    const yInTextarea = detail.y - paddingPx
-    const lineIndex = Math.max(0, Math.floor(yInTextarea / lineHeightPx))
+    // detail.y 是相对视口的，减去 textarea 在视口中的位置才是相对 textarea 的坐标
+    const taViewportTop = taPageTop.value - scrollTop.value
+    const yInTextarea = detail.y - taViewportTop - paddingPx
 
-    // 算该行起始字符索引（越过前面所有行）
+    // 用实测行高算行号
     const allLines = content.value.split('\n')
+    const lhPx = getLineHeightPx()
+    const lineIndex = Math.max(0, Math.floor(yInTextarea / lhPx))
+
+    // clamp 到视觉行数（若可用），否则用逻辑行数
+    const maxLines = visualLineCount.value > 0 ? visualLineCount.value : allLines.length
+    cursorLine.value = Math.min(lineIndex + 1, maxLines)
+    cursorTop.value = Math.min(lineIndex, maxLines - 1) * lhPx + paddingPx
+
+    // 算字符索引（不超过文本末尾）
     let charIdx = 0
     for (let i = 0; i < Math.min(lineIndex, allLines.length - 1); i++) {
-      charIdx += allLines[i].length + 1 // +1 for \n
+      charIdx += allLines[i].length + 1
     }
-    charIdx = Math.min(charIdx, content.value.length)
-
-    calcCursorFromPos(charIdx)
+    cursorPos.value = Math.min(charIdx, content.value.length)
   }
 }
 
@@ -216,6 +261,7 @@ onLoad((options) => {
       savedContent.value = found.content
     }
   }
+  setTimeout(measureEditorHeight, 200)
 })
 
 const hasChanges = () => content.value !== savedContent.value
@@ -394,6 +440,7 @@ function goHome() {
           @tap="updateCursorPos"
           @click="updateCursorPos"
           @keyboardheightchange="onKeyboardChange($event)"
+        @linechange="onLineChange($event)"
         />
       </view>
     </view>
@@ -412,11 +459,15 @@ function goHome() {
         <text class="scroll-indicator-text">键盘: {{ keyboardHeight.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">滚动: {{ scrollTop.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">ta距顶: {{ taPageTop.toFixed(2) }}px</text>
-        <text class="scroll-indicator-text">行号: {{ cursorLine }}</text>
+        <text class="scroll-indicator-text">行号: {{ cursorLine }} / {{ visualLineCount || content.split('\n').length }}</text>
         <text class="scroll-indicator-text">光标距顶: {{ cursorTop.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">xTop: {{ xTop.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">xBottom: {{ xBottom.toFixed(2) }}px</text>
         <text class="scroll-indicator-text">xToMove: {{ xToMove.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">detail_y: {{ detailY.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">编辑器高: {{ editorHeight.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">原生行高: {{ nativeLineHeight.toFixed(2) }}px</text>
+        <text class="scroll-indicator-text">文本长: {{ content.length }}字 / {{ (content.match(/\n/g) || []).length }}换行</text>
       </view>
     </view>
 
