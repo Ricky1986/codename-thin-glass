@@ -20,7 +20,7 @@
 
   .container {
     width: 100%;
-    max-width: 1050px;
+    max-width: 1020px;
   }
 
   .header {
@@ -216,14 +216,14 @@
 
   // ── date range: last year's today → today ────────
   // round to complete weeks (Sun–Sat), pad one extra week on each side
-  const today = new Date('2026-07-12');
+  const today = new Date();
   const oneYearAgo = new Date(today);
   oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
 
   const start = new Date(oneYearAgo);
   start.setDate(start.getDate() - start.getDay() - 7); // back to previous Sunday, then one more week
   const end = new Date(today);
-  end.setDate(end.getDate() + (6 - end.getDay()) + 7); // forward to Saturday, then one more week
+  end.setDate(end.getDate() + (6 - end.getDay())); // forward to Saturday
 
   const totalDays = Math.floor((end - start) / MS_PER_DAY) + 1;
   const weeks = Math.ceil(totalDays / 7);
