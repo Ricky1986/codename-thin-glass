@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
-import { onShow } from "@dcloudio/uni-app";
+import { onShow, onBackPress } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
 import { request } from "@/utils/api";
 //s
@@ -50,6 +50,8 @@ const sessions = ref<Session[]>([]);
 
 // #ifdef APP-PLUS
 const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string }>());
+// 跟踪每个 webview 的导航深度，用于返回键判断回退还是关闭
+const navDepths = new Map<string, number>();
 
 function createNativeWebview(url: string, id: string, label: string, showSaveButton?: boolean) {
   const rightButtons: any[] = [
@@ -65,6 +67,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
         if (w) w.close('pop-out', 200);
         // remove from tracking
         webviewInstances.delete(id);
+        navDepths.delete(id);
       }
     },
   ];
@@ -99,6 +102,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
     top: '-8px',
     bottom: '0px',
     scrollIndicator: 'vertical' as any,
+    popGesture: 'none' as any,
     titleNView: {
       backgroundColor: '#000000',
       titleText: '',
@@ -126,6 +130,11 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       ] as any
     }
   });
+  // 当 webview 被系统返回键/手势关闭时，清理追踪数据
+  wv.addEventListener('close', function () {
+    webviewInstances.delete(id);
+    navDepths.delete(id);
+  }, false);
   return wv;
 }
 
@@ -136,6 +145,58 @@ function hideAllAppWebviews() {
   });
 }
 // #endif
+
+// 向原生 webview 注入左边缘右滑手势：有历史则回退，已到初始页则关闭
+function injectSwipeBack(wv: any, wvId: string, startUrl: string) {
+  // 初始化导航深度（首次加载不算导航）
+  navDepths.set(wvId, 0);
+
+  const jsCode = `
+(function(){
+  var startUrl=${JSON.stringify(startUrl)};
+  var startX=0,startY=0,swiping=false;
+  var EDGE=30,THRESHOLD=80;
+  var el=document.getElementById('__swipe_back_edge__');
+  if(!el){
+    el=document.createElement('div');
+    el.id='__swipe_back_edge__';
+    el.style.cssText='position:fixed;top:0;left:0;width:'+EDGE+'px;height:100%;z-index:2147483646;pointer-events:auto;';
+    document.documentElement.appendChild(el);
+  }
+  function onStart(e){var t=e.touches[0];startX=t.clientX;startY=t.clientY;swiping=true;}
+  function onMove(e){
+    if(!swiping)return;
+    var t=e.touches[0],dx=t.clientX-startX,dy=t.clientY-startY;
+    if(dx>10&&dx>Math.abs(dy)*1.5)e.preventDefault();
+  }
+  function onEnd(e){
+    if(!swiping)return;swiping=false;
+    var t=e.changedTouches[0],dx=t.clientX-startX,dy=t.clientY-startY;
+    if(dx>THRESHOLD&&dx>Math.abs(dy)*1.5){
+      if(window.location.href!==startUrl)try{history.back();}catch(e){}
+      else try{plus.webview.currentWebview().close('pop-out',200);}catch(e){}
+    }
+  }
+  el.removeEventListener('touchstart',onStart);el.addEventListener('touchstart',onStart,{passive:false});
+  el.removeEventListener('touchmove',onMove);el.addEventListener('touchmove',onMove,{passive:false});
+  el.removeEventListener('touchend',onEnd);el.addEventListener('touchend',onEnd);
+})();
+`;
+  // 首次注入（iOS 左边缘右滑）
+  wv.evalJS(jsCode);
+  // 每次页面加载完成后重新注入 + 递增导航深度
+  let firstLoad = true;
+  wv.addEventListener('loaded', function () {
+    if (!firstLoad) {
+      // 用户在 webview 内跳转了页面，深度 +1
+      navDepths.set(wvId, (navDepths.get(wvId) || 0) + 1);
+    }
+    firstLoad = false;
+    setTimeout(function () {
+      try { wv.evalJS(jsCode); } catch (e) { }
+    }, 100);
+  }, false);
+}
 
 function openUrl(url: string, label: string, opts?: { showSave?: boolean }) {
   const showSave = opts?.showSave ?? false;
@@ -155,6 +216,7 @@ function openUrl(url: string, label: string, opts?: { showSave?: boolean }) {
   const wvId = 'ext_wv_' + (nextId++);
   const wv = createNativeWebview(url, wvId, label, showSave);
   wv.show('pop-in', 200);
+  injectSwipeBack(wv, wvId, url);
   webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label });
   // #endif
   // #ifndef APP-PLUS
@@ -348,6 +410,28 @@ onShow(() => {
     if (site) openUrl(site.url, site.name);
   }
   checkSearchResult();
+});
+
+// Android 返回键/手势拦截：优先关闭活跃 webview，阻止退出应用
+onBackPress(() => {
+  // #ifdef APP-PLUS
+  for (const [id] of webviewInstances) {
+    const wv = plus.webview.getWebviewById(id);
+    if (wv && wv.isVisible()) {
+      // 尝试回退 webview 内的历史
+      const depth = navDepths.get(id) || 0;
+      if (depth > 0) {
+        navDepths.set(id, depth - 1);
+        try { wv.evalJS('try{history.back();}catch(e){}'); } catch (_e) { }
+      } else {
+        wv.close('pop-out', 200);
+        webviewInstances.delete(id);
+        navDepths.delete(id);
+      }
+      return true; // 消费事件，阻止退出应用
+    }
+  }
+  // #endif
 });
 
 // --- 前端持久化 ---
