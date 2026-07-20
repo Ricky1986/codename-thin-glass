@@ -359,46 +359,47 @@ function goHome() {
 </script>
 
 <template>
-  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" :scroll-with-animation="false" @scroll="onPageScroll">
-    <!-- 自定义导航栏 -->
-    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
-      <view class="nav-inner">
-        <view class="back-btn" @tap="goBack">
-          <text class="back-arrow">‹</text>
-        </view>
-        <text class="nav-title">{{ note && note.id === -1 ? '新建笔记' : '笔记详情' }}</text>
-        <button
-          class="nav-save-btn"
-          :disabled="!hasChanges() || saving"
-          :loading="saving"
-          @tap="handleSave"
-        >
-          {{ hasChanges() ? '保存' : '已保存' }}
-        </button>
-        <view class="nav-more-wrapper">
-          <text class="more-btn" @tap="handleMore">···</text>
-          <view v-if="menuVisible" class="popup-menu">
-            <view
-              v-if="!note || !note.pinned"
-              class="popup-item"
-              @tap="handleMenuClick('pin')"
-            >
-              <text>置顶</text>
-            </view>
-            <view
-              v-if="note && note.pinned"
-              class="popup-item"
-              @tap="handleMenuClick('unpin')"
-            >
-              <text>取消置顶</text>
-            </view>
+  <!-- 自定义导航栏（必须在 scroll-view 外部，否则 iOS position:fixed 失效） -->
+  <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+    <view class="nav-inner">
+      <view class="back-btn" @tap="goBack">
+        <text class="back-arrow">‹</text>
+      </view>
+      <text class="nav-title">{{ note && note.id === -1 ? '新建笔记' : '笔记详情' }}</text>
+      <button
+        class="nav-save-btn"
+        :disabled="!hasChanges() || saving"
+        :loading="saving"
+        @tap="handleSave"
+      >
+        {{ hasChanges() ? '保存' : '已保存' }}
+      </button>
+      <view class="nav-more-wrapper">
+        <text class="more-btn" @tap="handleMore">···</text>
+        <view v-if="menuVisible" class="popup-menu">
+          <view
+            v-if="!note || !note.pinned"
+            class="popup-item"
+            @tap="handleMenuClick('pin')"
+          >
+            <text>置顶</text>
+          </view>
+          <view
+            v-if="note && note.pinned"
+            class="popup-item"
+            @tap="handleMenuClick('unpin')"
+          >
+            <text>取消置顶</text>
           </view>
         </view>
-        <view class="close-btn" @tap="goHome">
-          <view class="close-dot" />
-        </view>
+      </view>
+      <view class="close-btn" @tap="goHome">
+        <view class="close-dot" />
       </view>
     </view>
+  </view>
+
+  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" :scroll-with-animation="false" @scroll="onPageScroll">
 
     <!-- 滚动日志 -->
     <view v-if="showDebug && scrollLogs.length" class="log-area">
