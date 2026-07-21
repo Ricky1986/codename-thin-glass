@@ -48,7 +48,7 @@ class Note extends BaseController
       note.is_pinned DESC, note.created_time DESC;
 SQL;
 
-    $data = safe(fn() => Db::query($sql));
+    $data = Db::query($sql);
 
     die_json(data: $data);
   }
@@ -78,11 +78,11 @@ SQL;
     $isCreate = $noteId === '-1' || $noteId === -1;
 
     if ($isCreate) {
-      $noteId = safe(fn() => Db::name('vb_note')
+      $noteId = Db::name('vb_note')
         ->insertGetId([
           'created_time' => $now,
           'user_id' => $userId,
-        ]));
+        ]);
     } else {
       $existing = Db::name('vb_note')->where('id', $noteId)->find();
       if (!$existing) {
@@ -99,8 +99,8 @@ SQL;
       'created_time' => $now
     ];
 
-    $res = safe(fn() => Db::name('vb_note_wikilog')
-      ->insert($data));
+    $res = Db::name('vb_note_wikilog')
+      ->insert($data);
 
     if ($res) {
       die_json(code: 200, data: $data);

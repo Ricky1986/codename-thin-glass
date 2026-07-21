@@ -18,10 +18,10 @@ class Videos extends BaseController
     // $recommend = [22, 358, 359, 360, 362];
 
     //取得全部视频
-    $videos = safe(fn() => Db::name('vb_file')
+    $videos = Db::name('vb_file')
       ->where('uri', 'like', '%.mp4')
       ->select()
-      ->toArray());
+      ->toArray();
 
     // dd($videos);
 

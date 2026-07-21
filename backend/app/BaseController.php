@@ -5,6 +5,7 @@ namespace app;
 
 use think\App;
 use think\exception\ValidateException;
+use think\facade\Db;
 use think\Validate;
 
 /**
@@ -61,6 +62,9 @@ abstract class BaseController
         if ($this->request->method() === 'OPTIONS') {
             exit;
         }
+
+        // 激活可能已休眠的数据库
+        safe(fn() => Db::query('SELECT 1'));
     }
 
     /**
