@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>进度条演示</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #f0f2f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    .progress-container {
+      width: 90%;
+      max-width: 380px;
+    }
+
+    .progress-steps {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* 连接线背景 — 红色（未完成） */
+    .progress-steps::before {
+      content: '';
+      position: absolute;
+      top: 12px;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: #999;
+      border-radius: 2px;
+      z-index: 0;
+    }
+
+    /* 左侧虚线 — 表示前面还有 */
+    .progress-steps::after {
+      content: '';
+      position: absolute;
+      top: 12px;
+      left: 0;
+      width: 20px;
+      height: 0;
+      border-top: 2px dashed #999;
+      z-index: 0;
+    }
+
+    /* 已完成连接线 — 黑色 */
+    .progress-line {
+      position: absolute;
+      top: 12px;
+      left: 40px;
+      height: 2px;
+      background: #999;
+      border-radius: 2px;
+      z-index: 1;
+      transition: width 0.5s ease;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .step-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 600;
+      transition: all 0.4s ease;
+      background: #fff;
+      color: #e04343;
+      border: 2px solid #e04343;
+    }
+
+    /* 已完成 — 实心绿色 */
+    .step.completed .step-circle {
+      background: #34a853;
+      color: #fff;
+      border-color: #34a853;
+    }
+
+    .step-label {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #e04343;
+      text-align: center;
+      transition: color 0.3s ease;
+      white-space: nowrap;
+    }
+
+    .step.completed .step-label {
+      color: #1e7b34;
+      font-weight: 500;
+    }
+
+    .step-description {
+      font-size: 12px;
+      color: #e8a0a0;
+      margin-top: 4px;
+      text-align: center;
+      transition: color 0.3s ease;
+    }
+
+    .step.completed .step-description {
+      color: #5fa06e;
+    }
+
+    .check-icon,
+    .step-number {
+      display: none;
+    }
+
+    .bottom-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 32px;
+      margin-top: 40px;
+    }
+
+    .status-text {
+      font-size: 15px;
+      color: #666;
+    }
+
+    .status-text span {
+      color: #34a853;
+      font-weight: 600;
+    }
+
+    /* 图例 */
+    .legend {
+      display: flex;
+      gap: 20px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .legend-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-dot.green {
+      background: #34a853;
+    }
+
+    .legend-dot.red {
+      background: #fff;
+      border: 2px solid #e04343;
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-container">
+    <div class="progress-steps" id="progressSteps">
+      <div class="progress-line" id="progressLine"></div>
+
+
+      <div class="step completed" data-step="1">
+        <div class="step-circle">
+          <span class="step-number">1</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">7月19日</div>
+        <div class="step-description">第1周</div>
+      </div>
+
+      <div class="step completed" data-step="2">
+        <div class="step-circle">
+          <span class="step-number">2</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">7月26日</div>
+        <div class="step-description">第2周</div>
+      </div>
+
+      <div class="step" data-step="3">
+        <div class="step-circle">
+          <span class="step-number">3</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">8月2日</div>
+        <div class="step-description">第3周</div>
+      </div>
+
+      <div class="step" data-step="4">
+        <div class="step-circle">
+          <span class="step-number">4</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">8月9日</div>
+        <div class="step-description">第4周</div>
+      </div>
+
+      <div class="step" data-step="5">
+        <div class="step-circle">
+          <span class="step-number">5</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">8月16日</div>
+        <div class="step-description">第5周</div>
+      </div>
+
+      <div class="step" data-step="6">
+        <div class="step-circle">
+          <span class="step-number">6</span>
+          <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="step-label">8月23日</div>
+        <div class="step-description">第6周</div>
+      </div>
+    </div>
+
+    <div class="bottom-row">
+      <div class="status-text" id="statusText">我近2月服侍次数 &gt;= 5 </div>
+      <div class="legend">
+        <div class="legend-item">
+          <span class="legend-dot green"></span>
+          <span>服侍</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot red"></span>
+          <span>请假</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const TOTAL = 6;
+      const current = 6; // 当前进行到第几步 (1-indexed)
+
+      const steps = Array.from({ length: TOTAL }, (_, i) => ({
+        el: document.querySelector(`.step[data-step="${i + 1}"]`),
+        label: document.querySelector(`.step[data-step="${i + 1}"] .step-label`).textContent.trim(),
+      }));
+
+      const progressLine = document.getElementById('progressLine');
+
+      function getLineWidth() {
+        if (current <= 1) return 0;
+        return ((current - 1) / (TOTAL - 1)) * 100;
+      }
+
+      function render() {
+        steps.forEach((s, i) => {
+          const stepNum = i + 1;
+          s.el.classList.toggle('completed', stepNum < current);
+        });
+
+        progressLine.style.width = getLineWidth() + '%';
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
