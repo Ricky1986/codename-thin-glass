@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <title>桌面</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    :root {
+      --taskbar-h: 48px;
+      --icon-size: 72px;
+      --accent: #2174ff;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ===== 壁纸 ===== */
+    #desktop {
+      height: 100%;
+      padding-bottom: var(--taskbar-h);
+      background: radial-gradient(1200px 800px at 85% 20%, rgba(124, 77, 255, .55), transparent 60%),
+        radial-gradient(1000px 700px at 10% 90%, rgba(0, 150, 255, .45), transparent 60%),
+        radial-gradient(900px 600px at 50% 50%, rgba(0, 200, 200, .35), transparent 60%),
+        linear-gradient(160deg, #0f1e4d 0%, #122a63 40%, #0b3a5e 100%);
+      transition: background 1s ease;
+      position: relative;
+    }
+
+    /* ===== 桌面图标 ===== */
+    .icon-area {
+      height: 100%;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+    }
+
+    .desktop-icon {
+      width: 96px;
+      height: 96px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 6px;
+      cursor: default;
+      outline: none;
+    }
+
+    .desktop-icon .icon {
+      font-size: 44px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4));
+      pointer-events: none;
+    }
+
+    .desktop-icon .label {
+      width: 100%;
+      text-align: center;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, .10);
+    }
+
+    .desktop-icon.selected {
+      background: rgba(33, 116, 255, .38);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+    }
+
+    /* ===== 任务栏 ===== */
+    #taskbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--taskbar-h);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      background: rgba(20, 20, 28, .72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(255, 255, 255, .08);
+      z-index: 100;
+    }
+
+    .tb-btn {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 20px;
+      color: #fff;
+      border: 0;
+      background: transparent;
+    }
+
+    .tb-btn:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
+    #tb-center {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    #clock {
+      color: #fff;
+      font-size: 12px;
+      text-align: right;
+      line-height: 1.35;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: default;
+    }
+
+    /* ===== 开始菜单 ===== */
+    #start-menu {
+      position: absolute;
+      left: 10px;
+      bottom: calc(var(--taskbar-h) + 10px);
+      width: 320px;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding: 12px;
+      background: rgba(28, 30, 40, .92);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
+      display: none;
+      z-index: 200;
+    }
+
+    #start-menu.open {
+      display: block;
+    }
+
+    #start-menu .sm-title {
+      color: rgba(255, 255, 255, .6);
+      font-size: 11px;
+      padding: 4px 8px 8px;
+    }
+
+    #start-menu .sm-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #start-menu .sm-item:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
+    #start-menu .sm-item .icon {
+      font-size: 20px;
+      width: 24px;
+      text-align: center;
+    }
+
+    /* ===== 右键菜单 ===== */
+    #ctx-menu {
+      position: absolute;
+      min-width: 160px;
+      padding: 6px;
+      background: rgba(28, 30, 40, .95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+      display: none;
+      z-index: 300;
+    }
+
+    #ctx-menu .cm-item {
+      padding: 8px 12px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #ctx-menu .cm-item:hover {
+      background: rgba(33, 116, 255, .85);
+    }
+
+    /* ===== 提示 ===== */
+    #toast {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--taskbar-h) + 20px);
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      background: rgba(20, 20, 28, .85);
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+      z-index: 400;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="desktop">
+    <div class="icon-area" id="icon-area"></div>
+
+    <!-- 任务栏 -->
+    <div id="taskbar">
+      <button class="tb-btn" id="btn-start" title="开始">🪟</button>
+      <div id="tb-center"></div>
+      <div id="clock">
+        <div id="clock-time">--:--</div>
+        <div id="clock-date"></div>
+      </div>
+    </div>
+
+    <!-- 开始菜单 -->
+    <div id="start-menu"></div>
+
+    <!-- 右键菜单 -->
+    <div id="ctx-menu">
+      <div class="cm-item" id="cm-refresh">🔄 刷新桌面</div>
+      <div class="cm-item" id="cm-wallpaper">🖼️ 更换壁纸</div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <script>
+    // ===== 链接清单(与后台控制台左侧导航一致) =====
+    var APPS = [
+      { name: '首页', icon: '🏠️', url: '/home' },
+      { name: '视频', icon: '📽️', url: '/1.html' },
+      { name: '文件管理', icon: '🗄️', url: '/file.html' },
+      { name: 'NFT 市场', icon: '🏪', url: 'http://localhost:3000' },
+      { name: 'LaunchPad', icon: '🚀', url: 'http://localhost:4000' },
+      { name: '工作空间', icon: '🗂️', url: '/workspace' },
+      { name: '投票吧', icon: '👨‍💼', url: 'http://localhost:5010' },
+      { name: '站点管理', icon: '💻️', url: '/manage' },
+      { name: '笔记', icon: '📒', url: '/note' },
+      { name: '可类云SE', icon: '🆑', url: '/se' },
+      { name: '贪吃蛇', icon: '🐍', url: '/snake' },
+      { name: '二维码', icon: '📱', url: '/qrcode' },
+      { name: '电脑变色', icon: '🎨', url: '/pccolor' }
+    ];
+
+    var WALLPAPERS = [
+      'radial-gradient(1200px 800px at 85% 20%, rgba(124,77,255,.55), transparent 60%),' +
+      'radial-gradient(1000px 700px at 10% 90%, rgba(0,150,255,.45), transparent 60%),' +
+      'radial-gradient(900px 600px at 50% 50%, rgba(0,200,200,.35), transparent 60%),' +
+      'linear-gradient(160deg, #0f1e4d 0%, #122a63 40%, #0b3a5e 100%)',
+      'radial-gradient(1100px 800px at 80% 10%, rgba(255,105,180,.45), transparent 60%),' +
+      'radial-gradient(1000px 700px at 15% 85%, rgba(75,0,130,.5), transparent 60%),' +
+      'linear-gradient(160deg, #3a1c71 0%, #a71c63 60%, #d76d77 100%)',
+      'radial-gradient(1000px 700px at 20% 15%, rgba(255,200,87,.4), transparent 60%),' +
+      'radial-gradient(1000px 700px at 85% 85%, rgba(0,180,255,.5), transparent 60%),' +
+      'linear-gradient(160deg, #141e30 0%, #243b55 60%, #2c5364 100%)'
+    ];
+    var wpIndex = 0;
+
+    var $ = function(id) { return document.getElementById(id); };
+    var desktop = $('desktop'),
+      iconArea = $('icon-area'),
+      startMenu = $('start-menu'),
+      ctxMenu = $('ctx-menu'),
+      toast = $('toast');
+
+    var selected = null;
+
+    // ===== 桌面图标 =====
+    APPS.forEach(function(app) {
+      var div = document.createElement('div');
+      div.className = 'desktop-icon';
+      div.tabIndex = 0;
+      div.title = app.name + ' (' + app.url + ')';
+      div.innerHTML = '<div class="icon">' + app.icon + '</div><div class="label">' + app.name + '</div>';
+      div.addEventListener('click', function(e) {
+        e.stopPropagation();
+        selectIcon(div);
+      });
+      div.addEventListener('dblclick', function() {
+        openApp(app);
+      });
+      div.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { selectIcon(div); openApp(app); }
+      });
+      iconArea.appendChild(div);
+    });
+
+    function selectIcon(el) {
+      if (selected) selected.classList.remove('selected');
+      selected = el;
+      el.classList.add('selected');
+      el.focus();
+    }
+
+    function openApp(app) {
+      window.open(app.url, '_blank');
+    }
+
+    // 首次进入提示
+    setTimeout(function() {
+      showToast('💡 单击选中图标,双击打开应用');
+    }, 600);
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(function() { toast.classList.remove('show'); }, 2200);
+    }
+
+    // 点击空白处取消选中
+    desktop.addEventListener('mousedown', function(e) {
+      if (!e.target.closest('.desktop-icon')) selectIcon(null);
+    });
+
+    // ===== 开始菜单 =====
+    APPS.forEach(function(app) {
+      var item = document.createElement('div');
+      item.className = 'sm-item';
+      item.innerHTML = '<span class="icon">' + app.icon + '</span><span>' + app.name + '</span>';
+      item.addEventListener('click', function() {
+        toggleStartMenu(false);
+        openApp(app);
+      });
+      startMenu.appendChild(item);
+    });
+
+    $('btn-start').addEventListener('click', function(e) {
+      e.stopPropagation();
+      toggleStartMenu();
+    });
+
+    function toggleStartMenu(force) {
+      var open = typeof force === 'boolean' ? force : !startMenu.classList.contains('open');
+      startMenu.classList.toggle('open', open);
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
+        toggleStartMenu(false);
+      }
+    });
+
+    // ===== 任务栏时钟 =====
+    function tick() {
+      var d = new Date();
+      var p = function(n) { return n < 10 ? '0' + n : '' + n; };
+      $('clock-time').textContent = p(d.getHours()) + ':' + p(d.getMinutes());
+      $('clock-date').textContent = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    // ===== 右键菜单 =====
+    desktop.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      ctxMenu.style.display = 'block';
+      var x = Math.min(e.clientX, window.innerWidth - ctxMenu.offsetWidth - 8);
+      var y = Math.min(e.clientY, window.innerHeight - ctxMenu.offsetHeight - 8);
+      ctxMenu.style.left = x + 'px';
+      ctxMenu.style.top = y + 'px';
+    });
+
+    document.addEventListener('click', function() { ctxMenu.style.display = 'none'; });
+
+    $('cm-refresh').addEventListener('click', function() {
+      ctxMenu.style.display = 'none';
+      location.reload();
+    });
+
+    $('cm-wallpaper').addEventListener('click', function() {
+      ctxMenu.style.display = 'none';
+      wpIndex = (wpIndex + 1) % WALLPAPERS.length;
+      desktop.style.background = WALLPAPERS[wpIndex];
+    });
+  </script>
+</body>
+
+</html>

@@ -241,16 +241,16 @@
 
 
           <li class="layui-nav-item">
-            <a href="/nft_market" target="xxx"><span class="icon">🏪</span>NFT 市场</a>
+            <a href="http://localhost:3000" target="xxx"><span class="icon">🏪</span>NFT 市场</a>
           </li>
           <li class="layui-nav-item">
-            <a href="/launchpad" target="xxx"><span class="icon">🚀</span>LaunchPad</a>
+            <a href="http://localhost:4000" target="xxx"><span class="icon">🚀</span>LaunchPad</a>
           </li>
           <li class="layui-nav-item">
             <a href="/workspace" target="xxx"><span class="icon">🗂️</span>工作空间</a>
           </li>
           <li class="layui-nav-item">
-            <a href="http://localhost:3001" target="xxx"><span class="icon">👨‍💼</span>投票插件</a>
+            <a href="http://localhost:5010" target="xxx"><span class="icon">👨‍💼</span>投票吧</a>
           </li>
           <li class="layui-nav-item">
             <a href="/manage" target="xxx"><span class="icon">💻️</span>站点管理</a>
