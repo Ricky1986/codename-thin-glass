@@ -9,7 +9,6 @@
   <style>
     :root {
       --taskbar-h: 48px;
-      --icon-size: 72px;
       --accent: #2174ff;
     }
 
@@ -93,6 +92,83 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
     }
 
+    /* ===== 应用窗口 ===== */
+    .app-window {
+      position: absolute;
+      width: 72%;
+      height: 74%;
+      min-width: 420px;
+      min-height: 300px;
+      background: #1c1e28;
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 10px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .app-window.maximized {
+      width: 100% !important;
+      height: calc(100% - var(--taskbar-h)) !important;
+      left: 0 !important;
+      top: 0 !important;
+      border-radius: 0;
+    }
+
+    .win-title {
+      height: 40px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px 0 14px;
+      background: rgba(255, 255, 255, .06);
+      cursor: default;
+    }
+
+    .win-icon {
+      font-size: 15px;
+    }
+
+    .win-name {
+      flex: 1;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .win-btns {
+      display: flex;
+      gap: 2px;
+    }
+
+    .win-btns button {
+      width: 44px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      font-size: 13px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .win-btns button:hover {
+      background: rgba(255, 255, 255, .14);
+    }
+
+    .win-btns button.win-close:hover {
+      background: #e81123;
+    }
+
+    .win-frame {
+      flex: 1;
+      border: 0;
+      background: #fff;
+      width: 100%;
+    }
+
     /* ===== 任务栏 ===== */
     #taskbar {
       position: absolute;
@@ -133,6 +209,35 @@
       display: flex;
       justify-content: center;
       gap: 6px;
+    }
+
+    /* 任务栏里的窗口按钮 */
+    .tb-app {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 18px;
+      border: 0;
+      background: transparent;
+      position: relative;
+    }
+
+    .tb-app:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .tb-app.active::after {
+      content: '';
+      position: absolute;
+      bottom: 3px;
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--accent);
     }
 
     #clock {
@@ -313,6 +418,8 @@
       toast = $('toast');
 
     var selected = null;
+    var winZ = 10; // 窗口层叠计数
+    var winCount = 0; // 级联偏移计数
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -337,17 +444,13 @@
     function selectIcon(el) {
       if (selected) selected.classList.remove('selected');
       selected = el;
-      el.classList.add('selected');
-      el.focus();
-    }
-
-    function openApp(app) {
-      window.open(app.url, '_blank');
+      if (el) el.classList.add('selected');
+      if (el) el.focus();
     }
 
     // 首次进入提示
     setTimeout(function() {
-      showToast('💡 单击选中图标,双击打开应用');
+      showToast('💡 双击图标,在窗口中打开应用');
     }, 600);
 
     function showToast(msg) {
@@ -357,10 +460,98 @@
       showToast._t = setTimeout(function() { toast.classList.remove('show'); }, 2200);
     }
 
-    // 点击空白处取消选中
+    // 点击桌面空白处取消选中
     desktop.addEventListener('mousedown', function(e) {
       if (!e.target.closest('.desktop-icon')) selectIcon(null);
     });
+
+    // ===== 应用窗口(iframe) =====
+    var windows = {}; // url -> window DOM
+
+    function openApp(app) {
+      var win = windows[app.url];
+      if (win && win.isConnected) {
+        win.classList.remove('minimized');
+        bringToFront(win);
+        return;
+      }
+
+      win = document.createElement('div');
+      win.className = 'app-window';
+      win.dataset.url = app.url;
+      win.innerHTML =
+        '<div class="win-title">' +
+        '  <span class="win-icon">' + app.icon + '</span>' +
+        '  <span class="win-name">' + app.name + '</span>' +
+        '  <div class="win-btns">' +
+        '    <button class="win-min" title="最小化">—</button>' +
+        '    <button class="win-max" title="最大化">▢</button>' +
+        '    <button class="win-close" title="关闭">✕</button>' +
+        '  </div>' +
+        '</div>' +
+        '<iframe class="win-frame" src="' + app.url + '" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>';
+
+      // 初始位置:级联偏移
+      var off = (winCount++ % 8) * 28;
+      win.style.left = (60 + off) + 'px';
+      win.style.top = (50 + off) + 'px';
+
+      // 标题栏事件
+      win.querySelector('.win-close').addEventListener('click', function() { closeApp(app); });
+      win.querySelector('.win-min').addEventListener('click', function() {
+        win.classList.add('minimized');
+        win.style.display = 'none';
+      });
+      win.querySelector('.win-max').addEventListener('click', function() {
+        win.classList.toggle('maximized');
+      });
+      win.addEventListener('mousedown', function() { bringToFront(win); });
+
+      // 拖动
+      var title = win.querySelector('.win-title');
+      title.addEventListener('mousedown', function(e) {
+        if (e.target.closest('.win-btns') || win.classList.contains('maximized')) return;
+        var rect = win.getBoundingClientRect();
+        var dx = e.clientX - rect.left,
+          dy = e.clientY - rect.top;
+
+        function move(e2) {
+          var x = e2.clientX - dx,
+            y = e2.clientY - dy;
+          x = Math.max(-win.offsetWidth + 80, Math.min(x, window.innerWidth - 80));
+          y = Math.max(0, Math.min(y, window.innerHeight - 40));
+          win.style.left = x + 'px';
+          win.style.top = y + 'px';
+        }
+
+        function up() {
+          document.removeEventListener('mousemove', move);
+          document.removeEventListener('mouseup', up);
+        }
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
+      });
+
+      desktop.appendChild(win);
+      windows[app.url] = win;
+      bringToFront(win);
+    }
+
+    function closeApp(app) {
+      var win = windows[app.url];
+      if (!win) return;
+      win.remove();
+      delete windows[app.url];
+    }
+
+    function bringToFront(win) {
+      win.style.zIndex = ++winZ;
+      win.style.display = 'flex';
+      // 任务栏高亮
+      document.querySelectorAll('.tb-app').forEach(function(b) {
+        b.classList.toggle('active', b.dataset.url === win.dataset.url);
+      });
+    }
 
     // ===== 开始菜单 =====
     APPS.forEach(function(app) {
@@ -388,6 +579,32 @@
       if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
         toggleStartMenu(false);
       }
+      if (!e.target.closest('#ctx-menu')) ctxMenu.style.display = 'none';
+    });
+
+    // ===== 任务栏:窗口切换按钮 =====
+    APPS.forEach(function(app) {
+      var btn = document.createElement('button');
+      btn.className = 'tb-app';
+      btn.dataset.url = app.url;
+      btn.title = app.name;
+      btn.textContent = app.icon;
+      btn.addEventListener('click', function() {
+        var win = windows[app.url];
+        if (!win || !win.isConnected) { openApp(app); return; }
+        if (win.classList.contains('minimized')) {
+          win.classList.remove('minimized');
+          win.style.display = 'flex';
+          bringToFront(win);
+        } else if (win.style.zIndex === String(winZ)) {
+          // 再次点击当前激活窗口 → 最小化
+          win.classList.add('minimized');
+          win.style.display = 'none';
+        } else {
+          bringToFront(win);
+        }
+      });
+      $('tb-center').appendChild(btn);
     });
 
     // ===== 任务栏时钟 =====
@@ -409,8 +626,6 @@
       ctxMenu.style.left = x + 'px';
       ctxMenu.style.top = y + 'px';
     });
-
-    document.addEventListener('click', function() { ctxMenu.style.display = 'none'; });
 
     $('cm-refresh').addEventListener('click', function() {
       ctxMenu.style.display = 'none';
