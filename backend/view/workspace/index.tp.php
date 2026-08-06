@@ -166,6 +166,74 @@
 
   .legend .cell { width: 12px; height: 12px; cursor: default; }
   .legend .cell:hover { transform: none; outline: none; }
+
+  .cell.selected {
+    transform: scale(1.3);
+    z-index: 3;
+    outline: 2px solid #58a6ff;
+  }
+
+  /* Day detail panel */
+  .day-panel {
+    margin-top: 16px;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 16px 24px;
+    background: #161b22;
+  }
+
+  .day-panel h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #e6edf3;
+    margin-bottom: 12px;
+  }
+
+  .day-panel h3 .day-count {
+    font-size: 12px;
+    font-weight: 400;
+    color: #58a6ff;
+    margin-left: 8px;
+  }
+
+  .day-status {
+    font-size: 13px;
+    color: #8b949e;
+    padding: 4px 0;
+  }
+
+  .day-status.error { color: #f85149; }
+
+  .commit-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .commit-item {
+    padding: 10px 12px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+  }
+
+  .commit-subject {
+    font-size: 13px;
+    color: #e6edf3;
+    margin-bottom: 4px;
+    word-break: break-word;
+  }
+
+  .commit-meta {
+    font-size: 11px;
+    color: #8b949e;
+  }
+
+  .commit-meta code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #58a6ff;
+  }
 </style>
 </head>
 <body>
@@ -193,6 +261,11 @@
       <div class="cell" data-level="4"></div>
       <span>多</span>
     </div>
+  </div>
+
+  <div class="day-panel" id="day-panel">
+    <h3>提交详情</h3>
+    <div class="day-status">👆 点击某一天的格子，查看当天的更新记录</div>
   </div>
 </div>
 
@@ -288,6 +361,47 @@
   const grid = document.getElementById('grid');
   grid.style.gridTemplateColumns = `repeat(${weeks}, 14px)`;
   const tooltip = document.getElementById('tooltip');
+  const panel = document.getElementById('day-panel');
+  let selectedCell = null;
+
+  // ── 当天提交详情 ─────────────────────────────────
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g,
+      c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function loadDay(date, cell) {
+    if (selectedCell) selectedCell.classList.remove('selected');
+    selectedCell = cell;
+    cell.classList.add('selected');
+
+    panel.innerHTML = `<h3>📅 ${date} 的更新</h3><div class="day-status">加载中…</div>`;
+    try {
+      const res = await fetch(`/workspace/day?date=${date}`);
+      const json = await res.json();
+      if (json.code !== 200) throw new Error(json.msg || '加载失败');
+      renderCommits(date, json.data || []);
+    } catch (e) {
+      panel.innerHTML =
+        `<h3>📅 ${date} 的更新</h3><div class="day-status error">${esc(e.message)}</div>`;
+    }
+  }
+
+  function renderCommits(date, commits) {
+    if (!commits.length) {
+      panel.innerHTML =
+        `<h3>📅 ${date} 的更新</h3><div class="day-status">该日没有提交记录</div>`;
+      return;
+    }
+    const items = commits.map(c => `
+      <li class="commit-item">
+        <div class="commit-subject">${esc(c.subject)}</div>
+        <div class="commit-meta"><code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}</div>
+      </li>`).join('');
+    panel.innerHTML =
+      `<h3>📅 ${date} 的更新 <span class="day-count">${commits.length} 条</span></h3>
+       <ul class="commit-list">${items}</ul>`;
+  }
 
   for (let col = 0; col < weeks; col++) {
     for (let row = 0; row < 7; row++) {
@@ -322,6 +436,12 @@
       });
       cell.addEventListener('mouseleave', () => {
         tooltip.style.display = 'none';
+      });
+
+      // click → 查看当天更新
+      cell.addEventListener('click', () => {
+        if (isFuture) return;
+        loadDay(key, cell);
       });
 
       grid.appendChild(cell);

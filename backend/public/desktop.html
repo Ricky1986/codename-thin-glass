@@ -482,6 +482,7 @@
         '  <span class="win-icon">' + app.icon + '</span>' +
         '  <span class="win-name">' + app.name + '</span>' +
         '  <div class="win-btns">' +
+        '    <button class="win-refresh" title="刷新">↻</button>' +
         '    <button class="win-min" title="最小化">—</button>' +
         '    <button class="win-max" title="最大化">▢</button>' +
         '    <button class="win-close" title="关闭">✕</button>' +
@@ -495,6 +496,10 @@
       win.style.top = (50 + off) + 'px';
 
       // 标题栏事件
+      win.querySelector('.win-refresh').addEventListener('click', function() {
+        var frame = win.querySelector('.win-frame');
+        frame.src = frame.getAttribute('src'); // 重置 src 重新加载
+      });
       win.querySelector('.win-close').addEventListener('click', function() { closeApp(app); });
       win.querySelector('.win-min').addEventListener('click', function() {
         win.classList.add('minimized');
