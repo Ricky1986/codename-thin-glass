@@ -59,7 +59,7 @@
       justify-content: center;
       gap: 6px;
       border-radius: 6px;
-      cursor: default;
+      cursor: pointer;
       outline: none;
     }
 
@@ -431,8 +431,6 @@
       div.addEventListener('click', function(e) {
         e.stopPropagation();
         selectIcon(div);
-      });
-      div.addEventListener('dblclick', function() {
         openApp(app);
       });
       div.addEventListener('keydown', function(e) {
@@ -450,7 +448,7 @@
 
     // 首次进入提示
     setTimeout(function() {
-      showToast('💡 双击图标,在窗口中打开应用');
+      showToast('💡 单击图标,在窗口中打开应用');
     }, 600);
 
     function showToast(msg) {
