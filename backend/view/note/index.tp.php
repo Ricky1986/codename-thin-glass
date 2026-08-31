@@ -127,6 +127,16 @@
 <script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
 
 <script>
+  // 所有 API 请求统一携带登录 token（从 localStorage 读取，放进 Authorization 头）
+  $.ajaxSetup({
+    beforeSend: function(xhr) {
+      var token = localStorage.getItem('access_token')
+      if (token) {
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token)
+      }
+    }
+  })
+
   const app = Vue.createApp({
     data() {
       return {

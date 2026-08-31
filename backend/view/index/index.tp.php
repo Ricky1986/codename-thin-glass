@@ -206,7 +206,7 @@
           </a>
           <dl class="layui-nav-child">
             <dd><a href="javascript:;" lay-on="test-more-stack">个人主页</a></dd>
-            <dd><a href="javascript:;">退出</a></dd>
+            <dd><a href="javascript:;" onclick="localStorage.removeItem('access_token'); location.href='/login'">退出</a></dd>
           </dl>
         </li>
       </ul>
