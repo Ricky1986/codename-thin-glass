@@ -87,8 +87,11 @@
 
             <!-- 登录框 -->
             <div class="layui-card layui-card-body login-form" id="app">
-              <input v-model="username" @keyup.enter="login" type="text" class="layui-input" placeholder="用户名">
-              <input v-model="password" @keyup.enter="login" type="password" class="layui-input" placeholder="密码">
+              <input v-model="mobile" @keyup.enter="sendCode" type="text" class="layui-input" placeholder="手机号">
+              <div style="display:flex;gap:8px;">
+                <input v-model="code" @keyup.enter="login" type="text" class="layui-input" placeholder="验证码" style="flex:1;">
+                <button @click="sendCode" class="layui-btn">发送验证码</button>
+              </div>
               <button @click="login" class="layui-btn  layui-btn-fluid layui-btn-lg">登 录</button>
             </div>
             <!-- /登录框 -->
@@ -179,27 +182,43 @@
 <script>
   const app = new Vue({
       data: {
-          username: '',
-          password: ''
+          mobile: '',
+          code: ''
       },
       methods: {
+          sendCode: function () {
+              if (!this.mobile) {
+                  layer.msg('请输入手机号')
+                  return
+              }
+              axios.post('/login/doLogin', { mobile: this.mobile })
+                  .then(function (res) {
+                      //显示消息
+                      layer.msg(res.data.msg)
+                      console.log(res)
+                  })
+                  .catch(function (error) {
+                      console.log(error)
+                  })
+          },
           login: function () {
-              if (!this.username) layer.msg('请输入用户名')
-              else if (this.password.length < 6) layer.msg('密码是6位以上的')
+              if (!this.mobile) layer.msg('请输入手机号')
+              else if (!this.code) layer.msg('请输入验证码')
               else {
-                  let formData = {
-                      username: this.username,
-                      password: this.password
-                  }
-
-                  axios.post('/admin/login/login', formData)
+                  axios.post('/login/verifyCode', { mobile: this.mobile, code: this.code })
                       .then(function (res) {
                           //显示消息
                           layer.msg(res.data.msg)
                           console.log(res)
 
-                          //登录成功则跳转
-                          if (res.data.code == 200) window.location.href = "/"
+                          //验证成功则跳转
+                          if (res.data.code == 200) {
+                              // 保存 access_token，供后续接口携带
+                              if (res.data.data && res.data.data.access_token) {
+                                  localStorage.setItem('access_token', res.data.data.access_token)
+                              }
+                              window.location.href = "/"
+                          }
                       })
                       .catch(function (error) {
                           console.log(error)

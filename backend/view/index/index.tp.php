@@ -3,6 +3,12 @@
 
 <head>
   <meta charset="utf-8">
+  <script>
+    // 未登录（localStorage 无 access_token）则跳转到登录页
+    if (!localStorage.getItem('access_token')) {
+      window.location.href = '/login';
+    }
+  </script>
   <title>可类云 控制台</title>
   <meta name="renderer" content="webkit">
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
