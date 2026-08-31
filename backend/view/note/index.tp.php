@@ -46,10 +46,29 @@
     }
 
     .list-content {
-      font-size: 13px;
       overflow: hidden;
-      height: 70px;
       width: 100%;
+    }
+
+    .note-line-one {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      line-height: 1.6;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .note-line-two {
+      font-size: 14px;
+      color: #888;
+      line-height: 1.6;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .test {
@@ -63,7 +82,7 @@
       height: calc(100vh - 80px);
       background: #000;
       color: #fff;
-      font-size: 18px;
+      font-size: 14px;
       padding: 15px;
     }
 
@@ -97,7 +116,10 @@
             已置顶
           </span>
         </div>
-        <div class="list-content" v-html="item.content"></div>
+        <div class="list-content">
+          <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
+          <div class="note-line-two">{{ previewLineTwo(item.content) }}</div>
+        </div>
       </div>
       <!-- item 结束 -->
 
@@ -119,7 +141,7 @@
         </div>
 
       </div>
-      <textarea id="content" v-model="currentContent" @keyUp="ifChange"></textarea>
+      <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown.tab.prevent="insertTab"></textarea>
     </div>
   </div>
 </body>
@@ -211,6 +233,18 @@
         return format.replace(/Y/g, Y).replace(/m/g, m).replace(/d/g, d).replace(/H/g, H).replace(/i/g, i).replace(/s/g, s)
       },
 
+      previewLineOne(content) {
+        return content.split('\n')[0] || ''
+      },
+
+      previewLineTwo(content) {
+        const lines = content.split('\n')
+        for (let i = 1; i < lines.length; i++) {
+          if (lines[i].trim()) return lines[i]
+        }
+        return ''
+      },
+
       create() {
         this.currentNoteId = -1
         this.currentContent = ''
@@ -227,6 +261,22 @@
         }
 
         this.saveAble = true
+      },
+
+      //按下 Tab 键时在光标处插入 6 个空格
+      insertTab(event) {
+        let el = event.target
+        let start = el.selectionStart
+        let end = el.selectionEnd
+        let spaces = '      ' // 6 个空格
+
+        this.currentContent = this.currentContent.substring(0, start) + spaces + this.currentContent.substring(end)
+
+        this.$nextTick(() => {
+          el.selectionStart = el.selectionEnd = start + spaces.length
+        })
+
+        this.ifChange()
       },
 
 
