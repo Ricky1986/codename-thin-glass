@@ -95,6 +95,23 @@
       flex-direction: row;
       justify-content: space-between;
     }
+
+    .right-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .detail-first-line {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      margin-left: 16px;
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   </style>
 </head>
 
@@ -129,9 +146,11 @@
     <div>
       <div class="right-bar">
 
-        <button @click="create" class="layui-btn layui-btn-danger">新建</button>
+        <span class="detail-first-line">{{ previewLineOne(currentContent) }}</span>
 
-        <div>
+        <div class="right-bar-right">
+
+          <button @click="create" class="layui-btn layui-btn-danger">新建</button>
 
           <button v-if="!currentIsPinned" @click="pin" class="layui-btn layui-btn-normal">置顶</button>
 
@@ -180,6 +199,14 @@
       setInterval(function() {
         that.save()
       }, 1000 * circle)
+
+      // 拦截 Ctrl+S / Cmd+S，等价于点击保存按钮
+      document.addEventListener('keydown', function(e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+          e.preventDefault()
+          that.save()
+        }
+      })
     },
 
     methods: {
