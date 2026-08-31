@@ -18,6 +18,7 @@ Route::get('hello/:name', 'index/hello');
 
 Route::post('login/doLogin', 'Login/doLogin');
 Route::post('login/verifyCode', 'Login/verifyCode');
+Route::post('admin/login/login', 'Login/login');
 
 Route::get('desktop/loadGrid', 'Desktop/loadGrid');
 Route::post('desktop/saveGrid', 'Desktop/saveGrid');

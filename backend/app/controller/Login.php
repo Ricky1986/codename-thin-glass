@@ -105,6 +105,20 @@ class Login extends BaseController
     ]);
   }
 
+  function login()
+  {
+    $username = input('param.username');
+    $password = input('param.password');
+
+    if ($username === 'ricky' && $password === 'admin888') {
+      die_json(200, '登录成功', [
+        'username' => $username,
+      ]);
+    }
+
+    die_json(400, '用户名或密码错误');
+  }
+
   function index()
   {
     return view();
