@@ -105,4 +105,8 @@ class Login extends BaseController
     ]);
   }
 
+  function index()
+  {
+    return view();
+  }
 }
