@@ -160,7 +160,7 @@
         </div>
 
       </div>
-      <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown.tab.prevent="insertTab"></textarea>
+      <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown.tab.prevent="handleTab"></textarea>
     </div>
   </div>
 </body>
@@ -290,11 +290,21 @@
         this.saveAble = true
       },
 
-      //按下 Tab 键：
+      //处理 textarea 里的 Tab / Shift+Tab
+      //  - Tab（无 Shift）：缩进，见 indentSelected
+      //  - Shift+Tab：减少缩进，见 outdentSelected
+      handleTab(event) {
+        if (event.shiftKey) {
+          this.outdentSelected(event.target)
+        } else {
+          this.indentSelected(event.target)
+        }
+      },
+
+      //Tab 缩进：
       //  - 没有多行选中：在光标处插入 6 个空格（替换掉当前选中内容）
       //  - 选中多行：给每一行行首增加 6 个空格，并保持整块仍被选中，方便连续缩进
-      insertTab(event) {
-        let el = event.target
+      indentSelected(el) {
         let start = el.selectionStart
         let end = el.selectionEnd
         let spaces = '      ' // 6 个空格
@@ -352,6 +362,74 @@
           el.selectionEnd = blockStart + indented.length
         })
 
+        this.ifChange()
+      },
+
+      //Shift+Tab 减少缩进：
+      //  - 没有多行选中：删除光标所在行行首的空格（最多 6 个，不足 6 个则现有的全删）
+      //  - 选中多行：对选中的每一行行首都做同样操作，并保持整块仍被选中
+      outdentSelected(el) {
+        let start = el.selectionStart
+        let end = el.selectionEnd
+        const value = this.currentContent
+
+        //统计一行行首可删除的空格数：最多 6 个，不足则取实际数量（只算空格）
+        const countLeadingSpaces = str => {
+          let n = 0
+          while (n < 6 && n < str.length && str[n] === ' ') n++
+          return n
+        }
+
+        // 是否跨行选中
+        const isMultiLine = value.slice(start, end).indexOf('\n') !== -1
+
+        if (!isMultiLine) {
+          // ---- 仅当前一行 ----
+          const lineStart = value.lastIndexOf('\n', start) + 1
+          const nl = value.indexOf('\n', start)
+          const lineEnd = nl === -1 ? value.length : nl
+
+          const removeCount = countLeadingSpaces(value.slice(lineStart, lineEnd))
+          if (removeCount === 0) return
+
+          //删除行首 removeCount 个空格，其余字符（含剩余空格）位置不变
+          this.currentContent = value.slice(0, lineStart) + value.slice(lineStart + removeCount, lineEnd) + value.slice(lineEnd)
+
+          // 光标/选区随删除的前导空格前移，但不越过行首
+          const mapPos = p => Math.max(0, p - removeCount)
+          this.$nextTick(() => {
+            el.selectionStart = lineStart + mapPos(start - lineStart)
+            el.selectionEnd = lineStart + mapPos(end - lineStart)
+          })
+          this.ifChange()
+          return
+        }
+
+        // ---- 多行：先算对齐到整行的范围（逻辑同缩进） ----
+        let blockStart = value.lastIndexOf('\n', start) + 1
+        let blockEnd = end
+        if (blockEnd > 0 && value[blockEnd - 1] === '\n') {
+          blockEnd = blockEnd - 1
+        }
+        const blockNl = value.indexOf('\n', blockEnd)
+        blockEnd = blockNl === -1 ? value.length : blockNl
+
+        // 极端情况（如只选中了换行符）直接忽略
+        if (blockEnd <= blockStart) return
+
+        const block = value.slice(blockStart, blockEnd)
+        const out = block.split('\n').map(line => line.slice(countLeadingSpaces(line))).join('\n')
+
+        // 没有任何一行有可删空格则不改动
+        if (out === block) return
+
+        this.currentContent = value.slice(0, blockStart) + out + value.slice(blockEnd)
+
+        // 保持整块处于选中状态，方便连续按 Shift+Tab 减少缩进
+        this.$nextTick(() => {
+          el.selectionStart = blockStart
+          el.selectionEnd = blockStart + out.length
+        })
         this.ifChange()
       },
 
