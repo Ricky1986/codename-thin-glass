@@ -6,7 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Document</title>
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
-  <script src="//static.class4ever.com/layui/v2.11.0/css/layui.css"></script>
 
   <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
   <style>
@@ -291,17 +290,66 @@
         this.saveAble = true
       },
 
-      //按下 Tab 键时在光标处插入 6 个空格
+      //按下 Tab 键：
+      //  - 没有多行选中：在光标处插入 6 个空格（替换掉当前选中内容）
+      //  - 选中多行：给每一行行首增加 6 个空格，并保持整块仍被选中，方便连续缩进
       insertTab(event) {
         let el = event.target
         let start = el.selectionStart
         let end = el.selectionEnd
         let spaces = '      ' // 6 个空格
 
-        this.currentContent = this.currentContent.substring(0, start) + spaces + this.currentContent.substring(end)
+        const value = this.currentContent
 
+        // ---- 单行（含未选中）：沿用原逻辑，光标处插入 6 个空格 ----
+        if (value.slice(start, end).indexOf('\n') === -1) {
+          this.currentContent = value.slice(0, start) + spaces + value.slice(end)
+          this.$nextTick(() => {
+            el.selectionStart = el.selectionEnd = start + spaces.length
+          })
+          this.ifChange()
+          return
+        }
+
+        // ---- 多行选中：给每一行行首加 6 个空格 ----
+
+        // 选中区域涉及的第一行行首
+        let blockStart = value.lastIndexOf('\n', start) + 1
+
+        // 选区结束（不含）。若选区恰好停在换行符之后（即把整行连同换行都选上了），
+        // 下一行并不属于选中范围，先回退一格，避免误给下一行也加空格
+        let blockEnd = end
+        if (blockEnd > 0 && value[blockEnd - 1] === '\n') {
+          blockEnd = blockEnd - 1
+        }
+
+        // 找到最后一行的行尾换行符位置（该换行符保留在 after 里，不参与缩进）
+        let nl = value.indexOf('\n', blockEnd)
+        blockEnd = nl === -1 ? value.length : nl
+
+        // 边界保护：极端情况（如只选中了换行符）下按普通 Tab 处理
+        if (blockEnd <= blockStart) {
+          this.currentContent = value.slice(0, end) + spaces + value.slice(end)
+          this.$nextTick(() => {
+            el.selectionStart = el.selectionEnd = end + spaces.length
+          })
+          this.ifChange()
+          return
+        }
+
+        const before = value.slice(0, blockStart)
+        const block = value.slice(blockStart, blockEnd)
+        const after = value.slice(blockEnd)
+
+        // 块首、以及块内每个换行符之后各插入 6 个空格
+        const indented = spaces + block.replace(/\n/g, '\n' + spaces)
+
+        this.currentContent = before + indented + after
+
+        // 缩进后保持整块仍处于选中状态，方便连续按 Tab 多次缩进
         this.$nextTick(() => {
-          el.selectionStart = el.selectionEnd = start + spaces.length
+          el.selectionStart = blockStart
+          el.selectionEnd = blockStart + indented.length
         })
 
         this.ifChange()
