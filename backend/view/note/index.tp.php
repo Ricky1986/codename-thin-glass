@@ -83,6 +83,7 @@
       background: #000;
       color: #fff;
       font-size: 14px;
+      line-height: 1.8;
       padding: 15px;
     }
 
@@ -344,6 +345,7 @@
             that.currentNoteId = res.data.note_id
             that.getList()
             that.saveAble = false
+            layer.msg('已保存')
           }
         })
       }
