@@ -9,108 +9,299 @@
 
   <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
   <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #12161f;
+      --panel-2: #171c27;
+      --panel-hover: #1c2230;
+      --border: rgba(255, 255, 255, .07);
+      --border-strong: rgba(255, 255, 255, .13);
+      --text: #e8eaf0;
+      --muted: #98a1b3;
+      --faint: #646e82;
+      --accent: #5b8def;
+      --danger: #ff8a80;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Menlo", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
     body {
-      background: #000;
-      color: #fff;
+      margin: 0;
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font);
+      font-size: 14px;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1100px 600px at 90% -15%, rgba(91, 141, 239, .13), transparent 60%),
+        radial-gradient(900px 520px at -10% 115%, rgba(123, 108, 246, .10), transparent 55%),
+        var(--bg);
+    }
+
+    ::selection {
+      background: rgba(91, 141, 239, .35);
     }
 
     .pad {
       display: flex;
+      gap: 14px;
+      height: 100vh;
+      padding: 14px;
     }
 
+    /* 左侧列：固定宽度、可滚动 */
     .list {
-      /* height: 400px; */
-      height: calc(100vh - 30px);
+      flex: 0 0 320px;
+      min-height: 0;
+      padding: 6px;
       overflow-y: auto;
       overflow-x: hidden;
-      text-overflow: ellipsis;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* 右侧编辑区（占满剩余宽度） */
+    .pad>div:last-child {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .list::-webkit-scrollbar,
+    #content::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .list::-webkit-scrollbar-thumb,
+    #content::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .14);
+      border-radius: 8px;
+    }
+
+    .list::-webkit-scrollbar-thumb:hover,
+    #content::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, .24);
+    }
+
+    .list::-webkit-scrollbar-track,
+    #content::-webkit-scrollbar-track {
+      background: transparent;
     }
 
     .item {
-      border: 1px solid grey;
-      height: 90px;
-      width: 300px;
-      border-radius: 5px;
-      padding: 5px;
+      position: relative;
+      margin-bottom: 8px;
+      padding: 9px 12px 9px 16px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--panel-2);
       cursor: pointer;
-      margin: 5px;
+      overflow: hidden;
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+    }
+
+    .item:last-child {
+      margin-bottom: 0;
+    }
+
+    .item:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    }
+
+    .item.currentItem {
+      border-color: rgba(91, 141, 239, .55);
+      background: linear-gradient(180deg, rgba(91, 141, 239, .16), rgba(91, 141, 239, .05));
+    }
+
+    .item.currentItem::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 16%;
+      bottom: 16%;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--accent);
     }
 
     .bar {
-      font-size: 12px;
-      color: grey;
       display: flex;
-      flex-direction: row;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+
+    .bar>span:first-child {
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* “已置顶”标签 */
+    .bar>span+span {
+      flex-shrink: 0;
+      padding: 0 8px;
+      font-size: 11px;
+      line-height: 18px;
+      border-radius: 999px;
+      color: #ffc978;
+      background: rgba(255, 186, 92, .12);
+      border: 1px solid rgba(255, 186, 92, .3);
     }
 
     .list-content {
       overflow: hidden;
-      width: 100%;
     }
 
     .note-line-one {
-      font-size: 16px;
-      font-weight: 600;
-      color: #fff;
-      line-height: 1.6;
       display: block;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.6;
+      color: var(--text);
     }
 
     .note-line-two {
-      font-size: 14px;
-      color: #888;
-      line-height: 1.6;
       display: block;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      margin-top: 1px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--muted);
     }
 
-    .test {
-      width: 20px;
-      height: 20px;
-      overflow: hidden;
-    }
-
-    #content {
-      width: calc(100vw - 400px);
-      height: calc(100vh - 80px);
-      background: #000;
-      color: #fff;
-      font-size: 14px;
-      line-height: 1.8;
-      padding: 15px;
-    }
-
-    .currentItem {
-      background: rgba(255, 255, 255, .3);
-    }
-
+    /* ---- 右侧工具栏 ---- */
     .right-bar {
       display: flex;
-      flex-direction: row;
       justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 2px 2px 12px;
+    }
+
+    .detail-first-line {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
     }
 
     .right-bar-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
-    .detail-first-line {
+    /* layui 按钮统一外观 */
+    .right-bar-right .layui-btn {
+      height: 34px;
+      line-height: 32px;
+      padding: 0 18px;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+    }
+
+    /* 保存（主操作）：渐变填充 */
+    .right-bar-right .layui-btn {
       color: #fff;
-      font-size: 16px;
-      font-weight: 600;
-      margin-left: 16px;
-      max-width: 400px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      background: linear-gradient(135deg, #5b8def, #7b6cf6);
+    }
+
+    .right-bar-right .layui-btn:not(.layui-btn-disabled):hover {
+      box-shadow: 0 4px 14px rgba(91, 141, 239, .35);
+      filter: brightness(1.07);
+    }
+
+    /* 置顶 / 取消置顶：描边幽灵按钮 */
+    .right-bar-right .layui-btn-normal {
+      color: #93b3ff;
+      background: transparent;
+      border-color: rgba(147, 179, 255, .4);
+    }
+
+    .right-bar-right .layui-btn-normal:hover {
+      color: #b6ccff;
+      background: rgba(147, 179, 255, .12);
+      border-color: rgba(147, 179, 255, .6);
+    }
+
+    /* 新建：暖色描边幽灵按钮 */
+    .right-bar-right .layui-btn-danger {
+      color: var(--danger);
+      background: transparent;
+      border-color: rgba(255, 138, 128, .4);
+    }
+
+    .right-bar-right .layui-btn-danger:hover {
+      color: #ffb3ac;
+      background: rgba(255, 138, 128, .12);
+      border-color: rgba(255, 138, 128, .6);
+    }
+
+    /* 禁用态（保存按钮未改动时） */
+    .right-bar-right .layui-btn-disabled {
+      color: #5c6579 !important;
+      background: #262c3a !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+      filter: none !important;
+      cursor: not-allowed;
+    }
+
+    /* 编辑区 */
+    #content {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      margin-top: 12px;
+      padding: 14px 16px;
+      resize: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(9, 12, 18, .55);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.7;
+      caret-color: var(--accent);
+      outline: none;
+      tab-size: 6;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    #content:focus {
+      border-color: rgba(91, 141, 239, .55);
+      box-shadow: 0 0 0 3px rgba(91, 141, 239, .14);
     }
   </style>
 </head>
