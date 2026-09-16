@@ -128,25 +128,18 @@
       color: var(--muted);
     }
 
-    .group-right {
+    /* 标题和数量挨在一起靠左，箭头单独占最右 */
+    .group-head-left {
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .group-count {
-      padding: 1px 8px;
-      font-size: 11px;
-      line-height: 16px;
-      border-radius: 999px;
-      color: var(--faint);
-      background: rgba(255, 255, 255, .06);
-      border: 1px solid var(--border);
-    }
+    /* 数量胶囊与条目上的“置顶”标签同款，样式定义见下方 .bar>span+span */
 
     .group-arrow {
-      width: 12px;
-      font-size: 11px;
+      width: 16px;
+      font-size: 20px;
       line-height: 1;
       text-align: center;
       color: var(--faint);
@@ -212,8 +205,9 @@
       text-overflow: ellipsis;
     }
 
-    /* “已置顶”标签 */
-    .bar>span+span {
+    /* 条目上的“置顶”标签；置顶分组标题里的数量胶囊同款 */
+    .bar>span+span,
+    .group-count {
       flex-shrink: 0;
       padding: 0 8px;
       font-size: 11px;
@@ -374,11 +368,11 @@
       <!-- 置顶分组（整组可折叠） -->
       <div v-if="pinnedList.length" class="group">
         <div class="group-head" @click="showPinned = !showPinned">
-          <span class="group-title">置顶</span>
-          <span class="group-right">
+          <span class="group-head-left">
+            <span class="group-title">置顶</span>
             <span class="group-count">{{ pinnedList.length }}</span>
-            <span class="group-arrow">{{ showPinned ? '▾' : '▸' }}</span>
           </span>
+          <span class="group-arrow">{{ showPinned ? '▾' : '▸' }}</span>
         </div>
 
         <!-- 用 v-show 而非 v-if：折叠只是隐藏，展开时不必重新渲染整组 -->
@@ -389,7 +383,7 @@
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
               <!-- 这一组必然都是置顶，无需再判断 is_pinned -->
-              <span>已置顶</span>
+              <span>置顶</span>
             </div>
             <div class="list-content">
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -460,8 +454,8 @@
         saveAble: false,
         currentIsPinned: false,
 
-        // 置顶分组是否展开（纯前端状态，不落库）
-        showPinned: true,
+        // 置顶分组是否展开：默认折叠，纯前端状态，不落库
+        showPinned: false,
       }
     },
 
