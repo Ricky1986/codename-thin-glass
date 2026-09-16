@@ -20,7 +20,23 @@
 
   .container {
     width: 100%;
-    max-width: 1020px;
+    max-width: 1240px;
+  }
+
+  /* 左侧窄栏 + 右侧主区 */
+  .layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  /* 右侧内容列：方格图和提交详情同宽同起点，纵向排列 */
+  .content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .header {
@@ -43,6 +59,87 @@
 
   .header .total strong {
     color: #58a6ff;
+  }
+
+  /* 左侧仓库窄栏 */
+  .repo-panel {
+    flex: none;
+    width: 190px;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #161b22;
+  }
+
+  .repo-panel h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e6edf3;
+  }
+
+  .repo-panel .repo-total {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    color: #58a6ff;
+  }
+
+  .repo-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+
+  /* 窄栏里一行放不下名字和统计，改为上下堆叠 */
+  .repo-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 0;
+    border-bottom: 1px solid #21262d;
+  }
+
+  .repo-item:first-child {
+    padding-top: 0;
+  }
+
+  .repo-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .repo-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #e6edf3;
+    word-break: break-all;
+  }
+
+  /* 状态圆点：绿=正常，红=读取失败 */
+  .repo-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3fb950;
+  }
+
+  .repo-item.error .repo-dot {
+    background: #f85149;
+  }
+
+  .repo-meta {
+    padding-left: 14px;  /* 与仓库名对齐，避开圆点 */
+    font-size: 10px;
+    line-height: 1.5;
+    color: #8b949e;
+  }
+
+  .repo-item.error .repo-meta {
+    color: #f85149;
   }
 
   .graph-wrapper {
@@ -175,7 +272,6 @@
 
   /* Day detail panel */
   .day-panel {
-    margin-top: 16px;
     border: 1px solid #30363d;
     border-radius: 8px;
     padding: 16px 24px;
@@ -230,6 +326,17 @@
     color: #8b949e;
   }
 
+  .commit-repo {
+    display: inline-block;
+    padding: 1px 7px;
+    margin-right: 6px;
+    border-radius: 999px;
+    background: rgba(31, 111, 235, .2);
+    border: 1px solid rgba(31, 111, 235, .4);
+    color: #58a6ff;
+    font-size: 10px;
+  }
+
   .commit-meta code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     color: #58a6ff;
@@ -244,28 +351,38 @@
     <div class="total" id="total-info"></div>
   </div>
 
-  <div class="graph-wrapper">
-    <div class="graph-inner">
-      <div class="day-labels" id="day-labels"></div>
-      <div class="main-grid">
-        <div class="month-row" id="month-row"></div>
-        <div class="grid" id="grid"></div>
+  <div class="layout">
+    <div class="repo-panel" id="repo-panel" style="display:none">
+      <h3>📦 跟踪的仓库</h3>
+      <span class="repo-total" id="repo-total"></span>
+      <ul class="repo-list" id="repo-list"></ul>
+    </div>
+
+    <div class="content">
+      <div class="graph-wrapper">
+        <div class="graph-inner">
+          <div class="day-labels" id="day-labels"></div>
+          <div class="main-grid">
+            <div class="month-row" id="month-row"></div>
+            <div class="grid" id="grid"></div>
+          </div>
+        </div>
+        <div class="legend">
+          <span>少</span>
+          <div class="cell" data-level="0"></div>
+          <div class="cell" data-level="1"></div>
+          <div class="cell" data-level="2"></div>
+          <div class="cell" data-level="3"></div>
+          <div class="cell" data-level="4"></div>
+          <span>多</span>
+        </div>
+      </div>
+
+      <div class="day-panel" id="day-panel">
+        <h3>提交详情</h3>
+        <div class="day-status">👆 点击某一天的格子，查看当天的更新记录</div>
       </div>
     </div>
-    <div class="legend">
-      <span>少</span>
-      <div class="cell" data-level="0"></div>
-      <div class="cell" data-level="1"></div>
-      <div class="cell" data-level="2"></div>
-      <div class="cell" data-level="3"></div>
-      <div class="cell" data-level="4"></div>
-      <span>多</span>
-    </div>
-  </div>
-
-  <div class="day-panel" id="day-panel">
-    <h3>提交详情</h3>
-    <div class="day-status">👆 点击某一天的格子，查看当天的更新记录</div>
   </div>
 </div>
 
@@ -370,6 +487,28 @@
       c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
+  // ── 仓库面板 ────────────────────────────────────
+  (async function renderRepos() {
+    try {
+      const res = await fetch('/json/repos.json');
+      const list = await res.json();
+      if (!list.length) return;
+
+      document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
+      document.getElementById('repo-list').innerHTML = list.map(r => `
+        <li class="repo-item${r.ok ? '' : ' error'}">
+          <span class="repo-name"><span class="repo-dot"></span>${esc(r.name)}</span>
+          <span class="repo-meta">${r.ok
+            ? `${r.count} 次提交${r.last ? ' · 最近 ' + esc(r.last) : ''}`
+            : '读取失败，详见 runtime 日志'}</span>
+        </li>`).join('');
+
+      document.getElementById('repo-panel').style.display = 'block';
+    } catch (e) {
+      // 拿不到列表就整块隐藏，不占位
+    }
+  })();
+
   async function loadDay(date, cell) {
     if (selectedCell) selectedCell.classList.remove('selected');
     selectedCell = cell;
@@ -396,7 +535,7 @@
     const items = commits.map(c => `
       <li class="commit-item">
         <div class="commit-subject">${esc(c.subject)}</div>
-        <div class="commit-meta"><code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}</div>
+        <div class="commit-meta"><span class="commit-repo">${esc(c.repo || '')}</span><code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}</div>
       </li>`).join('');
     panel.innerHTML =
       `<h3>📅 ${date} 的更新 <span class="day-count">${commits.length} 条</span></h3>
