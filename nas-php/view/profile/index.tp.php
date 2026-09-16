@@ -37,8 +37,7 @@
       margin: 0;
       background: var(--bg);
       color: var(--ink);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-        Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: "Songti SC", "SimSun", "宋体", "Noto Serif CJK SC", serif;
       font-size: 14px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
