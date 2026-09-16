@@ -26,3 +26,4 @@ Route::get('desktop/loadSites', 'Desktop/loadSites');
 Route::post('desktop/saveSites', 'Desktop/saveSites');
 
 Route::get('workspace/day', 'Workspace/day');
+Route::get('workspace/commit', 'Workspace/commit');

@@ -312,6 +312,12 @@
     background: #0d1117;
     border: 1px solid #30363d;
     border-radius: 6px;
+    cursor: pointer;
+    transition: border-color .12s ease;
+  }
+
+  .commit-item:hover {
+    border-color: #58a6ff;
   }
 
   .commit-subject {
@@ -341,6 +347,132 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     color: #58a6ff;
   }
+
+  /* ── 提交内容模态框 ───────────────────────────── */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    background: rgba(1, 4, 9, .8);
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 900px;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .5);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px 12px;
+  }
+
+  .modal-head h3 {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+    color: #e6edf3;
+    word-break: break-word;
+  }
+
+  .modal-close {
+    flex: none;
+    padding: 2px 4px;
+    background: none;
+    border: none;
+    color: #8b949e;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .modal-close:hover { color: #e6edf3; }
+
+  .modal-meta {
+    padding: 0 20px 12px;
+    font-size: 11px;
+    color: #8b949e;
+    border-bottom: 1px solid #30363d;
+  }
+
+  .modal-meta code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #58a6ff;
+  }
+
+  .modal-body {
+    overflow-y: auto;
+    padding: 16px 20px 20px;
+  }
+
+  /* diff */
+  .diff-file {
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .diff-file:last-child { margin-bottom: 0; }
+
+  .diff-file-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #1c2128;
+    font-size: 12px;
+  }
+
+  .diff-file-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #e6edf3;
+    word-break: break-all;
+  }
+
+  .diff-file-stat { flex: none; font-size: 11px; }
+  .diff-file-stat .add { color: #3fb950; }
+  .diff-file-stat .del { color: #f85149; }
+
+  .diff-body {
+    background: #0d1117;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+
+  .diff-line {
+    white-space: pre;
+    padding: 0 12px;
+    color: #8b949e;
+  }
+
+  .diff-line.add { background: rgba(63, 185, 80, .15); color: #7ee787; }
+  .diff-line.del { background: rgba(248, 81, 73, .15); color: #ffa198; }
+  .diff-line.hunk { background: rgba(56, 139, 253, .12); color: #79c0ff; }
+
+  .diff-note {
+    padding: 8px 12px;
+    font-size: 11px;
+    color: #8b949e;
+  }
+
+  .diff-note.error { color: #f85149; }
 </style>
 </head>
 <body>
@@ -387,6 +519,17 @@
 </div>
 
 <div class="tooltip" id="tooltip"></div>
+
+<div class="modal-mask" id="commit-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-subject"></h3>
+      <button class="modal-close" id="modal-close" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="modal-meta" id="modal-meta"></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
 
 <script>
 (async function () {
@@ -487,6 +630,69 @@
       c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
+  // ── 提交内容模态框 ───────────────────────────────
+  const modal = document.getElementById('commit-modal');
+  const $subject = document.getElementById('modal-subject');
+  const $meta = document.getElementById('modal-meta');
+  const $body = document.getElementById('modal-body');
+
+  function closeModal() {
+    modal.style.display = 'none';
+  }
+
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  function renderDiff(files) {
+    if (!files.length) return '<div class="diff-note">这次提交没有文件改动</div>';
+
+    return files.map(f => {
+      const head = `<div class="diff-file-head">
+          <span class="diff-file-path">${esc(f.path)}</span>
+          <span class="diff-file-stat">${f.binary
+            ? '二进制文件'
+            : `<span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span>`}</span>
+        </div>`;
+
+      if (f.binary) return `<div class="diff-file">${head}</div>`;
+
+      // 逐行染色：@@ 是分节头，+ 新增，- 删除，其余是上下文
+      const lines = f.patch.split('\n').map(line => {
+        const cls = line.startsWith('@@') ? 'hunk'
+          : line.startsWith('+') ? 'add'
+          : line.startsWith('-') ? 'del'
+          : 'ctx';
+        return `<div class="diff-line ${cls}">${esc(line) || '&nbsp;'}</div>`;
+      }).join('');
+
+      return `<div class="diff-file">${head}<div class="diff-body">${lines}</div></div>`;
+    }).join('');
+  }
+
+  async function openCommit(c) {
+    modal.style.display = 'flex';
+    $subject.textContent = c.subject || '(无主题)';
+    $meta.innerHTML = `<code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}`;
+    $body.innerHTML = '<div class="diff-note">加载中…</div>';
+
+    try {
+      const res = await fetch('/workspace/commit?repo=' + encodeURIComponent(c.repo)
+        + '&hash=' + encodeURIComponent(c.hash));
+      const json = await res.json();
+      if (json.code !== 200) throw new Error(json.msg || '加载失败');
+
+      const d = json.data;
+      $subject.textContent = d.subject || '(无主题)';
+      $meta.innerHTML = `<code>${esc(d.short)}</code> · ${esc(d.author)} · ${esc(d.date)} · ${esc(d.repo)}`;
+      $body.innerHTML = renderDiff(d.files)
+        + (d.truncated ? '<div class="diff-note">⚠ 改动过大，内容已截断</div>' : '');
+    } catch (e) {
+      $meta.innerHTML = '';
+      $body.innerHTML = `<div class="diff-note error">${esc(e.message)}</div>`;
+    }
+  }
+
   // ── 仓库面板 ────────────────────────────────────
   (async function renderRepos() {
     try {
@@ -540,6 +746,11 @@
     panel.innerHTML =
       `<h3>📅 ${date} 的更新 <span class="day-count">${commits.length} 条</span></h3>
        <ul class="commit-list">${items}</ul>`;
+
+    // 条目是 innerHTML 生成的，渲染完再挂点击事件
+    panel.querySelectorAll('.commit-item').forEach((el, i) => {
+      el.addEventListener('click', () => openCommit(commits[i]));
+    });
   }
 
   for (let col = 0; col < weeks; col++) {

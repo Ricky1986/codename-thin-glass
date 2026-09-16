@@ -21,7 +21,7 @@ class Workspace extends BaseController
    * 必须用 proc_open 的数组形式：字符串命令会交给 cmd.exe(Windows)/sh 解析，
    * 导致 2>/dev/null 解析失败、escapeshellarg 吃掉 % 号，跨平台不可用。
    */
-  private function git(string $repoPath, array $args): array
+  private function git(string $repoPath, array $args, ?int $maxBytes = null): array
   {
     $cmd = array_merge(['git', '-C', $repoPath], $args);
 
@@ -30,8 +30,11 @@ class Workspace extends BaseController
       return [null, '', 'proc_open 失败'];
     }
 
-    // 从管道逐字节读取，避免被 PHP 剥掉行尾 0xa0 字节（中文"造"=e9 80 a0）破坏 UTF-8
-    $out = stream_get_contents($pipes[1]);
+    // 从管道逐字节读取，避免被 PHP 剥掉行尾 0xa0 字节（中文"造"=e9 80 a0）破坏 UTF-8。
+    // 传了 $maxBytes 就只读这么多：读满立刻关管道，git 下次写入收到 EPIPE 自行退出，不会死锁。
+    $out = $maxBytes === null
+      ? stream_get_contents($pipes[1])
+      : stream_get_contents($pipes[1], $maxBytes);
     fclose($pipes[1]);
     $err = stream_get_contents($pipes[2]);
     fclose($pipes[2]);
@@ -143,6 +146,72 @@ class Workspace extends BaseController
     return [$commits, $failed];
   }
 
+  /**
+   * 把 git show 的补丁按文件切开，只保留 @@ 开始的正文
+   *
+   * @return array<int, array{path: string, additions: int, deletions: int, binary: bool, patch: string}>
+   */
+  private function splitPatch(string $patch): array
+  {
+    $files = [];
+
+    // 按 "diff --git " 分段，第一段是空串
+    foreach (preg_split('/^diff --git /m', $patch) as $chunk) {
+      if (trim($chunk) === '') continue;
+
+      // 首行是 "a/<path> b/<path>"
+      $eol = strpos($chunk, "\n");
+      $header = $eol === false ? $chunk : substr($chunk, 0, $eol);
+      $body = $eol === false ? '' : substr($chunk, $eol + 1);
+
+      $path = $header;
+      if (preg_match('/ b\/(.+)$/', $header, $m)) {
+        $path = $m[1];
+      }
+      $path = trim($path, '"');
+
+      // @@ 之前的 index/---/+++ 是头部，不展示也不计数
+      $lines = explode("\n", $body);
+      $start = null;
+      $binary = false;
+      foreach ($lines as $i => $line) {
+        if (str_starts_with($line, '@@')) { $start = $i; break; }
+        if (str_starts_with($line, 'Binary files ') || str_starts_with($line, 'GIT binary patch')) {
+          $binary = true;
+          break;
+        }
+      }
+
+      if ($binary) {
+        $files[] = ['path' => $path, 'additions' => 0, 'deletions' => 0, 'binary' => true, 'patch' => ''];
+        continue;
+      }
+      // 只有模式变更等没有正文的改动
+      if ($start === null) continue;
+
+      $diffLines = array_slice($lines, $start);
+      while ($diffLines && end($diffLines) === '') array_pop($diffLines);
+
+      $additions = 0;
+      $deletions = 0;
+      foreach ($diffLines as $line) {
+        if ($line === '') continue;
+        if ($line[0] === '+') $additions++;
+        elseif ($line[0] === '-') $deletions++;
+      }
+
+      $files[] = [
+        'path'      => $path,
+        'additions' => $additions,
+        'deletions' => $deletions,
+        'binary'    => false,
+        'patch'     => implode("\n", $diffLines),
+      ];
+    }
+
+    return $files;
+  }
+
   public function index()
   {
     $outputFile = dirname(__DIR__, 2) . '/public/json/git-updates.json';
@@ -236,5 +305,73 @@ class Workspace extends BaseController
     }
 
     return die_json(data: $commits);
+  }
+
+  /**
+   * GET /workspace/commit?repo=thin-glass&hash=a554e22
+   * 某次提交的改动内容
+   */
+  public function commit()
+  {
+    $repoName = trim((string)input('param.repo', ''));
+    $hash = trim((string)input('param.hash', ''));
+
+    // 限定十六进制：既是格式校验，也避免 hash 被 git 当成 --help 这类选项解析
+    if (!preg_match('/^[0-9a-fA-F]{4,40}$/', $hash)) {
+      return die_json(400, 'hash 参数格式错误');
+    }
+
+    // 仓库按名字在配置里查，绝不拿用户输入直接当路径用
+    $target = null;
+    foreach ($this->repos() as $repo) {
+      if ($repo['name'] === $repoName) {
+        $target = $repo;
+        break;
+      }
+    }
+    if ($target === null) {
+      return die_json(404, '仓库不存在');
+    }
+
+    // 元信息
+    [$rc, $meta, $err] = $this->git($target['path'], [
+      'show', '-s',
+      '--format=%H%x1f%an%x1f%ae%x1f%ad%x1f%s',
+      '--date=format:%Y-%m-%d %H:%M',
+      $hash,
+    ]);
+    if ($rc !== 0) {
+      return die_json(404, '提交不存在或读取失败');
+    }
+
+    // 限制切 5 段：主题里万一出现分隔符也不会让字段错位
+    $parts = explode("\x1f", trim($meta), 5);
+    if (count($parts) < 5) {
+      return die_json(500, '提交信息解析失败');
+    }
+    [$full, $author, $email, $when, $subject] = $parts;
+
+    // 改动内容。限制读取大小，超大提交不至于把内存吃爆
+    $limit = 512 * 1024;
+    [$rc2, $patch, $err2] = $this->git(
+      $target['path'],
+      ['show', '--patch', '--format=', $hash],
+      $limit
+    );
+    if ($rc2 !== 0) {
+      return die_json(500, '读取提交内容失败');
+    }
+
+    return die_json(data: [
+      'repo'      => $target['name'],
+      'hash'      => $full,
+      'short'     => substr($full, 0, 7),
+      'author'    => $author,
+      'email'     => $email,
+      'date'      => $when,
+      'subject'   => $subject,
+      'truncated' => strlen($patch) >= $limit,
+      'files'     => $this->splitPatch($patch),
+    ]);
   }
 }
