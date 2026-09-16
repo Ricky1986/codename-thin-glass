@@ -2,16 +2,18 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="light">
 <title>矩形绘制工具</title>
 
 <style>
-body{margin:0;font-family:Arial}
+html{color-scheme:light}
+body{margin:0;font-family:Arial;background:#fff;color:#000}
 .container{display:flex;height:100vh}
-.left{width:260px;padding:20px;border-right:1px solid #ccc}
-.right{flex:1;padding:20px}
-canvas{border:1px solid #888}
-input{width:100%;margin-bottom:10px;padding:6px}
-button{width:100%;padding:8px}
+.left{width:260px;padding:20px;border-right:1px solid #ccc;background:#fff}
+.right{flex:1;padding:20px;background:#fff}
+canvas{border:1px solid #888;background:#fff}
+input{width:100%;margin-bottom:10px;padding:6px;background:#fff;color:#000;border:1px solid #ccc}
+button{width:100%;padding:8px;background:#fff;color:#000;border:1px solid #ccc}
 </style>
 </head>
 

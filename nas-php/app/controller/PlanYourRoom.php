@@ -6,7 +6,7 @@ use app\BaseController;
 use think\facade\Db;
 // use app\controller\ControllerTrait;
 
-class Launchpad extends BaseController
+class PlanYourRoom extends BaseController
 {
   // use ControllerTrait;
 

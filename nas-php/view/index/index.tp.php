@@ -266,6 +266,10 @@
             <a href="/qrcode" target="xxx"><span class="icon">📱</span>二维码</a>
           </li>
 
+          <li class="layui-nav-item">
+            <a href="/plan_your_room" target="xxx"><span class="icon">📐</span>房间规划</a>
+          </li>
+
 
           <!-- 
           暂不提供的功能

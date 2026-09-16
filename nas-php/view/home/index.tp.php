@@ -182,7 +182,7 @@
         </div>
         <div class="layui-card-body">
           <p>
-            站点名: ClayCMS
+            站点名: 可类云
           </p>
           <p>
             用户文件数: 22222
