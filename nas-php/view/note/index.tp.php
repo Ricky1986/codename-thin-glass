@@ -100,6 +100,63 @@
       background: transparent;
     }
 
+    /* ---- 分组标题（“置顶”折叠按钮） ---- */
+    .group {
+      margin-bottom: 4px;
+    }
+
+    .group-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: background .18s ease;
+    }
+
+    .group-head:hover {
+      background: var(--panel-hover);
+    }
+
+    .group-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: var(--muted);
+    }
+
+    .group-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .group-count {
+      padding: 1px 8px;
+      font-size: 11px;
+      line-height: 16px;
+      border-radius: 999px;
+      color: var(--faint);
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid var(--border);
+    }
+
+    .group-arrow {
+      width: 12px;
+      font-size: 11px;
+      line-height: 1;
+      text-align: center;
+      color: var(--faint);
+      transition: color .18s ease;
+    }
+
+    .group-head:hover .group-arrow {
+      color: var(--text);
+    }
+
     .item {
       position: relative;
       margin-bottom: 8px;
@@ -112,7 +169,8 @@
       transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
     }
 
-    .item:last-child {
+    /* 只有列表顶层的最后一项去掉下边距；分组内部的 item 保留间距 */
+    .list>.item:last-child {
       margin-bottom: 0;
     }
 
@@ -313,16 +371,40 @@
     <div class="list">
 
 
-      <!-- item 开始 -->
-      <div v-for="(item,k) in list" :key="k" @click="changeCurrent(k)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
-        <div class="bar">
-          <span>
-            {{ date('Y-m-d H:i:s', item.created_time) }}
+      <!-- 置顶分组（整组可折叠） -->
+      <div v-if="pinnedList.length" class="group">
+        <div class="group-head" @click="showPinned = !showPinned">
+          <span class="group-title">置顶</span>
+          <span class="group-right">
+            <span class="group-count">{{ pinnedList.length }}</span>
+            <span class="group-arrow">{{ showPinned ? '▾' : '▸' }}</span>
           </span>
+        </div>
 
-          <span v-if="item.is_pinned">
-            已置顶
-          </span>
+        <!-- 用 v-show 而非 v-if：折叠只是隐藏，展开时不必重新渲染整组 -->
+        <div v-show="showPinned">
+          <!-- item 开始 -->
+          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+            <div class="bar">
+              <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
+
+              <!-- 这一组必然都是置顶，无需再判断 is_pinned -->
+              <span>已置顶</span>
+            </div>
+            <div class="list-content">
+              <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
+              <div class="note-line-two">{{ previewLineTwo(item.content) }}</div>
+            </div>
+          </div>
+          <!-- item 结束 -->
+        </div>
+      </div>
+
+      <!-- 其余笔记 -->
+      <!-- item 开始 -->
+      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+        <div class="bar">
+          <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
         </div>
         <div class="list-content">
           <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -377,8 +459,24 @@
         currentContent: '',
         saveAble: false,
         currentIsPinned: false,
+
+        // 置顶分组是否展开（纯前端状态，不落库）
+        showPinned: true,
       }
     },
+
+    computed: {
+      // is_pinned 可能是数字 1/0，也可能是字符串 "1"/"0"，
+      // 用 Number() 归一化，避免 "0" 在 JS 里被当成真值
+      pinnedList() {
+        return this.list.filter(item => Number(item.is_pinned) === 1)
+      },
+
+      normalList() {
+        return this.list.filter(item => Number(item.is_pinned) !== 1)
+      },
+    },
+
     mounted() {
       this.getList()
 
@@ -466,7 +564,7 @@
       create() {
         this.currentNoteId = -1
         this.currentContent = ''
-        currentIsPinned = false
+        this.currentIsPinned = false
         this.saveAble = false
       },
 
@@ -625,15 +723,16 @@
       },
 
 
-      changeCurrent(key) {
-        let currentItem = this.list[key]
+      // 改为直接收 item：列表已拆成 pinnedList / normalList 两组，
+      // 下标不再对应 this.list，按下标取会取错笔记
+      changeCurrent(item) {
 
-        console.log(currentItem)
+        console.log(item)
 
         this.saveAble = false
-        this.currentNoteId = currentItem.note_id
-        this.currentContent = currentItem.content
-        this.currentIsPinned = currentItem.is_pinned
+        this.currentNoteId = item.note_id
+        this.currentContent = item.content
+        this.currentIsPinned = Number(item.is_pinned) === 1
 
       },
 
