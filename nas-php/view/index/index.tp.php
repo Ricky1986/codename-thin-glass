@@ -247,16 +247,7 @@
 
 
           <li class="layui-nav-item">
-            <a href="http://localhost:3000" target="xxx"><span class="icon">🏪</span>NFT 市场</a>
-          </li>
-          <li class="layui-nav-item">
-            <a href="http://localhost:4000" target="xxx"><span class="icon">🚀</span>LaunchPad</a>
-          </li>
-          <li class="layui-nav-item">
             <a href="/workspace" target="xxx"><span class="icon">🗂️</span>工作空间</a>
-          </li>
-          <li class="layui-nav-item">
-            <a href="http://localhost:5010" target="xxx"><span class="icon">👨‍💼</span>投票吧</a>
           </li>
           <li class="layui-nav-item">
             <a href="/manage" target="xxx"><span class="icon">💻️</span>站点管理</a>
@@ -273,9 +264,6 @@
           </li>
           <li class="layui-nav-item">
             <a href="/qrcode" target="xxx"><span class="icon">📱</span>二维码</a>
-          </li>
-          <li class="layui-nav-item">
-            <a href="/pccolor" target="xxx"><span class="icon">🎨</span>电脑变色</a>
           </li>
 
 
