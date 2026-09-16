@@ -6,10 +6,33 @@ use app\BaseController;
 
 class Workspace extends BaseController
 {
+  /**
+   * 执行 git 命令，返回 [返回码, stdout, stderr]
+   *
+   * 必须用 proc_open 的数组形式：字符串命令会交给 cmd.exe(Windows)/sh 解析，
+   * 导致 2>/dev/null 解析失败、escapeshellarg 吃掉 % 号，跨平台不可用。
+   */
+  private function git(array $args): array
+  {
+    // 仓库根 = 当前目录上退三级：controller → app → nas-php → 项目根
+    $cmd = array_merge(['git', '-C', dirname(__DIR__, 3)], $args);
+
+    $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    if (!is_resource($p)) {
+      return [null, '', 'proc_open 失败'];
+    }
+
+    // 从管道逐字节读取，避免被 PHP 剥掉行尾 0xa0 字节（中文"造"=e9 80 a0）破坏 UTF-8
+    $out = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+
+    return [proc_close($p), $out, $err];
+  }
+
   public function index()
   {
-    // git 仓库根目录 = backend/../ = 项目根
-    $repoRoot = dirname(__DIR__, 3);
     $outputFile = dirname(__DIR__, 2) . '/public/json/git-updates.json';
 
     // 确保 json 目录存在
@@ -19,24 +42,27 @@ class Workspace extends BaseController
     }
 
     // 重新生成 git-updates.json
-    $cmd = 'cd ' . escapeshellarg($repoRoot) . ' && git log --format="%ad" --date=short 2>/dev/null';
-    $raw = shell_exec($cmd);
+    [$rc, $raw, $err] = $this->git(['log', '--format=%ad', '--date=short']);
 
-    if ($raw !== null) {
-      $dates = array_filter(explode("\n", trim($raw)));
-      $counts = array_count_values($dates);
-      ksort($counts);
-
-      $result = [];
-      foreach ($counts as $date => $count) {
-        $result[] = ['date' => $date, 'count' => $count];
-      }
-
-      file_put_contents(
-        $outputFile,
-        json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
-      );
+    if ($rc !== 0) {
+      // 失败时保留上一次的结果，但不再静默
+      trace('Workspace: git log 失败 - ' . trim($err), 'error');
+      return view();
     }
+
+    $dates = array_filter(explode("\n", trim($raw)));
+    $counts = array_count_values($dates);
+    ksort($counts);
+
+    $result = [];
+    foreach ($counts as $date => $count) {
+      $result[] = ['date' => $date, 'count' => $count];
+    }
+
+    file_put_contents(
+      $outputFile,
+      json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+    );
 
     return view();
   }
@@ -54,24 +80,16 @@ class Workspace extends BaseController
       return die_json(400, 'date 参数格式错误');
     }
 
-    $repoRoot = dirname(__DIR__, 3);
     $nextDay = date('Y-m-d', strtotime($date . ' +1 day'));
 
     // 取 [当天 00:00, 次日 00:00) 的提交，格式: hash|作者|日期时间|主题
-    $cmd = 'cd ' . escapeshellarg($repoRoot) . ' && git log'
-      . ' --since=' . escapeshellarg($date . ' 00:00')
-      . ' --until=' . escapeshellarg($nextDay . ' 00:00')
-      . ' --date=format:%Y-%m-%dT%H:%M'
-      . ' --format=' . escapeshellarg('%h%x1f%an%x1f%ad%x1f%s')
-      . ' 2>/dev/null';
-    // 注意: exec() 会剥掉行尾 0xa0 字节（如中文"造"=e9 80 a0），破坏 UTF-8，
-    // 必须用 popen 逐字节读取再自行切行
-    $p = popen($cmd, 'r');
-    if ($p === false) {
-      return die_json(500, 'git 执行失败');
-    }
-    $raw = stream_get_contents($p);
-    $rc = pclose($p);
+    [$rc, $raw, $err] = $this->git([
+      'log',
+      '--since=' . $date . ' 00:00',
+      '--until=' . $nextDay . ' 00:00',
+      '--date=format:%Y-%m-%dT%H:%M',
+      '--format=%h%x1f%an%x1f%ad%x1f%s',
+    ]);
 
     if ($rc !== 0) {
       return die_json(500, 'git 执行失败');
