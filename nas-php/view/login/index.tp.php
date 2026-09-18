@@ -160,7 +160,7 @@
       </div>
     </div>
   </div>
-  <div class="spinner" id="loading-spinner" style="display: none;"><img src="//land.xiaomi.net/mcfe/micloud-web-home/loading.716cc94d.svg" class="spinner-img"></div>
+  <div class="spinner" id="loading-spinner" style="display: none;"><img class="spinner-img"></div>
   <div id="oldbrowser" class="oldbrowser" style="display:none">
     <div class="content">
       <div class="title">请升级您的浏览器</div>
