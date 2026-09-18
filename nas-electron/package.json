@@ -1,0 +1,13 @@
+{
+  "name": "nas-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NAS 网盘桌面客户端（界面原型）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
