@@ -30,7 +30,7 @@
     /* ===== 壁纸 ===== */
     #desktop {
       height: 100%;
-      padding-bottom: var(--taskbar-h);
+      padding-top: var(--taskbar-h);
       background: radial-gradient(1200px 800px at 85% 20%, rgba(124, 77, 255, .55), transparent 60%),
         radial-gradient(1000px 700px at 10% 90%, rgba(0, 150, 255, .45), transparent 60%),
         radial-gradient(900px 600px at 50% 50%, rgba(0, 200, 200, .35), transparent 60%),
@@ -113,7 +113,7 @@
       width: 100% !important;
       height: calc(100% - var(--taskbar-h)) !important;
       left: 0 !important;
-      top: 0 !important;
+      top: var(--taskbar-h) !important;
       border-radius: 0;
     }
 
@@ -174,7 +174,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 0;
+      top: 0;
       height: var(--taskbar-h);
       display: flex;
       align-items: center;
@@ -182,7 +182,7 @@
       background: rgba(20, 20, 28, .72);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border-top: 1px solid rgba(255, 255, 255, .08);
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
       z-index: 100;
     }
 
@@ -233,7 +233,7 @@
     .tb-app.active::after {
       content: '';
       position: absolute;
-      bottom: 3px;
+      top: 3px;
       width: 10px;
       height: 3px;
       border-radius: 2px;
@@ -254,7 +254,7 @@
     #start-menu {
       position: absolute;
       left: 10px;
-      bottom: calc(var(--taskbar-h) + 10px);
+      top: calc(var(--taskbar-h) + 10px);
       width: 320px;
       max-height: 70vh;
       overflow-y: auto;
@@ -331,7 +331,7 @@
     #toast {
       position: absolute;
       left: 50%;
-      bottom: calc(var(--taskbar-h) + 20px);
+      top: calc(var(--taskbar-h) + 20px);
       transform: translateX(-50%);
       padding: 10px 18px;
       background: rgba(20, 20, 28, .85);
@@ -416,6 +416,7 @@
     var selected = null;
     var winZ = 10; // 窗口层叠计数
     var winCount = 0; // 级联偏移计数
+    var TASKBAR_H = $('taskbar').offsetHeight || 48; // 任务栏高度(窗口避免被遮挡)
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -489,7 +490,7 @@
       // 初始位置:级联偏移
       var off = (winCount++ % 8) * 28;
       win.style.left = (60 + off) + 'px';
-      win.style.top = (50 + off) + 'px';
+      win.style.top = (TASKBAR_H + 20 + off) + 'px';
 
       // 标题栏事件
       win.querySelector('.win-refresh').addEventListener('click', function() {
@@ -518,7 +519,7 @@
           var x = e2.clientX - dx,
             y = e2.clientY - dy;
           x = Math.max(-win.offsetWidth + 80, Math.min(x, window.innerWidth - 80));
-          y = Math.max(0, Math.min(y, window.innerHeight - 40));
+          y = Math.max(TASKBAR_H, Math.min(y, window.innerHeight - 40));
           win.style.left = x + 'px';
           win.style.top = y + 'px';
         }
