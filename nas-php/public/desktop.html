@@ -117,6 +117,11 @@
       border-radius: 0;
     }
 
+    /* 最大化时标题栏整体隐藏,控制按钮改由任务栏右侧提供 */
+    .app-window.maximized .win-title {
+      display: none;
+    }
+
     .win-title {
       height: 40px;
       flex: none;
@@ -204,6 +209,18 @@
       background: rgba(255, 255, 255, .12);
     }
 
+    /* 任务栏品牌文字(字体与控制台 logo 一致) */
+    .tb-brand {
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
+      letter-spacing: .5px;
+      padding: 0 10px 0 2px;
+      white-space: nowrap;
+      cursor: default;
+    }
+
     #tb-center {
       flex: 1;
       display: flex;
@@ -240,14 +257,16 @@
       background: var(--accent);
     }
 
-    #clock {
-      color: #fff;
-      font-size: 12px;
-      text-align: right;
-      line-height: 1.35;
-      padding: 4px 8px;
-      border-radius: 6px;
-      cursor: default;
+    /* 任务栏最右侧:最大化窗口的控制按钮(复用 .win-btns 的按钮样式) */
+    #tb-winctrls {
+      flex: none;
+      width: 182px; /* 4×44 + 3×2,固定宽度让中间图标不因出现/消失而抖动 */
+      justify-content: flex-end;
+      visibility: hidden;
+    }
+
+    #tb-winctrls.show {
+      visibility: visible;
     }
 
     /* ===== 开始菜单 ===== */
@@ -359,10 +378,14 @@
     <!-- 任务栏 -->
     <div id="taskbar">
       <button class="tb-btn" id="btn-start" title="开始">🪟</button>
+      <span class="tb-brand">可类云</span>
       <div id="tb-center"></div>
-      <div id="clock">
-        <div id="clock-time">--:--</div>
-        <div id="clock-date"></div>
+      <!-- 最大化窗口的控制按钮(初始隐藏,最大化时显示) -->
+      <div id="tb-winctrls" class="win-btns">
+        <button id="tbw-refresh" title="刷新">↻</button>
+        <button id="tbw-min" title="最小化">—</button>
+        <button id="tbw-max" title="还原">▢</button>
+        <button id="tbw-close" class="win-close" title="关闭">✕</button>
       </div>
     </div>
 
@@ -411,7 +434,8 @@
       iconArea = $('icon-area'),
       startMenu = $('start-menu'),
       ctxMenu = $('ctx-menu'),
-      toast = $('toast');
+      toast = $('toast'),
+      tbWinCtrls = $('tb-winctrls');
 
     var selected = null;
     var winZ = 10; // 窗口层叠计数
@@ -492,19 +516,11 @@
       win.style.left = (60 + off) + 'px';
       win.style.top = (TASKBAR_H + 20 + off) + 'px';
 
-      // 标题栏事件
-      win.querySelector('.win-refresh').addEventListener('click', function() {
-        var frame = win.querySelector('.win-frame');
-        frame.src = frame.getAttribute('src'); // 重置 src 重新加载
-      });
-      win.querySelector('.win-close').addEventListener('click', function() { closeApp(app); });
-      win.querySelector('.win-min').addEventListener('click', function() {
-        win.classList.add('minimized');
-        win.style.display = 'none';
-      });
-      win.querySelector('.win-max').addEventListener('click', function() {
-        win.classList.toggle('maximized');
-      });
+      // 标题栏事件(与任务栏右侧那套共用同名函数)
+      win.querySelector('.win-refresh').addEventListener('click', function() { refreshWin(win); });
+      win.querySelector('.win-close').addEventListener('click', function() { closeWin(win); });
+      win.querySelector('.win-min').addEventListener('click', function() { minimizeWin(win); });
+      win.querySelector('.win-max').addEventListener('click', function() { toggleMaxWin(win); });
       win.addEventListener('mousedown', function() { bringToFront(win); });
 
       // 拖动
@@ -537,11 +553,28 @@
       bringToFront(win);
     }
 
-    function closeApp(app) {
-      var win = windows[app.url];
+    // ===== 窗口操作(标题栏与任务栏右侧共用) =====
+    function refreshWin(win) {
+      var frame = win.querySelector('.win-frame');
+      frame.src = frame.getAttribute('src'); // 重置 src 重新加载
+    }
+
+    function minimizeWin(win) {
+      win.classList.add('minimized');
+      win.style.display = 'none';
+      updateWinControls();
+    }
+
+    function toggleMaxWin(win) {
+      win.classList.toggle('maximized');
+      updateWinControls();
+    }
+
+    function closeWin(win) {
       if (!win) return;
+      delete windows[win.dataset.url];
       win.remove();
-      delete windows[app.url];
+      updateWinControls();
     }
 
     function bringToFront(win) {
@@ -551,6 +584,26 @@
       document.querySelectorAll('.tb-app').forEach(function(b) {
         b.classList.toggle('active', b.dataset.url === win.dataset.url);
       });
+      updateWinControls();
+    }
+
+    // 最前面的可见窗口(即当前操作的那个)
+    function topWin() {
+      var top = null,
+        z = -1;
+      Object.keys(windows).forEach(function(url) {
+        var w = windows[url];
+        if (!w.isConnected || w.style.display === 'none') return;
+        var zi = parseInt(w.style.zIndex, 10) || 0;
+        if (zi > z) { z = zi; top = w; }
+      });
+      return top;
+    }
+
+    // 只有当前窗口处于最大化时,任务栏右侧才显示那 4 个按钮
+    function updateWinControls() {
+      var top = topWin();
+      tbWinCtrls.classList.toggle('show', !!top && top.classList.contains('maximized'));
     }
 
     // ===== 开始菜单 =====
@@ -598,8 +651,7 @@
           bringToFront(win);
         } else if (win.style.zIndex === String(winZ)) {
           // 再次点击当前激活窗口 → 最小化
-          win.classList.add('minimized');
-          win.style.display = 'none';
+          minimizeWin(win);
         } else {
           bringToFront(win);
         }
@@ -607,15 +659,14 @@
       $('tb-center').appendChild(btn);
     });
 
-    // ===== 任务栏时钟 =====
-    function tick() {
-      var d = new Date();
-      var p = function(n) { return n < 10 ? '0' + n : '' + n; };
-      $('clock-time').textContent = p(d.getHours()) + ':' + p(d.getMinutes());
-      $('clock-date').textContent = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
-    }
-    tick();
-    setInterval(tick, 1000);
+    // 任务栏右侧的控制按钮 → 作用于当前最前面的窗口
+    [['tbw-refresh', refreshWin], ['tbw-min', minimizeWin],
+     ['tbw-max', toggleMaxWin], ['tbw-close', closeWin]].forEach(function(pair) {
+      $(pair[0]).addEventListener('click', function() {
+        var win = topWin();
+        if (win) pair[1](win);
+      });
+    });
 
     // ===== 右键菜单 =====
     desktop.addEventListener('contextmenu', function(e) {
