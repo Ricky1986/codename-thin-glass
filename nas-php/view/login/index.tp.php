@@ -50,7 +50,7 @@
 
     .bg-blue {
       /*background:#023745;*/
-      background: #023543;
+      background: #023644;
 
     }
 
@@ -98,7 +98,7 @@
 
           </div>
           <div class="right-8H4W7">
-            <div class="cover-container-2uMES"><img src="/static/login.png" class="cover-img-27Jdb" aria-hidden="true" alt="" style="height:auto">
+            <div class="cover-container-2uMES"><img src="/static/login.jpg" class="cover-img-27Jdb" aria-hidden="true" alt="" style="height:auto">
               <div class="pad-content-LEy69"></div>
             </div>
           </div>
