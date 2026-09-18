@@ -155,6 +155,8 @@
       background: transparent;
       color: #fff;
       font-size: 13px;
+      /* button 不继承 body 字体,这里显式指定,确保 ↻ ▢ ⧉ ✕ 有字形可用 */
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       border-radius: 6px;
       cursor: pointer;
     }
@@ -209,22 +211,26 @@
       background: rgba(255, 255, 255, .12);
     }
 
-    /* 任务栏品牌文字(字体与控制台 logo 一致) */
-    .tb-brand {
+    /* 开始按钮:图标 + 品牌文字合成一个按钮 */
+    #btn-start {
+      width: auto;
+      padding: 0 12px;
+      gap: 7px;
+    }
+
+    #btn-start .brand-text {
       color: #fff;
       font-size: 14px;
       font-weight: 500;
       font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
       letter-spacing: .5px;
-      padding: 0 10px 0 2px;
       white-space: nowrap;
-      cursor: default;
     }
 
     #tb-center {
       flex: 1;
       display: flex;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 6px;
     }
 
@@ -319,33 +325,6 @@
       text-align: center;
     }
 
-    /* ===== 右键菜单 ===== */
-    #ctx-menu {
-      position: absolute;
-      min-width: 160px;
-      padding: 6px;
-      background: rgba(28, 30, 40, .95);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, .1);
-      border-radius: 8px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
-      display: none;
-      z-index: 300;
-    }
-
-    #ctx-menu .cm-item {
-      padding: 8px 12px;
-      border-radius: 6px;
-      color: #fff;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    #ctx-menu .cm-item:hover {
-      background: rgba(33, 116, 255, .85);
-    }
-
     /* ===== 提示 ===== */
     #toast {
       position: absolute;
@@ -377,26 +356,22 @@
 
     <!-- 任务栏 -->
     <div id="taskbar">
-      <button class="tb-btn" id="btn-start" title="开始">🪟</button>
-      <span class="tb-brand">可类云</span>
+      <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text">可类云</span></button>
+      <!-- 桌面操作(原右键菜单) -->
+      <button class="tb-btn" id="tb-refresh" title="刷新桌面">🔄</button>
+      <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
       <!-- 最大化窗口的控制按钮(初始隐藏,最大化时显示) -->
       <div id="tb-winctrls" class="win-btns">
         <button id="tbw-refresh" title="刷新">↻</button>
         <button id="tbw-min" title="最小化">—</button>
-        <button id="tbw-max" title="还原">▢</button>
+        <button id="tbw-max" title="还原最大化">⧉</button>
         <button id="tbw-close" class="win-close" title="关闭">✕</button>
       </div>
     </div>
 
     <!-- 开始菜单 -->
     <div id="start-menu"></div>
-
-    <!-- 右键菜单 -->
-    <div id="ctx-menu">
-      <div class="cm-item" id="cm-refresh">🔄 刷新桌面</div>
-      <div class="cm-item" id="cm-wallpaper">🖼️ 更换壁纸</div>
-    </div>
 
     <div id="toast"></div>
   </div>
@@ -433,7 +408,6 @@
     var desktop = $('desktop'),
       iconArea = $('icon-area'),
       startMenu = $('start-menu'),
-      ctxMenu = $('ctx-menu'),
       toast = $('toast'),
       tbWinCtrls = $('tb-winctrls');
 
@@ -554,6 +528,15 @@
     }
 
     // ===== 窗口操作(标题栏与任务栏右侧共用) =====
+    var ICO_MAX = '▢', // 最大化:U+25A2 白色圆角方块
+      ICO_RESTORE = '⧉'; // 还原:U+29C9 两个相连方块(仿 Windows)
+
+    // 最大化的窗口,按钮图标换成"还原"
+    function syncMaxIcon(win) {
+      win.querySelector('.win-max').textContent =
+        win.classList.contains('maximized') ? ICO_RESTORE : ICO_MAX;
+    }
+
     function refreshWin(win) {
       var frame = win.querySelector('.win-frame');
       frame.src = frame.getAttribute('src'); // 重置 src 重新加载
@@ -567,6 +550,7 @@
 
     function toggleMaxWin(win) {
       win.classList.toggle('maximized');
+      syncMaxIcon(win);
       updateWinControls();
     }
 
@@ -603,7 +587,9 @@
     // 只有当前窗口处于最大化时,任务栏右侧才显示那 4 个按钮
     function updateWinControls() {
       var top = topWin();
-      tbWinCtrls.classList.toggle('show', !!top && top.classList.contains('maximized'));
+      var maxed = !!top && top.classList.contains('maximized');
+      tbWinCtrls.classList.toggle('show', maxed);
+      $('tbw-max').textContent = maxed ? ICO_RESTORE : ICO_MAX;
     }
 
     // ===== 开始菜单 =====
@@ -632,7 +618,6 @@
       if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
         toggleStartMenu(false);
       }
-      if (!e.target.closest('#ctx-menu')) ctxMenu.style.display = 'none';
     });
 
     // ===== 任务栏:窗口切换按钮 =====
@@ -668,23 +653,12 @@
       });
     });
 
-    // ===== 右键菜单 =====
-    desktop.addEventListener('contextmenu', function(e) {
-      e.preventDefault();
-      ctxMenu.style.display = 'block';
-      var x = Math.min(e.clientX, window.innerWidth - ctxMenu.offsetWidth - 8);
-      var y = Math.min(e.clientY, window.innerHeight - ctxMenu.offsetHeight - 8);
-      ctxMenu.style.left = x + 'px';
-      ctxMenu.style.top = y + 'px';
-    });
-
-    $('cm-refresh').addEventListener('click', function() {
-      ctxMenu.style.display = 'none';
+    // ===== 桌面操作(原来在右键菜单里) =====
+    $('tb-refresh').addEventListener('click', function() {
       location.reload();
     });
 
-    $('cm-wallpaper').addEventListener('click', function() {
-      ctxMenu.style.display = 'none';
+    $('tb-wallpaper').addEventListener('click', function() {
       wpIndex = (wpIndex + 1) % WALLPAPERS.length;
       desktop.style.background = WALLPAPERS[wpIndex];
     });
