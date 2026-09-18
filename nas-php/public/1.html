@@ -15,9 +15,17 @@
   </style>
 </head>
 
-<body style="background:#000;">
+<body style="background:#000;padding-top:10px;">
 
   <div id="app">
+
+    <!-- 左部翻页按钮 -->
+    <div class="nav-control" v-show="infoVisible">
+      <i class="fas fa-chevron-up color-opacity" @click="handleNav('prev')"></i>
+      <i class="fas fa-chevron-down color-opacity" @click="handleNav('next')"></i>
+    </div>
+    <!-- /左部翻页按钮 -->
+
     <div class="video-box" @wheel="handleWheel($event)">
       <div class="video-list"
         :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + currentIndex +'), 0px)'">
@@ -110,7 +118,7 @@
       star: false,
       favorite: false,
       infoVisible: true,
-      fit: true,
+      fit: false,
       delayTime: 1000, //视频切换后等待时间
       bufferBefore: 3, //往前刷视频, 保留的渲染数量; 此数量以前的视频, 将重新渲染, 播放位置将归0
       bufferAfter: 6, //往后刷视频, 提前渲染的数量; 过大影响浏览器性能, 过小影响视频加载速度
@@ -191,6 +199,14 @@
         } else {
           this.move('prev')
         }
+      },
+
+      //点击左侧上下按钮翻页
+      handleNav(action) {
+        //等待时不可用, 与滚轮保持一致
+        if (this.stopMoving) return
+
+        this.move(action)
       },
 
       move(action) {

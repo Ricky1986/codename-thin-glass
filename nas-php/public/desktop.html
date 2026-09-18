@@ -266,14 +266,20 @@
     /* 任务栏右侧:最大化窗口的图标+标题+控制按钮(按钮复用 .win-btns 样式) */
     #tb-winctrls {
       flex: none;
+      align-self: flex-end; /* 贴住任务栏下边缘(任务栏默认 align-items:center 会上下各留 6px) */
       align-items: center; /* 不加这条,span 会被 stretch 到 32px,文字顶在上边缘 */
       justify-content: flex-end;
       gap: 8px;
-      height: 36px;
+      height: 44px;
       padding: 0 4px 0 10px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, .08);
-      border: 1px solid rgba(255, 255, 255, .10);
+      /* 上/左/右三边描边 + 上方圆角,下方贴任务栏底边所以是直角 */
+      border-radius: 8px 8px 0 0;
+      background: rgba(255, 255, 255, .16);
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-bottom: 0;
+      /* 少了 1px 下边框,上边框会把里面的内容整体压低 0.5px;
+         补 1px 下内边距把这点高度还回去,内容回到正中 */
+      padding-bottom: 1px;
       visibility: hidden;
     }
 

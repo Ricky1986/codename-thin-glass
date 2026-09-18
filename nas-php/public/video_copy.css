@@ -1,4 +1,9 @@
     :root {
+      /* 左侧按钮栏宽度; 视频从这一栏右边开始, 按钮不再压在画面上 */
+      --nav-width: 70px;
+      /* 视频与页面右侧的留白 */
+      --video-gap-right: 10px;
+      /* 上留白 + 下留白 之和; 1.html 用它计算每次滚动的位移, 必须等于两者相加 */
       --video-margin-bottom: 20px;
     }
 
@@ -19,12 +24,14 @@
     .video-box,
     .x,
     .x-up, .placeholder {
-      width: calc(100vw - 70px);
+      width: calc(100vw - var(--nav-width) - var(--video-gap-right));
       height: calc(100vh - var(--video-margin-bottom));
     }
 
     .video-box {
       overflow: hidden;
+      margin-left: var(--nav-width);
+      margin-right: var(--video-gap-right);
     }
 
     .video-list {
@@ -3181,6 +3188,25 @@
     }
 
     .user-control i {
+      font-size: 33px;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .nav-control {
+      position: fixed;
+      left: 0;
+      width: var(--nav-width);
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      z-index: 3;
+    }
+
+    .nav-control i {
       font-size: 33px;
       color: #fff;
       cursor: pointer;
