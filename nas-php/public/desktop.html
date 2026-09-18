@@ -263,16 +263,30 @@
       background: var(--accent);
     }
 
-    /* 任务栏最右侧:最大化窗口的控制按钮(复用 .win-btns 的按钮样式) */
+    /* 任务栏右侧:最大化窗口的图标+标题+控制按钮(按钮复用 .win-btns 样式) */
     #tb-winctrls {
       flex: none;
-      width: 182px; /* 4×44 + 3×2,固定宽度让中间图标不因出现/消失而抖动 */
+      align-items: center; /* 不加这条,span 会被 stretch 到 32px,文字顶在上边缘 */
       justify-content: flex-end;
+      gap: 8px;
       visibility: hidden;
     }
 
     #tb-winctrls.show {
       visibility: visible;
+    }
+
+    #tbw-icon {
+      font-size: 15px;
+    }
+
+    #tbw-name {
+      color: #fff;
+      font-size: 13px;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     /* ===== 开始菜单 ===== */
@@ -363,10 +377,14 @@
       <div id="tb-center"></div>
       <!-- 最大化窗口的控制按钮(初始隐藏,最大化时显示) -->
       <div id="tb-winctrls" class="win-btns">
-        <button id="tbw-refresh" title="刷新">↻</button>
-        <button id="tbw-min" title="最小化">—</button>
-        <button id="tbw-max" title="还原最大化">⧉</button>
-        <button id="tbw-close" class="win-close" title="关闭">✕</button>
+        <span id="tbw-icon"></span>
+        <span id="tbw-name"></span>
+        <div class="win-btns">
+          <button id="tbw-refresh" title="刷新">↻</button>
+          <button id="tbw-min" title="最小化">—</button>
+          <button id="tbw-max" title="还原最大化">⧉</button>
+          <button id="tbw-close" class="win-close" title="关闭">✕</button>
+        </div>
       </div>
     </div>
 
@@ -589,6 +607,11 @@
       var top = topWin();
       var maxed = !!top && top.classList.contains('maximized');
       tbWinCtrls.classList.toggle('show', maxed);
+      // 图标和标题直接取自窗口自己的标题栏,不另存一份状态
+      if (top) {
+        $('tbw-icon').textContent = top.querySelector('.win-icon').textContent;
+        $('tbw-name').textContent = top.querySelector('.win-name').textContent;
+      }
       $('tbw-max').textContent = maxed ? ICO_RESTORE : ICO_MAX;
     }
 
