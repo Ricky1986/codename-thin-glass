@@ -263,6 +263,137 @@
       background: var(--accent);
     }
 
+    /* ===== 任务栏搜索框 =====
+       从 index.tp.php 顶栏搬过来。那边靠抖音的 client-entry 样式表撑样式,
+       这里只把 .QSoEc32i / .zJtEQV6E / .e87TTjIw / .st2xnJtZ / .WZCQdK95 /
+       .JMEzcqbO / .btn-title 里实际生效的规则抽出来内联,不引整张抖音样式表,
+       免得它的全局 reset 把任务栏和窗口样式冲掉。
+       取值统一按暗色分支(:root[dark])——那个页面是 <html dark="true">,桌面页
+       同样是深色,两边看起来才一致。抖音那套 var(--color-*) 变量在 index.tp.php
+       里也没定义,只靠变量的声明在那边本就是失效回退的,所以这里直接按回退后的
+       结果写死(比如输入框背景是透明的,不是 #e4e4e6)。 */
+    #tb-search {
+      /* 绝对定位到任务栏正中。任务栏是 left:0/right:0 的定位祖先,且没有边框,
+         所以它的 padding box 原点就是任务栏左上角,left:50% 即整条任务栏的水平中心。
+         右边那组按钮宽窄不一,靠 flex 排不出真正的居中,只能脱离文档流自己定位。 */
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
+      z-index: 1;
+      width: 480px;
+      /* 上限跟着放宽,否则窄屏上 30vw 会把这个宽度卡回去 */
+      max-width: 46vw;
+      /* 外层淡白色药丸 */
+      border: 1px solid rgba(255, 255, 255, .16);
+      background: rgba(255, 255, 255, .15);
+      border-radius: 12px;
+    }
+
+    /* 悬停:外层底色和描边收掉,改由内层画白框 */
+    #tb-search:hover {
+      background: 0 0;
+      border: 0 solid transparent;
+    }
+
+    #tb-search .zJtEQV6E {
+      width: 100%;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      background: 0 0;
+      border: 1px solid transparent;
+      border-radius: 12px;
+    }
+
+    #tb-search .zJtEQV6E:hover {
+      border: 2px solid rgba(255, 255, 255, .9);
+    }
+
+    #tb-search .e87TTjIw {
+      height: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      z-index: 50;
+    }
+
+    #tb-search .st2xnJtZ {
+      width: 0;
+      flex-grow: 1;
+      height: 100%;
+      margin: 0;
+      padding: 0 12px;
+      border: none;
+      outline: none;
+      background: 0 0;
+      color: rgba(255, 255, 255, .75);
+      font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 22px;
+      z-index: 100;
+    }
+
+    #tb-search .st2xnJtZ::placeholder {
+      color: rgba(255, 255, 255, .34);
+      opacity: 1;
+    }
+
+    /* 输入框和搜索按钮之间的竖线,悬停时隐藏 */
+    #tb-search .WZCQdK95 {
+      flex: none;
+      width: 1px;
+      height: 16px;
+      border-left: 1px solid rgba(255, 255, 255, .16);
+      position: relative;
+      right: -4px;
+    }
+
+    #tb-search .zJtEQV6E:hover .WZCQdK95 {
+      display: none;
+    }
+
+    #tb-search .JMEzcqbO {
+      width: 80px;
+      height: 100%;
+      flex: none;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: none;
+      border-top-right-radius: 12px;
+      border-bottom-right-radius: 12px;
+      background: 0 0;
+      cursor: pointer;
+      position: relative;
+      z-index: 50;
+    }
+
+    /* 悬停:按钮变白底并右移 2px(原样式如此,用来补边框 1px→2px 的位移) */
+    #tb-search .JMEzcqbO:hover {
+      background-color: #fff;
+      right: -2px;
+      transition: background .3s;
+    }
+
+    #tb-search .btn-title {
+      margin-left: 3px;
+      color: #fff;
+      font-family: PingFang SC, DFPKingGothicGB-Medium, sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 24px;
+      user-select: none;
+    }
+
+    #tb-search .JMEzcqbO:hover .btn-title {
+      color: rgba(22, 24, 35, .75);
+    }
+
     /* 任务栏右侧:最大化窗口的图标+标题+控制按钮(按钮复用 .win-btns 样式) */
     #tb-winctrls {
       flex: none;
@@ -386,6 +517,19 @@
       <button class="tb-btn" id="tb-refresh" title="刷新桌面">🔄</button>
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
+      <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
+      <div id="tb-search" class="QSoEc32i r93Su0FH">
+        <div class="zJtEQV6E sCTX2ddh fiCBehRA MHsbLvCs">
+          <div class="e87TTjIw">
+            <input class="st2xnJtZ YIde9aUh" type="text" maxlength="100" placeholder="搜索歌谱、音频和视频" value="">
+          </div>
+          <div class="WZCQdK95"></div>
+          <button class="JMEzcqbO Sg1meWK5" type="button">
+            <span style="font-size:18px">🔍️</span>
+            <span class="btn-title">搜索</span>
+          </button>
+        </div>
+      </div>
       <!-- 最大化窗口的控制按钮(初始隐藏,最大化时显示) -->
       <div id="tb-winctrls" class="win-btns">
         <span id="tbw-icon"></span>
@@ -553,6 +697,7 @@
 
       desktop.appendChild(win);
       windows[app.url] = win;
+      addTaskBtn(app);
       bringToFront(win);
     }
 
@@ -586,6 +731,7 @@
     function closeWin(win) {
       if (!win) return;
       delete windows[win.dataset.url];
+      removeTaskBtn(win.dataset.url);
       win.remove();
       updateWinControls();
     }
@@ -654,8 +800,10 @@
       }
     });
 
-    // ===== 任务栏:窗口切换按钮 =====
-    APPS.forEach(function(app) {
+    // ===== 任务栏:窗口切换按钮(只显示已打开的窗口) =====
+    var taskBtns = {}; // url -> 任务栏按钮
+
+    function addTaskBtn(app) {
       var btn = document.createElement('button');
       btn.className = 'tb-app';
       btn.dataset.url = app.url;
@@ -663,10 +811,9 @@
       btn.textContent = app.icon;
       btn.addEventListener('click', function() {
         var win = windows[app.url];
-        if (!win || !win.isConnected) { openApp(app); return; }
+        if (!win || !win.isConnected) { removeTaskBtn(app.url); return; }
         if (win.classList.contains('minimized')) {
           win.classList.remove('minimized');
-          win.style.display = 'flex';
           bringToFront(win);
         } else if (win.style.zIndex === String(winZ)) {
           // 再次点击当前激活窗口 → 最小化
@@ -675,8 +822,16 @@
           bringToFront(win);
         }
       });
+      taskBtns[app.url] = btn;
       $('tb-center').appendChild(btn);
-    });
+    }
+
+    function removeTaskBtn(url) {
+      var btn = taskBtns[url];
+      if (!btn) return;
+      btn.remove();
+      delete taskBtns[url];
+    }
 
     // 任务栏右侧的控制按钮 → 作用于当前最前面的窗口
     [['tbw-refresh', refreshWin], ['tbw-min', minimizeWin],
