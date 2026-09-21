@@ -374,32 +374,37 @@ function goHome() {
       >
         {{ hasChanges() ? '保存' : '已保存' }}
       </button>
-      <view class="nav-more-wrapper">
-        <text class="more-btn" @tap="handleMore">···</text>
-        <view v-if="menuVisible" class="popup-menu">
-          <view
-            v-if="!note || !note.pinned"
-            class="popup-item"
-            @tap="handleMenuClick('pin')"
-          >
-            <text>置顶</text>
-          </view>
-          <view
-            v-if="note && note.pinned"
-            class="popup-item"
-            @tap="handleMenuClick('unpin')"
-          >
-            <text>取消置顶</text>
+      <view class="nav-actions">
+        <!-- 外框和分隔线是纯绘制，不拦截触摸，点击穿透给底下的按钮 -->
+        <view class="nav-frame" />
+        <view class="nav-divider" />
+        <view class="nav-more-wrapper">
+          <text class="more-btn" @tap="handleMore">···</text>
+          <view v-if="menuVisible" class="popup-menu">
+            <view
+              v-if="!note || !note.pinned"
+              class="popup-item"
+              @tap="handleMenuClick('pin')"
+            >
+              <text>置顶</text>
+            </view>
+            <view
+              v-if="note && note.pinned"
+              class="popup-item"
+              @tap="handleMenuClick('unpin')"
+            >
+              <text>取消置顶</text>
+            </view>
           </view>
         </view>
-      </view>
-      <view class="close-btn" @tap="goHome">
-        <view class="close-dot" />
+        <view class="close-btn" @tap="goHome">
+          <view class="close-dot" />
+        </view>
       </view>
     </view>
   </view>
 
-  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 88rpx)` }" scroll-y :scroll-top="scrollTo" :scroll-with-animation="false" @scroll="onPageScroll">
+  <scroll-view class="page" :style="{ top: `calc(${statusBarHeight}px + 44px)` }" scroll-y :scroll-top="scrollTo" :scroll-with-animation="false" @scroll="onPageScroll">
 
     <!-- 滚动日志 -->
     <view v-if="showDebug && scrollLogs.length" class="log-area">
@@ -489,6 +494,15 @@ function goHome() {
 </template>
 
 <style lang="scss" scoped>
+// ---- 导航栏 ----
+// 整条导航栏统一用 px：原生标题栏是固定 px 高，导航栏若用 rpx 就会随屏宽变
+// （88rpx 只在 375pt 屏上恰好等于 44px，414pt 屏上算出来是 48.6px），两个页面对不齐。
+// 下面右侧按钮组那几个值就是 useBrowser 的原始 px，不再做换算。
+$nav-h: 44px;       // 标题栏高，和 useBrowser 的 5+ 原生标题栏（固定 44px）等高
+$btn-w: 44px;       // 两个按钮等宽
+$pad-r: 9px;        // 外框右边缘到屏幕右边的留白
+$frame-pad: 2px;    // 外框比按钮组每边多出的宽度
+
 .page {
 	  display: flex;
   flex-direction: column;
@@ -588,16 +602,22 @@ function goHome() {
   position: relative;
 }
 
+// 撑满整个按钮：@tap 挂在这上面，按钮的整块范围都点得到。
+// 不能改挂到 .nav-more-wrapper 上——弹出菜单在它内部，点菜单项会冒泡上去重新把菜单打开。
 .more-btn {
-  font-size: 32rpx;
-  color: $uni-text-color-grey;
-  padding: 0 8rpx;
-  letter-spacing: 2rpx;
+  width: $btn-w;
+  height: $nav-h;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #fff;
+  letter-spacing: 1px;
 }
 
 .popup-menu {
   position: absolute;
-  top: 56rpx;
+  top: $nav-h;
   right: 0;
   background-color: #fff;
   border-radius: 12rpx;
@@ -635,27 +655,27 @@ function goHome() {
 }
 
 .nav-inner {
-  height: 88rpx;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 24rpx;
+  padding: 0 12px;
   position: relative;
 }
 
 .nav-title {
   position: absolute;
-  left: 120rpx;
+  left: 60px;
   color: #fff;
-  font-size: 34rpx;
+  font-size: 17px;
   font-weight: 600;
 }
 
 .back-btn {
   position: absolute;
-  left: 24rpx;
-  width: 80rpx;
-  height: 80rpx;
+  left: 12px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -663,25 +683,62 @@ function goHome() {
 
 .back-arrow {
   color: #fff;
-  font-size: 60rpx;
+  font-size: 30px;
   line-height: 1;
 }
 
-.close-btn {
+// ---- 右侧按钮组：与 useBrowser 原生标题栏那套同款 ----
+.nav-actions {
   position: absolute;
-  right: 24rpx;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.45);
+  top: 0;
+  // 让出「屏幕留白 + 外框外扩」两份，框的右边缘才停在 $pad-r 上
+  right: $pad-r + $frame-pad;
+  height: $nav-h;
+  display: flex;
+  align-items: center;
+}
+
+// 外框：圆角矩形描边，比按钮矮（上下留白），左右比按钮组各外扩 $frame-pad。
+// RectStyles 那套没法只圆某两个角，这里同理，两个按钮共用这一个框。
+.nav-frame {
+  position: absolute;
+  left: -$frame-pad;
+  right: -$frame-pad;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 30px;
+  border: 0.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 40px;
+  pointer-events: none;
+}
+
+// 两个按钮分界处的短竖线，比框矮、垂直居中
+.nav-divider {
+  position: absolute;
+  left: $btn-w;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.5px;
+  height: 16px;
+  background-color: rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+// 用 position: relative 给弹出菜单当定位参照。
+// 尺寸写死在 wrapper 上而不靠内部 <text> 撑开：<text> 默认是 inline，
+// 让它当 flex 容器撑宽度不稳，按钮组的总宽得由这里说了算。
+.nav-more-wrapper {
+  position: relative;
+  width: $btn-w;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.nav-more-wrapper {
-  position: absolute;
-  right: 90rpx;
+.close-btn {
+  width: $btn-w;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -689,22 +746,22 @@ function goHome() {
 
 .nav-save-btn {
   position: absolute;
-  left: 270rpx;
-  height: 44rpx;
-  padding: 0 16rpx;
-  border-radius: 22rpx;
+  left: 135px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
   background-color: rgba(255, 255, 255, 0.2);
   color: #fff;
-  font-size: 22rpx;
+  font-size: 11px;
   margin: 0;
-  line-height: 44rpx;
+  line-height: 22px;
 }
 
 .close-dot {
-  width: 28rpx;
-  height: 28rpx;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 3rpx solid #fff;
+  border: 1.5px solid #fff;
   background-color: transparent;
   position: relative;
   display: flex;
@@ -714,8 +771,8 @@ function goHome() {
 
 .close-dot::after {
   content: '';
-  width: 8rpx;
-  height: 8rpx;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background-color: #fff;
 }

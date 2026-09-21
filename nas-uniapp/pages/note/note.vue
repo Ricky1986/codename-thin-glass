@@ -94,15 +94,18 @@ function goHome() {
 </script>
 
 <template>
-  <view class="page" :style="{ paddingTop: `calc(${statusBarHeight}px + 88rpx)` }">
+  <view class="page" :style="{ paddingTop: `calc(${statusBarHeight}px + 44px)` }">
     <!-- 自定义导航栏 -->
     <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="nav-inner">
         <text class="nav-title">笔记</text>
-        <view class="nav-refresh-btn" @tap="fetchNotes">
-          <text class="nav-refresh-text">刷新</text>
-        </view>
         <view class="nav-actions">
+          <!-- 外框和分隔线是纯绘制，不拦截触摸，点击穿透给底下的按钮 -->
+          <view class="nav-frame" />
+          <view class="nav-divider" />
+          <view class="nav-refresh-btn" @tap="fetchNotes">
+            <image class="nav-refresh-icon" src="/static/icons/refresh.svg" mode="aspectFit" />
+          </view>
           <view class="close-btn" @tap="goHome">
             <view class="close-dot" />
           </view>
@@ -171,6 +174,16 @@ function goHome() {
 </template>
 
 <style lang="scss" scoped>
+// ---- 导航栏 ----
+// 整条导航栏统一用 px，和 note-detail.vue 保持一致：
+// 原生标题栏是固定 px 高，导航栏若用 rpx 就会随屏宽变
+// （88rpx 只在 375pt 屏上恰好等于 44px，414pt 屏上算出来是 48.6px），两个页面对不齐。
+// 右侧按钮组那几个值就是 useBrowser 原生标题栏的原始 px，不再做换算。
+$nav-h: 44px;       // 标题栏高，和 useBrowser 的 5+ 原生标题栏（固定 44px）等高
+$btn-w: 44px;       // 两个按钮等宽
+$pad-r: 9px;        // 外框右边缘到屏幕右边的留白
+$frame-pad: 2px;    // 外框比按钮组每边多出的宽度
+
 .page {
   min-height: 100vh;
   padding: 24rpx;
@@ -286,62 +299,92 @@ function goHome() {
 }
 
 .nav-inner {
-  height: 88rpx;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 24rpx;
+  padding: 0 12px;
   position: relative;
 }
 
 .nav-title {
   position: absolute;
-  left: 40rpx;
+  // 左边距 = 最右侧那个按钮（.close-btn）到屏幕右边的距离，
+  // 也就是 .nav-actions 的 right 值，标题和右边按钮组左右对称。
+  // 绝对定位的包含块是 .nav-inner 的 padding box，两边同源，量的都是到屏幕边的距离。
+  left: $pad-r + $frame-pad;
   color: #fff;
-  font-size: 34rpx;
+  font-size: 17px;
   font-weight: 600;
 }
 
+// ---- 右侧按钮组：与 useBrowser / note-detail 原生标题栏那套同款 ----
 .nav-actions {
   position: absolute;
-  right: 24rpx;
+  top: 0;
+  // 让出「屏幕留白 + 外框外扩」两份，框的右边缘才停在 $pad-r 上
+  right: $pad-r + $frame-pad;
+  height: $nav-h;
   display: flex;
   align-items: center;
-  gap: 16rpx;
 }
 
-.nav-refresh-btn {
+// 外框：圆角矩形描边，比按钮矮（上下留白），左右比按钮组各外扩 $frame-pad。
+// 两个按钮共用这一个框，没法只圆某两个角。
+.nav-frame {
   position: absolute;
-  left: 124rpx;
-  height: 44rpx;
-  padding: 0 16rpx;
-  border-radius: 22rpx;
-  background-color: rgba(255, 255, 255, 0.2);
+  left: -$frame-pad;
+  right: -$frame-pad;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 30px;
+  border: 0.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 40px;
+  pointer-events: none;
+}
+
+// 两个按钮分界处的短竖线，比框矮、垂直居中
+.nav-divider {
+  position: absolute;
+  left: $btn-w;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0.5px;
+  height: 16px;
+  background-color: rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+// 纯图标：原来的胶囊底、内边距、圆角全部去掉，只剩一个白色图标。
+// 宽度撑满 $btn-w，正好和右边的关闭按钮等宽、贴在一起，中间由 .nav-divider 分隔。
+.nav-refresh-btn {
+  width: $btn-w;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.nav-refresh-text {
-  color: #fff;
-  font-size: 22rpx;
+// 图标是 24 的 viewBox，四周自带一圈内边距（笔画只占中间约 17/24），
+// 所以这里给 24px、实际画出来约 17px，和 close-dot 的 14px 是一个量级。
+.nav-refresh-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .close-btn {
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.45);
+  width: $btn-w;
+  height: $nav-h;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .close-dot {
-  width: 28rpx;
-  height: 28rpx;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 3rpx solid #fff;
+  border: 1.5px solid #fff;
   background-color: transparent;
   position: relative;
   display: flex;
@@ -351,8 +394,8 @@ function goHome() {
 
 .close-dot::after {
   content: '';
-  width: 8rpx;
-  height: 8rpx;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background-color: #fff;
 }

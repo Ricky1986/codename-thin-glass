@@ -301,7 +301,7 @@
                   <div class="sub">可类云</div>
                   <div class="sub">2025年1月 至今 · 1年9个月</div>
                   <div class="desc">
-                    - 观察员, 核心业务与行政, 契约研究
+                    - 核心业务与行政, 观察员, 契约研究
                     <!-- 设计产品规则(architect), 交付 -->
                   </div>
                 </div>
