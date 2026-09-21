@@ -97,25 +97,54 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
     });
   }
 
+  // 按钮组右侧留白：group 默认紧贴屏幕右边，靠一个透明空按钮把整组往左顶。
+  // 空按钮要「两端各夹一个」：右侧多个按钮的排布顺序没有文档（见上），
+  // 只加一个的话它可能落在靠里那端，就变成「标题右边多一截空白」白留了；
+  // 两端各一个，两种顺序下看到的都是 [留白][按钮组][留白]，结果完全一样。
+  // 代价是标题可用宽度少 2*(PAD_R+FRAME_PAD)，标题只有个域名、还有 ellipsis，够用。
+  const PAD_R = 9;      // 框右边缘到屏幕右边的留白
+  const FRAME_PAD = 2;  // 框比按钮组每边多出的宽度：框显宽，图标不贴框
+  const padButton = () => ({
+    text: ' ',                    // 空格而非空串：确保按钮真被排进去占位
+    // 按钮组要让出「屏幕留白 + 框的外扩」两份，框的右边缘才停在 PAD_R 上。
+    // 两端必须等宽，宽度不一样就又得赌排布顺序了。
+    width: (PAD_R + FRAME_PAD) + 'px',
+    float: 'right' as any,
+  });
+  const buttons: any[] = [padButton(), ...rightButtons, padButton()];
+
   // 在标题栏上给按钮画框（只加框，不动图标）。
   // titleNView 的按钮本身没有 border 属性，画框要用 tags（5+ 的「原生 View 增强」，
   // 等价于对标题栏控件调 drawRect）。
-  // RectStyles.radius 是整体一个值、没法只圆某两个角，所以两个按钮共用这一个矩形框：
-  // 它的左上/左下角就是左边按钮的左上/左下角，右上/右下角就是右边按钮的右上/右下角。
+  // RectStyles.radius 是整体一个值、没法只圆某两个角，所以两个按钮共用这一个矩形框。
+  // 框沿按钮组左右各外扩 FRAME_PAD，比 88px 的按钮组宽一圈，图标不至于贴着框。
   // 两个按钮之间补一条短竖线做分隔：比框矮、垂直居中。
-  // 标题栏控件固定高度 44px、坐标原点在标题栏左上角，按钮组紧贴右边（padding-right 默认 0），
-  // 所以从右往左按 width 累加就能定位。
+  // 标题栏控件固定高度 44px、坐标原点在标题栏左上角，按钮组本身紧贴右边（padding-right 默认 0），
+  // 只被上面那两个空按钮顶离屏幕右边 PAD_R+FRAME_PAD，所以从 frameRight 往左推就能定位。
+  // 框是「纯绘制」，点它不会走另一套逻辑，而是穿透给底下真正可点的按钮：
+  // ViewDrawTagStyles 没有 onClick 字段（整份 5+ nativeobj 文档里只有
+  // RichTextStyles 带 onClick，而 richtext 画不了边框），rect 也不拦截触摸。
+  // 按钮的点击区 = width × 标题栏高 = 44×44，盖住框的绝大部分，
+  // 所以「点左侧/右侧矩形就执行操作」本来就成立，这里不用额外接线。
+  // 副作用是框上下各 7px、左右各 FRAME_PAD 那圈留白也点得到（按钮高度固定 44px，收不窄），
+  // 那几处底下是空占位按钮，点了没反应。
   const BAR_H = 44;    // 5+ 文档：标题栏控件固定高度 44px
   const FRAME_H = 30;  // 框高，比标题栏矮，上下留白
   const FRAME_RADIUS = '40px';
-  const FRAME_COLOR = 'rgba(255,255,255,0.4)'; // 压暗，不跟图标抢视线
+  const FRAME_COLOR = 'rgba(255,255,255,0.25)'; // 压暗，不跟图标抢视线；框和分隔线共用
   const FRAME_LINE = '0.5px';                  // 最细的线（1px 在高分屏上是 2~3 个物理像素）
   const FRAME_TOP = (BAR_H - FRAME_H) / 2;
   const btnW = parseInt(BTN_W, 10);
-  // windowWidth 在部分机型是小数，取整免得细边框落在半像素上糊掉
-  const frameRight = Math.round(uni.getSystemInfoSync().windowWidth);
+  // windowWidth 在部分机型是小数，取整免得细边框落在半像素上糊掉。
+  // 再减掉右侧留白：框的右边缘要跟按钮组一起往里收，不能还贴屏幕边。
+  const frameRight = Math.round(uni.getSystemInfoSync().windowWidth) - PAD_R;
   const groupW = btnW * rightButtons.length;
-  const frameLeft = frameRight - groupW;
+  // 按钮组和框分开定位：框以按钮组为中心左右各外扩 FRAME_PAD，
+  // 分隔线要落在两个按钮的分界处，得按按钮组算，不能按框算。
+  const groupRight = frameRight - FRAME_PAD;
+  const groupLeft = groupRight - groupW;
+  const frameLeft = groupLeft - FRAME_PAD;
+  const frameW = groupW + FRAME_PAD * 2;
   const buttonFrames: any[] = [
     {
       tag: 'rect',
@@ -123,7 +152,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       position: {
         top: FRAME_TOP + 'px',
         left: frameLeft + 'px',
-        width: groupW + 'px',
+        width: frameW + 'px',
         height: FRAME_H + 'px',
       },
       rectStyles: {
@@ -143,7 +172,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       id: 'browser_btn_divider_' + i,
       position: {
         top: (FRAME_TOP + (FRAME_H - DIVIDER_H) / 2) + 'px',
-        left: (frameLeft + btnW * i) + 'px',
+        left: (groupLeft + btnW * i) + 'px',
         width: FRAME_LINE,
         height: DIVIDER_H + 'px',
       },
@@ -164,7 +193,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       titleAlign: 'left' as any,
       titleOverflow: 'ellipsis' as any,
       autoStyle: false,
-      buttons: rightButtons as any,
+      buttons: buttons as any,
       // tags 只在创建 titleNView 时生效，之后改不了（要动态改得用 getTitleNView 重画）
       tags: buttonFrames,
     }
