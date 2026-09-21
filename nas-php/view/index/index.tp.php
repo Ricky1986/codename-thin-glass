@@ -232,7 +232,7 @@
         <!-- 左侧导航区域（可配合layui已有的垂直导航） -->
         <ul class="layui-nav layui-nav-tree layui-bg-black layui-nav-left" lay-filter="test">
           <li class="layui-nav-item layui-this">
-            <a href="/home" target="xxx">
+            <a href="/device" target="xxx">
               <span class="icon">🏠️</span>首页
             </a>
           </li>
@@ -315,7 +315,7 @@
       </div>
     </div>
     <div class="layui-body" style="background:#000;">
-      <iframe src="/home" id="xxx" name="xxx" style="border-radius: 0px;"></iframe>
+      <iframe src="/device" id="xxx" name="xxx" style="border-radius: 0px;"></iframe>
     </div>
 
   </div>

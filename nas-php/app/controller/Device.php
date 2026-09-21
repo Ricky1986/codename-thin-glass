@@ -4,7 +4,7 @@ namespace app\controller;
 
 use app\BaseController;
 
-class Home extends BaseController
+class Device extends BaseController
 {
   public function index()
   {
