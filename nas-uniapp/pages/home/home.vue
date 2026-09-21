@@ -406,7 +406,7 @@ function onTouchEnd() {
         <text class="search-placeholder">键入网址以打开</text>
       </view>
       <view class="add-btn" @tap="goScan">
-        <text class="add-icon">扫码</text>
+        <image class="add-icon-img" src="/static/icons/qrcode-scan.svg" mode="aspectFit" />
       </view>
     </view>
 
@@ -737,8 +737,8 @@ function onTouchEnd() {
 
 .search-box {
   flex: 1;
-  height: 60rpx;
-  border-radius: 30rpx;
+  height: 72rpx;
+  border-radius: 24rpx;
   background-color: #2c2c2e;
   display: flex;
   align-items: center;
@@ -752,23 +752,18 @@ function onTouchEnd() {
 }
 
 .add-btn {
-  height: 60rpx;
-  padding: 0 28rpx;
-  border-radius: 30rpx;
-  background-color: #0a84ff;
+  padding: 24rpx;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.17);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 16rpx rgba(10, 132, 255, 0.3);
   flex-shrink: 0;
 }
 
-.add-icon {
-  color: #fff;
-  font-size: 28rpx;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
+.add-icon-img {
+  width: 36rpx;
+  height: 36rpx;
 }
 
 </style>

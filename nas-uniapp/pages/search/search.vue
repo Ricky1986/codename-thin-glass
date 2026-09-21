@@ -88,8 +88,8 @@ function goSearchUrl() {
 
 .search-box {
   flex: 1;
-  height: 60rpx;
-  border-radius: 30rpx;
+  height: 72rpx;
+  border-radius: 24rpx;
   background-color: #2c2c2e;
   display: flex;
   align-items: center;
