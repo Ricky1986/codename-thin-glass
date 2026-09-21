@@ -49,12 +49,16 @@ function syncUrl(wv: any, id: string, fallback: string) {
 }
 
 function createNativeWebview(url: string, id: string, label: string, showSaveButton?: boolean) {
+  // 两个按钮统一 44px（5+ 按钮的默认宽度）：宽度一样，下面那两个框就不必赌
+  // 「哪个按钮在左、哪个在右」——右侧多个按钮的排布顺序官方文档没写，等宽就一定对得上。
+  // 总宽仍是 44+44=88px，和原来的 52+36 一样，两个图标各最多挪 6px，图标本身不动。
+  const BTN_W = '44px';
   const rightButtons: any[] = [
     {
       text: '',
       color: '#ffffff',
       fontSize: '23px',
-      width: '52px',
+      width: BTN_W,
       float: 'right' as any,
       fontSrc: '_www/static/fonts/guanbi/Untitled-nocolor.ttf',
       onclick: function () {
@@ -71,7 +75,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       text: '',
       color: '#ffffff',
       fontSize: '20px',
-      width: '44px',
+      width: BTN_W,
       float: 'right' as any,
       fontSrc: '_www/static/fonts/fa-solid-900.ttf',
       onclick: function () {
@@ -84,12 +88,66 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       color: '#ffffff',
       fontSize: '16px',
       fontWeight: 'bold' as any,
-      width: '36px',
+      width: BTN_W,
       float: 'right' as any,
       onclick: function () {
         const w = plus.webview.getWebviewById(id);
         if (w) w.hide('pop-out', 200);
       }
+    });
+  }
+
+  // 在标题栏上给按钮画框（只加框，不动图标）。
+  // titleNView 的按钮本身没有 border 属性，画框要用 tags（5+ 的「原生 View 增强」，
+  // 等价于对标题栏控件调 drawRect）。
+  // RectStyles.radius 是整体一个值、没法只圆某两个角，所以两个按钮共用这一个矩形框：
+  // 它的左上/左下角就是左边按钮的左上/左下角，右上/右下角就是右边按钮的右上/右下角。
+  // 两个按钮之间补一条短竖线做分隔：比框矮、垂直居中。
+  // 标题栏控件固定高度 44px、坐标原点在标题栏左上角，按钮组紧贴右边（padding-right 默认 0），
+  // 所以从右往左按 width 累加就能定位。
+  const BAR_H = 44;    // 5+ 文档：标题栏控件固定高度 44px
+  const FRAME_H = 30;  // 框高，比标题栏矮，上下留白
+  const FRAME_RADIUS = '40px';
+  const FRAME_COLOR = 'rgba(255,255,255,0.4)'; // 压暗，不跟图标抢视线
+  const FRAME_LINE = '0.5px';                  // 最细的线（1px 在高分屏上是 2~3 个物理像素）
+  const FRAME_TOP = (BAR_H - FRAME_H) / 2;
+  const btnW = parseInt(BTN_W, 10);
+  // windowWidth 在部分机型是小数，取整免得细边框落在半像素上糊掉
+  const frameRight = Math.round(uni.getSystemInfoSync().windowWidth);
+  const groupW = btnW * rightButtons.length;
+  const frameLeft = frameRight - groupW;
+  const buttonFrames: any[] = [
+    {
+      tag: 'rect',
+      id: 'browser_btn_frame',
+      position: {
+        top: FRAME_TOP + 'px',
+        left: frameLeft + 'px',
+        width: groupW + 'px',
+        height: FRAME_H + 'px',
+      },
+      rectStyles: {
+        color: 'rgba(0,0,0,0)', // 只描边，不填充
+        borderColor: FRAME_COLOR,
+        borderWidth: FRAME_LINE,
+        radius: FRAME_RADIUS,
+      },
+    },
+  ];
+  // 按钮之间的短竖线，落在左边那个按钮的最右侧（也就是两个按钮的分界处），
+  // 高度比框矮，上下留白靠垂直居中来分。粗细和颜色跟框一致。
+  const DIVIDER_H = 16;
+  for (let i = 1; i < rightButtons.length; i++) {
+    buttonFrames.push({
+      tag: 'rect',
+      id: 'browser_btn_divider_' + i,
+      position: {
+        top: (FRAME_TOP + (FRAME_H - DIVIDER_H) / 2) + 'px',
+        left: (frameLeft + btnW * i) + 'px',
+        width: FRAME_LINE,
+        height: DIVIDER_H + 'px',
+      },
+      rectStyles: { color: FRAME_COLOR },
     });
   }
 
@@ -106,9 +164,9 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       titleAlign: 'left' as any,
       titleOverflow: 'ellipsis' as any,
       autoStyle: false,
-      buttons: [
-        ...rightButtons,
-      ] as any
+      buttons: rightButtons as any,
+      // tags 只在创建 titleNView 时生效，之后改不了（要动态改得用 getTitleNView 重画）
+      tags: buttonFrames,
     }
   });
   // 当 webview 被系统返回键/手势关闭时，清理追踪数据
