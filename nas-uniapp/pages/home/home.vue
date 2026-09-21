@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, reactive, computed, watch } from "vue";
 import { onShow, onBackPress } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
 import { request } from "@/utils/api";
@@ -37,16 +37,6 @@ const isLocalInstance = computed(() => {
 
 let nextId = 1;
 const COLS = 4;
-
-interface Session {
-  id: number;
-  url: string;
-  label: string;
-  active: boolean;
-  currentUrl: string;
-}
-
-const sessions = ref<Session[]>([]);
 
 // #ifdef APP-PLUS
 const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string }>());
@@ -220,60 +210,8 @@ function openUrl(url: string, label: string, opts?: { showSave?: boolean }) {
   webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label });
   // #endif
   // #ifndef APP-PLUS
-  const existing2 = sessions.value.find((s) => s.url === url);
-  if (existing2) {
-    sessions.value.forEach((s) => (s.active = s.id === existing2.id));
-    return;
-  }
-  sessions.value.forEach((s) => (s.active = false));
-  sessions.value.push({ id: nextId++, url, label, active: true, currentUrl: url });
+  uni.showToast({ title: '浏览器不支持H5', icon: 'none' });
   // #endif
-}
-
-// #ifndef APP-PLUS
-// Track the current URL of iframes as the user navigates inside them
-function onIframeLoad(session: Session, event: Event) {
-  const iframe = event.target as HTMLIFrameElement;
-  if (!iframe) return;
-  try {
-    const href = iframe.contentWindow?.location?.href;
-    if (href && href !== 'about:blank') {
-      session.currentUrl = href;
-    }
-  } catch (_e) {
-    // cross-origin — can't read the URL; keep currentUrl as-is
-  }
-}
-
-// Allow pages we control to voluntarily report URL changes via postMessage
-function handleIframeMessage(event: MessageEvent) {
-  if (event.data && typeof event.data === 'object' && event.data.type === 'url-change') {
-    const activeSession = sessions.value.find((s) => s.active);
-    if (activeSession && event.data.url) {
-      activeSession.currentUrl = event.data.url;
-    }
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('message', handleIframeMessage);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('message', handleIframeMessage);
-});
-// #endif
-
-function activate(session: Session) {
-  sessions.value.forEach((s) => (s.active = s.id === session.id));
-}
-
-function minimize(session: Session) {
-  session.active = false;
-}
-
-function closeSession(session: Session) {
-  sessions.value = sessions.value.filter((s) => s.id !== session.id);
 }
 
 function isMinimized(url: string): boolean {
@@ -281,14 +219,10 @@ function isMinimized(url: string): boolean {
   return [...webviewInstances.values()].some(i => i.url === url);
   // #endif
   // #ifndef APP-PLUS
-  return sessions.value.some((s) => s.url === url && !s.active);
+  return false;
   // #endif
 }
 
-const infoSessionId = ref<number | null>(null);
-function toggleUrlInfo(session: Session) {
-  infoSessionId.value = infoSessionId.value === session.id ? null : session.id;
-}
 const showDrawer = ref(false);
 
 const DEBUG_KEY = 'desktop_debug'
@@ -722,44 +656,6 @@ function onTouchEnd() {
       </view>
     </view>
 
-    <!-- #ifndef APP-PLUS -->
-    <!-- 所有 session 的 webview -->
-    <template v-for="s in sessions" :key="s.id">
-      <view
-        :class="['webview-overlay', { hidden: !s.active }]"
-        :style="{ '--status-bar': statusBarHeight + 'px' }"
-      >
-        <view class="webview-topbar" />
-        <iframe
-          :src="s.url"
-          class="web-frame"
-          sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-top-navigation"
-          @load="onIframeLoad(s, $event)"
-        />
-      </view>
-      <view
-        v-if="s.active"
-        class="webview-actions"
-        :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
-      >
-        <view class="info-area">
-          <view class="action-btn" @tap="toggleUrlInfo(s)">
-            <text class="action-icon">ⓘ</text>
-          </view>
-          <view v-if="infoSessionId === s.id" class="url-popup">
-            <text class="url-text">{{ s.currentUrl }}</text>
-          </view>
-        </view>
-        <view class="action-btn" @tap="minimize(s)">
-          <text class="action-icon">—</text>
-        </view>
-        <view class="action-btn" @tap="closeSession(s)">
-          <view class="close-dot" />
-        </view>
-      </view>
-    </template>
-    <!-- #endif -->
-
   </view>
 </template>
 
@@ -1077,110 +973,6 @@ function onTouchEnd() {
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-
-/* ---- webview 覆盖层 ---- */
-.webview-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 11000;
-  background-color: #000;
-
-  &.hidden {
-    display: none;
-  }
-}
-
-.webview-actions {
-  position: fixed;
-  top: 24rpx;
-  left: 24rpx;
-  right: 24rpx;
-  z-index: 2147483647;
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  pointer-events: none;
-}
-
-.info-area {
-  position: relative;
-  pointer-events: auto;
-  margin-right: auto;
-}
-
-.url-popup {
-  position: absolute;
-  top: 72rpx;
-  left: 0;
-  background-color: #2c2c2e;
-  border-radius: 12rpx;
-  padding: 16rpx 24rpx;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.4);
-  max-width: 500rpx;
-  white-space: nowrap;
-}
-
-.url-text {
-  color: #fff;
-  font-size: 24rpx;
-}
-
-.action-btn {
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: auto;
-}
-
-.action-icon {
-  color: #fff;
-  font-size: 24rpx;
-  font-weight: bold;
-  line-height: 1;
-}
-
-.close-dot {
-  width: 28rpx;
-  height: 28rpx;
-  border-radius: 50%;
-  border: 3rpx solid #fff;
-  background-color: transparent;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.close-dot::after {
-  content: "";
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-  background-color: #fff;
-}
-
-.web-frame {
-  position: absolute;
-  top: calc(var(--status-bar, 0px) + 88rpx);
-  left: 0;
-  width: 100%;
-  height: calc(100% - var(--status-bar, 0px) - 88rpx);
-  border: none;
-}
-
-.webview-topbar {
-  position: absolute;
-  top: var(--status-bar, 0px);
-  left: 0;
-  right: 0;
-  height: 88rpx;
-  background-color: #000;
-  z-index: 1;
 }
 
 </style>
