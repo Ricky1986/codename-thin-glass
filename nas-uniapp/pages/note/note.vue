@@ -309,10 +309,13 @@ $frame-pad: 2px;    // 外框比按钮组每边多出的宽度
 
 .nav-title {
   position: absolute;
-  // 左边距 = 最右侧那个按钮（.close-btn）到屏幕右边的距离，
-  // 也就是 .nav-actions 的 right 值，标题和右边按钮组左右对称。
-  // 绝对定位的包含块是 .nav-inner 的 padding box，两边同源，量的都是到屏幕边的距离。
-  left: $pad-r + $frame-pad;
+  // 左边距对上列表里「笔记」小标题的左边缘（.page 的 24rpx + .section-header 的 8rpx），
+  // 375pt 屏上是 16px。导航栏统一用固定 px（见文件头注释），所以这里直接写死 16px，
+  // 不再跟着 rpx 走——代价是非 375pt 屏上和小标题差一两个像素。
+  // 绝对定位的包含块是 .nav-inner 的 padding box，量的是到屏幕边的距离，所以这个值
+  // 就是「距屏幕左边多少」，不用再算 .nav-inner 的 padding。
+  // 注：这里不再取 $pad-r + $frame-pad，标题和右侧按钮组不再左右对称。
+  left: 16px;
   color: #fff;
   font-size: 17px;
   font-weight: 600;

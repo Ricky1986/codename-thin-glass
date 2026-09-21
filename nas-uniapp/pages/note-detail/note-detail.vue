@@ -685,6 +685,9 @@ $frame-pad: 2px;    // 外框比按钮组每边多出的宽度
   color: #fff;
   font-size: 30px;
   line-height: 1;
+  // ‹ 的字形墨迹落在 em 框偏下的位置，flex 居中的是行盒不是墨迹，
+  // 直接居中的话箭头会比标题文字低一截，这里往上提一点做视觉对齐
+  transform: translateY(-3px);
 }
 
 // ---- 右侧按钮组：与 useBrowser 原生标题栏那套同款 ----

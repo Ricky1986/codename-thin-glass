@@ -101,17 +101,22 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
   // 空按钮要「两端各夹一个」：右侧多个按钮的排布顺序没有文档（见上），
   // 只加一个的话它可能落在靠里那端，就变成「标题右边多一截空白」白留了；
   // 两端各一个，两种顺序下看到的都是 [留白][按钮组][留白]，结果完全一样。
-  // 代价是标题可用宽度少 2*(PAD_R+FRAME_PAD)，标题只有个域名、还有 ellipsis，够用。
+  // 代价是标题可用宽度少 3*(PAD_R+FRAME_PAD)（右侧两个 + 下面左边那个），
+  // 标题只有个域名、还有 ellipsis，够用。
   const PAD_R = 9;      // 框右边缘到屏幕右边的留白
   const FRAME_PAD = 2;  // 框比按钮组每边多出的宽度：框显宽，图标不贴框
-  const padButton = () => ({
+  const padButton = (float: 'left' | 'right') => ({
     text: ' ',                    // 空格而非空串：确保按钮真被排进去占位
     // 按钮组要让出「屏幕留白 + 框的外扩」两份，框的右边缘才停在 PAD_R 上。
     // 两端必须等宽，宽度不一样就又得赌排布顺序了。
     width: (PAD_R + FRAME_PAD) + 'px',
-    float: 'right' as any,
+    float: float as any,
   });
-  const buttons: any[] = [padButton(), ...rightButtons, padButton()];
+  // 左边那个空按钮不影响按钮组定位（左右两组按钮各贴各的边、互不干涉），
+  // 只负责把左对齐的标题顶开：titleNView 只有 titleAlign、没有标题内边距，
+  // 标题的左边距只能靠这种占位按钮给。取同一个宽度，域名距左边的距离
+  // 就等于最右侧按钮距屏幕右边的距离。
+  const buttons: any[] = [padButton('left'), padButton('right'), ...rightButtons, padButton('right')];
 
   // 在标题栏上给按钮画框（只加框，不动图标）。
   // titleNView 的按钮本身没有 border 属性，画框要用 tags（5+ 的「原生 View 增强」，
