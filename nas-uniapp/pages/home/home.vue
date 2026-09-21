@@ -39,9 +39,33 @@ let nextId = 1;
 const COLS = 4;
 
 // #ifdef APP-PLUS
-const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string }>());
+const webviewInstances = reactive(new Map<string, { id: string; url: string; label: string; showTitle: string; currentUrl: string }>());
 // 跟踪每个 webview 的导航深度，用于返回键判断回退还是关闭
 const navDepths = new Map<string, number>();
+
+// 顶栏只显示域名：https://www.baidu.com/index.php → baidu.com
+function displayHost(href: string) {
+  const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]+)/.exec(href);
+  if (!m) return href;
+  let host = m[1];
+  // 去掉 user:pass@ 前缀，保留端口（NAS 常带 :5000 之类）
+  const at = host.lastIndexOf('@');
+  if (at >= 0) host = host.slice(at + 1);
+  return host.replace(/^www\./i, '');
+}
+
+// 把当前地址写进原生标题栏，当作内置浏览器的地址栏用
+function applyUrlTitle(wv: any, id: string, href: string) {
+  const inst = webviewInstances.get(id);
+  if (inst) inst.currentUrl = href;
+  try { wv.setStyle({ titleNView: { titleText: displayHost(href) } }); } catch (_e) { }
+}
+
+function syncUrl(wv: any, id: string, fallback: string) {
+  let href = fallback;
+  try { href = wv.getURL?.() || fallback; } catch (_e) { }
+  applyUrlTitle(wv, id, href);
+}
 
 function createNativeWebview(url: string, id: string, label: string, showSaveButton?: boolean) {
   const rightButtons: any[] = [
@@ -96,26 +120,12 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
     titleNView: {
       backgroundColor: '#000000',
       titleText: '',
+      titleColor: '#fff',
+      titleSize: '15px',
+      titleAlign: 'left' as any,
+      titleOverflow: 'ellipsis' as any,
       autoStyle: false,
       buttons: [
-        {
-          text: 'ⓘ',
-          color: '#ffffff',
-          fontSize: '18px',
-          fontWeight: 'bold' as any,
-          width: '44px',
-          float: 'left' as any,
-          onclick: function () {
-            const w = plus.webview.getWebviewById(id);
-            if (w) {
-              const currentUrl = w.getURL?.() || url;
-              const line2 = showSaveButton
-                ? '未保存至首页'
-                : '保存自 ' + url;
-              plus.nativeUI.alert('当前地址: ' + currentUrl + '\n\n' + line2, function () {}, '站点信息');
-            }
-          }
-        },
         ...rightButtons,
       ] as any
     }
@@ -125,6 +135,18 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
     webviewInstances.delete(id);
     navDepths.delete(id);
   }, false);
+  // 页面加载完成 → 刷新地址栏
+  wv.addEventListener('loaded', function () {
+    syncUrl(wv, id, url);
+  }, false);
+  // 页面内 JS 改 document.title 时上报地址（用于 SPA 路由跳转，见 injectPageHooks）
+  wv.addEventListener('titleUpdate', function (e: any) {
+    const t = e && e.title;
+    if (typeof t === 'string' && /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(t)) {
+      applyUrlTitle(wv, id, t);
+    }
+  }, false);
+  syncUrl(wv, id, url);
   return wv;
 }
 
@@ -136,8 +158,8 @@ function hideAllAppWebviews() {
 }
 // #endif
 
-// 向原生 webview 注入左边缘右滑手势：有历史则回退，已到初始页则关闭
-function injectSwipeBack(wv: any, wvId: string, startUrl: string) {
+// 向原生 webview 注入页面钩子：左边缘右滑返回 + 地址上报
+function injectPageHooks(wv: any, wvId: string, startUrl: string) {
   // 初始化导航深度（首次加载不算导航）
   navDepths.set(wvId, 0);
 
@@ -172,8 +194,24 @@ function injectSwipeBack(wv: any, wvId: string, startUrl: string) {
   el.removeEventListener('touchend',onEnd);el.addEventListener('touchend',onEnd);
 })();
 `;
-  // 首次注入（iOS 左边缘右滑）
+
+  // 页面里拿不到 plus API，只能靠改 document.title 让原生层收到 titleUpdate
+  const reporterJs = `
+(function(){
+  if(window.__url_reporter__)return;
+  window.__url_reporter__=true;
+  function report(){try{document.title=location.href;}catch(e){}}
+  var push=history.pushState,replace=history.replaceState;
+  history.pushState=function(){var r=push.apply(this,arguments);report();return r;};
+  history.replaceState=function(){var r=replace.apply(this,arguments);report();return r;};
+  window.addEventListener('hashchange',report);
+  window.addEventListener('popstate',report);
+  report();
+})();
+`;
+  // 首次注入（iOS 左边缘右滑 + 初始地址上报）
   wv.evalJS(jsCode);
+  wv.evalJS(reporterJs);
   // 每次页面加载完成后重新注入 + 递增导航深度
   let firstLoad = true;
   wv.addEventListener('loaded', function () {
@@ -184,6 +222,7 @@ function injectSwipeBack(wv: any, wvId: string, startUrl: string) {
     firstLoad = false;
     setTimeout(function () {
       try { wv.evalJS(jsCode); } catch (e) { }
+      try { wv.evalJS(reporterJs); } catch (e) { }
     }, 100);
   }, false);
 }
@@ -206,8 +245,8 @@ function openUrl(url: string, label: string, opts?: { showSave?: boolean }) {
   const wvId = 'ext_wv_' + (nextId++);
   const wv = createNativeWebview(url, wvId, label, showSave);
   wv.show('pop-in', 200);
-  injectSwipeBack(wv, wvId, url);
-  webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label });
+  injectPageHooks(wv, wvId, url);
+  webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label, currentUrl: url });
   // #endif
   // #ifndef APP-PLUS
   uni.showToast({ title: '浏览器不支持H5', icon: 'none' });
