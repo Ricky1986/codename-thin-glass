@@ -64,7 +64,7 @@ onShow(() => {
 const pinnedNotes = computed(() => notes.value.filter(n => n.pinned))
 const normalNotes = computed(() => notes.value.filter(n => !n.pinned))
 
-const showPinned = ref(true)
+const showPinned = ref(false)
 
 function togglePinned() {
   showPinned.value = !showPinned.value
