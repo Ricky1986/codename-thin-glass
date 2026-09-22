@@ -523,6 +523,77 @@
     #toast.show {
       opacity: 1;
     }
+
+    /* ===== 确认框 =====
+       替代原生 confirm():原生弹窗是浏览器画的白框,和这套深色桌面不是一套皮。
+       配色跟 #toast 一致,但它是模态的,所以要遮罩、并且要盖住任务栏。 */
+    #confirm {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .45);
+      z-index: 500; /* 高于 #toast(400),也高于任务栏(100) */
+    }
+
+    #confirm.open {
+      display: flex;
+    }
+
+    #confirm .cf-box {
+      min-width: 300px;
+      max-width: 80vw;
+      padding: 22px 22px 16px;
+      border-radius: 12px;
+      background: rgba(28, 30, 40, .96);
+      border: 1px solid rgba(255, 255, 255, .14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      color: #fff;
+    }
+
+    #confirm .cf-text {
+      padding-bottom: 20px;
+      font-size: 14px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    #confirm .cf-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    #confirm .cf-btns button {
+      min-width: 88px;
+      height: 32px;
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, .10);
+      color: #fff;
+      font-size: 13px;
+      /* button 不继承 body 字体,和 .win-btns 一样要显式指定 */
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    #confirm .cf-btns button:hover {
+      background: rgba(255, 255, 255, .18);
+    }
+
+    /* 主按钮用主题蓝,与任务栏高亮、开始菜单选中同色 */
+    #confirm .cf-btns .cf-ok {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    #confirm .cf-btns .cf-ok:hover {
+      background: #3b86ff;
+      border-color: #3b86ff;
+    }
   </style>
 </head>
 
@@ -568,6 +639,17 @@
     <div id="start-menu"></div>
 
     <div id="toast"></div>
+
+    <!-- 确认框(替代原生 confirm,默认隐藏,由 askConfirm 打开) -->
+    <div id="confirm">
+      <div class="cf-box">
+        <div class="cf-text"></div>
+        <div class="cf-btns">
+          <button class="cf-cancel" type="button">取消</button>
+          <button class="cf-ok" type="button">确定</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -605,6 +687,7 @@
       iconArea = $('icon-area'),
       startMenu = $('start-menu'),
       toast = $('toast'),
+      confirmBox = $('confirm'),
       tbWinCtrls = $('tb-winctrls');
 
     var selected = null;
@@ -647,6 +730,48 @@
       toast.classList.add('show');
       clearTimeout(showToast._t);
       showToast._t = setTimeout(function() { toast.classList.remove('show'); }, 2200);
+    }
+
+    // ===== 确认框 =====
+    // 替代原生 confirm(),样式跟桌面一套。只有"确定/取消"两态:
+    // 确定走 onOk,取消、点遮罩、按 Esc 都只是关掉。
+    function askConfirm(msg, onOk) {
+      var textEl = confirmBox.querySelector('.cf-text');
+      var okBtn = confirmBox.querySelector('.cf-ok');
+      var cancelBtn = confirmBox.querySelector('.cf-cancel');
+
+      textEl.textContent = msg;
+      confirmBox.classList.add('open');
+      okBtn.focus(); // 焦点给确定,回车即确认(浏览器对按钮的原生行为,不用自己监听回车)
+
+      // 监听每次调用现挂现摘。挂一次不摘的话,第二次调用会同时留着上一次的闭包,
+      // 点一下"确定"会把两次的 onOk 都跑掉。
+      function close() {
+        confirmBox.classList.remove('open');
+        okBtn.removeEventListener('click', onOkClick);
+        cancelBtn.removeEventListener('click', close);
+        confirmBox.removeEventListener('click', onShade);
+        document.removeEventListener('keydown', onKey);
+      }
+
+      function onOkClick() {
+        close();
+        onOk();
+      }
+
+      function onShade(e) {
+        // 只有点在遮罩本身才算取消,点在弹框内部不着
+        if (e.target === confirmBox) close();
+      }
+
+      function onKey(e) {
+        if (e.key === 'Escape') close();
+      }
+
+      okBtn.addEventListener('click', onOkClick);
+      cancelBtn.addEventListener('click', close);
+      confirmBox.addEventListener('click', onShade);
+      document.addEventListener('keydown', onKey);
     }
 
     // 点击桌面空白处取消选中
@@ -817,8 +942,12 @@
     logoutItem.className = 'sm-item sm-logout';
     logoutItem.innerHTML = '<span class="icon">🚪</span><span>退出</span>';
     logoutItem.addEventListener('click', function() {
-      localStorage.removeItem('access_token');
-      location.href = '/login';
+      // 先收起菜单,和上面那些应用项一致;这样点了"取消"也不会把菜单晾在屏幕上
+      toggleStartMenu(false);
+      askConfirm('您确定要退出登录吗？', function() {
+        localStorage.removeItem('access_token');
+        location.href = '/login';
+      });
     });
     startMenu.appendChild(logoutItem);
 
