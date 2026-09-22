@@ -8,6 +8,11 @@ use think\facade\Db;
 class File extends BaseController
 {
 
+  public function index()
+  {
+    return view();
+  }
+
   function list()
   {
     $data = Db::name('vb_file')

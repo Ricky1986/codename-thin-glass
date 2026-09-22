@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Document</title>
+  <title>文件管理</title>
   <link href="//cdn.staticfile.net/layui/2.11.0/css/layui.css" rel="stylesheet">
   <style>
     body {

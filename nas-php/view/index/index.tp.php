@@ -672,7 +672,7 @@
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/device', width: 'min(760px, 72%)' },
       { name: '视频', icon: '📽️', url: '/1.html' },
-      { name: '文件管理', icon: '🗄️', url: '/file.html' },
+      { name: '文件管理', icon: '🗄️', url: '/file' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
       { name: '笔记', icon: '📒', url: '/note' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
