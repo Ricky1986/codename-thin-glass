@@ -298,11 +298,23 @@
       text-align: center;
     }
 
+    /* 二维码外框。内边距留在白底上而不是卡片底色上：这段白边同时充当扫码
+       需要的静默区，边框也不会贴着码点 */
+    .qr #qrcode {
+      /* 窄屏下 .net 变成纵向 stretch，块级 div 会被拉满整行，白底就成了白条 */
+      width: fit-content;
+      margin: 0 auto;
+      padding: 8px;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+    }
+
     /* qrcanvas 生成的是白色底 canvas，保持白底以免扫不出来 */
     .qr #qrcode canvas {
       display: block;
       margin: 0 auto;
-      border-radius: 6px;
+      border-radius: 4px;
     }
 
     /* ===== 窄屏 ===== */
@@ -990,6 +1002,10 @@
             snapshot = { name: elName.value, icon: elIcon.value }
             updatePreview(elIcon.value)
             notice('已保存')
+            // 这一页通常开在桌面的 iframe 窗口里，任务栏那个站名在外层页面上，
+            // 改完不通知它就得手动刷新才看得到。不在 iframe 里时 parent 就是自己，
+            // 发过去没人接，也无副作用
+            window.parent.postMessage({ type: 'instance-name', value: elName.value }, location.origin)
             return
           }
           notice(res.code === 401 ? '登录已过期，请重新登录后再试' : (res.msg || '保存失败'), true)

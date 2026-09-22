@@ -234,6 +234,17 @@
       font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
       letter-spacing: .5px;
       white-space: nowrap;
+      /* 站名最长 40 字（Manage::NAME_MAX），不封顶的话开始按钮会一路顶到搜索框 */
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      /* 站名要等接口回来才知道，先藏着。否则会先闪一下兜底名再换成真名，
+         接口慢的时候那一下很显眼。JS 拿到结果（含失败兜底）后加 .ready */
+      visibility: hidden;
+    }
+
+    #btn-start .brand-text.ready {
+      visibility: visible;
     }
 
     #tb-center {
@@ -604,7 +615,8 @@
 
     <!-- 任务栏 -->
     <div id="taskbar">
-      <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text">可类云</span></button>
+      <!-- 站名由 JS 调 /desktop/loadInstanceName 取（见文件末尾），标签先留空 -->
+      <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text" id="brand-text"></span></button>
       <!-- 桌面操作(原右键菜单) -->
       <button class="tb-btn" id="tb-refresh" title="刷新桌面">🔄</button>
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
@@ -655,7 +667,10 @@
   <script>
     // ===== 链接清单(与后台控制台左侧导航一致) =====
     var APPS = [
-      { name: '设置', icon: '⚙️', url: '/device' },
+      // width 可省,省了就用 .app-window 的默认 72%。设置页是"左标签 + 右面板"的表单,
+      // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
+      // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
+      { name: '设置', icon: '⚙️', url: '/device', width: 'min(760px, 72%)' },
       { name: '视频', icon: '📽️', url: '/1.html' },
       { name: '文件管理', icon: '🗄️', url: '/file.html' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
@@ -718,6 +733,43 @@
       if (el) el.classList.add('selected');
       if (el) el.focus();
     }
+
+    // ===== 任务栏站名 =====
+    // 库里没配 instance_name 时的兜底，沿用改版前写死在任务栏上的品牌文字
+    var DEFAULT_INSTANCE_NAME = '可类云';
+    var brandText = $('brand-text');
+
+    function setInstanceName(v) {
+      brandText.textContent = String(v == null ? '' : v).trim() || DEFAULT_INSTANCE_NAME;
+      brandText.classList.add('ready'); // 藏着的样式等这一步放出来，见 .brand-text 的 visibility
+    }
+
+    // 站名存在 vb_option.instance_name，设置页的「站点管理」tab 改的就是它。
+    // 只在页面加载时取一次：它不常变，没必要轮询；改完由设置页那边 postMessage 推过来。
+    // 取不到就退回默认名，不弹提示 —— 任务栏少个名字不值得打断整个桌面。
+    (function() {
+      var headers = {};
+      // 和 setting/index.tp.php 的 api() 同一套：token 放 localStorage，走 Authorization 头
+      var token = localStorage.getItem('access_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      fetch('/desktop/loadInstanceName', { headers: headers })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错（json_encode 失败就是这种），一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          setInstanceName(res && res.code === 200 && res.data ? res.data.instance_name : '');
+        })
+        .catch(function() { setInstanceName(''); });
+    })();
+
+    // 设置页在 iframe 窗口里改完站名后推过来的（见 setting/index.tp.php 的 save）。
+    // 外层桌面页不会因为 iframe 内部的变化重新渲染，不推这一下就得手动刷新才看得到新名字。
+    window.addEventListener('message', function(e) {
+      // 同源校验：别的窗口/页面也能往这个窗口 postMessage，不加判断等于认了外来数据
+      if (e.origin !== location.origin) return;
+      if (e.data && e.data.type === 'instance-name') setInstanceName(e.data.value);
+    });
 
     // 首次进入提示
     setTimeout(function() {
@@ -804,6 +856,10 @@
         '  </div>' +
         '</div>' +
         '<iframe class="win-frame" src="' + app.url + '" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>';
+
+      // 个别应用自带宽度(如设置),覆盖 .app-window 的默认 72%。
+      // 用行内样式,才压得住样式表里的 width;最大化那条 !important 仍能把它盖回去。
+      if (app.width) win.style.width = app.width;
 
       // 初始位置:级联偏移
       var off = (winCount++ % 8) * 28;

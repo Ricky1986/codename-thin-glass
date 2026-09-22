@@ -10,6 +10,20 @@ class Desktop extends BaseController
   private $userId = 1;
 
   /**
+   * GET /desktop/loadInstanceName
+   * 任务栏开始按钮上的站名，取自 vb_option.instance_name（设置页「站点管理」tab 改的就是它）。
+   *
+   * 只回库里的原值，空串也照样回：缺省名是展示层的事，前端拿不到时才退回默认，
+   * 这样「没配过」和「接口挂了」两种情况走的是同一条兜底分支，不用两边各写一份。
+   */
+  public function loadInstanceName()
+  {
+    get_current_user_id();
+
+    return die_json(data: ['instance_name' => option_value('instance_name')]);
+  }
+
+  /**
    * 空结果的成因排查：行在不在 / 列名对不对 / 列里有没有值
    * 列名按关键词过滤后列出，用于暴露拼写和大小写 —— PHP 数组键区分大小写，
    * 而 MySQL 列名不区分，所以列名大小写写错时 SQL 能过、$row[...] 却是 undefined

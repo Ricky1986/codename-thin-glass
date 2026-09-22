@@ -30,15 +30,7 @@ class Manage extends BaseController
 
         $data = [];
         foreach (self::OPTION_KEYS as $k) {
-            // key 上没有唯一索引，理论上可能存在重复行，取 id 最小的一行作为权威值
-            $row = Db::name('vb_option')
-                ->where('key', $k)
-                ->order('id', 'asc')
-                ->find();
-
-            // value 是 text 且可为 NULL。不归一成字符串的话 json 里是 null，
-            // 前端 v-model 拿到 null，后面的 .trim() 会直接炸
-            $data[$k] = $row ? (string) ($row['value'] ?? '') : '';
+            $data[$k] = option_value($k);
         }
 
         return die_json(data: $data);

@@ -21,6 +21,7 @@ Route::post('login/verifyCode', 'Login/verifyCode');
 Route::post('admin/login/login', 'Login/login');
 
 Route::get('desktop/loadGrid', 'Desktop/loadGrid');
+Route::get('desktop/loadInstanceName', 'Desktop/loadInstanceName');
 Route::post('desktop/saveGrid', 'Desktop/saveGrid');
 Route::get('desktop/loadSites', 'Desktop/loadSites');
 Route::post('desktop/saveSites', 'Desktop/saveSites');

@@ -33,6 +33,24 @@ function get_current_user_id(): int
 }
 
 
+/**
+ * 读 vb_option 里某个 key 的 value。
+ *
+ * key 上没有唯一索引，理论上可能存在重复行，取 id 最小的一行作为权威值；
+ * value 是 text 且可为 NULL，统一归一成字符串，免得调用方拿到 null 炸在
+ * trim() / json 序列化上。没这行就返回空串，缺省值由调用方定。
+ */
+function option_value(string $key): string
+{
+    $row = Db::name('vb_option')
+        ->where('key', $key)
+        ->order('id', 'asc')
+        ->find();
+
+    return $row ? (string) ($row['value'] ?? '') : '';
+}
+
+
 function safe($func, $maxTryTime = 10)
 {
   $tryTime = 0;
