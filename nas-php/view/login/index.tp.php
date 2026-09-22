@@ -178,7 +178,6 @@
 </body>
 <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
 <script src="//static.class4ever.com/vuejs/v2.6.10/vue.min.js"></script>
-<script src="https://cdn.staticfile.org/axios/0.18.0/axios.min.js"></script>
 <script>
   const app = new Vue({
       data: {
@@ -191,10 +190,15 @@
                   layer.msg('请输入手机号')
                   return
               }
-              axios.post('/login/doLogin', { mobile: this.mobile })
+              fetch('/login/doLogin', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ mobile: this.mobile })
+                  })
+                  .then(function (res) { return res.json() })
                   .then(function (res) {
                       //显示消息
-                      layer.msg(res.data.msg)
+                      layer.msg(res.msg)
                       console.log(res)
                   })
                   .catch(function (error) {
@@ -205,17 +209,22 @@
               if (!this.mobile) layer.msg('请输入手机号')
               else if (!this.code) layer.msg('请输入验证码')
               else {
-                  axios.post('/login/verifyCode', { mobile: this.mobile, code: this.code })
+                  fetch('/login/verifyCode', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ mobile: this.mobile, code: this.code })
+                      })
+                      .then(function (res) { return res.json() })
                       .then(function (res) {
                           //显示消息
-                          layer.msg(res.data.msg)
+                          layer.msg(res.msg)
                           console.log(res)
 
                           //验证成功则跳转
-                          if (res.data.code == 200) {
+                          if (res.code == 200) {
                               // 保存 access_token，供后续接口携带
-                              if (res.data.data && res.data.data.access_token) {
-                                  localStorage.setItem('access_token', res.data.data.access_token)
+                              if (res.data && res.data.access_token) {
+                                  localStorage.setItem('access_token', res.data.access_token)
                               }
                               window.location.href = "/"
                           }
