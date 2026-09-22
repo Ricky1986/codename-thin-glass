@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>文件管理</title>
   <link href="//cdn.staticfile.net/layui/2.11.0/css/layui.css" rel="stylesheet">
-  <style>
+  <style> 
     /* 配色与 note/index.tp.php 同一套变量，两个页面看起来才像同一个系统 */
     :root {
       --bg: #0d1017;
