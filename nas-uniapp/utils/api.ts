@@ -51,7 +51,20 @@ function pushReqLog(entry: any) {
   if (reqLog.items.length > REQ_LOG_MAX) reqLog.items.length = REQ_LOG_MAX
 }
 
-export function request(options: UniNamespace.RequestOptions) {
+/**
+ * 发起请求。
+ *
+ * 返回的是我们自己造的 Promise，不是 uni.request 的返回值 —— 这点必须自己兜住：
+ * uni.request 只在「不传 success/fail/complete 回调」时才返回 Promise，
+ * 一旦传了回调它返回的是 RequestTask（没有 .data）。
+ * 这个包装器为了记请求日志必然要传回调，于是 `await request(...)` 拿到的是个
+ * RequestTask，`res.data` 是 undefined，紧接着 `.data` 就抛
+ * 「Cannot read property 'data' of undefined」——报错发生在请求真正有结果之前。
+ * 所以这里显式包一层，两种调用方式都能用：
+ *   await request({...})                    → 成功拿响应，失败 reject(err)
+ *   request({ ..., success, fail })         → 回调照旧触发
+ */
+export function request(options: UniNamespace.RequestOptions): Promise<any> {
   const { baseUrl, token } = getInstanceConfig()
   const headers: Record<string, string> = {
     ...(options.header as Record<string, string> || {}),
@@ -67,35 +80,45 @@ export function request(options: UniNamespace.RequestOptions) {
   const onSuccess = options.success as any
   const onFail = options.fail as any
 
-  return uni.request({
-    ...options,
-    url,
-    header: headers,
-    success: (res: any) => {
-      const body = res ? res.data : null
-      const isObj = body !== null && typeof body === 'object'
-      pushReqLog({
-        method,
-        url,
-        status: res ? res.statusCode : 0,
-        code: isObj ? body.code : undefined,
-        shape: describeShape(isObj ? body.data : body),
-        // 服务端排查空结果的原因写在 msg 里，别丢
-        msg: isObj ? body.msg : undefined,
-        err: isObj ? undefined : '响应不是 JSON',
-        ms: Date.now() - startedAt,
-      })
-      if (onSuccess) onSuccess(res)
-    },
-    fail: (err: any) => {
-      pushReqLog({
-        method,
-        url,
-        status: 0,
-        err: (err && err.errMsg) || '请求未送达',
-        ms: Date.now() - startedAt,
-      })
-      if (onFail) onFail(err)
-    },
+  const promise = new Promise((resolve, reject) => {
+    uni.request({
+      ...options,
+      url,
+      header: headers,
+      success: (res: any) => {
+        const body = res ? res.data : null
+        const isObj = body !== null && typeof body === 'object'
+        pushReqLog({
+          method,
+          url,
+          status: res ? res.statusCode : 0,
+          code: isObj ? body.code : undefined,
+          shape: describeShape(isObj ? body.data : body),
+          // 服务端排查空结果的原因写在 msg 里，别丢
+          msg: isObj ? body.msg : undefined,
+          err: isObj ? undefined : '响应不是 JSON',
+          ms: Date.now() - startedAt,
+        })
+        if (onSuccess) onSuccess(res)
+        resolve(res)
+      },
+      fail: (err: any) => {
+        pushReqLog({
+          method,
+          url,
+          status: 0,
+          err: (err && err.errMsg) || '请求未送达',
+          ms: Date.now() - startedAt,
+        })
+        if (onFail) onFail(err)
+        reject(err)
+      },
+    })
   })
+
+  // 回调式调用方（home.vue、siteStore.js）只传 success/fail 并把返回值丢掉，
+  // 失败时这个 promise 无人接手，会冒 unhandled rejection。
+  // 挂个空 catch 只是把它标记成「已处理」，await 它的调用方照样收到同一次 reject。
+  promise.catch(() => {})
+  return promise
 }

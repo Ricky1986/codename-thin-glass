@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { noteStore } from '@/stores/noteStore'
-import { request } from '@/utils/api'
+import { request, reqLog } from '@/utils/api'
 
 const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0
 
@@ -16,6 +16,10 @@ interface NoteItem {
 const notes = ref<NoteItem[]>([])
 const loading = ref(true)
 const error = ref(false)
+// 真机看不到 console，失败原因直接写在失败态里给眼睛看。
+// 内容（失败回调的 errMsg / 若有）拼上最近一条请求日志（URL、状态码、耗时），
+// 光有 errMsg 常常只有一句「request:fail」，看不出是打到哪个地址、卡在哪一步。
+const errorDetail = ref('')
 const firstLoad = ref(true)
 
 function formatTime(ts: number): string {
@@ -24,14 +28,59 @@ function formatTime(ts: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
+const NOTE_LIST_URL = '/note/list'
+
+// reqLog 是本页和首页共用的同一份模块级日志（utils/api.ts），items[0] 只是
+// 「最近一条请求」，可能是首页 initGrid 刚发完的 loadGrid/loadSites，
+// 直接拿来当本页的失败原因会张冠李戴。所以按 URL 认领，且只认「这次请求新写进去的那条」。
+function findNoteListLog(): any {
+  return reqLog.items.find(
+    (r: any) => typeof r.url === 'string' && r.url.endsWith(NOTE_LIST_URL),
+  )
+}
+
+// 把 catch 到的东西压成一行可读文本。
+// uni.request 失败时抛的是 { errMsg }，普通异常则只有 message / name，
+// 都不是的话兜到 JSON.stringify，别让面板显示成空白。
+function describeError(e: any, seenLog: any): string {
+  const parts: string[] = []
+
+  let reason = ''
+  if (e) {
+    if (typeof e.errMsg === 'string' && e.errMsg) reason = e.errMsg
+    else if (typeof e.message === 'string' && e.message) reason = e.message
+    else {
+      try {
+        reason = JSON.stringify(e)
+      } catch {
+        reason = String(e)
+      }
+    }
+  }
+  parts.push(reason || '未知错误')
+
+  // 与请求前抓的那条同引用 = 没有新日志，说明这次失败没走到 uni.request 的回调
+  const log = findNoteListLog()
+  if (log && log !== seenLog) {
+    parts.push(
+      `${log.method} ${log.url} → ${log.status || '✗'}` +
+      `${log.err ? ` ${log.err}` : ''} ${log.ms}ms`,
+    )
+  }
+
+  return parts.join('\n')
+}
+
 async function fetchNotes(showLoading = true) {
   if (showLoading) {
     loading.value = true
   }
   error.value = false
+  // 发请求前先记下本页已有的那条日志，catch 里靠它区分「这次写的新日志」和「上一轮的旧日志」
+  const seenLog = findNoteListLog()
   try {
     const res = await request({
-      url: '/note/list',
+      url: NOTE_LIST_URL,
       method: 'GET',
     })
     const list = (res.data as any).data as any[]
@@ -42,8 +91,10 @@ async function fetchNotes(showLoading = true) {
       pinned: item.is_pinned === 1,
     }))
     noteStore.notes = notes.value
-  } catch {
+    errorDetail.value = ''
+  } catch (e) {
     if (showLoading) error.value = true
+    errorDetail.value = describeError(e, seenLog)
   } finally {
     loading.value = false
   }
@@ -118,8 +169,9 @@ function goHome() {
     </view>
 
     <!-- 加载失败 -->
-    <view v-else-if="error" class="status" @tap="fetchNotes">
+    <view v-else-if="error" class="status status-failed" @tap="fetchNotes">
       <text class="status-text">加载失败，点击重试</text>
+      <text v-if="errorDetail" class="status-detail">{{ errorDetail }}</text>
     </view>
 
     <!-- 列表 -->
@@ -200,6 +252,24 @@ $frame-pad: 2px;    // 外框比按钮组每边多出的宽度
 .status-text {
   font-size: $uni-font-size-base;
   color: $uni-text-color-grey;
+}
+
+// .status 默认是横排居中，失败态要「提示 + 详情」上下两行
+.status-failed {
+  flex-direction: column;
+}
+
+// 报错详情：等宽字体、允许换行、长 URL 强制断行，别把屏幕撑宽
+.status-detail {
+  margin-top: 20rpx;
+  padding: 0 40rpx;
+  font-family: monospace;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: #ff6b6b;
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 .section {

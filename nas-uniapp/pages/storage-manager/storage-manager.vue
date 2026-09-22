@@ -154,7 +154,7 @@ async function handleInit() {
     ]
 
 	// 演示桌面顺序
-	const demo_desktop_grid=[2, 0, 4, 0, -1, 0, 0, 0, -3, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+	const demo_desktop_grid=[2, 0, 4, 0, 0, 0, 0, 0, -3, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
     uni.setStorageSync('siteStore_sites_local', JSON.stringify(demo_siteStore_sites))
 
