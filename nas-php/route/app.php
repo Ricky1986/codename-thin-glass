@@ -25,5 +25,8 @@ Route::post('desktop/saveGrid', 'Desktop/saveGrid');
 Route::get('desktop/loadSites', 'Desktop/loadSites');
 Route::post('desktop/saveSites', 'Desktop/saveSites');
 
+Route::get('manage/load', 'Manage/load');
+Route::post('manage/save', 'Manage/save');
+
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
