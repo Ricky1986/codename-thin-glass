@@ -8,14 +8,24 @@ export interface OpenUrlOptions {
   showSave?: boolean
 }
 
+// 保存站点弹窗：这里只管「开没开、该收哪个地址、默认叫什么」，表单内容由页面自己拿着
+export interface SaveModalState {
+  visible: boolean
+  url: string
+  name: string
+}
+
 export interface BrowserApi {
   openUrl: (url: string, label: string, opts?: OpenUrlOptions) => void
   isMinimized: (url: string) => boolean
+  saveModal: SaveModalState
+  cancelSave: () => void
+  confirmSave: (name: string, url: string) => void
 }
 
 // #ifdef APP-PLUS
 // showTitle 是遗留死字段：只写不读，删字段会触发对象字面量多余属性报错，故保留
-interface WebviewInstance { id: string; url: string; label: string; showTitle: string; currentUrl: string }
+interface WebviewInstance { id: string; url: string; label: string; showTitle: string; currentUrl: string; pageTitle: string }
 
 // 必须保持 reactive：模板里 isMinimized 驱动的蓝框靠渲染期读它收集依赖
 const webviewInstances = reactive(new Map<string, WebviewInstance>());
@@ -23,6 +33,12 @@ const webviewInstances = reactive(new Map<string, WebviewInstance>());
 const navDepths = new Map<string, number>();
 // id 必须在存活窗口间唯一，否则 getWebviewById 会取错窗口。不持久化、不重置
 let nextId = 1;
+
+// 保存站点弹窗的状态。弹窗本身画在页面里（home.vue），但原生 webview 永远浮在页面之上，
+// 所以弹窗期间得先把浏览器窗口藏起来，否则弹窗会被盖住 —— saveModalWvId 就是
+// 「为了开这个弹窗而被藏起来的那个窗口」，模板不读它，所以不放进 reactive。
+const saveModal = reactive<SaveModalState>({ visible: false, url: '', name: '' });
+let saveModalWvId = '';
 
 // 顶栏只显示域名：https://www.baidu.com/index.php → baidu.com
 function displayHost(href: string) {
@@ -79,7 +95,7 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
       float: 'right' as any,
       fontSrc: '_www/static/fonts/fa-solid-900.ttf',
       onclick: function () {
-        // TODO: save functionality
+        openSaveModal(id);
       }
     });
   } else {
@@ -215,9 +231,17 @@ function createNativeWebview(url: string, id: string, label: string, showSaveBut
   // 页面内 JS 改 document.title 时上报地址（用于 SPA 路由跳转，见 injectPageHooks）
   wv.addEventListener('titleUpdate', function (e: any) {
     const t = e && e.title;
-    if (typeof t === 'string' && /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(t)) {
+    if (typeof t !== 'string') return;
+    // 这个通道被 reporterJs 借去报地址了（它只会把 location.href 写进 title），
+    // 所以长得像 URL 的一律当地址，剩下的才是页面自己的标题
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(t)) {
       applyUrlTitle(wv, id, t);
+      return;
     }
+    // 页面标题留着给保存弹窗当默认站点名。不跟着地址变化清空：站点名本来就是
+    // 站点级的，SPA 换了路由却没改标题时，留着的那个反而更接近用户想要的名字
+    const inst = webviewInstances.get(id);
+    if (inst) inst.pageTitle = t;
   }, false);
   syncUrl(wv, id, url);
   return wv;
@@ -323,7 +347,7 @@ export function openUrl(url: string, label: string, opts?: OpenUrlOptions) {
     const wv = createNativeWebview(url, wvId, label, showSave);
     wv.show('pop-in', 200);
     injectPageHooks(wv, wvId, url);
-    webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label, currentUrl: url });
+    webviewInstances.set(wvId, { id: wvId, url, label, showTitle: label, currentUrl: url, pageTitle: '' });
     return;
   }
   // #endif
@@ -343,12 +367,68 @@ export function isMinimized(url: string): boolean {
 }
 
 /**
+ * 打开保存站点弹窗：先把浏览器窗口从屏幕上撤下去，再把这一屏让给页面里的弹窗。
+ * 只由 APP-PLUS 的标题栏按钮调用。
+ */
+function openSaveModal(id: string) {
+  // #ifdef APP-PLUS
+  const inst = webviewInstances.get(id);
+  if (!inst) return;
+  saveModalWvId = id;
+  // 地址栏里显示的才是用户眼前这一页：页内跳转过之后它就不等于 create 时的 url 了
+  saveModal.url = inst.currentUrl || inst.url;
+  // 默认站点名取网页标题；页面还没报过标题（或标题就是个 URL）时留空，
+  // 让用户自己填，placeholder 已经在提示了
+  saveModal.name = inst.pageTitle || '';
+  // 先把 url/name 填好再置 visible：页面那边 watch visible 时读到的必须是新值
+  saveModal.visible = true;
+  const w = plus.webview.getWebviewById(id);
+  // 用 pop-out 而不是无参 hide()：跟最小化同一个动作语言，
+  // 看到的是「页面退下去、弹窗浮上来」，而不是屏幕闪一下
+  if (w) w.hide('pop-out', 200);
+  // #endif
+}
+
+/** 关掉保存站点弹窗，并把之前撤下去的浏览器窗口放回来。重复调用无副作用。 */
+function closeSaveModal() {
+  const id = saveModalWvId;
+  saveModalWvId = '';
+  saveModal.visible = false;
+  // #ifdef APP-PLUS
+  if (id) {
+    const w = plus.webview.getWebviewById(id);
+    // 窗口可能已经不在了（弹窗开着时被系统手势关掉），拿不到就什么都不做
+    if (w) w.show('pop-in', 200);
+  }
+  // #endif
+}
+
+/** 弹窗「取消」：不留下任何东西，只把浏览器放回来 */
+function cancelSave() {
+  closeSaveModal();
+}
+
+/**
+ * 弹窗「保存」：TODO 实际保存还没做，先只关窗把浏览器放回来。
+ * 签名先按最终形态定好（调用方已经在传 name/url），实现时往这里填即可。
+ */
+function confirmSave(name: string, url: string) {
+  closeSaveModal();
+}
+
+/**
  * 返回键处理：Android 返回键/手势拦截，优先关闭活跃 webview，阻止退出应用。
  * 返回 true 表示已消费事件；undefined 表示不消费（与原来顺延到底一致，不能改成 false）。
  */
 export function handleBackPress(): boolean | undefined {
   // #ifdef APP-PLUS
   if (typeof plus !== 'undefined') {
+    // 弹窗开着时浏览器是藏起来的，下面按 isVisible 找窗口的循环找不到它，
+    // 不在这里拦一下，返回键就直接退出应用了
+    if (saveModal.visible) {
+      cancelSave();
+      return true;
+    }
     for (const [id] of webviewInstances) {
       const wv = plus.webview.getWebviewById(id);
       if (wv && wv.isVisible()) {
@@ -377,5 +457,5 @@ export function handleBackPress(): boolean | undefined {
  */
 export function useBrowser(): BrowserApi {
   onBackPress(() => handleBackPress());
-  return { openUrl, isMinimized };
+  return { openUrl, isMinimized, saveModal, cancelSave, confirmSave };
 }

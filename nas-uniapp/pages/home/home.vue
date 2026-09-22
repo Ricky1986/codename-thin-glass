@@ -7,7 +7,7 @@ import { useBrowser } from "@/composables/useBrowser";
 import { openInputText, openMatchedUrl } from "@/utils/openInput";
 
 // 内置浏览器（原生 webview）逻辑见 composables/useBrowser.ts
-const { openUrl, isMinimized } = useBrowser();
+const { openUrl, isMinimized, saveModal, cancelSave, confirmSave } = useBrowser();
 //s
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
@@ -123,6 +123,34 @@ function checkSearchResult() {
       openMatchedUrl(url);
     }
   } catch (_) {}
+}
+
+// --- 保存站点弹窗 ---
+// 点内置浏览器标题栏的保存按钮弹出（原生 webview 浮在页面之上，所以 useBrowser 那边
+// 会先把浏览器撤下去，这一屏才露得出来）。字段留在页面里，useBrowser 只管开没开、
+// 该收哪个地址、默认叫什么名字。
+const saveName = ref('');
+const saveUrl = ref('');
+watch(() => saveModal.visible, (visible) => {
+  if (!visible) return;
+  // url 是地址栏里那一页，名称默认取网页标题（拿不到就是空，用户自己填）
+  saveName.value = saveModal.name;
+  saveUrl.value = saveModal.url;
+});
+
+function onSaveConfirm() {
+  const name = saveName.value.trim();
+  const url = saveUrl.value.trim();
+  if (!name) {
+    uni.showToast({ title: '请输入站点名称', icon: 'none' });
+    return;
+  }
+  if (!url) {
+    uni.showToast({ title: '请输入站点地址', icon: 'none' });
+    return;
+  }
+  // 保存本身还没做（见 useBrowser.ts 的 confirmSave），这里只负责收表单
+  confirmSave(name, url);
 }
 
 
@@ -589,6 +617,36 @@ function onTouchEnd() {
       </view>
     </view>
 
+    <!-- 保存站点弹窗。原生 webview 浮在页面之上，所以 useBrowser 开这个弹窗时
+         会先把浏览器撤下去（见 openSaveModal），这一层才露得出来 -->
+    <view v-if="saveModal.visible" class="save-mask" @tap="cancelSave">
+      <view class="save-popup" @tap.stop>
+        <text class="save-title">保存为碎片应用</text>
+        <input
+          v-model="saveName"
+          class="save-input"
+          type="text"
+          placeholder="站点名称"
+          placeholder-style="color:#666"
+        />
+        <input
+          v-model="saveUrl"
+          class="save-input"
+          type="text"
+          placeholder="站点地址"
+          placeholder-style="color:#666"
+        />
+        <view class="save-actions">
+          <view class="save-btn save-btn-cancel" @tap="cancelSave">
+            <text class="save-btn-text">取消</text>
+          </view>
+          <view class="save-btn save-btn-confirm" @tap="onSaveConfirm">
+            <text class="save-btn-text">保存</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
   </view>
 </template>
 
@@ -973,6 +1031,69 @@ function onTouchEnd() {
 .add-icon-img {
   width: 36rpx;
   height: 36rpx;
+}
+
+/* ---- 保存站点弹窗 ---- */
+/* z-index 要压过抽屉（12000/12001）：它是在浏览器撤下去之后才出现的，层级上就该在最上面 */
+.save-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  background-color: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.save-popup {
+  width: 600rpx;
+  background-color: #1c1c1e;
+  border-radius: 16rpx;
+  padding: 40rpx 32rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.save-title {
+  color: #fff;
+  font-size: 34rpx;
+  font-weight: bold;
+  text-align: center;
+}
+
+.save-input {
+  height: 80rpx;
+  background-color: #111;
+  border-radius: 12rpx;
+  padding: 0 24rpx;
+  color: #fff;
+  font-size: 28rpx;
+}
+
+.save-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20rpx;
+  margin-top: 8rpx;
+}
+
+.save-btn {
+  padding: 16rpx 32rpx;
+  border-radius: 12rpx;
+}
+
+.save-btn-cancel {
+  background-color: #333;
+}
+
+.save-btn-confirm {
+  background-color: #0a84ff;
+}
+
+.save-btn-text {
+  color: #fff;
+  font-size: 28rpx;
 }
 
 </style>
