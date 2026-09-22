@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick } from "vue";
 import { onShow } from "@dcloudio/uni-app";
-import { siteStore } from "@/stores/siteStore";
+import { siteStore, colorForSite } from "@/stores/siteStore";
 import { request, reqLog } from "@/utils/api";
 import { useBrowser } from "@/composables/useBrowser";
 import { openInputText, openMatchedUrl } from "@/utils/openInput";
 
 // 内置浏览器（原生 webview）逻辑见 composables/useBrowser.ts
-const { openUrl, isMinimized, saveModal, cancelSave, confirmSave } = useBrowser();
+const { openUrl, isMinimized, saveModal, closeSaveModal } = useBrowser();
 //s
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
@@ -149,8 +149,55 @@ function onSaveConfirm() {
     uni.showToast({ title: '请输入站点地址', icon: 'none' });
     return;
   }
-  // 保存本身还没做（见 useBrowser.ts 的 confirmSave），这里只负责收表单
-  confirmSave(name, url);
+  // reloadDesktop 是先清空再逐格填的，远程实例要等两个请求，中间有一小段半空的桌面：
+  // 这时候既算不出「第一个空白位」，填进去的格子也会被随后的重建冲掉
+  if (grid.length < COLS * ROWS) {
+    uni.showToast({ title: '桌面还在加载，稍后再试', icon: 'none' });
+    return;
+  }
+  // 桌面就 COLS*ROWS 个格子。没有空位就不保存：站点进了列表却没有图标，
+  // 界面上既看不到它，也没有别的地方能把它拖出来
+  const slotIdx = grid.findIndex((s) => s.siteId === 0);
+  if (slotIdx === -1) {
+    uni.showToast({ title: '桌面已满，先删掉一个图标', icon: 'none' });
+    return;
+  }
+  // 先关弹窗、把浏览器放回来：远程实例要等两个来回，不该让用户对着弹窗干等
+  closeSaveModal();
+  saveSiteToDesktop(name, url, slotIdx);
+}
+
+/**
+ * 保存站点 = 站点入列表 + 图标占位 + 刷新桌面，都要落到当前实例上。
+ * 本机实例写 unistorage（desktop_grid_local / siteStore_sites_local），
+ * 远程实例写服务端（desktop_grid_remote / siteStore_sites_remote）。
+ *
+ * 全程不弹 loading：App 上 showLoading 和 showToast 抢同一个原生提示位，
+ * 请求失败时那句提示会被 loading 盖掉。写盘快的时候没什么可等的，
+ * 慢的时候浏览器已经回来了，用户不必盯着弹窗。
+ */
+async function saveSiteToDesktop(name: string, url: string, slotIdx: number) {
+  // 站点必须比图标先落地：saveGrid 里的 normalizeId 会拿站点列表清洗正数 id，
+  // 列表里还没有它的话，刚放上去的格子会被当成脏数据抹成 0
+  let site;
+  try {
+    site = await siteStore.add(name, url, colorForSite(url));
+  } catch (_) {
+    uni.showToast({ title: '站点未能保存到服务器', icon: 'none' });
+    return;
+  }
+  if (!site) return; // 落盘失败，siteStore 里已经提示过了
+
+  grid[slotIdx].siteId = site.id;
+  try {
+    await saveGrid();
+  } catch (_) {
+    uni.showToast({ title: '图标位置未保存到服务器', icon: 'none' });
+    return;
+  }
+  // 复用调试模式那颗刷新按钮的同一套逻辑：重新从当前实例的来源装载桌面与站点列表。
+  // 走这一趟等于把刚写下的东西回读一遍，屏幕上这份和服务端的对不上会立刻暴露出来
+  await onRefreshTap();
 }
 
 
@@ -176,13 +223,14 @@ onShow(() => {
 });
 
 // --- 前端持久化 ---
+// 返回写盘 Promise：拖动/删除丢掉返回值即可，保存流程要等写完再刷新桌面
 function saveGrid() {
   const gridData = grid.map(s => normalizeId(s.siteId ?? 0));
   if (isLocalInstance.value) {
     uni.setStorageSync(GRID_KEY, JSON.stringify(gridData));
-  } else {
-    saveGridRemote(gridData);
+    return Promise.resolve(true);
   }
+  return saveGridRemote(gridData);
 }
 
 function loadGridOrder(): number[] | null {
@@ -216,7 +264,7 @@ async function loadGridRemote(): Promise<number[] | null> {
 }
 
 function saveGridRemote(gridData: number[]) {
-  request({
+  return request({
     url: '/desktop/saveGrid',
     method: 'POST',
     data: { grid: gridData },
@@ -619,7 +667,7 @@ function onTouchEnd() {
 
     <!-- 保存站点弹窗。原生 webview 浮在页面之上，所以 useBrowser 开这个弹窗时
          会先把浏览器撤下去（见 openSaveModal），这一层才露得出来 -->
-    <view v-if="saveModal.visible" class="save-mask" @tap="cancelSave">
+    <view v-if="saveModal.visible" class="save-mask" @tap="closeSaveModal">
       <view class="save-popup" @tap.stop>
         <text class="save-title">保存为碎片应用</text>
         <input
@@ -637,7 +685,7 @@ function onTouchEnd() {
           placeholder-style="color:#666"
         />
         <view class="save-actions">
-          <view class="save-btn save-btn-cancel" @tap="cancelSave">
+          <view class="save-btn save-btn-cancel" @tap="closeSaveModal">
             <text class="save-btn-text">取消</text>
           </view>
           <view class="save-btn save-btn-confirm" @tap="onSaveConfirm">

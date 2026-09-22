@@ -19,8 +19,7 @@ export interface BrowserApi {
   openUrl: (url: string, label: string, opts?: OpenUrlOptions) => void
   isMinimized: (url: string) => boolean
   saveModal: SaveModalState
-  cancelSave: () => void
-  confirmSave: (name: string, url: string) => void
+  closeSaveModal: () => void
 }
 
 // #ifdef APP-PLUS
@@ -389,7 +388,11 @@ function openSaveModal(id: string) {
   // #endif
 }
 
-/** 关掉保存站点弹窗，并把之前撤下去的浏览器窗口放回来。重复调用无副作用。 */
+/**
+ * 关掉保存站点弹窗，并把之前撤下去的浏览器窗口放回来。重复调用无副作用。
+ * 取消（点遮罩 / 取消按钮 / 系统返回键）和保存收尾走的都是这里 ——
+ * 存站点数据是页面的事，这里只负责把用户送回浏览器。
+ */
 function closeSaveModal() {
   const id = saveModalWvId;
   saveModalWvId = '';
@@ -403,19 +406,6 @@ function closeSaveModal() {
   // #endif
 }
 
-/** 弹窗「取消」：不留下任何东西，只把浏览器放回来 */
-function cancelSave() {
-  closeSaveModal();
-}
-
-/**
- * 弹窗「保存」：TODO 实际保存还没做，先只关窗把浏览器放回来。
- * 签名先按最终形态定好（调用方已经在传 name/url），实现时往这里填即可。
- */
-function confirmSave(name: string, url: string) {
-  closeSaveModal();
-}
-
 /**
  * 返回键处理：Android 返回键/手势拦截，优先关闭活跃 webview，阻止退出应用。
  * 返回 true 表示已消费事件；undefined 表示不消费（与原来顺延到底一致，不能改成 false）。
@@ -426,7 +416,7 @@ export function handleBackPress(): boolean | undefined {
     // 弹窗开着时浏览器是藏起来的，下面按 isVisible 找窗口的循环找不到它，
     // 不在这里拦一下，返回键就直接退出应用了
     if (saveModal.visible) {
-      cancelSave();
+      closeSaveModal();
       return true;
     }
     for (const [id] of webviewInstances) {
@@ -457,5 +447,5 @@ export function handleBackPress(): boolean | undefined {
  */
 export function useBrowser(): BrowserApi {
   onBackPress(() => handleBackPress());
-  return { openUrl, isMinimized, saveModal, cancelSave, confirmSave };
+  return { openUrl, isMinimized, saveModal, closeSaveModal };
 }

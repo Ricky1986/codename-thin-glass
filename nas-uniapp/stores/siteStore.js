@@ -33,6 +33,18 @@ const defaultSites = [
   { id: 3, name: '清泉音乐', url: 'http://josephbee.cn', color: '#34c759' },
 ]
 
+// 新站点的图标底色。桌面图标就是「圆圈 + 首字」，没有底色的话首字会落在深色背景上看不见。
+// 取种子站点用的那几个色，再加两个，按 url 定色：同一个站点每次保存都是同一个颜色
+const SITE_COLORS = ['#4e6ef2', '#12b7f5', '#34c759', '#ff9500', '#af52de', '#ff2d55']
+
+export function colorForSite(url) {
+  let hash = 0
+  for (let i = 0; i < url.length; i++) {
+    hash = (hash * 31 + url.charCodeAt(i)) >>> 0
+  }
+  return SITE_COLORS[hash % SITE_COLORS.length]
+}
+
 const saved = loadSites()
 const sites = saved.length ? saved : defaultSites
 
@@ -78,7 +90,12 @@ async function pushSitesToRemote(sitesArr) {
       success: (res) => {
         const data = res.data
         const ok = !!(data && data.code === 200)
-        if (!ok) console.error('[siteStore] saveSites 被拒绝:', data)
+        if (!ok) {
+          console.error('[siteStore] saveSites 被拒绝:', data)
+          // 和下面的 fail 分支同理：不提示的话，删除失败会静默「复活」，
+          // 新增失败则是点了保存却毫无动静
+          uni.showToast({ title: '站点未能保存到服务器', icon: 'none' })
+        }
         resolve(ok)
       },
       fail: (err) => {
@@ -156,7 +173,7 @@ export const siteStore = reactive({
   },
 
   /**
-   * 把内存里的列表写回当前实例。
+   * 把内存里的列表写回当前实例，返回「是否写成功」的 Promise。
    * 远程写回前必须先确认这份列表确实属于当前实例：loadSites 失败时它可能还是
    * 上一个实例（或本机）的，直接推过去会把对方的站点整份覆盖掉
    */
@@ -165,18 +182,26 @@ export const siteStore = reactive({
       if (this._sitesInstanceId !== getCurrentInstanceId()) {
         console.error('[siteStore] 内存列表不属于当前实例，已拒绝写回远程:', this._sitesInstanceId)
         uni.showToast({ title: '站点列表尚未同步，未保存到服务器', icon: 'none' })
-        return
+        return Promise.resolve(false)
       }
-      pushSitesToRemote(this.sites)
-    } else {
-      uni.setStorageSync(STORAGE_KEY_NEXT, nextId)
-      saveSites(this.sites)
+      return pushSitesToRemote(this.sites)
     }
+    uni.setStorageSync(STORAGE_KEY_NEXT, nextId)
+    saveSites(this.sites)
+    return Promise.resolve(true)
   },
 
-  add(name, url, color) {
-    this.sites.push({ id: nextId++, name, url, color })
-    this._syncToCurrentInstance()
+  /**
+   * 加一个站点，并等它真正落到当前实例上。
+   * 保存流程要「写完再刷新桌面」，而 remote 的写是异步的，所以这里必须能 await；
+   * 本机走 setStorageSync，同步完成
+   * @returns 落盘成功的站点；失败返回 null（内存里那条会被后续重新装载冲掉）
+   */
+  async add(name, url, color) {
+    const site = { id: nextId++, name, url, color }
+    this.sites.push(site)
+    const ok = await this._syncToCurrentInstance()
+    return ok ? site : null
   },
 
   remove(id) {
