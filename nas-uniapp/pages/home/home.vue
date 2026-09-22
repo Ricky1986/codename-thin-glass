@@ -166,7 +166,7 @@ onShow(() => {
 
 // --- 前端持久化 ---
 function saveGrid() {
-  const gridData = grid.map(s => s.siteId ?? 0);
+  const gridData = grid.map(s => normalizeId(s.siteId ?? 0));
   if (isLocalInstance.value) {
     uni.setStorageSync(GRID_KEY, JSON.stringify(gridData));
   } else {
@@ -216,12 +216,21 @@ const grid = reactive<Slot[]>([]);
 
 const ROWS = 6;
 
-
-const BUILTIN_IDS = [-1, -3];
 const BUILTIN_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void }> = {
   [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes },
   [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
 };
+
+// 无效 id 一律归零：负数要能在内置表里找到，正数要能在站点列表里找到
+function normalizeId(id: number): number {
+  if (id < 0) return id in BUILTIN_ICONS ? id : 0;
+  if (id > 0) {
+    // 站点列表为空 = 还没加载成功（如远程请求失败），此时不清洗正数，避免误删
+    if (!siteStore.sites.length) return id;
+    return siteStore.sites.some((s: any) => s.id === id) ? id : 0;
+  }
+  return 0;
+}
 
 async function initGrid() {
   grid.length = 0;
@@ -239,7 +248,7 @@ async function initGrid() {
 
   if (ids) {
     for (const id of ids) {
-      if (grid.length < total) grid.push({ siteId: id });
+      if (grid.length < total) grid.push({ siteId: normalizeId(id) });
     }
   }
   while (grid.length < total) grid.push({ siteId: 0 });
@@ -359,7 +368,7 @@ function onTouchEnd() {
       :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
     >
       <text class="delete-zone-icon">🗑️</text>
-      <text class="delete-zone-text">拖到此处删除网络碎片</text>
+      <text class="delete-zone-text">拖到此处删除碎片应用</text>
     </view>
 
     <!-- 抽屉菜单 -->
