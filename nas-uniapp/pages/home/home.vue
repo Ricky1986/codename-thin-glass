@@ -4,6 +4,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
 import { request, reqLog } from "@/utils/api";
 import { useBrowser } from "@/composables/useBrowser";
+import { openInputText, openMatchedUrl } from "@/utils/openInput";
 
 // 内置浏览器（原生 webview）逻辑见 composables/useBrowser.ts
 const { openUrl, isMinimized } = useBrowser();
@@ -101,43 +102,25 @@ function goScan() {
   showDrawer.value = false;
   uni.scanCode({
     success: (res: any) => {
-      const text = res.result;
-      if (/^https?:\/\//.test(text)) {
-        openUrl(text, text);
-      } else {
-        uni.showModal({
-          title: "扫描结果",
-          content: text,
-          showCancel: false,
-        });
-      }
+      // 扫到的内容按「填进搜索框再点打开」处理：补协议、校验、匹配站点，
+      // 打开规则和手输完全一致（见 utils/openInput.ts）
+      openInputText(res.result);
     },
   });
 }
 
 // 底部搜索栏（假搜索框，点击打开搜索页）
-function findMatchingSite(url: string) {
-  const normalize = (u: string) => u.replace(/\/+$/, '').toLowerCase();
-  const target = normalize(url);
-  return siteStore.sites.find((s: any) => normalize(s.url) === target);
-}
-
 function goSearchPage() {
   uni.navigateTo({ url: "/pages/search/search" });
 }
 
-// 从搜索页返回后打开 URL
+// 从搜索页返回后打开 URL（地址已在搜索页补全校验过，这里只做站点匹配）
 function checkSearchResult() {
   try {
     const url = uni.getStorageSync('search_open_url');
     if (url) {
       uni.removeStorageSync('search_open_url');
-      const matchedSite = findMatchingSite(url);
-      if (matchedSite) {
-        openUrl(url, matchedSite.name);
-      } else {
-        openUrl(url, url, { showSave: true });
-      }
+      openMatchedUrl(url);
     }
   } catch (_) {}
 }

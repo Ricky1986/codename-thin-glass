@@ -1,35 +1,22 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { siteStore } from "@/stores/siteStore";
+import { normalizeToUrl, INVALID_URL_MSG } from "@/utils/openInput";
 
 const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0;
 const searchInput = ref("");
 
 const hasInput = computed(() => searchInput.value.trim().length > 0);
 
-function isValidHttpUrl(str: string): boolean {
-  if (!/^https?:\/\//i.test(str)) return false;
-  const hostname = str.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
-  return hostname.includes(".") || hostname === "localhost";
-}
-
-function findMatchingSite(url: string) {
-  const normalize = (u: string) => u.replace(/\/+$/, '').toLowerCase();
-  const target = normalize(url);
-  return siteStore.sites.find((s: any) => normalize(s.url) === target);
-}
-
 function goSearchUrl() {
-  const input = searchInput.value.trim();
-  if (!input) return;
-  const url = /^https?:\/\//i.test(input) ? input : "https://" + input;
-  if (isValidHttpUrl(url)) {
-    // 通过全局事件或 store 通知 home 页打开 URL
-    uni.setStorageSync('search_open_url', url);
-    uni.navigateBack();
-  } else {
-    uni.showToast({ title: "地址不合法", icon: "none" });
+  // 补协议 + 校验都在 openInput 里，和扫码共用一份，避免两边规则走偏
+  const url = normalizeToUrl(searchInput.value);
+  if (!url) {
+    uni.showToast({ title: INVALID_URL_MSG, icon: "none" });
+    return;
   }
+  // 打开动作不在这里做：写进 storage 后返回首页，由 home 的 onShow 统一打开
+  uni.setStorageSync('search_open_url', url);
+  uni.navigateBack();
 }
 
 </script>
