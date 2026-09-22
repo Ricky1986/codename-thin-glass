@@ -222,7 +222,7 @@ const ROWS = 6;
 
 const BUILTIN_ICONS: Record<number, { name: string; emoji: string; color: string; cssClass: string; action: () => void }> = {
   [-1]: { name: '笔记', emoji: '\u{1F4DD}', color: '#8e8e93', cssClass: 'notes-icon', action: goNotes },
-  [-3]: { name: '我的', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
+  [-3]: { name: '我', emoji: '\u{1F464}', color: '#0a84ff', cssClass: 'profile-icon', action: goProfile },
 };
 
 // 无效 id 一律归零：负数要能在内置表里找到，正数要能在站点列表里找到
