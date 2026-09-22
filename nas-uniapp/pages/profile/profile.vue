@@ -144,7 +144,8 @@ $pad-r: 9px;        // 按钮右边缘到屏幕右边的留白
   background-color: $uni-bg-color;
   border-radius: 16rpx;
   padding: 32rpx 28rpx;
-  margin-bottom: 24rpx;
+  // 和下面那张卡片的间距同值，导航栏黑底到卡片之间才不会显得贴在标题栏上
+  margin: 24rpx 0;
   box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
   display: flex;
   justify-content: space-between;

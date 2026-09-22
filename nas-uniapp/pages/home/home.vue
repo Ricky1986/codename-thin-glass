@@ -81,8 +81,8 @@ function goStorageManager() {
 function goLogout() {
   showDrawer.value = false;
   uni.showModal({
-    title: '确认登出',
-    content: '登出后将切换至实例 本机，您确定登出吗？',
+    title: '确认',
+    content: '将切换至实例 本机，您确定要退出登出吗？',
     success: (res) => {
       if (res.confirm) {
         const currentId = readCurrent()
@@ -622,7 +622,7 @@ function onTouchEnd() {
       <view class="drawer-bottom">
         <view v-if="!isLocalInstance" class="drawer-logout" @tap="goLogout">
           <text class="drawer-item-icon">🚪</text>
-          <text class="drawer-item-text">登出</text>
+          <text class="drawer-item-text">退出登录</text>
         </view>
         <view class="debug-badge">
           <text class="debug-badge-text">@xiaoming</text>

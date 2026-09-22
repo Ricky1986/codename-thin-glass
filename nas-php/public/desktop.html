@@ -6,6 +6,15 @@
   <title>桌面</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
+  <script>
+    // 未登录（localStorage 无 access_token）则跳转到登录页。
+    // 与控制台 view/index/index.tp.php 同一套判断,同样放在 <body> 之前同步执行,
+    // 免得先闪一下桌面再跳走。
+    if (!localStorage.getItem('access_token')) {
+      window.location.href = '/login';
+    }
+  </script>
+
   <style>
     :root {
       --taskbar-h: 48px;
@@ -481,6 +490,18 @@
       text-align: center;
     }
 
+    /* 退出项:与上面的应用列表之间用一条分隔线隔开 */
+    #start-menu .sm-sep {
+      height: 1px;
+      margin: 8px 4px;
+      background: rgba(255, 255, 255, .12);
+    }
+
+    /* 悬停变红,和普通应用区分开(与窗口关闭按钮同一个红) */
+    #start-menu .sm-logout:hover {
+      background: #e81123;
+    }
+
     /* ===== 提示 ===== */
     #toast {
       position: absolute;
@@ -785,6 +806,21 @@
       });
       startMenu.appendChild(item);
     });
+
+    // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
+    // ——清掉 localStorage 的 access_token 再跳登录页(那边靠它判断是否已登录)
+    var sep = document.createElement('div');
+    sep.className = 'sm-sep';
+    startMenu.appendChild(sep);
+
+    var logoutItem = document.createElement('div');
+    logoutItem.className = 'sm-item sm-logout';
+    logoutItem.innerHTML = '<span class="icon">🚪</span><span>退出</span>';
+    logoutItem.addEventListener('click', function() {
+      localStorage.removeItem('access_token');
+      location.href = '/login';
+    });
+    startMenu.appendChild(logoutItem);
 
     $('btn-start').addEventListener('click', function(e) {
       e.stopPropagation();
