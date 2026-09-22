@@ -13,9 +13,11 @@ class Manage extends BaseController
     private const NAME_MAX = 40;
     private const ICON_MAX = 255;
 
+    // 页面已并入设备页的「站点管理」tab，这里只保留跳转，
+    // 兼容遗留链接（public/old_index.html）和存了 /manage 的书签
     public function index()
     {
-        return view();
+        return redirect('/device#manage');
     }
 
     /**

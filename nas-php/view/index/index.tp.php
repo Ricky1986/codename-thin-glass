@@ -655,11 +655,10 @@
   <script>
     // ===== 链接清单(与后台控制台左侧导航一致) =====
     var APPS = [
-      { name: '设备', icon: '⚙️', url: '/device' },
+      { name: '设置', icon: '⚙️', url: '/device' },
       { name: '视频', icon: '📽️', url: '/1.html' },
       { name: '文件管理', icon: '🗄️', url: '/file.html' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
-      { name: '站点管理', icon: '💻️', url: '/manage' },
       { name: '笔记', icon: '📒', url: '/note' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
       { name: '贪吃蛇', icon: '🐍', url: '/snake' },
