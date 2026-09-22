@@ -240,10 +240,15 @@ function normalizeId(id: number): number {
 // 空数组（成功但服务端无记录）和请求失败都会渲染成同一个空桌面，必须区分开
 const gridLoadNote = ref('');
 
-async function initGrid() {
+// 从当前实例的来源重新装载桌面：远程实例走 API（读 desktop_grid_remote / siteStore_sites_remote），
+// 本机实例走本地存储（读 desktop_grid_local / siteStore_sites_local）
+// force=true 强制重新拉取；false 时站点沿用「已属于该实例就跳过」的判断
+// 返回站点列表这次是否装载成功：桌面刷新和站点刷新是两条独立路径，失败要分开报
+async function reloadDesktop(force = false): Promise<boolean> {
   grid.length = 0;
   const total = COLS * ROWS;
   let ids: number[] | null = null;
+  let sitesOk = true;
 
   if (!isLocalInstance.value) {
     ids = await loadGridRemote();
@@ -253,7 +258,7 @@ async function initGrid() {
     // 站点列表按当前实例装载。useRemote 内部按实例 id 幂等，这里不需要再挡一道：
     // 原先用 _remoteReady 判断，而那个标志只置位不复位，
     // 远程A → 远程B 时会被跳过，内存里一直留着 A 的站点列表
-    await siteStore.useRemote();
+    sitesOk = await siteStore.useRemote(force);
   } else {
     // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
     // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
@@ -270,8 +275,29 @@ async function initGrid() {
     }
   }
   while (grid.length < total) grid.push({ siteId: 0 });
+
+  return sitesOk;
 }
-initGrid();
+reloadDesktop();
+
+// 刷新桌面：重新读取后 let grid 重建，reactive 会带动渲染层更新
+const refreshing = ref(false);
+async function onRefreshTap() {
+  if (refreshing.value) return; // 连点会跑出两次装载，grid 被交替清空后可能拼出错误结果
+  refreshing.value = true;
+  const local = isLocalInstance.value;
+  try {
+    const sitesOk = await reloadDesktop(true);
+    uni.showToast({
+      // useRemote 失败时内存里留的还是旧列表（甚至是别的实例的），
+      // 这时候报「已刷新」会让人以为屏幕上的站点就是远端的
+      title: local ? '已刷新（本机）' : sitesOk ? '已刷新（远端）' : '桌面已刷新，站点列表拉取失败',
+      icon: 'none',
+    });
+  } finally {
+    refreshing.value = false;
+  }
+}
 
 function getSiteById(id: number) {
   return siteStore.sites.find((s) => s.id === id);
@@ -449,6 +475,18 @@ function onTouchEnd() {
     >
       <text class="delete-zone-icon">🗑️</text>
       <text class="delete-zone-text">拖到此处删除碎片应用</text>
+    </view>
+
+    <!-- 刷新桌面：按当前实例的来源重新读取桌面与站点列表。
+         只在调试模式下出现（和抽屉里的「存储管理」同一开关），
+         和删除区同在右上角，删除区 z-index 更高（拖动时才出现），会盖住它 -->
+    <view
+      v-if="debugMode"
+      :class="['refresh-btn', { spinning: refreshing }]"
+      :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
+      @tap="onRefreshTap"
+    >
+      <image class="refresh-icon-img" src="/static/icons/refresh.svg" mode="aspectFit" />
     </view>
 
     <!-- 调试面板：内存变量快照（pointer-events: none，不挡拖动） -->
@@ -751,6 +789,39 @@ function onTouchEnd() {
   font-size: 26rpx;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* ---- 刷新桌面 ---- */
+/* z-index 100 和 .top-left / .bottom-bar 同层：在网格之上，在删除区（200）之下 */
+.refresh-btn {
+  position: fixed;
+  right: 24rpx;
+  z-index: 100;
+  padding: 24rpx;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.17);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.refresh-icon-img {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+/* 刷新期间转起来：远程请求是异步的，不转的话点了没有任何反馈 */
+.refresh-btn.spinning .refresh-icon-img {
+  animation: refreshSpin 0.8s linear infinite;
+}
+
+@keyframes refreshSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---- 调试面板 ---- */

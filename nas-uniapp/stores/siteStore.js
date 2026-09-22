@@ -101,13 +101,14 @@ export const siteStore = reactive({
   /**
    * 装载当前实例的站点列表（远程 API）。
    * 按实例 id 幂等：内存这份已经属于当前实例时直接返回，不重复请求
+   * @param {boolean} force 强制重新拉取（刷新桌面用）
    */
-  async useRemote() {
+  async useRemote(force = false) {
     const instId = getCurrentInstanceId()
     // 必须同时满足「已属于该实例」和「确实处于远程模式」：
     // reload() 认领的是本机实例的 id，若同一 id 后来变成远程实例（改了 url），
     // 只看 id 会误判成已装载，跳过拉取且 _remote 还留在 false
-    if (this._sitesInstanceId === instId && _remote) return true
+    if (!force && this._sitesInstanceId === instId && _remote) return true
 
     _remote = true
     const remoteSites = await fetchSitesFromRemote()
