@@ -6,6 +6,12 @@
   <title>桌面</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
+  
+<!-- 引入 layui.css -->
+<link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
+<!-- 引入 layui.js -->
+<script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
+
   <script>
     // 未登录（localStorage 无 access_token）则跳转到登录页。
     // 与控制台 view/index/index.tp.php 同一套判断,同样放在 <body> 之前同步执行,
