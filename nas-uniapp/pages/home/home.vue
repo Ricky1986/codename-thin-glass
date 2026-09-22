@@ -250,9 +250,10 @@ async function initGrid() {
     gridLoadNote.value = ids === null
       ? '远端失败/非200 → 桌面按空处理'
       : `远端 array(${ids.length})${ids.length ? '' : ' → 服务端无记录，桌面按空处理'}`;
-    if (!siteStore._remoteReady) {
-      await siteStore.useRemote();
-    }
+    // 站点列表按当前实例装载。useRemote 内部按实例 id 幂等，这里不需要再挡一道：
+    // 原先用 _remoteReady 判断，而那个标志只置位不复位，
+    // 远程A → 远程B 时会被跳过，内存里一直留着 A 的站点列表
+    await siteStore.useRemote();
   } else {
     // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
     // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
@@ -280,6 +281,12 @@ function getSiteById(id: number) {
 // JSON.stringify 会遍历所有自有属性，reactive 依赖因此被完整收集 → 拖动时面板实时更新
 const gridSnapshot = computed(() => JSON.stringify(grid));
 const sitesSnapshot = computed(() => JSON.stringify(siteStore.sites));
+// 验证切换实例后站点列表有没有跟着换：内存这份属于哪个实例 vs 当前实例
+const sitesOwnerNote = computed(() => {
+  const owner = siteStore._sitesInstanceId;
+  const cur = readCurrent();
+  return `属于实例${owner ?? '(未装载)'} / 当前${cur}${owner === cur ? ' 一致' : ' 不一致'}`;
+});
 
 // --- 拖动 ---
 const dragging = ref<any>(null);
@@ -454,6 +461,8 @@ function onTouchEnd() {
       <text class="debug-hud-value">{{ gridSnapshot }}</text>
       <text class="debug-hud-label">siteStore.sites</text>
       <text class="debug-hud-value">{{ sitesSnapshot }}</text>
+      <text class="debug-hud-label">站点归属</text>
+      <text class="debug-hud-value">{{ sitesOwnerNote }}</text>
       <text class="debug-hud-label">桌面来源</text>
       <text class="debug-hud-value">{{ gridLoadNote }}</text>
     </view>
@@ -466,7 +475,7 @@ function onTouchEnd() {
         v-for="(r, i) in reqLog.items.slice(0, 3)"
         :key="i"
         class="debug-hud-value"
-      >{{ r.method }} {{ r.url }} → {{ r.status || '✗' }}{{ r.code != null ? ` code=${r.code}` : '' }}{{ r.shape ? ` data=${r.shape}` : '' }}{{ r.err ? ` ${r.err}` : '' }} {{ r.ms }}ms</text>
+      >{{ r.method }} {{ r.url }} → {{ r.status || '✗' }}{{ r.code != null ? ` code=${r.code}` : '' }}{{ r.shape ? ` data=${r.shape}` : '' }}{{ r.err ? ` ${r.err}` : '' }}{{ r.msg && r.msg !== 'success' ? ` msg=${r.msg}` : '' }} {{ r.ms }}ms</text>
     </view>
 
     <!-- 抽屉菜单 -->

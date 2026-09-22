@@ -10,6 +10,26 @@ class Desktop extends BaseController
   private $userId = 1;
 
   /**
+   * 空结果的成因排查：行在不在 / 列名对不对 / 列里有没有值
+   * 列名按关键词过滤后列出，用于暴露拼写和大小写 —— PHP 数组键区分大小写，
+   * 而 MySQL 列名不区分，所以列名大小写写错时 SQL 能过、$row[...] 却是 undefined
+   */
+  private function explainEmpty($row, string $column, string $keyword): string
+  {
+    if (!$row) {
+      return "user_id={$this->userId} 无匹配行";
+    }
+    $has = array_key_exists($column, $row);
+    $cols = array_filter(array_keys($row), fn($c) => stripos($c, $keyword) !== false);
+    $msg = "行存在, {$column}=" . ($has ? '有' : '缺失')
+      . ', 相关列=[' . implode('|', $cols) . ']';
+    if ($has) {
+      $msg .= ', 值=' . mb_substr(json_encode($row[$column], JSON_UNESCAPED_UNICODE), 0, 40);
+    }
+    return $msg;
+  }
+
+  /**
    * GET /desktop/loadGrid
    * 读取图标网格排列顺序
    */
@@ -20,12 +40,20 @@ class Desktop extends BaseController
       ->find();
 
     $grid = [];
+    $diag = '';
     if ($row && !empty($row['desktop_grid_remote'])) {
       $grid = json_decode($row['desktop_grid_remote'], true);
-      if (!is_array($grid)) $grid = [];
+      if (!is_array($grid)) {
+        // 存进去的不是 JSON 数组，多半是双重编码（见 saveGrid 的说明）
+        $diag = 'json_decode 后不是数组: ' . gettype($grid)
+          . ' raw=' . mb_substr((string) $row['desktop_grid_remote'], 0, 40);
+        $grid = [];
+      }
+    } else {
+      $diag = $this->explainEmpty($row, 'desktop_grid_remote', 'grid');
     }
 
-    return die_json(data: $grid);
+    return die_json(msg: $diag ?: 'success', data: $grid);
   }
 
   /**
@@ -38,6 +66,14 @@ class Desktop extends BaseController
     $grid = input('param.grid');
     if ($grid === null) {
       return die_json(code: 400, msg: 'grid 参数不能为空');
+    }
+
+    // 用 form-encoded 提交时 input() 给回的是字符串，直接 json_encode 会存成
+    // "\"[2,-2]\"" 这种双重编码；之后 loadGrid 解出来还是字符串、is_array 不成立，
+    // 于是库里明明有值、接口却永远返回空数组
+    if (is_string($grid)) {
+      $decoded = json_decode($grid, true);
+      if (is_array($decoded)) $grid = $decoded;
     }
 
     $gridJson = json_encode($grid);
@@ -72,12 +108,19 @@ class Desktop extends BaseController
       ->find();
 
     $sites = [];
+    $diag = '';
     if ($row && !empty($row['siteStore_sites_remote'])) {
       $sites = json_decode($row['siteStore_sites_remote'], true);
-      if (!is_array($sites)) $sites = [];
+      if (!is_array($sites)) {
+        $diag = 'json_decode 后不是数组: ' . gettype($sites)
+          . ' raw=' . mb_substr((string) $row['siteStore_sites_remote'], 0, 40);
+        $sites = [];
+      }
+    } else {
+      $diag = $this->explainEmpty($row, 'siteStore_sites_remote', 'site');
     }
 
-    return die_json(data: $sites);
+    return die_json(msg: $diag ?: 'success', data: $sites);
   }
 
   /**
@@ -90,6 +133,12 @@ class Desktop extends BaseController
     $sites = input('param.sites');
     if ($sites === null) {
       return die_json(code: 400, msg: 'sites 参数不能为空');
+    }
+
+    // 同上：form-encoded 提交会让 input() 返回字符串，先解一层再存，避免双重编码
+    if (is_string($sites)) {
+      $decoded = json_decode($sites, true);
+      if (is_array($decoded)) $sites = $decoded;
     }
 
     $sitesJson = json_encode($sites);

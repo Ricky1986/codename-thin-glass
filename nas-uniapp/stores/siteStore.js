@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { request } from '@/utils/api'
+import { request, getCurrentInstanceId } from '@/utils/api'
 
 const STORAGE_KEY_SITES = 'siteStore_sites_local'
 const STORAGE_KEY_AUTO = 'siteStore_autoPlay'
@@ -94,24 +94,40 @@ async function pushSitesToRemote(sitesArr) {
 export const siteStore = reactive({
   sites: sites,
   autoPlaySiteId: loadAutoPlay(),
-  _remoteReady: false,
+  // 内存里这份 sites 属于哪个实例。null = 还没按实例装载过。
+  // 不能用「装载过一次」的布尔标志代替：切换实例后必须重新装载
+  _sitesInstanceId: null,
 
   /**
-   * 切换到远程模式，从远程 API 加载站点数据
+   * 装载当前实例的站点列表（远程 API）。
+   * 按实例 id 幂等：内存这份已经属于当前实例时直接返回，不重复请求
    */
   async useRemote() {
+    const instId = getCurrentInstanceId()
+    // 必须同时满足「已属于该实例」和「确实处于远程模式」：
+    // reload() 认领的是本机实例的 id，若同一 id 后来变成远程实例（改了 url），
+    // 只看 id 会误判成已装载，跳过拉取且 _remote 还留在 false
+    if (this._sitesInstanceId === instId && _remote) return true
+
     _remote = true
     const remoteSites = await fetchSitesFromRemote()
-    if (remoteSites !== null && remoteSites.length > 0) {
-      this.sites.length = 0
-      this.sites.push(...remoteSites)
-      // 同步 nextId
-      const maxId = remoteSites.reduce((max, s) => Math.max(max, s.id || 0), 0)
-      if (maxId >= nextId) {
-        nextId = maxId + 1
-      }
+    if (remoteSites === null) {
+      // 拉取失败：保留现有列表，也不认领归属，下次进首页会再试。
+      // 认领了就等于把上一个实例（或本机）的站点当成当前实例的，写回时会覆盖远程
+      return false
     }
-    this._remoteReady = true
+
+    // 空数组是合法结果（该实例确实没有站点），必须照样替换内存列表；
+    // 只有「失败」才保留旧值 —— 否则空列表的实例会一直显示上一个实例的站点
+    this.sites.length = 0
+    this.sites.push(...remoteSites)
+    // 同步 nextId
+    const maxId = remoteSites.reduce((max, s) => Math.max(max, s.id || 0), 0)
+    if (maxId >= nextId) {
+      nextId = maxId + 1
+    }
+    this._sitesInstanceId = instId
+    return true
   },
 
   /**
@@ -127,7 +143,8 @@ export const siteStore = reactive({
     if (maxId >= nextId) nextId = maxId + 1
     // 初始化会把当前实例切回「本机」，远程标志必须一并复位，否则后续 add() 仍会往远程推
     _remote = false
-    this._remoteReady = false
+    // 本机列表就是当前实例的，认领归属；不认领的话切到远程再切回来会误判成「已装载」
+    this._sitesInstanceId = getCurrentInstanceId()
   },
 
   /**
@@ -137,9 +154,18 @@ export const siteStore = reactive({
     return _remote
   },
 
-  add(name, url, color) {
-    this.sites.push({ id: nextId++, name, url, color })
+  /**
+   * 把内存里的列表写回当前实例。
+   * 远程写回前必须先确认这份列表确实属于当前实例：loadSites 失败时它可能还是
+   * 上一个实例（或本机）的，直接推过去会把对方的站点整份覆盖掉
+   */
+  _syncToCurrentInstance() {
     if (_remote) {
+      if (this._sitesInstanceId !== getCurrentInstanceId()) {
+        console.error('[siteStore] 内存列表不属于当前实例，已拒绝写回远程:', this._sitesInstanceId)
+        uni.showToast({ title: '站点列表尚未同步，未保存到服务器', icon: 'none' })
+        return
+      }
       pushSitesToRemote(this.sites)
     } else {
       uni.setStorageSync(STORAGE_KEY_NEXT, nextId)
@@ -147,13 +173,14 @@ export const siteStore = reactive({
     }
   },
 
+  add(name, url, color) {
+    this.sites.push({ id: nextId++, name, url, color })
+    this._syncToCurrentInstance()
+  },
+
   remove(id) {
     this.sites = this.sites.filter(s => s.id !== id)
-    if (_remote) {
-      pushSitesToRemote(this.sites)
-    } else {
-      saveSites(this.sites)
-    }
+    this._syncToCurrentInstance()
   },
 
   setAutoPlay(id) {

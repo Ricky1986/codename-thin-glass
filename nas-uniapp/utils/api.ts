@@ -5,7 +5,7 @@ declare const uni: any
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
 
-function getInstanceConfig(): { baseUrl: string; token: string } {
+function getInstanceConfig(): { id: number; baseUrl: string; token: string } {
   let currentId = 1
   try {
     const raw = uni.getStorageSync(LIST_KEY)
@@ -18,11 +18,19 @@ function getInstanceConfig(): { baseUrl: string; token: string } {
         const u = inst.url || ''
         const baseUrl = /^https?:\/\//.test(u) ? u : (u ? `http://${u}` : '')
         const token = inst.access_token || ''
-        return { baseUrl, token }
+        return { id: currentId, baseUrl, token }
       }
     }
   } catch {}
-  return { baseUrl: '', token: '' }
+  return { id: currentId, baseUrl: '', token: '' }
+}
+
+/**
+ * 当前实例的 id。
+ * 站点/桌面数据都是按实例隔离的，内存里那份列表属于哪个实例要靠它判断
+ */
+export function getCurrentInstanceId(): number {
+  return getInstanceConfig().id
 }
 
 // --- 请求日志 ---
@@ -72,6 +80,8 @@ export function request(options: UniNamespace.RequestOptions) {
         status: res ? res.statusCode : 0,
         code: isObj ? body.code : undefined,
         shape: describeShape(isObj ? body.data : body),
+        // 服务端排查空结果的原因写在 msg 里，别丢
+        msg: isObj ? body.msg : undefined,
         err: isObj ? undefined : '响应不是 JSON',
         ms: Date.now() - startedAt,
       })
