@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from "vue";
+import { ref, reactive, computed, watch, nextTick } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
 import { request } from "@/utils/api";
@@ -282,6 +282,24 @@ function updateGridRect() {
   }).exec();
 }
 
+const deleteZoneRect = ref<{ left: number; top: number; right: number; bottom: number } | null>(null);
+
+// 删除区是 position: fixed，出现后位置不再变，量一次就够
+function updateDeleteZoneRect() {
+  const query = uni.createSelectorQuery();
+  query.select('.delete-zone').boundingClientRect((rect: any) => {
+    if (rect) {
+      deleteZoneRect.value = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+    }
+  }).exec();
+}
+
+function isOverDeleteZone(clientX: number, clientY: number): boolean {
+  const r = deleteZoneRect.value;
+  if (!r) return false; // 还没量到就当没拖到，图标落回原位
+  return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+}
+
 // 绝对坐标吸附：根据手指在屏幕上的绝对位置计算所在格子
 function computeTargetIdx(clientX: number, clientY: number): number | null {
   if (!gridRect.value) return null;
@@ -314,8 +332,13 @@ function onTouchMove(e: any) {
   lastTouch.y = touch.clientY;
 
   // 图标离开初始位置时显示删除区域（仅网站图标，built-in 不显示）
-  if (dragging.value.id > 0 && (Math.abs(dragOffset.x) > 5 || Math.abs(dragOffset.y) > 5)) {
+  if (dragging.value.id > 0 && (Math.abs(dragOffset.x) > 5 || Math.abs(dragOffset.y) > 5) && !showDeleteZone.value) {
     showDeleteZone.value = true;
+    nextTick(() => {
+      updateDeleteZoneRect(); // 先量一次，手指到得早也判定得到
+      // 入场动画 0.25s 带 scale(0.85→1)，动画走完再量一次，命中区才和看到的框一样大
+      setTimeout(() => { if (showDeleteZone.value) updateDeleteZoneRect(); }, 300);
+    });
   }
 
   if (!debugMode.value) return;
@@ -328,20 +351,42 @@ function onTouchMove(e: any) {
   }
 }
 
-function onTouchEnd() {
-  if (!dragging.value) return;
-  const safeIdx = computeTargetIdx(lastTouch.x, lastTouch.y);
-  const fromIdx = grid.findIndex((s) => s.siteId === dragging.value.id);
-  if (fromIdx !== -1 && safeIdx !== null && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
-    grid[fromIdx].siteId = 0;
-    grid[safeIdx].siteId = dragging.value.id;
-    saveGrid();
-  }
+function resetDrag() {
   dragging.value = null;
   targetCellIdx.value = null;
   showDeleteZone.value = false;
+  deleteZoneRect.value = null;
   dragOffset.x = 0;
   dragOffset.y = 0;
+}
+
+function askDeleteSite(id: number) {
+  const site = getSiteById(id);
+  uni.showModal({
+    title: `删除“${site ? site.name : ''}”？`,
+    // TODO: 确认后的删除逻辑待定（连站点一起删 / 只清桌面格子），当前只弹提示，不动任何数据
+  });
+}
+
+function onTouchEnd() {
+  if (!dragging.value) return;
+  const dragId = dragging.value.id;
+  const safeIdx = computeTargetIdx(lastTouch.x, lastTouch.y);
+  const fromIdx = grid.findIndex((s) => s.siteId === dragId);
+
+  // 拖到删除区：内置图标本就不显示删除区，这里再挡一道
+  if (dragId > 0 && isOverDeleteZone(lastTouch.x, lastTouch.y)) {
+    resetDrag();
+    askDeleteSite(dragId);
+    return;
+  }
+
+  if (fromIdx !== -1 && safeIdx !== null && safeIdx !== fromIdx && grid[safeIdx].siteId === 0) {
+    grid[fromIdx].siteId = 0;
+    grid[safeIdx].siteId = dragId;
+    saveGrid();
+  }
+  resetDrag();
 }
 </script>
 
