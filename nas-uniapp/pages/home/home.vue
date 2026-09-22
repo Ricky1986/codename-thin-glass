@@ -210,8 +210,6 @@ async function saveSiteToDesktop(name: string, url: string, slotIdx: number) {
 
 
 
-// 自动播放
-const autoPlayed = ref(false);
 onShow(() => {
   try {
     const msg = uni.getStorageSync(MSG_KEY)
@@ -222,11 +220,6 @@ onShow(() => {
   } catch {}
   // 从 settings 页面返回后同步调试模式状态
   debugMode.value = readDebug()['grid_visible'] === true
-  if (!autoPlayed.value && siteStore.autoPlaySiteId) {
-    autoPlayed.value = true;
-    const site = siteStore.sites.find((s) => s.id === siteStore.autoPlaySiteId);
-    if (site) openUrl(site.url, site.name);
-  }
   checkSearchResult();
 });
 
@@ -307,43 +300,56 @@ function normalizeId(id: number): number {
 // 空数组（成功但服务端无记录）和请求失败都会渲染成同一个空桌面，必须区分开
 const gridLoadNote = ref('');
 
+// 桌面是否正在装载。装载一上来就把 grid 清空，屏幕在这段时间是纯黑的：
+// 没有这个标志，「正在拉取」和「拉取完了但确实没有图标」长得一模一样。
+// 首屏（下面那次 reloadDesktop）也要算在内，所以初值是 true
+const loading = ref(true);
+
 // 从当前实例的来源重新装载桌面：远程实例走 API（读 desktop_grid_remote / siteStore_sites_remote），
 // 本机实例走本地存储（读 desktop_grid_local / siteStore_sites_local）
 // force=true 强制重新拉取；false 时站点沿用「已属于该实例就跳过」的判断
 // 返回站点列表这次是否装载成功：桌面刷新和站点刷新是两条独立路径，失败要分开报
 async function reloadDesktop(force = false): Promise<boolean> {
-  grid.length = 0;
-  const total = COLS * ROWS;
-  let ids: number[] | null = null;
-  let sitesOk = true;
+  loading.value = true;
+  // 中途抛错也得把「加载中」摘掉：留着的就不是「正在加载」而是「永远加载不完」了，
+  // 用户除了重启没别的出路（刷新按钮也在这一屏底下）
+  try {
+    grid.length = 0;
+    const total = COLS * ROWS;
+    let ids: number[] | null = null;
+    let sitesOk = true;
 
-  if (!isLocalInstance.value) {
-    ids = await loadGridRemote();
-    gridLoadNote.value = ids === null
-      ? '远端失败/非200 → 桌面按空处理'
-      : `远端 array(${ids.length})${ids.length ? '' : ' → 服务端无记录，桌面按空处理'}`;
-    // 站点列表按当前实例装载。useRemote 内部按实例 id 幂等，这里不需要再挡一道：
-    // 原先用 _remoteReady 判断，而那个标志只置位不复位，
-    // 远程A → 远程B 时会被跳过，内存里一直留着 A 的站点列表
-    sitesOk = await siteStore.useRemote(force);
-  } else {
-    // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
-    // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
-    siteStore.reload();
-    ids = loadGridOrder();
-    gridLoadNote.value = ids === null
-      ? '本机无记录 → 桌面按空处理'
-      : `本机 array(${ids.length})`;
-  }
-
-  if (ids) {
-    for (const id of ids) {
-      if (grid.length < total) grid.push({ siteId: normalizeId(id) });
+    if (!isLocalInstance.value) {
+      ids = await loadGridRemote();
+      gridLoadNote.value = ids === null
+        ? '远端失败/非200 → 桌面按空处理'
+        : `远端 array(${ids.length})${ids.length ? '' : ' → 服务端无记录，桌面按空处理'}`;
+      // 站点列表按当前实例装载。useRemote 内部按实例 id 幂等，这里不需要再挡一道：
+      // 原先用 _remoteReady 判断，而那个标志只置位不复位，
+      // 远程A → 远程B 时会被跳过，内存里一直留着 A 的站点列表
+      sitesOk = await siteStore.useRemote(force);
+    } else {
+      // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
+      // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
+      siteStore.reload();
+      ids = loadGridOrder();
+      gridLoadNote.value = ids === null
+        ? '本机无记录 → 桌面按空处理'
+        : `本机 array(${ids.length})`;
     }
-  }
-  while (grid.length < total) grid.push({ siteId: 0 });
 
-  return sitesOk;
+    if (ids) {
+      for (const id of ids) {
+        if (grid.length < total) grid.push({ siteId: normalizeId(id) });
+      }
+    }
+    while (grid.length < total) grid.push({ siteId: 0 });
+
+    return sitesOk;
+  } finally {
+    // 站点图标要等站点列表回来才画得出来，所以这个标志必须压到两趟都走完
+    loading.value = false;
+  }
 }
 reloadDesktop();
 
@@ -544,7 +550,7 @@ function onTouchEnd() {
       :style="{ top: `calc(${statusBarHeight}px + 24rpx)` }"
     >
       <text class="delete-zone-icon">🗑️</text>
-      <text class="delete-zone-text">拖到此处删除碎片应用</text>
+      <text class="delete-zone-text">拖到此处删除碎片</text>
     </view>
 
     <!-- 刷新桌面：按当前实例的来源重新读取桌面与站点列表。
@@ -636,6 +642,13 @@ function onTouchEnd() {
 
     <!-- 图标网格 -->
     <view class="icon-grid" @touchmove="onTouchMove" @touchend="onTouchEnd">
+      <!-- 装载中的占位图标：这期间 grid 是空的，没有它屏幕上什么都说明不了 -->
+      <view v-if="loading" class="loading-item">
+        <view class="icon-circle loading-circle">
+          <image class="loading-icon-img" src="/static/icons/refresh.svg" mode="aspectFit" />
+        </view>
+        <text class="loading-label">加载中</text>
+      </view>
       <view v-for="(slot, idx) in grid" :key="idx" :class="['grid-cell', { 'debug-cell': debugMode, 'drop-target': targetCellIdx === idx }]">
         <!-- 固定图标 -->
         <template v-if="slot.siteId && slot.siteId < 0 && BUILTIN_ICONS[slot.siteId]">
@@ -680,7 +693,7 @@ function onTouchEnd() {
          会先把浏览器撤下去（见 openSaveModal），这一层才露得出来 -->
     <view v-if="saveModal.visible" class="save-mask" @tap="closeSaveModal">
       <view class="save-popup" @tap.stop>
-        <text class="save-title">保存为碎片应用</text>
+        <text class="save-title">保存为碎片</text>
         <input
           v-model="saveName"
           class="save-input"
@@ -1047,6 +1060,32 @@ function onTouchEnd() {
   border: 2rpx solid #0a84ff;
   border-radius: 8rpx;
   padding: 4rpx 12rpx;
+}
+
+/* ---- 装载中的占位图标 ---- */
+/* 圆圈和文字都沿用真实图标的尺寸（.icon-circle / .icon-label 的字号），
+   只是换成灰底灰字：占的是桌面上图标的位置，一眼能看出「这里待会儿会有东西」 */
+.loading-item {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.loading-circle {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.loading-icon-img {
+  width: 48rpx;
+  height: 48rpx;
+  animation: refreshSpin 0.8s linear infinite;
+}
+
+.loading-label {
+  font-size: 26rpx;
+  color: #8e8e93;
 }
 
 /* ---- 底部栏 ---- */

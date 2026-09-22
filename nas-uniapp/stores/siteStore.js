@@ -2,7 +2,6 @@ import { reactive } from 'vue'
 import { request, getCurrentInstanceId } from '@/utils/api'
 
 const STORAGE_KEY_SITES = 'siteStore_sites_local'
-const STORAGE_KEY_AUTO = 'siteStore_autoPlay'
 const STORAGE_KEY_NEXT = 'siteStore_nextId'
 
 function loadSites() {
@@ -14,17 +13,6 @@ function loadSites() {
 
 function saveSites(sites) {
   uni.setStorageSync(STORAGE_KEY_SITES, JSON.stringify(sites))
-}
-
-function loadAutoPlay() {
-  try {
-    const raw = uni.getStorageSync(STORAGE_KEY_AUTO)
-    return raw != null ? Number(raw) : null
-  } catch { return null }
-}
-
-function saveAutoPlay(id) {
-  uni.setStorageSync(STORAGE_KEY_AUTO, id)
 }
 
 const defaultSites = [
@@ -110,7 +98,6 @@ async function pushSitesToRemote(sitesArr) {
 
 export const siteStore = reactive({
   sites: sites,
-  autoPlaySiteId: loadAutoPlay(),
   // 内存里这份 sites 属于哪个实例。null = 还没按实例装载过。
   // 不能用「装载过一次」的布尔标志代替：切换实例后必须重新装载
   _sitesInstanceId: null,
@@ -207,10 +194,5 @@ export const siteStore = reactive({
   remove(id) {
     this.sites = this.sites.filter(s => s.id !== id)
     this._syncToCurrentInstance()
-  },
-
-  setAutoPlay(id) {
-    this.autoPlaySiteId = id
-    saveAutoPlay(id)
   },
 })
