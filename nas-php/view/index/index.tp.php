@@ -107,89 +107,105 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
     }
 
-    /* ===== 应用窗口 ===== */
-    .app-window {
-      position: absolute;
-      width: 72%;
-      height: 74%;
-      min-width: 420px;
-      min-height: 300px;
+    /* ===== 应用窗口(layui layer) =====
+       layui.css 是个 all-in-one 构建,规则基本都是单类选择器;这里的覆盖统一写成
+       「.layui-layer + 皮肤类」两级(特异性 0,2,0),既压得住它自带的
+       .layui-layer-border 之类的附加类,也不依赖它在 <head> 里的位置。 */
+    .layui-layer.app-layer {
       background: #1c1e28;
       border: 1px solid rgba(255, 255, 255, .15);
       border-radius: 10px;
       box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
-      display: flex;
-      flex-direction: column;
+      /* layer 给 type 2 的容器额外加了 .layui-layer-border;不兜住的话
+         iframe 的直角会从 10px 圆角里露出来 */
       overflow: hidden;
-      z-index: 10;
     }
 
-    .app-window.maximized {
+    /* 最大化:让出顶部任务栏,任务栏始终可见。尺寸由这几条 !important 定,
+       inline 的宽高原地留着不动 —— 最大化前的值就是还原时要写回去的值。 */
+    .layui-layer.app-layer.is-max {
+      top: var(--taskbar-h) !important;
+      left: 0 !important;
       width: 100% !important;
       height: calc(100% - var(--taskbar-h)) !important;
-      left: 0 !important;
-      top: var(--taskbar-h) !important;
       border-radius: 0;
       border: 0; /* 铺满时不需要窗口边框,否则四周会留一条 1px 亮边 */
     }
 
-    /* 最大化时标题栏整体隐藏,控制按钮改由任务栏右侧提供 */
-    .app-window.maximized .win-title {
+    /* 最大化时不给拉伸:拉伸改的是 inline 宽高,而那正是还原时要回填的值 */
+    .layui-layer.app-layer.is-max .layui-layer-resize {
       display: none;
     }
 
-    .win-title {
+    /* 标题栏:压到 40px */
+    .layui-layer.app-layer .layui-layer-title {
       height: 40px;
-      flex: none;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 6px 0 14px;
+      line-height: 40px;
+      /* 右上角一共 4 个按钮(刷新 最小化 最大化 关闭),右边留够 */
+      padding: 0 122px 0 14px;
       background: rgba(255, 255, 255, .06);
-      cursor: default;
-    }
-
-    .win-icon {
-      font-size: 15px;
-    }
-
-    .win-name {
-      flex: 1;
+      border-bottom: 0;
+      border-radius: 0;
       color: #fff;
       font-size: 13px;
     }
 
-    .win-btns {
-      display: flex;
-      gap: 2px;
+    /* 右上角按钮组:layer 默认的 top:16px 是按 50px 标题栏算的,跟着收 */
+    .layui-layer.app-layer .layui-layer-setwin {
+      top: 12px;
+      right: 12px;
     }
 
-    .win-btns button {
-      width: 44px;
-      height: 32px;
-      border: 0;
-      background: transparent;
+    .layui-layer.app-layer .layui-layer-setwin span {
       color: #fff;
-      font-size: 13px;
-      /* button 不继承 body 字体,这里显式指定,确保 ↻ ▢ ⧉ ✕ 有字形可用 */
-      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      border-radius: 6px;
-      cursor: pointer;
+      border-radius: 4px;
     }
 
-    .win-btns button:hover {
+    .layui-layer.app-layer .layui-layer-setwin span:hover {
       background: rgba(255, 255, 255, .14);
     }
 
-    .win-btns button.win-close:hover {
-      background: #e81123;
+    /* 最小化的一横、最大化的方块原本是深色描边,换成白的,悬停用主题蓝 */
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-min:before {
+      border-bottom-color: #fff;
     }
 
-    .win-frame {
-      flex: 1;
-      border: 0;
-      background: #fff;
-      width: 100%;
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-min:hover:before {
+      background-color: var(--accent);
+    }
+
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-max:before,
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-max:after {
+      border-color: #fff;
+    }
+
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-max:hover:before,
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-max:hover:after {
+      border-color: var(--accent);
+    }
+
+    /* 关闭:hover 变红,和原来的 .win-close 一致 */
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-close {
+      color: #fff;
+    }
+
+    .layui-layer.app-layer .layui-layer-setwin .layui-layer-close:hover {
+      background: #e81123;
+      opacity: 1; /* layer 默认 hover 是整体降透明度,这里换成底色 */
+    }
+
+    /* 刷新按钮:自己插进 layer 的按钮组里,尺寸跟着 .layui-layer-setwin span 走,
+       这里只补字体 —— 它是普通文本,不在 layer 的图标字体里 */
+    .layui-layer.app-layer .layui-layer-setwin .app-refresh {
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    /* 右下角拉伸点:layer 默认是个透明的 15×15,画个斜角让它看得见 */
+    .layui-layer.app-layer .layui-layer-resize {
+      width: 16px;
+      height: 16px;
+      background: linear-gradient(135deg, transparent 0 50%, rgba(255, 255, 255, .35) 50% 100%);
+      border-bottom-right-radius: 10px;
     }
 
     /* ===== 任务栏 ===== */
@@ -205,7 +221,10 @@
       background: rgba(20, 20, 28, .72);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      z-index: 100;
+      /* 任务栏和开始菜单要永远压在所有 layer 之上(窗口是自己发的号 1000+,
+         确认框/提示是 layer 默认的 19891014+),所以直接用 2e7 这一档。
+         layer 的 z 要涨到 2e7 得开十万次弹层,实际到不了。 */
+      z-index: 20000000;
     }
 
     .tb-btn {
@@ -420,42 +439,8 @@
       color: rgba(22, 24, 35, .75);
     }
 
-    /* 任务栏右侧:最大化窗口的图标+标题+控制按钮(按钮复用 .win-btns 样式) */
-    #tb-winctrls {
-      flex: none;
-      align-self: flex-end; /* 贴住任务栏下边缘(任务栏默认 align-items:center 会上下各留 6px) */
-      align-items: center; /* 不加这条,span 会被 stretch 到 32px,文字顶在上边缘 */
-      justify-content: flex-end;
-      gap: 8px;
-      height: 44px;
-      padding: 0 4px 0 10px;
-      /* 上/左/右三边描边 + 上方圆角,下方贴任务栏底边所以是直角 */
-      border-radius: 8px 8px 0 0;
-      background: rgba(255, 255, 255, .16);
-      border: 1px solid rgba(255, 255, 255, .22);
-      border-bottom: 0;
-      /* 少了 1px 下边框,上边框会把里面的内容整体压低 0.5px;
-         补 1px 下内边距把这点高度还回去,内容回到正中 */
-      padding-bottom: 1px;
-      visibility: hidden;
-    }
-
-    #tb-winctrls.show {
-      visibility: visible;
-    }
-
-    #tbw-icon {
-      font-size: 15px;
-    }
-
-    #tbw-name {
-      color: #fff;
-      font-size: 13px;
-      max-width: 160px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    /* 任务栏右侧原先是"最大化窗口的图标+标题+控制按钮",窗口改由 layer 管之后
+       标题栏和按钮都跟着窗口走,这块整段删掉了 */
 
     /* ===== 开始菜单 ===== */
     #start-menu {
@@ -473,7 +458,7 @@
       border-radius: 12px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
       display: none;
-      z-index: 200;
+      z-index: 20000001; /* 只在任务栏之上(见 #taskbar 的说明) */
     }
 
     #start-menu.open {
@@ -519,97 +504,82 @@
       background: #e81123;
     }
 
-    /* ===== 提示 ===== */
-    #toast {
-      position: absolute;
-      left: 50%;
-      top: calc(var(--taskbar-h) + 20px);
-      transform: translateX(-50%);
-      padding: 10px 18px;
-      background: rgba(20, 20, 28, .85);
-      border: 1px solid rgba(255, 255, 255, .12);
-      border-radius: 8px;
-      color: #fff;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity .3s;
-      z-index: 400;
-    }
-
-    #toast.show {
-      opacity: 1;
-    }
-
-    /* ===== 确认框 =====
+    /* ===== 确认框(layer.confirm,skin: dt-dialog) =====
        替代原生 confirm():原生弹窗是浏览器画的白框,和这套深色桌面不是一套皮。
-       配色跟 #toast 一致,但它是模态的,所以要遮罩、并且要盖住任务栏。 */
-    #confirm {
-      position: absolute;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(0, 0, 0, .45);
-      z-index: 500; /* 高于 #toast(400),也高于任务栏(100) */
-    }
-
-    #confirm.open {
-      display: flex;
-    }
-
-    #confirm .cf-box {
+       配色跟提示条一致,但它是模态的,所以要遮罩。 */
+    .layui-layer.dt-dialog {
       min-width: 300px;
       max-width: 80vw;
-      padding: 22px 22px 16px;
-      border-radius: 12px;
       background: rgba(28, 30, 40, .96);
       border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 12px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
       color: #fff;
     }
 
-    #confirm .cf-text {
-      padding-bottom: 20px;
+    .layui-layer.dt-dialog .layui-layer-content {
+      padding: 22px 22px 20px;
       font-size: 14px;
       line-height: 1.5;
       text-align: center;
     }
 
-    #confirm .cf-btns {
+    /* layer 的按钮在 DOM 里是 [确定, 取消];倒过来排,画面上仍是
+       原来的「取消 左 / 确定 右」,yes/btn2 的语义也不用跟着换 */
+    .layui-layer.dt-dialog .layui-layer-btn {
       display: flex;
-      justify-content: flex-end;
-      gap: 10px;
+      flex-direction: row-reverse;
+      justify-content: flex-start; /* row-reverse 下 flex-start = 贴右 */
+      padding: 0 22px 20px;
     }
 
-    #confirm .cf-btns button {
+    .layui-layer.dt-dialog .layui-layer-btn a {
       min-width: 88px;
       height: 32px;
+      line-height: 30px; /* 32 减去上下各 1px 边框 */
+      margin: 0 0 0 10px;
+      padding: 0 16px;
       border: 1px solid rgba(255, 255, 255, .22);
       border-radius: 6px;
       background: rgba(255, 255, 255, .10);
       color: #fff;
       font-size: 13px;
-      /* button 不继承 body 字体,和 .win-btns 一样要显式指定 */
-      font-family: inherit;
-      cursor: pointer;
+      text-align: center;
     }
 
-    #confirm .cf-btns button:hover {
+    .layui-layer.dt-dialog .layui-layer-btn a:hover {
       background: rgba(255, 255, 255, .18);
+      opacity: 1; /* layer 默认 hover 是整体降透明度,这里换成底色 */
     }
 
     /* 主按钮用主题蓝,与任务栏高亮、开始菜单选中同色 */
-    #confirm .cf-btns .cf-ok {
+    .layui-layer.dt-dialog .layui-layer-btn .layui-layer-btn0 {
       background: var(--accent);
       border-color: var(--accent);
     }
 
-    #confirm .cf-btns .cf-ok:hover {
+    .layui-layer.dt-dialog .layui-layer-btn .layui-layer-btn0:hover {
       background: #3b86ff;
       border-color: #3b86ff;
+    }
+
+    /* ===== 提示条(layer.msg,skin: dt-toast) =====
+       layer.msg 的默认皮肤 .layui-layer-msg 是白底灰边的,这里换成原来 #toast 的深色 */
+    .layui-layer.dt-toast {
+      min-width: 0;
+      background: rgba(20, 20, 28, .85);
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 8px;
+      box-shadow: none;
+    }
+
+    .layui-layer.dt-toast .layui-layer-content {
+      padding: 10px 18px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #fff;
     }
   </style>
 </head>
@@ -640,40 +610,16 @@
           </button>
         </div>
       </div>
-      <!-- 最大化窗口的控制按钮(初始隐藏,最大化时显示) -->
-      <div id="tb-winctrls" class="win-btns">
-        <span id="tbw-icon"></span>
-        <span id="tbw-name"></span>
-        <div class="win-btns">
-          <button id="tbw-refresh" title="刷新">↻</button>
-          <button id="tbw-min" title="最小化">—</button>
-          <button id="tbw-max" title="还原最大化">⧉</button>
-          <button id="tbw-close" class="win-close" title="关闭">✕</button>
-        </div>
-      </div>
     </div>
 
     <!-- 开始菜单 -->
     <div id="start-menu"></div>
-
-    <div id="toast"></div>
-
-    <!-- 确认框(替代原生 confirm,默认隐藏,由 askConfirm 打开) -->
-    <div id="confirm">
-      <div class="cf-box">
-        <div class="cf-text"></div>
-        <div class="cf-btns">
-          <button class="cf-cancel" type="button">取消</button>
-          <button class="cf-ok" type="button">确定</button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <script>
     // ===== 链接清单(与后台控制台左侧导航一致) =====
     var APPS = [
-      // width 可省,省了就用 .app-window 的默认 72%。设置页是"左标签 + 右面板"的表单,
+      // width 可省,省了就用默认的 72%。设置页是"左标签 + 右面板"的表单,
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/device', width: 'min(760px, 72%)' },
@@ -705,15 +651,17 @@
     var $ = function(id) { return document.getElementById(id); };
     var desktop = $('desktop'),
       iconArea = $('icon-area'),
-      startMenu = $('start-menu'),
-      toast = $('toast'),
-      confirmBox = $('confirm'),
-      tbWinCtrls = $('tb-winctrls');
+      startMenu = $('start-menu');
 
+    var layer = null; // 等 layui.use 的回调(见文件末尾)
+    var $jq = null; // layer 自带的 jQuery,用在必须摘掉 layer 事件的地方
     var selected = null;
-    var winZ = 10; // 窗口层叠计数
     var winCount = 0; // 级联偏移计数
     var TASKBAR_H = $('taskbar').offsetHeight || 48; // 任务栏高度(窗口避免被遮挡)
+    var WIN_Z = 1000; // 窗口 z-index 号段起点(见 raiseWin)
+    var wins = {}; // url -> { app, index, layero, geo, maxed, minimized }
+    var winOrder = []; // 窗口 url,末尾 = 最前
+    var taskBtns = {}; // url -> 任务栏按钮
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -777,58 +725,65 @@
       if (e.data && e.data.type === 'instance-name') setInstanceName(e.data.value);
     });
 
-    // 首次进入提示
-    setTimeout(function() {
-      showToast('💡 单击图标,在窗口中打开应用');
-    }, 600);
-
+    // ===== 提示与确认(基于 layer) =====
     function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.add('show');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(function() { toast.classList.remove('show'); }, 2200);
+      if (!layer) return;
+      layer.msg(msg, {
+        // offset 是数字或带 px 的字符串时横向仍然居中,纵向按这个值
+        offset: (TASKBAR_H + 20) + 'px',
+        time: 2200,
+        anim: 5, // 淡入;不指定的话 layer.msg 走的是缩放弹跳,提示条用着太跳
+        // 传了 skin 就把 layer.msg 默认挂的 hui 皮肤顶掉了,这里显式带上
+        skin: 'layui-layer-hui dt-toast'
+      });
     }
 
-    // ===== 确认框 =====
     // 替代原生 confirm(),样式跟桌面一套。只有"确定/取消"两态:
     // 确定走 onOk,取消、点遮罩、按 Esc 都只是关掉。
     function askConfirm(msg, onOk) {
-      var textEl = confirmBox.querySelector('.cf-text');
-      var okBtn = confirmBox.querySelector('.cf-ok');
-      var cancelBtn = confirmBox.querySelector('.cf-cancel');
-
-      textEl.textContent = msg;
-      confirmBox.classList.add('open');
-      okBtn.focus(); // 焦点给确定,回车即确认(浏览器对按钮的原生行为,不用自己监听回车)
-
-      // 监听每次调用现挂现摘。挂一次不摘的话,第二次调用会同时留着上一次的闭包,
-      // 点一下"确定"会把两次的 onOk 都跑掉。
-      function close() {
-        confirmBox.classList.remove('open');
-        okBtn.removeEventListener('click', onOkClick);
-        cancelBtn.removeEventListener('click', close);
-        confirmBox.removeEventListener('click', onShade);
-        document.removeEventListener('keydown', onKey);
-      }
-
-      function onOkClick() {
-        close();
+      if (!layer) return;
+      // 确定只能跑一次:回车和点按钮都可能碰到它
+      var done = false;
+      var fire = function() {
+        if (done) return;
+        done = true;
         onOk();
-      }
-
-      function onShade(e) {
-        // 只有点在遮罩本身才算取消,点在弹框内部不着
-        if (e.target === confirmBox) close();
-      }
-
-      function onKey(e) {
-        if (e.key === 'Escape') close();
-      }
-
-      okBtn.addEventListener('click', onOkClick);
-      cancelBtn.addEventListener('click', close);
-      confirmBox.addEventListener('click', onShade);
-      document.addEventListener('keydown', onKey);
+      };
+      layer.confirm(msg, {
+        title: false,
+        closeBtn: false,
+        shade: 0.45,
+        shadeClose: true, // 点遮罩 = 取消
+        skin: 'dt-dialog',
+        btn: ['确定', '取消'],
+        yes: function(index) {
+          // "确定"这个回调 layer 不会替你关弹层,要自己关
+          layer.close(index);
+          fire();
+        },
+        success: function(layero, index) {
+          // 焦点给"确定"只为可访问性,别指望回车能靠它:layer 的按钮是
+          // <a> 且没有 href,而 Chrome 不给这种元素合成 click
+          // (实测 <a tabindex=0> 回车 0 次点击、<a href> 才有),回车得自己监听
+          layero.find('.layui-layer-btn0').attr('tabindex', 0).focus();
+          $jq(document).on('keydown.dt-confirm', function(e) {
+            if (e.key === 'Enter') {
+              layer.close(index);
+              fire();
+            } else if (e.key === 'Escape') {
+              done = true; // Esc 是取消,onOk 不能跑
+              layer.close(index);
+            }
+          });
+        },
+        end: function() {
+          // 点遮罩、点"取消"这些路径都从这里兜住(Esc 已经关掉了,挡的是
+          // 关闭动画那 200ms 里再按的回车)
+          done = true;
+          // 不摘的话,下一次确认框会把上一次的闭包一起留着
+          $jq(document).off('keydown.dt-confirm');
+        }
+      });
     }
 
     // 点击桌面空白处取消选中
@@ -836,149 +791,234 @@
       if (!e.target.closest('.desktop-icon')) selectIcon(null);
     });
 
-    // ===== 应用窗口(iframe) =====
-    var windows = {}; // url -> window DOM
-
+    // ===== 应用窗口(基于 layui layer) =====
+    // 窗口的层叠完全由我们自己发号,没有用 layer 自带的 layer.setTop:
+    // setTop 是按 +1/+2 往上顶的,两层窗口的 z 只差 2 时(第二个刚打开就是差 2),
+    // 点第一个算出来的值会跟第二个打平,平局由 DOM 顺序决胜 —— 表现就是第一次
+    // 点击不置顶,要点两下。窗口数量很少,按 winOrder 重新发号既准又便宜。
     function openApp(app) {
-      var win = windows[app.url];
-      if (win && win.isConnected) {
-        win.classList.remove('minimized');
-        bringToFront(win);
-        return;
-      }
+      if (!layer) return; // layui 没加载出来,点了不响应就是了
 
-      win = document.createElement('div');
-      win.className = 'app-window';
-      win.dataset.url = app.url;
-      win.innerHTML =
-        '<div class="win-title">' +
-        '  <span class="win-icon">' + app.icon + '</span>' +
-        '  <span class="win-name">' + app.name + '</span>' +
-        '  <div class="win-btns">' +
-        '    <button class="win-refresh" title="刷新">↻</button>' +
-        '    <button class="win-min" title="最小化">—</button>' +
-        '    <button class="win-max" title="最大化">▢</button>' +
-        '    <button class="win-close" title="关闭">✕</button>' +
-        '  </div>' +
-        '</div>' +
-        '<iframe class="win-frame" src="' + app.url + '" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>';
+      // 同一个应用只开一个窗口。这个判断必须在 layer.open 之前做:
+      // layer 靠 id 去重时会把 id 拼进 jQuery 选择器,url 里带 "/"、"." 的会炸
+      var url = app.url;
+      if (wins[url]) { restoreWin(url); return; }
 
-      // 个别应用自带宽度(如设置),覆盖 .app-window 的默认 72%。
-      // 用行内样式,才压得住样式表里的 width;最大化那条 !important 仍能把它盖回去。
-      if (app.width) win.style.width = app.width;
+      var off = (winCount++ % 8) * 28; // 初始位置的级联偏移
 
-      // 初始位置:级联偏移
-      var off = (winCount++ % 8) * 28;
-      win.style.left = (60 + off) + 'px';
-      win.style.top = (TASKBAR_H + 20 + off) + 'px';
-
-      // 标题栏事件(与任务栏右侧那套共用同名函数)
-      win.querySelector('.win-refresh').addEventListener('click', function() { refreshWin(win); });
-      win.querySelector('.win-close').addEventListener('click', function() { closeWin(win); });
-      win.querySelector('.win-min').addEventListener('click', function() { minimizeWin(win); });
-      win.querySelector('.win-max').addEventListener('click', function() { toggleMaxWin(win); });
-      win.addEventListener('mousedown', function() { bringToFront(win); });
-
-      // 拖动
-      var title = win.querySelector('.win-title');
-      title.addEventListener('mousedown', function(e) {
-        if (e.target.closest('.win-btns') || win.classList.contains('maximized')) return;
-        var rect = win.getBoundingClientRect();
-        var dx = e.clientX - rect.left,
-          dy = e.clientY - rect.top;
-
-        function move(e2) {
-          var x = e2.clientX - dx,
-            y = e2.clientY - dy;
-          x = Math.max(-win.offsetWidth + 80, Math.min(x, window.innerWidth - 80));
-          y = Math.max(TASKBAR_H, Math.min(y, window.innerHeight - 40));
-          win.style.left = x + 'px';
-          win.style.top = y + 'px';
-        }
-
-        function up() {
-          document.removeEventListener('mousemove', move);
-          document.removeEventListener('mouseup', up);
-        }
-        document.addEventListener('mousemove', move);
-        document.addEventListener('mouseup', up);
+      var index = layer.open({
+        type: 2,
+        content: url,
+        title: app.icon + ' ' + app.name,
+        // 必须显式给 area:type 2 的默认值只按 iframe 内容算高度,宽度会塌成 0
+        area: [app.width || '72%', '74%'],
+        // layer 的数组顺序是 [上, 左],和 CSS 的 top/left 同序
+        offset: [TASKBAR_H + 20 + off, 60 + off],
+        maxmin: true, // 不给就根本不渲染最小化/最大化按钮
+        shade: 0, // 默认 0.3,每开一个窗口就多盖一层全屏遮罩
+        skin: 'app-layer',
+        success: function(layero, idx) { initWin(app, layero, idx); },
+        // 返回 false 能拦掉 layer.min:我们的最小化是收进任务栏,
+        // 不用它那套缩成左下角标题条的 minStack
+        min: function() { minimizeWin(url); return false; },
+        // 拖完把 layer 记的坐标同步成当前位置,否则浏览器一 resize,
+        // layer 会照最初那个级联坐标把窗口挪回去
+        moveEnd: function(layero) {
+          var w = wins[url];
+          if (!w || w.maxed) return; // 最大化时拖不出位移,量到的是被压住的坐标
+          w.layero.data('config').offset = [layero.position().top, layero.position().left];
+        },
+        end: function() { destroyWin(url); }
       });
 
-      desktop.appendChild(win);
-      windows[app.url] = win;
-      addTaskBtn(app);
-      bringToFront(win);
+      // layer.open 是同步建容器的,这里就能拿到 layero 发号
+      wins[url] = {
+        app: app,
+        index: index,
+        layero: $jq('#layui-layer' + index),
+        geo: null, // 最大化前的 inline 宽高/坐标,还原时原样写回
+        maxed: false,
+        minimized: false
+      };
+
+      winOrder.push(url);
+      addTaskBtn(app); // 先加按钮,raiseWin 里的高亮才点得着它
+      raiseWin(url);
     }
 
-    // ===== 窗口操作(标题栏与任务栏右侧共用) =====
-    var ICO_MAX = '▢', // 最大化:U+25A2 白色圆角方块
-      ICO_RESTORE = '⧉'; // 还原:U+29C9 两个相连方块(仿 Windows)
+    // layer 对 type 2 是把 success 挂在 iframe 的 load 上,点刷新会重新加载
+    // iframe、再触发一次,所以这里第一件事就是判重
+    function initWin(app, layero, index) {
+      var url = app.url;
+      var w = wins[url];
+      if (!w || layero.data('dt-inited')) return;
+      layero.data('dt-inited', true);
 
-    // 最大化的窗口,按钮图标换成"还原"
-    function syncMaxIcon(win) {
-      win.querySelector('.win-max').textContent =
-        win.classList.contains('maximized') ? ICO_RESTORE : ICO_MAX;
+      var el = layero[0];
+
+      // 点窗口任意处置顶。iframe 里的点击冒泡不出来,下面另挂了 iframe 内部
+      el.addEventListener('mousedown', function() {
+        raiseWin(url);
+        // 窗口现在挂在 body 上,不会再冒泡到 #desktop 去清图标的选中态
+        selectIcon(null);
+      });
+
+      // 拖动时标题栏不能被任务栏盖住:layer 只把窗口钳在视口四边,上边允许到 0
+      el.querySelector('.layui-layer-title').addEventListener('mousedown', function(e) {
+        if (e.button) return;
+        var clamp = function() {
+          if (parseFloat(el.style.top) < TASKBAR_H) el.style.top = TASKBAR_H + 'px';
+        };
+        // layer 的 mousemove 是全局的、绑得更早,所以这里后绑后执行,
+        // 能在同一帧里把它刚写下的坐标纠回来
+        document.addEventListener('mousemove', clamp);
+        document.addEventListener('mouseup', function up() {
+          document.removeEventListener('mousemove', clamp);
+          document.removeEventListener('mouseup', up);
+          clamp();
+        });
+      });
+
+      // 刷新:回到初始 URL(设置页那种"改完刷新才生效"的页面依赖这个语义)
+      var refresh = document.createElement('span');
+      refresh.className = 'app-refresh';
+      refresh.title = '刷新';
+      refresh.textContent = '↻';
+      refresh.addEventListener('click', function() { refreshWin(url); });
+      el.querySelector('.layui-layer-setwin').prepend(refresh);
+
+      // 最小化:收进任务栏(layer 自己那下已经在 config.min 里被拦掉了)
+      el.querySelector('.layui-layer-min').addEventListener('click', function() {
+        minimizeWin(url);
+      });
+
+      // 最大化:摘掉 layer 自己那下,换成 toggleMaxWin(它走 layer.full,见那里的
+      // 注释)。它那个 handler 绑的是同一份 jQuery,off 得掉。
+      var maxBtn = el.querySelector('.layui-layer-max');
+      $jq(maxBtn).off('click');
+      maxBtn.addEventListener('click', function() { toggleMaxWin(url); });
+
+      // iframe 里的点击同样要置顶。首次加载早于 success(补挂一次),
+      // 之后每次 load 都是新的 window 对象,得重新挂
+      var frame = el.querySelector('iframe');
+      var bindFrame = function() {
+        try {
+          frame.contentWindow.addEventListener('mousedown', function() { raiseWin(url); });
+        } catch (e) { /* 拿不到 contentWindow 就算了,顶多是点内容不置顶 */ }
+      };
+      bindFrame();
+      frame.addEventListener('load', bindFrame);
     }
 
-    function refreshWin(win) {
-      var frame = win.querySelector('.win-frame');
+    // 置顶:把 url 挪到 winOrder 末尾,再按顺序重新发号
+    function raiseWin(url) {
+      var i = winOrder.indexOf(url);
+      if (i !== -1) winOrder.splice(i, 1);
+      winOrder.push(url);
+
+      winOrder.forEach(function(u, n) {
+        if (wins[u]) wins[u].layero[0].style.zIndex = WIN_Z + n;
+      });
+
+      syncTaskbar();
+    }
+
+    // 从任务栏还原(也用于"再点一次图标"把窗口叫回来)
+    function restoreWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      if (w.minimized) {
+        w.minimized = false;
+        w.layero.show();
+        // 收起来这段时间里如果浏览器窗口变过尺寸,layer 的 resize 自适应是按
+        // 0 高度算的 iframe 高度,这里必须重算一遍,否则还原出来是塌的
+        resyncSize(w);
+      }
+      raiseWin(url);
+    }
+
+    function minimizeWin(url) {
+      var w = wins[url];
+      if (!w || w.minimized) return;
+      w.minimized = true;
+      w.layero.hide();
+      syncTaskbar();
+    }
+
+    // 最大化/还原:几何自己记、自己回填,不走 layer.full / layer.restore。
+    // 它俩有两个坑:
+    //   1) full 把还原尺寸写进 layero 的 area 属性、用逗号连接,restore 再按逗号
+    //      split —— 设置页的宽度是 min(760px, 72%),自带一个逗号,整个元组会错位
+    //      (area[1] 成了 " 72%)"、area[2] 成了 "74%"),还原出来高度卡在 100%、
+    //      top 变成 74(parseFloat('74%') 的结果),窗口直接顶出屏幕;
+    //   2) full 里记坐标用的是 layero.position(),而 position 对 fixed 元素走的是
+    //      getBoundingClientRect —— 开窗那 300ms 的 bounceIn 是 scale(.5)→scale(1),
+    //      这期间点最大化,记下来的是缩放中的坐标。
+    // 自己记 inline 字符串(CSS 原文,百分比和 min() 都原样保得住),两个坑都不沾。
+    function toggleMaxWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      var el = w.layero[0];
+
+      if (w.maxed) {
+        // 顺序不能反:先摘掉 is-max,下面 resyncSize 里的 layer.style 要按
+        // layero.height() 重算 iframe 高度,带着 is-max 会量成满屏高
+        w.maxed = false;
+        w.layero.removeClass('is-max');
+        el.style.width = w.geo[0];
+        el.style.height = w.geo[1];
+        el.style.top = w.geo[2];
+        el.style.left = w.geo[3];
+        w.layero.find('.layui-layer-max').removeClass('layui-layer-maxmin');
+      } else {
+        // 记 CSS 原文而不是量出来的像素:百分比、min() 都能原样还原,
+        // 窄视口下窗口该缩还是缩
+        w.geo = [el.style.width, el.style.height, el.style.top, el.style.left];
+        w.maxed = true;
+        // 尺寸交给 .is-max 那几条 !important,inline 值原地留着不管
+        w.layero.addClass('is-max');
+        w.layero.find('.layui-layer-max').addClass('layui-layer-maxmin');
+      }
+
+      // 容器高度刚变,iframe 高度要当场跟上,否则会露出一条窗口底色
+      resyncSize(w);
+    }
+
+    // 重算一次 iframe 的高度:layer.style 对 type 2 会按容器当前的实际高度
+    // 重设 iframe 高度,所以传个空的 options 就等于"按现状重量一遍",
+    // 不会碰到容器的 inline 宽高(最大化还原要靠它原样回填)
+    function resyncSize(w) {
+      layer.style(w.index, {});
+    }
+
+    function refreshWin(url) {
+      var w = wins[url];
+      var frame = w && w.layero.find('iframe')[0];
+      if (!frame) return;
       frame.src = frame.getAttribute('src'); // 重置 src 重新加载
     }
 
-    function minimizeWin(win) {
-      win.classList.add('minimized');
-      win.style.display = 'none';
-      updateWinControls();
+    // layer.close 的收尾回调(end)走到这里,清掉窗口自己那份状态
+    function destroyWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      delete wins[url];
+      var i = winOrder.indexOf(url);
+      if (i !== -1) winOrder.splice(i, 1);
+      removeTaskBtn(url);
+      syncTaskbar();
     }
 
-    function toggleMaxWin(win) {
-      win.classList.toggle('maximized');
-      syncMaxIcon(win);
-      updateWinControls();
-    }
-
-    function closeWin(win) {
-      if (!win) return;
-      delete windows[win.dataset.url];
-      removeTaskBtn(win.dataset.url);
-      win.remove();
-      updateWinControls();
-    }
-
-    function bringToFront(win) {
-      win.style.zIndex = ++winZ;
-      win.style.display = 'flex';
-      // 任务栏高亮
-      document.querySelectorAll('.tb-app').forEach(function(b) {
-        b.classList.toggle('active', b.dataset.url === win.dataset.url);
-      });
-      updateWinControls();
-    }
-
-    // 最前面的可见窗口(即当前操作的那个)
-    function topWin() {
-      var top = null,
-        z = -1;
-      Object.keys(windows).forEach(function(url) {
-        var w = windows[url];
-        if (!w.isConnected || w.style.display === 'none') return;
-        var zi = parseInt(w.style.zIndex, 10) || 0;
-        if (zi > z) { z = zi; top = w; }
-      });
-      return top;
-    }
-
-    // 只有当前窗口处于最大化时,任务栏右侧才显示那 4 个按钮
-    function updateWinControls() {
-      var top = topWin();
-      var maxed = !!top && top.classList.contains('maximized');
-      tbWinCtrls.classList.toggle('show', maxed);
-      // 图标和标题直接取自窗口自己的标题栏,不另存一份状态
-      if (top) {
-        $('tbw-icon').textContent = top.querySelector('.win-icon').textContent;
-        $('tbw-name').textContent = top.querySelector('.win-name').textContent;
+    // 任务栏高亮 = 最前面那个没被收起来的窗口
+    function syncTaskbar() {
+      var top = null;
+      for (var i = winOrder.length - 1; i >= 0; i--) {
+        var w = wins[winOrder[i]];
+        if (w && !w.minimized) { top = winOrder[i]; break; }
       }
-      $('tbw-max').textContent = maxed ? ICO_RESTORE : ICO_MAX;
+      Object.keys(taskBtns).forEach(function(u) {
+        taskBtns[u].classList.toggle('active', u === top);
+      });
     }
 
     // ===== 开始菜单 =====
@@ -1029,8 +1069,6 @@
     });
 
     // ===== 任务栏:窗口切换按钮(只显示已打开的窗口) =====
-    var taskBtns = {}; // url -> 任务栏按钮
-
     function addTaskBtn(app) {
       var btn = document.createElement('button');
       btn.className = 'tb-app';
@@ -1038,17 +1076,14 @@
       btn.title = app.name;
       btn.textContent = app.icon;
       btn.addEventListener('click', function() {
-        var win = windows[app.url];
-        if (!win || !win.isConnected) { removeTaskBtn(app.url); return; }
-        if (win.classList.contains('minimized')) {
-          win.classList.remove('minimized');
-          bringToFront(win);
-        } else if (win.style.zIndex === String(winZ)) {
-          // 再次点击当前激活窗口 → 最小化
-          minimizeWin(win);
-        } else {
-          bringToFront(win);
+        var w = wins[app.url];
+        if (!w) { removeTaskBtn(app.url); return; }
+        // 已经是最前面的窗口 → 再点一下收进任务栏(和 Windows 一致)
+        if (!w.minimized && winOrder[winOrder.length - 1] === app.url) {
+          minimizeWin(app.url);
+          return;
         }
+        restoreWin(app.url);
       });
       taskBtns[app.url] = btn;
       $('tb-center').appendChild(btn);
@@ -1061,15 +1096,6 @@
       delete taskBtns[url];
     }
 
-    // 任务栏右侧的控制按钮 → 作用于当前最前面的窗口
-    [['tbw-refresh', refreshWin], ['tbw-min', minimizeWin],
-     ['tbw-max', toggleMaxWin], ['tbw-close', closeWin]].forEach(function(pair) {
-      $(pair[0]).addEventListener('click', function() {
-        var win = topWin();
-        if (win) pair[1](win);
-      });
-    });
-
     // ===== 桌面操作(原来在右键菜单里) =====
     $('tb-refresh').addEventListener('click', function() {
       location.reload();
@@ -1079,6 +1105,22 @@
       wpIndex = (wpIndex + 1) % WALLPAPERS.length;
       desktop.style.background = WALLPAPERS[wpIndex];
     });
+
+    // ===== 启动 =====
+    // CDN 上这个 layui 是 all-in-one 构建(modules/layer.js 是 404),不能写
+    // layui.use(['layer'], ...) —— 换成这种打包方式的 layui 会静默全挂。
+    // 无参形式是让 layui 把已经内置好的模块直接交给回调。
+    if (window.layui) {
+      layui.use(function() {
+        layer = layui.layer;
+        $jq = layui.$;
+        // 首次进入提示
+        setTimeout(function() {
+          showToast('💡 单击图标,在窗口中打开应用');
+        }, 600);
+      });
+    }
+    // layui 没加载出来时桌面(图标、开始菜单、壁纸)照常可用,只是窗口点不开
   </script>
 </body>
 
