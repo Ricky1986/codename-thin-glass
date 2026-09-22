@@ -197,7 +197,15 @@ async function saveSiteToDesktop(name: string, url: string, slotIdx: number) {
   }
   // 复用调试模式那颗刷新按钮的同一套逻辑：重新从当前实例的来源装载桌面与站点列表。
   // 走这一趟等于把刚写下的东西回读一遍，屏幕上这份和服务端的对不上会立刻暴露出来
-  await onRefreshTap();
+  // toast 压在回读之后，并且用 finally：走到这里站点和格子都已经写成功了，
+  // 后面的刷新就算炸了也不影响"存进去了"这个事实。
+  // 这句提示是必要的——closeSaveModal 已经把浏览器放回屏幕上盖住了桌面，
+  // 新图标用户根本看不见，屏幕上没有任何变化能说明保存成功了
+  try {
+    await onRefreshTap();
+  } finally {
+    uni.showToast({ title: '已保存', icon: 'none' });
+  }
 }
 
 
@@ -344,15 +352,18 @@ const refreshing = ref(false);
 async function onRefreshTap() {
   if (refreshing.value) return; // 连点会跑出两次装载，grid 被交替清空后可能拼出错误结果
   refreshing.value = true;
-  const local = isLocalInstance.value;
   try {
+    // 只在失败时提示：成功是预期内的，屏幕上的变化本身就是反馈，
+    // 再加一句 toast 反而盖住桌面。本机分支的 sitesOk 恒为 true（同步读盘，没有拉取失败这一说）
     const sitesOk = await reloadDesktop(true);
-    uni.showToast({
+    if (!sitesOk) {
       // useRemote 失败时内存里留的还是旧列表（甚至是别的实例的），
-      // 这时候报「已刷新」会让人以为屏幕上的站点就是远端的
-      title: local ? '已刷新（本机）' : sitesOk ? '已刷新（远端）' : '桌面已刷新，站点列表拉取失败',
-      icon: 'none',
-    });
+      // 这时候不吭声会让人以为屏幕上的站点就是远端的
+      uni.showToast({
+        title: '桌面已刷新，站点列表拉取失败',
+        icon: 'none',
+      });
+    }
   } finally {
     refreshing.value = false;
   }
