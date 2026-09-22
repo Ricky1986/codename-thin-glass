@@ -262,6 +262,11 @@ function getSiteById(id: number) {
   return siteStore.sites.find((s) => s.id === id);
 }
 
+// 调试面板：内存变量的只读快照
+// JSON.stringify 会遍历所有自有属性，reactive 依赖因此被完整收集 → 拖动时面板实时更新
+const gridSnapshot = computed(() => JSON.stringify(grid));
+const sitesSnapshot = computed(() => JSON.stringify(siteStore.sites));
+
 // --- 拖动 ---
 const dragging = ref<any>(null);
 const dragPos = reactive({ x: 0, y: 0 });
@@ -423,6 +428,18 @@ function onTouchEnd() {
     >
       <text class="delete-zone-icon">🗑️</text>
       <text class="delete-zone-text">拖到此处删除碎片应用</text>
+    </view>
+
+    <!-- 调试面板：内存变量快照（pointer-events: none，不挡拖动） -->
+    <view
+      v-if="debugMode"
+      class="debug-hud"
+      :style="{ top: `calc(${statusBarHeight}px + 116rpx)` }"
+    >
+      <text class="debug-hud-label">grid</text>
+      <text class="debug-hud-value">{{ gridSnapshot }}</text>
+      <text class="debug-hud-label">siteStore.sites</text>
+      <text class="debug-hud-value">{{ sitesSnapshot }}</text>
     </view>
 
     <!-- 抽屉菜单 -->
@@ -698,6 +715,38 @@ function onTouchEnd() {
   font-size: 26rpx;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* ---- 调试面板 ---- */
+.debug-hud {
+  position: fixed;
+  left: 24rpx;
+  z-index: 999;
+  max-width: 560rpx;
+  padding: 12rpx 20rpx;
+  background-color: rgba(0, 0, 0, 0.65);
+  border-radius: 16rpx;
+  pointer-events: none;
+}
+
+.debug-hud-label {
+  display: block;
+  font-size: 20rpx;
+  color: #8e8e93;
+  font-family: monospace;
+}
+
+.debug-hud-value {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: 20rpx;
+  color: #30d158;
+  font-family: monospace;
+  word-break: break-all;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 }
 
 /* ---- 网格 ---- */
