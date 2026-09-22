@@ -274,10 +274,15 @@
     .net-info {
       flex: 1;
       min-width: 0;
+      /* 标签和地址排成一行。两边字号不同（12/13px），baseline 才对得齐 */
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
     }
 
     .net-label {
-      margin-bottom: 6px;
+      /* 不许被地址挤窄换行，要换行的是地址那一侧 */
+      flex: none;
       font-size: 12px;
       color: var(--faint);
     }
@@ -317,6 +322,14 @@
       border-radius: 4px;
     }
 
+    /* 说明文字放在白框外面：白框的内边距要留作扫码静默区，塞进去会把底部
+       那圈留白吃掉。居中由 .qr 的 text-align 继承下来 */
+    .qr-hint {
+      margin: 8px 0 0;
+      font-size: 12px;
+      color: var(--faint);
+    }
+
     /* ===== 窄屏 ===== */
     /* 卡片本身就是单列，这里只需要处理网络卡内部的并排 */
     @media (max-width: 860px) {
@@ -327,6 +340,9 @@
       }
 
       .net-info {
+        /* .net-info 现在是 flex 容器，光靠 text-align 居中不了这一行，
+           得再加 justify-content —— text-align 只作用于每项内部的文字 */
+        justify-content: center;
         text-align: center;
       }
     }
@@ -687,13 +703,14 @@
           <div class="card-body">
             <div class="net">
               <div class="net-info">
-                <div class="net-label">本实例地址</div>
+                <span class="net-label">本实例地址</span>
                 <a class="link" href="<?php echo htmlspecialchars($siteUrl); ?>" target="_blank" rel="noopener">
                   <?php echo htmlspecialchars($siteUrl); ?>
                 </a>
               </div>
               <div class="qr">
                 <div id="qrcode"></div>
+                <p class="qr-hint">使用“可类云”app扫码以添加本实例</p>
               </div>
             </div>
           </div>
