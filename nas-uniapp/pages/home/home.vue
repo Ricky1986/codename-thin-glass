@@ -2,7 +2,7 @@
 import { ref, reactive, computed, watch, nextTick } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore } from "@/stores/siteStore";
-import { request } from "@/utils/api";
+import { request, reqLog } from "@/utils/api";
 import { useBrowser } from "@/composables/useBrowser";
 
 // 内置浏览器（原生 webview）逻辑见 composables/useBrowser.ts
@@ -195,7 +195,11 @@ async function loadGridRemote(): Promise<number[] | null> {
           resolve(null);
         }
       },
-      fail: () => resolve(null),
+      fail: (err) => {
+        // 静默失败是空桌面的两大成因之一，必须留痕
+        console.error('[home] loadGrid 请求未送达:', err);
+        resolve(null);
+      },
     });
   });
 }
@@ -232,6 +236,10 @@ function normalizeId(id: number): number {
   return 0;
 }
 
+// 调试面板：桌面数据的来源与结果
+// 空数组（成功但服务端无记录）和请求失败都会渲染成同一个空桌面，必须区分开
+const gridLoadNote = ref('');
+
 async function initGrid() {
   grid.length = 0;
   const total = COLS * ROWS;
@@ -239,6 +247,9 @@ async function initGrid() {
 
   if (!isLocalInstance.value) {
     ids = await loadGridRemote();
+    gridLoadNote.value = ids === null
+      ? '远端失败/非200 → 桌面按空处理'
+      : `远端 array(${ids.length})${ids.length ? '' : ' → 服务端无记录，桌面按空处理'}`;
     if (!siteStore._remoteReady) {
       await siteStore.useRemote();
     }
@@ -247,6 +258,9 @@ async function initGrid() {
     // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
     siteStore.reload();
     ids = loadGridOrder();
+    gridLoadNote.value = ids === null
+      ? '本机无记录 → 桌面按空处理'
+      : `本机 array(${ids.length})`;
   }
 
   if (ids) {
@@ -440,6 +454,19 @@ function onTouchEnd() {
       <text class="debug-hud-value">{{ gridSnapshot }}</text>
       <text class="debug-hud-label">siteStore.sites</text>
       <text class="debug-hud-value">{{ sitesSnapshot }}</text>
+      <text class="debug-hud-label">桌面来源</text>
+      <text class="debug-hud-value">{{ gridLoadNote }}</text>
+    </view>
+
+    <!-- 调试面板：最近请求（pointer-events: none，不挡拖动） -->
+    <!-- 空桌面要么是「请求成功但 data 为空数组」，要么是「请求没送达」，这里区分开 -->
+    <view v-if="debugMode" class="debug-hud debug-req">
+      <text class="debug-hud-label">最近请求</text>
+      <text
+        v-for="(r, i) in reqLog.items.slice(0, 3)"
+        :key="i"
+        class="debug-hud-value"
+      >{{ r.method }} {{ r.url }} → {{ r.status || '✗' }}{{ r.code != null ? ` code=${r.code}` : '' }}{{ r.shape ? ` data=${r.shape}` : '' }}{{ r.err ? ` ${r.err}` : '' }} {{ r.ms }}ms</text>
     </view>
 
     <!-- 抽屉菜单 -->
@@ -747,6 +774,13 @@ function onTouchEnd() {
   &:last-child {
     margin-bottom: 0;
   }
+}
+
+/* 请求日志贴在底部栏上方，铺满整行 */
+.debug-req {
+  bottom: 140rpx;
+  right: 24rpx;
+  max-width: none;
 }
 
 /* ---- 网格 ---- */
