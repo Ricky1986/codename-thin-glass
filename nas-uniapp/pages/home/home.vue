@@ -364,7 +364,13 @@ function askDeleteSite(id: number) {
   const site = getSiteById(id);
   uni.showModal({
     title: `删除“${site ? site.name : ''}”？`,
-    // TODO: 确认后的删除逻辑待定（连站点一起删 / 只清桌面格子），当前只弹提示，不动任何数据
+    success: (res) => {
+      if (!res.confirm) return;
+      // 两处都要清：桌面格子（desktop_grid）+ 站点列表（siteStore_sites / 远端的 site_store_sites）
+      grid.forEach((s) => { if (s.siteId === id) s.siteId = 0; });
+      siteStore.remove(id);
+      saveGrid();
+    },
   });
 }
 

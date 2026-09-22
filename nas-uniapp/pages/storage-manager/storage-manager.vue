@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { siteStore } from '@/stores/siteStore'
 
 interface StorageEntry {
   key: string
@@ -143,15 +144,28 @@ async function handleInit() {
         mobile: '',
       },
     ]))
-    uni.setStorageSync('siteStore_site', JSON.stringify([
-      { id: 1, name: '百度', url: 'https://www.baidu.com', color: '#4e6ef2' },
+
+	// 演示站点
+	const demo_siteStore_sites=[
+      { id: 1, name: '百度日历', url: 'https://www.baidu.com/s?wd=%E6%97%A5%E5%8E%86', color: '#4e6ef2' },
       { id: 2, name: 'QQ', url: 'https://www.qq.com', color: '#12b7f5' },
       { id: 3, name: '清泉音乐', url: 'http://josephbee.cn', color: '#34c759' },
-      { id: 4, name: '哈哈', url: 'https://www.hao123.com', color: '#ff9500' },
-    ]))
-    uni.setStorageSync('desktop_grid', JSON.stringify([2, -2, 4, -6, -1, 0, 0, 0, -3, -4, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+      { id: 4, name: 'hao123', url: 'https://www.hao123.com', color: '#ff9500' },
+    ]
+
+	// 演示桌面顺序
+	const demo_desktop_grid=[2, -2, 4, -6, -1, 0, 0, 0, -3, -4, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+    uni.setStorageSync('siteStore_sites', JSON.stringify(demo_siteStore_sites))
+
+    uni.setStorageSync('desktop_grid', JSON.stringify(demo_desktop_grid))
+
+    // siteStore 是模块级单例，存储改了它不会自己更新，必须手动重载
+    siteStore.reload()
     uni.showToast({ title: '初始化完成', icon: 'success' })
     loadKeys()
+    // 首页的 initGrid 只在 setup 时跑一次，要重建页面才会重新装载；延时让 toast 先显示完
+    setTimeout(() => uni.reLaunch({ url: '/pages/home/home' }), 800)
   } catch {
     uni.showToast({ title: '初始化失败', icon: 'none' })
   }

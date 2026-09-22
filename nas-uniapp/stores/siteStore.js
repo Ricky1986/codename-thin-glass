@@ -103,6 +103,22 @@ export const siteStore = reactive({
   },
 
   /**
+   * 从本地存储重新装载站点列表（外部改写 siteStore_sites 之后调用，如存储管理页的初始化）
+   */
+  reload() {
+    const saved = loadSites()
+    const source = saved.length ? saved : defaultSites
+    this.sites.length = 0
+    this.sites.push(...source)
+    // nextId 跟着列表走：它的默认值 4 会和种子里已有的 id 4 撞号
+    const maxId = source.reduce((max, s) => Math.max(max, s.id || 0), 0)
+    if (maxId >= nextId) nextId = maxId + 1
+    // 初始化会把当前实例切回「本机」，远程标志必须一并复位，否则后续 add() 仍会往远程推
+    _remote = false
+    this._remoteReady = false
+  },
+
+  /**
    * 是否处于远程模式
    */
   get isRemote() {
