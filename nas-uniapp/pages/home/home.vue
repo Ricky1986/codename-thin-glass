@@ -44,7 +44,7 @@ const COLS = 4;
 const showDrawer = ref(false);
 
 const DEBUG_KEY = 'desktop_debug'
-const GRID_KEY = 'desktop_grid'
+const GRID_KEY = 'desktop_grid_local'
 
 function readDebug(): Record<string, boolean> {
   try { const raw = uni.getStorageSync(DEBUG_KEY); if (raw) return JSON.parse(raw) } catch {}
@@ -243,6 +243,9 @@ async function initGrid() {
       await siteStore.useRemote();
     }
   } else {
+    // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
+    // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
+    siteStore.reload();
     ids = loadGridOrder();
   }
 
@@ -366,7 +369,7 @@ function askDeleteSite(id: number) {
     title: `删除“${site ? site.name : ''}”？`,
     success: (res) => {
       if (!res.confirm) return;
-      // 两处都要清：桌面格子（desktop_grid）+ 站点列表（siteStore_sites / 远端的 site_store_sites）
+      // 两处都要清：桌面格子（desktop_grid_local）+ 站点列表（siteStore_sites_local / 远端的 siteStore_sites_remote）
       grid.forEach((s) => { if (s.siteId === id) s.siteId = 0; });
       siteStore.remove(id);
       saveGrid();

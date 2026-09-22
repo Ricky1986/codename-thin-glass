@@ -156,9 +156,9 @@ async function handleInit() {
 	// 演示桌面顺序
 	const demo_desktop_grid=[2, -2, 4, -6, -1, 0, 0, 0, -3, -4, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-    uni.setStorageSync('siteStore_sites', JSON.stringify(demo_siteStore_sites))
+    uni.setStorageSync('siteStore_sites_local', JSON.stringify(demo_siteStore_sites))
 
-    uni.setStorageSync('desktop_grid', JSON.stringify(demo_desktop_grid))
+    uni.setStorageSync('desktop_grid_local', JSON.stringify(demo_desktop_grid))
 
     // siteStore 是模块级单例，存储改了它不会自己更新，必须手动重载
     siteStore.reload()

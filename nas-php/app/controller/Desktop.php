@@ -20,8 +20,8 @@ class Desktop extends BaseController
       ->find();
 
     $grid = [];
-    if ($row && !empty($row['desktop_grid'])) {
-      $grid = json_decode($row['desktop_grid'], true);
+    if ($row && !empty($row['desktop_grid_remote'])) {
+      $grid = json_decode($row['desktop_grid_remote'], true);
       if (!is_array($grid)) $grid = [];
     }
 
@@ -49,12 +49,12 @@ class Desktop extends BaseController
     if ($exists) {
       Db::name('vb_user_info')
         ->where('user_id', $this->userId)
-        ->update(['desktop_grid' => $gridJson]);
+        ->update(['desktop_grid_remote' => $gridJson]);
     } else {
       Db::name('vb_user_info')
         ->insert([
           'user_id' => $this->userId,
-          'desktop_grid' => $gridJson,
+          'desktop_grid_remote' => $gridJson,
         ]);
     }
 
@@ -72,8 +72,8 @@ class Desktop extends BaseController
       ->find();
 
     $sites = [];
-    if ($row && !empty($row['site_store_sites'])) {
-      $sites = json_decode($row['site_store_sites'], true);
+    if ($row && !empty($row['siteStore_sites_remote'])) {
+      $sites = json_decode($row['siteStore_sites_remote'], true);
       if (!is_array($sites)) $sites = [];
     }
 
@@ -101,12 +101,12 @@ class Desktop extends BaseController
     if ($exists) {
       Db::name('vb_user_info')
         ->where('user_id', $this->userId)
-        ->update(['site_store_sites' => $sitesJson]);
+        ->update(['siteStore_sites_remote' => $sitesJson]);
     } else {
       Db::name('vb_user_info')
         ->insert([
           'user_id' => $this->userId,
-          'site_store_sites' => $sitesJson,
+          'siteStore_sites_remote' => $sitesJson,
         ]);
     }
 

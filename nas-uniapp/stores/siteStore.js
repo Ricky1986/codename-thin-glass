@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { request } from '@/utils/api'
 
-const STORAGE_KEY_SITES = 'siteStore_sites'
+const STORAGE_KEY_SITES = 'siteStore_sites_local'
 const STORAGE_KEY_AUTO = 'siteStore_autoPlay'
 const STORAGE_KEY_NEXT = 'siteStore_nextId'
 
@@ -56,10 +56,15 @@ async function fetchSitesFromRemote() {
         if (data && data.code === 200 && Array.isArray(data.data)) {
           resolve(data.data)
         } else {
+          console.error('[siteStore] loadSites 返回异常:', data)
           resolve(null)
         }
       },
-      fail: () => resolve(null),
+      fail: (err) => {
+        // 只打日志不弹窗：首页每次创建都会拉一次，弹窗会刷屏
+        console.error('[siteStore] loadSites 请求未送达:', err)
+        resolve(null)
+      },
     })
   })
 }
@@ -72,9 +77,16 @@ async function pushSitesToRemote(sitesArr) {
       data: { sites: sitesArr },
       success: (res) => {
         const data = res.data
-        resolve(data && data.code === 200)
+        const ok = !!(data && data.code === 200)
+        if (!ok) console.error('[siteStore] saveSites 被拒绝:', data)
+        resolve(ok)
       },
-      fail: () => resolve(false),
+      fail: (err) => {
+        // 写失败必须让用户看见：否则本地列表已经删了、服务端没删，下次拉取会「复活」
+        console.error('[siteStore] saveSites 请求未送达:', err)
+        uni.showToast({ title: '站点未能保存到服务器', icon: 'none' })
+        resolve(false)
+      },
     })
   })
 }
@@ -103,7 +115,7 @@ export const siteStore = reactive({
   },
 
   /**
-   * 从本地存储重新装载站点列表（外部改写 siteStore_sites 之后调用，如存储管理页的初始化）
+   * 从本地存储重新装载站点列表（外部改写 siteStore_sites_local 之后调用，如存储管理页的初始化）
    */
   reload() {
     const saved = loadSites()
