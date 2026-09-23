@@ -142,6 +142,42 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* 改名的 ✎。压暗常驻，不在 hover 时才冒出来：窄屏下左栏是一排可滑的按钮，
+       触屏没有 hover，藏起来就没人知道这行能点。宽度固定，不然长名字 hover 时
+       会因为腾地方而重排一下 */
+    .qb-side-edit {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1;
+      color: var(--faint);
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+      opacity: .55;
+      transition: opacity .15s ease, color .15s ease, background .15s ease;
+    }
+
+    .qb-side-item:hover .qb-side-edit {
+      opacity: 1;
+    }
+
+    .qb-side-edit:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, .1);
+    }
+
+    /* 删除（只有空模块才有这个 ✕）。跟 ✎ 共用上面的底子，hover 换成告警色。
+       得排在 .qb-side-edit:hover 后面：两条特异性一样，靠先后决出胜负 */
+    .qb-side-del:hover {
+      color: var(--danger);
+      background: rgba(255, 138, 128, .12);
+    }
+
     /* 原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 让它对上 */
     .qb-check {
       flex: none;
@@ -174,18 +210,30 @@
       margin-top: 8px;
     }
 
-    .qb-side-add-form {
-      margin-top: 8px;
-    }
-
-    .qb-side-add-input {
+    /* 左栏里的行内表单：输入框一行、确定/取消一行 —— 190px 宽横着放不下三样。
+       新建模块、模块改名、删模块确认共用这一套 */
+    .qb-side-form-input {
       width: 100%;
     }
 
-    .qb-side-add-btns {
+    /* 删模块那行没有输入框，换一句问话顶在上面。模块名可能很长，得让它断行 */
+    .qb-side-form-tip {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    .qb-side-form-btns {
       display: flex;
       gap: 6px;
       margin-top: 6px;
+    }
+
+    /* 只有左栏底部那个新建表单要跟上面的「＋ 新建模块」隔开；
+       改名的表单是顶替掉某一行，得跟上下别的行贴齐 */
+    .qb-side-add-form {
+      margin-top: 8px;
     }
 
     /* 右侧：顶栏 + 卡片 + 翻页，翻页还是靠 margin-top:auto 压到底 */
@@ -233,19 +281,25 @@
         margin-top: 0;
       }
 
-      .qb-side-add-form {
+      .qb-side-add-form,
+      .qb-side-form {
         display: flex;
         gap: 6px;
         flex: none;
         margin-top: 0;
       }
 
-      .qb-side-add-input {
+      .qb-side-form-input {
         width: 130px;
         flex: none;
       }
 
-      .qb-side-add-btns {
+      /* 横排下这行问话跟输入框一样躺平：让它被压窄的话会折成好几行，把这排顶高 */
+      .qb-side-form-tip {
+        flex: none;
+      }
+
+      .qb-side-form-btns {
         margin-top: 0;
       }
     }
@@ -574,8 +628,8 @@
 
       <!-- 190px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
       <div id="sideAddForm" class="qb-side-add-form" hidden>
-        <input id="sideName" class="qb-input qb-side-add-input" placeholder="模块名">
-        <div class="qb-side-add-btns">
+        <input id="sideName" class="qb-input qb-side-form-input" placeholder="模块名">
+        <div class="qb-side-form-btns">
           <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
           <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
         </div>
@@ -696,6 +750,13 @@
         // 空数组 = 全部模块，里面出现 0 = 勾了「默认」（没归模块的题）
         modules: [],
         filterModuleIds: [],
+        // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
+        // 由 /tiku/modules 单独给
+        uncategorized: 0,
+        // 正在改名的是哪个模块（左栏那一行换成输入框）。0 = 没在改
+        editingModuleId: 0,
+        // 正在确认删除的是哪个模块（那一行换成问话 + 删除/取消）。0 = 没有
+        deletingModuleId: 0,
 
         // 正在提交：提交期间不让关弹窗、不让重复点保存
         saving: false,
@@ -794,12 +855,104 @@
           row.appendChild(count)
         }
 
+        // 行尾这两个按钮只有真模块有（「全部模块」「默认」不是能改能删的东西）。
+        // 它们在 label 里，但 button 属于 interactive content，点它不会连带把方框也勾上
+        if (opt.onEdit) {
+          row.appendChild(rowBtn('qb-side-edit', '重命名', '✎', opt.onEdit))
+        }
+        if (opt.onDelete) {
+          row.appendChild(rowBtn('qb-side-edit qb-side-del', '删除', '✕', opt.onDelete))
+        }
+
         return row
       }
 
+      // 左栏行尾那种小图标按钮（改名、删除）
+      function rowBtn(className, title, glyph, onClick) {
+        var btn = document.createElement('button')
+        btn.className = className
+        btn.title = title
+        btn.setAttribute('aria-label', title)
+        btn.textContent = glyph
+        btn.addEventListener('click', onClick)
+        return btn
+      }
+
+      // 改名那一行：把整行换成一个输入框 + 确定/取消，样式跟左栏底部的新建表单共用
+      function moduleEditRow(m) {
+        var form = document.createElement('div')
+        form.className = 'qb-side-form'
+
+        var input = document.createElement('input')
+        input.className = 'qb-input qb-side-form-input'
+        input.placeholder = '模块名'
+        input.value = m.name
+        input.addEventListener('keydown', function(e) {
+          // 回车就地提交；Esc 交给下面那个全局的键盘处理（跟新建模块那行一个走法）
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            saveModuleName(m.id, input)
+          }
+        })
+
+        var btns = document.createElement('div')
+        btns.className = 'qb-side-form-btns'
+
+        var ok = document.createElement('button')
+        ok.className = 'qb-btn qb-btn-sm'
+        ok.textContent = '确定'
+        ok.addEventListener('click', function() {
+          saveModuleName(m.id, input)
+        })
+        btns.appendChild(ok)
+
+        var cancel = document.createElement('button')
+        cancel.className = 'qb-btn qb-btn-ghost qb-btn-sm'
+        cancel.textContent = '取消'
+        cancel.addEventListener('click', cancelModuleEdit)
+        btns.appendChild(cancel)
+
+        form.appendChild(input)
+        form.appendChild(btns)
+        return form
+      }
+
+      // 删模块的确认行。删除没有撤销，✕ 又跟 ✎ 挨着，手滑点一下模块就没了，
+      // 所以点了 ✕ 不是直接删，而是把这一行换成这句问话
+      function moduleDeleteRow(m) {
+        var form = document.createElement('div')
+        form.className = 'qb-side-form'
+
+        var tip = document.createElement('div')
+        tip.className = 'qb-side-form-tip'
+        tip.textContent = '删除模块「' + m.name + '」？'
+        form.appendChild(tip)
+
+        var btns = document.createElement('div')
+        btns.className = 'qb-side-form-btns'
+
+        var ok = document.createElement('button')
+        ok.className = 'qb-btn qb-btn-sm'
+        ok.textContent = '删除'
+        ok.addEventListener('click', function() {
+          deleteModule(m.id)
+        })
+        btns.appendChild(ok)
+
+        var cancel = document.createElement('button')
+        cancel.className = 'qb-btn qb-btn-ghost qb-btn-sm'
+        cancel.textContent = '取消'
+        cancel.addEventListener('click', cancelModuleDelete)
+        btns.appendChild(cancel)
+
+        form.appendChild(btns)
+        return form
+      }
+
       function renderModules() {
-        // 整栏重建。模块就几条，挑哪几行变了再改的代码比省下的这点 DOM 操作贵
-        var old = side.querySelectorAll('.qb-side-item')
+        // 整栏重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
+        // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
+        var old = side.querySelectorAll('.qb-side-item, .qb-side-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
         var rows = [
@@ -810,11 +963,12 @@
             active: !state.filterModuleIds.length,
             onChange: clearFilter,
           }),
-          // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，不是一个真模块，
-          // 所以不进 modules 清单、也不出现在新建弹窗的下拉里
+          // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
+          // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）
           sideRow({
             name: '默认',
             title: '没有归模块的题',
+            count: state.uncategorized,
             active: state.filterModuleIds.indexOf(0) >= 0,
             onChange: function() {
               toggleModule(0)
@@ -822,7 +976,22 @@
           }),
         ]
 
+        // 正在改名的那一行换成输入框，建好后要聚焦，所以留个引用
+        var editInput = null
+
         state.modules.forEach(function(m) {
+          if (m.id === state.editingModuleId) {
+            var form = moduleEditRow(m)
+            editInput = form.querySelector('.qb-side-form-input')
+            rows.push(form)
+            return
+          }
+
+          if (m.id === state.deletingModuleId) {
+            rows.push(moduleDeleteRow(m))
+            return
+          }
+
           rows.push(sideRow({
             name: m.name,
             title: m.name,
@@ -831,12 +1000,27 @@
             onChange: function() {
               toggleModule(m.id)
             },
+            onEdit: function() {
+              startModuleEdit(m.id)
+            },
+            // 只有一道题都没有的模块给删除按钮，有题的连按钮都不出现
+            //（后端也照这个拦，不靠页面这一层）
+            onDelete: m.count === 0 ? function() {
+              startModuleDelete(m.id)
+            } : null,
           }))
         })
 
         for (var j = 0; j < rows.length; j++) side.insertBefore(rows[j], sideEmpty)
 
         sideEmpty.hidden = state.modules.length > 0
+
+        // 插进文档才 focus 得上（光建出来还没挂上去的元素拿不到焦点）。
+        // 光标放末尾：多数是改几个字，不是整个重写
+        if (editInput) {
+          editInput.focus()
+          editInput.setSelectionRange(editInput.value.length, editInput.value.length)
+        }
       }
 
       // 题目卡片和翻页条。current = list[index]，没有就是「暂无题目」
@@ -896,7 +1080,8 @@
 
       function getModules() {
         req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
-          state.modules = data || []
+          state.modules = data.modules || []
+          state.uncategorized = data.uncategorized || 0
           renderModules()
         })
       }
@@ -983,6 +1168,78 @@
           toast('模块已创建')
           cancelSideAdd()
           renderModules()
+        })
+      }
+
+      // ===== 改模块名 =====
+
+      // 把那一行换成输入框，具体长什么样由 renderModules 按 editingModuleId 决定
+      function startModuleEdit(id) {
+        // 改名和删模块都是「顶替掉某一行」，同时只能开一个
+        state.deletingModuleId = 0
+        state.editingModuleId = id
+        renderModules()
+      }
+
+      function cancelModuleEdit() {
+        if (!state.editingModuleId) return
+        state.editingModuleId = 0
+        renderModules()
+      }
+
+      function saveModuleName(id, input) {
+        var name = input.value.trim()
+        if (!name) {
+          toast('模块名不能为空')
+          return
+        }
+
+        req('POST', '/tiku/updateModule', { id: id, name: name }, '改名失败', function(data) {
+          // 左栏这一行、弹窗下拉里的模块名都从 state.modules 读，改这里就够了；
+          // 题目是靠 module_id 挂着的，改名不动它们
+          for (var i = 0; i < state.modules.length; i++) {
+            if (state.modules[i].id === data.id) state.modules[i].name = data.name
+          }
+          state.editingModuleId = 0
+          renderModules()
+          toast('已改名')
+        })
+      }
+
+      // ===== 删模块 =====
+
+      function startModuleDelete(id) {
+        state.editingModuleId = 0
+        state.deletingModuleId = id
+        renderModules()
+      }
+
+      function cancelModuleDelete() {
+        if (!state.deletingModuleId) return
+        state.deletingModuleId = 0
+        renderModules()
+      }
+
+      function deleteModule(id) {
+        // 先把确认行收掉再发请求：连点两下「删除」也就只发一次
+        state.deletingModuleId = 0
+        renderModules()
+
+        req('POST', '/tiku/deleteModule', { id: id }, '删除失败', function() {
+          // 删掉的正好是勾着的那个模块的话，勾也得去掉：留着这个 id，
+          // 列表会一直按它筛（筛出来是空的），左栏却已经没有这一行了
+          var i = state.filterModuleIds.indexOf(id)
+          if (i >= 0) {
+            state.filterModuleIds.splice(i, 1)
+            state.index = 0
+            state.showAnswer = false
+          }
+
+          // 模块清单和题目列表都得重取：左栏少一行，按它筛的入口也没了。
+          // 两个都是拿到响应才 render，这里不用再补一次
+          getModules()
+          getList()
+          toast('模块已删除')
         })
       }
 
@@ -1119,7 +1376,16 @@
       document.addEventListener('keydown', function(e) {
         // 弹窗没开时，左右方向键翻题。弹窗开着就不抢，否则在 textarea 里按方向键会跳页
         if (mask.hidden) {
-          // 左栏那行建模块开着时同理：方向键得留给输入框里的光标，Esc 先收这一行
+          // 左栏那两行输入框开着时同理：方向键得留给输入框里的光标，Esc 先收这一行
+          if (state.editingModuleId) {
+            if (e.key === 'Escape') cancelModuleEdit()
+            return
+          }
+          // 删模块的确认行里没有输入框，方向键就没什么可抢的，照常翻题，只接一个 Esc
+          if (state.deletingModuleId && e.key === 'Escape') {
+            cancelModuleDelete()
+            return
+          }
           if (!sideAddForm.hidden) {
             if (e.key === 'Escape') cancelSideAdd()
             return

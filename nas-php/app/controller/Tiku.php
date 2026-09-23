@@ -44,6 +44,7 @@ class Tiku extends BaseController
    * 当前用户的模块列表，顺序就是建的先后（下拉里不跳来跳去）。
    *
    * 每项多带一个 count：这个模块下有几道题，左栏模块名后面要显示。
+   * 另外单给一个 uncategorized：module_id = 0 的题数，也就是左栏那个「默认」。
    */
   public function modules()
   {
@@ -55,20 +56,17 @@ class Tiku extends BaseController
       ->select()
       ->toArray();
 
-    // 一次 GROUP BY 把所有模块的题数一起取回来，比在循环里逐个 count 少 N 次查询。
-    // 模块一个都没有就不查了：whereIn 空数组拼出来的 SQL 没意义
-    $counts = [];
-    if ($data) {
-      $rows = Db::name('vb_question')
-        ->where('user_id', $userId)
-        ->whereIn('module_id', array_column($data, 'id'))
-        ->field(['module_id', Db::raw('count(*) as cnt')])
-        ->group('module_id')
-        ->select()
-        ->toArray();
+    // 一次 GROUP BY 把题数全取回来，比在循环里逐个 count 少 N 次查询。
+    // 不按模块 id 过滤：module_id = 0 那些（「默认」）也得一起数出来，
+    // 反正都在同一张表上，多扫的就是它们
+    $rows = Db::name('vb_question')
+      ->where('user_id', $userId)
+      ->field(['module_id', Db::raw('count(*) as cnt')])
+      ->group('module_id')
+      ->select()
+      ->toArray();
 
-      $counts = array_column($rows, 'cnt', 'module_id');
-    }
+    $counts = array_column($rows, 'cnt', 'module_id');
 
     foreach ($data as &$item) {
       // 一道题都没有的模块不会出现在 GROUP BY 结果里，这里补 0
@@ -76,7 +74,46 @@ class Tiku extends BaseController
     }
     unset($item);
 
-    return die_json(data: $data);
+    // 「默认」不是真模块，不能混进上面的清单 —— 混进去左栏就多出一行能改名的模块、
+    // 下拉里也会跟写死的那项重掉，所以题数单独给一个字段
+    return die_json(data: [
+      'modules' => $data,
+      'uncategorized' => intval($counts[0] ?? 0),
+    ]);
+  }
+
+  /**
+   * 模块名的校验，saveModule/updateModule 共用。不过关就在这里 die_json 掉，过了返回 trim 好的名字。
+   *
+   * 跟 checkForm 一个道理：新建和改名两边口径必须一模一样，不然会出现
+   * 「新建时不让叫的名字，改名时能改上」这种说不通的事。
+   *
+   * @param int $excludeId 改名时传自己的 id。重名要查，但得把自己排掉，
+   *                       否则原名原样提交（只动了个空格）也会报「已经存在」
+   */
+  private function checkModuleName(int $userId, string $name, int $excludeId = 0): string
+  {
+    // trim 之后再判空：全是空白的名字存进去，左栏那一行就是空的，既没法看也没法点
+    $name = trim($name);
+
+    if ($name === '') {
+      die_json(code: 400, msg: '模块名不能为空');
+    }
+    // 列宽 varchar(50)，按字符数算，超了让 MySQL 截断不如直接拦住
+    if (mb_strlen($name) > 50) {
+      die_json(code: 400, msg: '模块名最多 50 个字');
+    }
+
+    // 先查一次是为了给出人话的提示；查完到写入之间还有窗口，兜底靠 uk_user_name
+    $query = Db::name('vb_module')->where('user_id', $userId)->where('name', $name);
+    if ($excludeId) {
+      $query->where('id', '<>', $excludeId);
+    }
+    if ($query->find()) {
+      die_json(code: 400, msg: '模块「' . $name . '」已经存在');
+    }
+
+    return $name;
   }
 
   /**
@@ -86,21 +123,7 @@ class Tiku extends BaseController
   public function saveModule()
   {
     $userId = get_current_user_id();
-    $name = trim((string) input('param.name'));
-
-    if ($name === '') {
-      return die_json(code: 400, msg: '模块名不能为空');
-    }
-    // 列宽 varchar(50)，按字符数算，超了让 MySQL 截断不如直接拦住
-    if (mb_strlen($name) > 50) {
-      return die_json(code: 400, msg: '模块名最多 50 个字');
-    }
-
-    // 先查一次是为了给出人话的提示；查完到插入之间还有窗口，兜底靠 uk_user_name
-    $exists = Db::name('vb_module')->where('user_id', $userId)->where('name', $name)->find();
-    if ($exists) {
-      return die_json(code: 400, msg: '模块「' . $name . '」已经存在');
-    }
+    $name = $this->checkModuleName($userId, (string) input('param.name'));
 
     $now = intval(microtime(1) * 1000);
 
@@ -117,6 +140,76 @@ class Tiku extends BaseController
     }
 
     return die_json(data: ['id' => $id, 'name' => $name]);
+  }
+
+  /**
+   * POST /tiku/updateModule
+   * Body: { id, name }
+   *
+   * 改自己名下的模块名。题目是靠 module_id 挂上来的，改名不动这层关系，
+   * 所以这里不碰 vb_question。
+   */
+  public function updateModule()
+  {
+    $userId = get_current_user_id();
+    $id = intval(input('param.id'));
+
+    // 带 user_id 一起查：只按 id 查、不校验归属的话，构造个 id 就能改别人的模块。
+    // 放在名字校验之前：id 不对就直说「不存在」，别拿重名说事
+    $exists = Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->find();
+    if (!$exists) {
+      return die_json(code: 400, msg: '模块不存在');
+    }
+
+    $name = $this->checkModuleName($userId, (string) input('param.name'), $id);
+
+    try {
+      Db::name('vb_module')
+        ->where('id', $id)
+        ->where('user_id', $userId)
+        ->update([
+          'name' => $name,
+          'updated_time' => intval(microtime(1) * 1000),
+        ]);
+    } catch (\Throwable $e) {
+      // 并发下跟别处撞了同一个名字，唯一键会在这里拦下来
+      return die_json(code: 400, msg: '模块「' . $name . '」已经存在');
+    }
+
+    return die_json(data: ['id' => $id, 'name' => $name]);
+  }
+
+  /**
+   * POST /tiku/deleteModule
+   * Body: { id }
+   *
+   * 删自己名下的模块。只让删一道题都没有的：有题的模块删掉之后，那些题还挂在
+   * 这个不存在的 module_id 上，左栏按模块筛就再也筛不出它们（入口没了），
+   * 等于凭空少了几道题。要删得先把题挪走。
+   */
+  public function deleteModule()
+  {
+    $userId = get_current_user_id();
+    $id = intval(input('param.id'));
+
+    // 带 user_id 一起查：只按 id 查、不校验归属的话，构造个 id 就能删别人的模块
+    $module = Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->find();
+    if (!$module) {
+      return die_json(code: 400, msg: '模块不存在');
+    }
+
+    // 题数以后端为准：页面只在空模块上显示删除按钮，但那是页面的事，接口得自己拦。
+    // 查完到删之间还有窗口（另一个标签页正好往里存了道题），没做事务，认了
+    $count = intval(
+      Db::name('vb_question')->where('user_id', $userId)->where('module_id', $id)->count()
+    );
+    if ($count > 0) {
+      return die_json(code: 400, msg: '模块「' . $module['name'] . '」里还有 ' . $count . ' 道题，先挪走再删');
+    }
+
+    Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->delete();
+
+    return die_json();
   }
 
   /**
