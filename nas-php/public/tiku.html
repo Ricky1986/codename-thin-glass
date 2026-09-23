@@ -1003,12 +1003,8 @@
         qInput.value = q ? q.question : ''
         aInput.value = q ? q.answer : ''
         // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
-        // 新建：默认落到勾中的第一个模块；只勾了「默认」时 filterModuleIds[0] 是 0，
-        // 被 || 当成假值，退回模块清单的第一个。
-        // 一个模块都没有就留 0，也就是落到「默认」，存得进
-        state.formModuleId = q ?
-          q.module_id :
-          (state.filterModuleIds[0] || (state.modules[0] ? state.modules[0].id : 0))
+        // 新建：一律先落在「默认」，要归模块的自己在下拉里挑 —— 不跟着左栏的勾选走
+        state.formModuleId = q ? q.module_id : 0
 
         dialogTitle.textContent = state.editingId ? '编辑题目' : '新建题目'
         dialog.setAttribute('aria-label', dialogTitle.textContent)
