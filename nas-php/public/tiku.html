@@ -93,7 +93,7 @@
          max-height 顶着容器高度，模块多了还是在栏里滚，不会把页面顶长 */
       align-self: flex-start;
       max-height: 100%;
-      width: 190px;
+      width: 240px;
       padding: 12px 8px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -124,7 +124,7 @@
       transition: background .15s ease, color .15s ease;
     }
 
-    /* 模块名可能很长，撑破 190px 的栏就把整页挤歪了。min-width:0 是让 flex 子项肯收窄，
+    /* 模块名可能很长，撑破 240px 的栏就把整页挤歪了。min-width:0 是让 flex 子项肯收窄，
        否则 ellipsis 不会生效 */
     .qb-side-name {
       min-width: 0;
@@ -210,7 +210,7 @@
       margin-top: 8px;
     }
 
-    /* 左栏里的行内表单：输入框一行、确定/取消一行 —— 190px 宽横着放不下三样。
+    /* 左栏里的行内表单：输入框一行、确定/取消一行 —— 240px 宽横着放不下三样。
        新建模块、模块改名、删模块确认共用这一套 */
     .qb-side-form-input {
       width: 100%;
@@ -244,7 +244,7 @@
       min-width: 0;
     }
 
-    /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 190px 会把题目挤没 */
+    /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 240px 会把题目挤没 */
     @media (max-width: 640px) {
       #app {
         flex-direction: column;
@@ -273,7 +273,7 @@
       }
 
       /* 建模块这两块也得躺平混进这一排。留 width:100% 的话它会占满整条，
-         把别的项挤成一团 —— 这里的 100% 是整条带子的宽，不是竖栏那 190px。
+         把别的项挤成一团 —— 这里的 100% 是整条带子的宽，不是竖栏那 240px。
          间距交给 .qb-side 的 gap，自己那点 margin-top 要清掉 */
       .qb-side-add {
         width: auto;
@@ -638,7 +638,7 @@
            建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
       <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm qb-side-add">＋ 新建模块</button>
 
-      <!-- 190px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
+      <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
       <div id="sideAddForm" class="qb-side-add-form" hidden>
         <input id="sideName" class="qb-input qb-side-form-input" placeholder="模块名">
         <div class="qb-side-form-btns">
