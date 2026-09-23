@@ -31,3 +31,6 @@ Route::post('manage/save', 'Manage/save');
 
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
+
+// tiku 的 list/save/modules 都是单词，自动路由就够了；只有这个是驼峰，得显式注册
+Route::post('tiku/saveModule', 'Tiku/saveModule');

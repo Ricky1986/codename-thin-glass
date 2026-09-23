@@ -74,10 +74,107 @@
       background: transparent;
     }
 
+    /* 左边模块栏，右边题目 */
     #app {
+      display: flex;
+      flex: 1;
+      gap: 20px;
+    }
+
+    .qb-side {
+      flex: none;
+      /* 不跟着 #app 一起拉高：模块就几个，撑到整屏高就是一个空框子。
+         max-height 顶着容器高度，模块多了还是在栏里滚，不会把页面顶长 */
+      align-self: flex-start;
+      max-height: 100%;
+      width: 190px;
+      padding: 12px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      overflow-y: auto;
+    }
+
+    .qb-side-title {
+      padding: 0 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: var(--faint);
+    }
+
+    /* 用 button 而不是 div：能 Tab 到、回车能触发，原生 select 的键盘操作不至于丢掉 */
+    .qb-side-item {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      text-align: left;
+      color: var(--muted);
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      /* 模块名可能很长，撑破 190px 的栏就把整页挤歪了 */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background .15s ease, color .15s ease;
+    }
+
+    .qb-side-item:hover {
+      color: var(--text);
+      background: var(--panel-hover);
+    }
+
+    .qb-side-item.active {
+      color: #cfe0ff;
+      background: rgba(91, 141, 239, .16);
+    }
+
+    .qb-side-empty {
+      padding: 6px 10px;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    /* 右侧：顶栏 + 卡片 + 翻页，翻页还是靠 margin-top:auto 压到底 */
+    .qb-main {
       display: flex;
       flex-direction: column;
       flex: 1;
+      min-width: 0;
+    }
+
+    /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 190px 会把题目挤没 */
+    @media (max-width: 640px) {
+      #app {
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .qb-side {
+        display: flex;
+        gap: 6px;
+        width: auto;
+        padding: 8px;
+        /* 横过来之后必须撑满整行：上面那条 align-self: flex-start 是给竖栏用的，
+           留着的话这一条会缩成内容宽，长模块名直接把整页顶出横向滚动条 */
+        align-self: stretch;
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+
+      .qb-side-title {
+        display: none;
+      }
+
+      .qb-side-item {
+        width: auto;
+        flex: none;
+      }
     }
 
     /* ===== 顶栏 ===== */
@@ -325,6 +422,66 @@
       background: var(--panel-hover);
     }
 
+    /* ===== 下拉 / 单行输入 ===== */
+    .qb-select,
+    .qb-input {
+      height: 34px;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--panel-2);
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .qb-select:focus,
+    .qb-input:focus {
+      outline: none;
+      border-color: rgba(91, 141, 239, .55);
+      background: var(--panel-hover);
+    }
+
+    /* 原生下拉的弹出层是系统画的，暗色下默认白底黑字，这两条让能跟随的地方跟随 */
+    .qb-select option {
+      color: var(--text);
+      background: var(--panel-2);
+    }
+
+    /* 弹窗里的模块行：下拉占满，右边跟一个“新建模块” */
+    .qb-module-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .qb-module-row .qb-select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .qb-module-add {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .qb-module-add .qb-input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* 小号按钮：给“＋ 新建模块”“确定/取消”这种行内操作用，
+       用默认尺寸会把那一行撑得比上面两个 textarea 还重 */
+    .qb-btn-sm {
+      height: 30px;
+      padding: 0 12px;
+      font-size: 13px;
+      border-radius: 7px;
+    }
+
     /* ===== 轻提示（原来用 layer.msg） ===== */
     .qb-toast {
       position: fixed;
@@ -346,31 +503,51 @@
 
 <body>
   <div id="app">
-    <div class="qb-toolbar">
-      <button class="qb-btn" @click="openCreate">新建题目</button>
-    </div>
+    <!-- 模块筛选。点一下只影响取数：重新拉列表，翻页范围跟着变成该模块内的题 -->
+    <aside class="qb-side">
+      <div class="qb-side-title">模块</div>
+      <button class="qb-side-item" :class="{ active: filterModuleId === 0 }" @click="pickModule(0)">
+        全部模块
+      </button>
+      <button
+        v-for="m in modules"
+        :key="m.id"
+        class="qb-side-item"
+        :class="{ active: filterModuleId === m.id }"
+        :title="m.name"
+        @click="pickModule(m.id)">
+        {{ m.name }}
+      </button>
+      <div v-if="!modules.length" class="qb-side-empty">还没有模块</div>
+    </aside>
 
-    <div v-if="!current" class="qb-empty">暂无题目</div>
-
-    <div v-else class="qb-item">
-      <div class="qb-question">{{ current.question }}</div>
-
-      <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
-      <div v-if="showAnswer" class="qb-answer">{{ current.answer }}</div>
-
-      <div class="qb-reveal">
-        <button class="qb-btn qb-btn-ghost" @click="showAnswer = !showAnswer">
-          {{ showAnswer ? '收起答案' : '看答案' }}
-        </button>
+    <main class="qb-main">
+      <div class="qb-toolbar">
+        <button class="qb-btn" @click="openCreate">新建题目</button>
       </div>
-    </div>
 
-    <!-- 翻页在最下面。一道题都没有时不显示，省得两个禁用的按钮杵在那 -->
-    <div v-if="total" class="qb-pager">
-      <button class="qb-btn qb-btn-ghost" :disabled="index <= 0" @click="prev">上一题</button>
-      <span class="qb-count">{{ index + 1 }} / {{ total }}</span>
-      <button class="qb-btn qb-btn-ghost" :disabled="index >= total - 1" @click="next">下一题</button>
-    </div>
+      <div v-if="!current" class="qb-empty">暂无题目</div>
+
+      <div v-else class="qb-item">
+        <div class="qb-question">{{ current.question }}</div>
+
+        <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
+        <div v-if="showAnswer" class="qb-answer">{{ current.answer }}</div>
+
+        <div class="qb-reveal">
+          <button class="qb-btn qb-btn-ghost" @click="showAnswer = !showAnswer">
+            {{ showAnswer ? '收起答案' : '看答案' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 翻页在最下面。一道题都没有时不显示，省得两个禁用的按钮杵在那 -->
+      <div v-if="total" class="qb-pager">
+        <button class="qb-btn qb-btn-ghost" :disabled="index <= 0" @click="prev">上一题</button>
+        <span class="qb-count">{{ index + 1 }} / {{ total }}</span>
+        <button class="qb-btn qb-btn-ghost" :disabled="index >= total - 1" @click="next">下一题</button>
+      </div>
+    </main>
 
     <!-- 新建题目弹窗：点遮罩不关，手滑一下就丢掉输入不值当，只能按取消或 ✕ -->
     <div v-if="showModal" class="qb-mask">
@@ -388,6 +565,30 @@
           <div class="qb-field">
             <label>答案</label>
             <textarea v-model="form.answer" class="qb-textarea" placeholder="答案"></textarea>
+          </div>
+
+          <div class="qb-field">
+            <label>模块</label>
+            <div class="qb-module-row">
+              <select v-model="form.moduleId" class="qb-select">
+                <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
+                <option v-if="!modules.length" :value="0" disabled>还没有模块，先建一个</option>
+              </select>
+              <button class="qb-btn qb-btn-ghost qb-btn-sm" @click="showModuleAdd = !showModuleAdd">
+                ＋ 新建模块
+              </button>
+            </div>
+
+            <!-- 就地加模块：一个模块都没有的时候，不下拉里先造一个出来就没法存题 -->
+            <div v-if="showModuleAdd" class="qb-module-add">
+              <input
+                v-model="newModuleName"
+                class="qb-input"
+                placeholder="模块名"
+                @keydown.enter.prevent="addModule">
+              <button class="qb-btn qb-btn-sm" @click="addModule">确定</button>
+              <button class="qb-btn qb-btn-ghost qb-btn-sm" @click="cancelAddModule">取消</button>
+            </div>
           </div>
         </div>
 
@@ -427,10 +628,19 @@
         index: 0,
         // 答案默认藏着
         showAnswer: false,
+
+        // 模块。modules 是清单，filterModuleId 是顶部筛选（0 = 全部模块）
+        modules: [],
+        filterModuleId: 0,
+
         showModal: false,
         saving: false,
         // 每次开弹窗都重置，免得上次没存进去的内容又冒出来
-        form: { question: '', answer: '' },
+        form: { question: '', answer: '', moduleId: 0 },
+        // 弹窗里“＋ 新建模块”那一行
+        showModuleAdd: false,
+        newModuleName: '',
+
         toastMsg: '',
       }
     },
@@ -455,6 +665,8 @@
     },
 
     mounted() {
+      // 两个请求互不依赖，一起发，别串着等
+      this.getModules()
       this.getList()
 
       var that = this
@@ -473,7 +685,14 @@
           return
         }
 
-        if (e.key === 'Escape') that.closeCreate()
+        if (e.key === 'Escape') {
+          // 正在加模块就先收起那一行，别把整个弹窗关了、连填了一半的题目一起丢
+          if (that.showModuleAdd) {
+            that.cancelAddModule()
+            return
+          }
+          that.closeCreate()
+        }
       })
     },
 
@@ -496,9 +715,70 @@
         }, 2000)
       },
 
+      getModules() {
+        var that = this
+        $.get('/tiku/modules', function(res) {
+          if (res.code === 401) {
+            window.location.href = '/login'
+            return
+          }
+          if (res.code !== 200) {
+            that.toast(res.msg)
+            return
+          }
+          that.modules = res.data || []
+        }).fail(function(xhr) {
+          that.toast('模块加载失败 (HTTP ' + xhr.status + ')')
+        })
+      },
+
+      // 换筛选：回到第一题并重新取数。翻页和计数都跟着新列表走，因为 list 本身就是筛过的
+      pickModule(id) {
+        // 点当前这个不用重取，省一次请求
+        if (this.filterModuleId === id) return
+        this.filterModuleId = id
+        this.index = 0
+        this.showAnswer = false
+        this.getList()
+      },
+
+      addModule() {
+        var name = this.newModuleName.trim()
+        if (!name) {
+          this.toast('模块名不能为空')
+          return
+        }
+
+        var that = this
+        $.post('/tiku/saveModule', { name: name }, function(res) {
+          if (res.code === 401) {
+            window.location.href = '/login'
+            return
+          }
+          if (res.code !== 200) {
+            that.toast(res.msg)
+            return
+          }
+
+          // 建完直接选中，不用再回下拉里找一遍
+          that.modules.push({ id: res.data.id, name: res.data.name })
+          that.form.moduleId = res.data.id
+          that.showModuleAdd = false
+          that.newModuleName = ''
+          that.toast('模块已创建')
+        }).fail(function() {
+          that.toast('创建模块失败')
+        })
+      },
+
+      cancelAddModule() {
+        this.showModuleAdd = false
+        this.newModuleName = ''
+      },
+
       getList() {
         var that = this
-        $.get('/tiku/list', function(res) {
+        $.get('/tiku/list', { module_id: this.filterModuleId }, function(res) {
           if (res.code === 401) {
             window.location.href = '/login'
             return
@@ -522,6 +802,10 @@
       openCreate() {
         this.form.question = ''
         this.form.answer = ''
+        // 默认选中正在筛的那个模块；看「全部」时退回第一个。
+        // 一个模块都没有就留 0，select 里那条提示会显示出来，逼着先建一个
+        this.form.moduleId = this.filterModuleId || (this.modules[0] ? this.modules[0].id : 0)
+        this.cancelAddModule()
         this.showModal = true
 
         // 等 v-if 把 textarea 渲出来再聚焦
@@ -548,6 +832,7 @@
         // 校验不过就停在弹窗里，输入留着让人补
         if (!question) return this.toast('题目不能为空')
         if (!answer) return this.toast('答案不能为空')
+        if (!this.form.moduleId) return this.toast('请选择模块')
 
         var that = this
         this.saving = true
@@ -555,6 +840,7 @@
         $.post('/tiku/save', {
             question: question,
             answer: answer,
+            module_id: this.form.moduleId,
           },
           function(res) {
             that.saving = false
@@ -570,6 +856,12 @@
 
             that.showModal = false
             that.toast('已保存')
+
+            // 存到别的模块去了就把筛选跟过去：不然刚存的那道在当前筛选下压根不出现，
+            // 看着像没存上。「全部模块」下不用管，新题本来就排在第一个
+            if (that.filterModuleId !== 0 && that.filterModuleId !== that.form.moduleId) {
+              that.filterModuleId = that.form.moduleId
+            }
 
             // 新题排在最前（list 按 id 倒序），翻回第一页让刚存的那道直接露出来。
             // showAnswer 得手动清：本来就停在第 1 题的话 index 没变，watch 不会触发
