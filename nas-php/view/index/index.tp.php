@@ -627,7 +627,7 @@
       { name: '文件管理', icon: '🗄️', url: '/file' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
       { name: '笔记', icon: '📒', url: '/note' },
-      { name: '题库', icon: '📚', url: '/question_bank' },
+      { name: '题库', icon: '📚', url: '/tiku' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
       { name: '贪吃蛇', icon: '🐍', url: '/snake' },
       { name: '二维码', icon: '📱', url: '/qrcode' },

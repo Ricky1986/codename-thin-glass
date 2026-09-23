@@ -5,7 +5,7 @@ namespace app\controller;
 use app\BaseController;
 use think\facade\Db;
 
-class QuestionBank extends BaseController
+class Tiku extends BaseController
 {
   /**
    * 题库首页。
@@ -19,7 +19,7 @@ class QuestionBank extends BaseController
   }
 
   /**
-   * GET /question_bank/list
+   * GET /tiku/list
    * 当前用户的题目，新的在前
    */
   public function list()
@@ -36,7 +36,7 @@ class QuestionBank extends BaseController
   }
 
   /**
-   * POST /question_bank/save
+   * POST /tiku/save
    * Body: { question, answer }
    *
    * 题目就这两部分，都是字符串。

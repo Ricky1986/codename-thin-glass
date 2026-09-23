@@ -153,7 +153,7 @@
 
       getList() {
         var that = this
-        $.get('/question_bank/list', function(res) {
+        $.get('/tiku/list', function(res) {
           if (res.code === 401) {
             window.location.href = '/login'
             return
@@ -163,6 +163,10 @@
             return
           }
           that.list = res.data || []
+        }).fail(function(xhr) {
+          // 服务端炸了(比如表还没建)回的是 HTML，不是 die_json 的 JSON，
+          // 拿不到 msg，就说清楚状态码，别让列表默默空着像「没数据」
+          that.toast('加载失败 (HTTP ' + xhr.status + ')')
         })
       },
 
@@ -180,7 +184,7 @@
         var that = this
         this.saving = true
 
-        $.post('/question_bank/save', {
+        $.post('/tiku/save', {
             question: question,
             answer: answer,
           },
