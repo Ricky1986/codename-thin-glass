@@ -402,6 +402,18 @@
       background: var(--panel-2);
     }
 
+    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟左栏勾中的那一行同一档
+       （accent 的淡底），扫一眼就知道是标签不是题目正文 */
+    .qb-badge {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 1px 9px;
+      font-size: 12px;
+      color: #cfe0ff;
+      background: rgba(91, 141, 239, .16);
+      border-radius: 999px;
+    }
+
     /* 题目和答案都按原样换行显示：写代码片段或分行的答案时，塌成一行就没法看了 */
     .qb-question,
     .qb-answer {
@@ -646,7 +658,9 @@
       <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
 
       <div id="card" class="qb-item" hidden>
-        <div id="qText" class="qb-question"></div>
+        <!-- 徽章和题目在同一行：两个 span 之间不能有空白 —— .qb-question 是 pre-wrap，
+             源码里的缩进换行会原样渲染成题目开头的一串空白 -->
+        <div class="qb-question"><span id="qBadge" class="qb-badge"></span><span id="qText"></span></div>
 
         <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
         <div id="aText" class="qb-answer" hidden></div>
@@ -718,6 +732,7 @@
       var createBtn = document.getElementById('createBtn')
       var emptyBox = document.getElementById('emptyBox')
       var card = document.getElementById('card')
+      var qBadge = document.getElementById('qBadge')
       var qText = document.getElementById('qText')
       var aText = document.getElementById('aText')
       var revealBtn = document.getElementById('revealBtn')
@@ -763,7 +778,7 @@
         // 弹窗在改哪道题：0 = 新建，>0 = 编辑这道题的 id。标题和提交的接口都看它
         editingId: 0,
         // 弹窗里选中的模块。跟 select 的显示值分开记：select.value 是字符串，
-        // 而且「未归类」那条是 disabled 的，值 0 靠它才认得出
+        // 存成数字，跟接口和左栏那些 id 一个口径
         formModuleId: 0,
       }
 
@@ -829,6 +844,16 @@
       }
 
       // ===== 渲染 =====
+
+      // 题目的模块名：题目只存了 module_id，名字得回 state.modules 里查。
+      // 0（加模块字段之前的老数据）和查不到的（模块已经不在了）都算「默认」，
+      // 跟左栏那一栏一个说法
+      function moduleName(id) {
+        for (var i = 0; i < state.modules.length; i++) {
+          if (state.modules[i].id === id) return state.modules[i].name
+        }
+        return '默认'
+      }
 
       // 左栏一行 = 方框 + 名字 (+ 题数)
       function sideRow(opt) {
@@ -1034,6 +1059,7 @@
 
         if (current) {
           // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
+          qBadge.textContent = moduleName(current.module_id)
           qText.textContent = current.question
           aText.textContent = current.answer
         }
@@ -1083,6 +1109,9 @@
           state.modules = data.modules || []
           state.uncategorized = data.uncategorized || 0
           renderModules()
+          // 徽章上的模块名是这个清单里查的。两个请求并发，列表先回来的话徽章
+          // 会先按空清单画成「默认」，得跟着重画一次
+          renderMain()
         })
       }
 
@@ -1260,8 +1289,10 @@
         qInput.value = q ? q.question : ''
         aInput.value = q ? q.answer : ''
         // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
-        // 新建：一律先落在「默认」，要归模块的自己在下拉里挑 —— 不跟着左栏的勾选走
-        state.formModuleId = q ? q.module_id : 0
+        // 新建：跟左栏勾中的第一个走 —— 左栏勾着模块，多半就是要往里加题。
+        // 一个都没勾（「全部模块」）时没有可跟的，落「默认」。
+        // 勾了「默认」的话第一个就是 0，`|| 0` 正好还是它
+        state.formModuleId = q ? q.module_id : (state.filterModuleIds[0] || 0)
 
         dialogTitle.textContent = state.editingId ? '编辑题目' : '新建题目'
         dialog.setAttribute('aria-label', dialogTitle.textContent)
