@@ -5,9 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>题库</title>
-  <!-- 这页不引 layui：弹窗和提示都自己写。CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的
-       (layer.msg() 不报错也不生成元素，浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，
-       与其绕，不如这页不依赖它。 -->
+  <!-- 这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
+       CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
+       浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
   <style>
     /* 配色跟笔记页(view/note)是同一套 token，两个页面切换时不该像换了个应用 */
     :root {
@@ -29,6 +29,12 @@
 
     * {
       box-sizing: border-box;
+    }
+
+    /* 显隐全走 hidden 属性（原来是 v-if）。!important 是必须的：.qb-mask / .qb-pager 这些
+       自己写了 display:flex，作者样式会盖掉浏览器给 [hidden] 的 display:none */
+    [hidden] {
+      display: none !important;
     }
 
     html {
@@ -554,157 +560,132 @@
 <body>
   <div id="app">
     <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题，一个不勾就是全部。
-         勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题 -->
+         勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
+         模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
+         所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
     <aside class="qb-side">
       <div class="qb-side-title">模块</div>
 
-      <!-- 「全部模块」就是「一个都不勾」，所以它的勾选状态由 filterModuleIds 反推 -->
-      <label class="qb-side-item" :class="{ active: !filterModuleIds.length }" title="全部模块">
-        <input type="checkbox" class="qb-check" :checked="!filterModuleIds.length" @change="clearFilter">
-        <span class="qb-side-name">全部模块</span>
-      </label>
-
-      <!-- 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，不是一个真模块，
-           所以不进 modules 清单、也不出现在新建弹窗的下拉里 -->
-      <label
-        class="qb-side-item"
-        :class="{ active: filterModuleIds.includes(0) }"
-        title="没有归模块的题">
-        <input type="checkbox" class="qb-check" :checked="filterModuleIds.includes(0)" @change="toggleModule(0)">
-        <span class="qb-side-name">默认</span>
-      </label>
-
-      <label
-        v-for="m in modules"
-        :key="m.id"
-        class="qb-side-item"
-        :class="{ active: filterModuleIds.includes(m.id) }"
-        :title="m.name">
-        <input
-          type="checkbox"
-          class="qb-check"
-          :checked="filterModuleIds.includes(m.id)"
-          @change="toggleModule(m.id)">
-        <span class="qb-side-name">{{ m.name }}</span>
-        <span class="qb-side-count">({{ m.count }})</span>
-      </label>
-
-      <div v-if="!modules.length" class="qb-side-empty">还没有模块</div>
+      <div id="sideEmpty" class="qb-side-empty" hidden>还没有模块</div>
 
       <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
            建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
-      <button v-if="!showSideAdd" class="qb-btn qb-btn-ghost qb-btn-sm qb-side-add" @click="openSideAdd">
-        ＋ 新建模块
-      </button>
+      <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm qb-side-add">＋ 新建模块</button>
 
       <!-- 190px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
-      <div v-else class="qb-side-add-form">
-        <input
-          ref="sideName"
-          v-model="sideModuleName"
-          class="qb-input qb-side-add-input"
-          placeholder="模块名"
-          @keydown.enter.prevent="addSideModule">
+      <div id="sideAddForm" class="qb-side-add-form" hidden>
+        <input id="sideName" class="qb-input qb-side-add-input" placeholder="模块名">
         <div class="qb-side-add-btns">
-          <button class="qb-btn qb-btn-sm" @click="addSideModule">确定</button>
-          <button class="qb-btn qb-btn-ghost qb-btn-sm" @click="cancelSideAdd">取消</button>
+          <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
+          <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
         </div>
       </div>
     </aside>
 
     <main class="qb-main">
       <div class="qb-toolbar">
-        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 */
-        <button v-if="current" class="qb-btn qb-btn-ghost" @click="openEdit">编辑</button>
-        <button class="qb-btn" @click="openCreate">新建题目</button>
+        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
+        <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
+        <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
 
-      <div v-if="!current" class="qb-empty">暂无题目</div>
+      <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
 
-      <div v-else class="qb-item">
-        <div class="qb-question">{{ current.question }}</div>
+      <div id="card" class="qb-item" hidden>
+        <div id="qText" class="qb-question"></div>
 
         <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
-        <div v-if="showAnswer" class="qb-answer">{{ current.answer }}</div>
+        <div id="aText" class="qb-answer" hidden></div>
 
         <div class="qb-reveal">
-          <button class="qb-btn qb-btn-ghost" @click="showAnswer = !showAnswer">
-            {{ showAnswer ? '收起答案' : '看答案' }}
-          </button>
+          <button id="revealBtn" class="qb-btn qb-btn-ghost">看答案</button>
         </div>
       </div>
 
       <!-- 翻页在最下面。一道题都没有时不显示，省得两个禁用的按钮杵在那 -->
-      <div v-if="total" class="qb-pager">
-        <button class="qb-btn qb-btn-ghost" :disabled="index <= 0" @click="prev">上一题</button>
-        <span class="qb-count">{{ index + 1 }} / {{ total }}</span>
-        <button class="qb-btn qb-btn-ghost" :disabled="index >= total - 1" @click="next">下一题</button>
+      <div id="pager" class="qb-pager" hidden>
+        <button id="prevBtn" class="qb-btn qb-btn-ghost">上一题</button>
+        <span id="countText" class="qb-count"></span>
+        <button id="nextBtn" class="qb-btn qb-btn-ghost">下一题</button>
       </div>
     </main>
 
     <!-- 新建/编辑共用一个弹窗：字段就那三样，多一个弹窗只会多一份要跟着改的东西。
          点遮罩不关，手滑一下就丢掉输入不值当，只能按取消或 ✕ -->
-    <div v-if="showModal" class="qb-mask">
-      <div class="qb-dialog" role="dialog" aria-modal="true" :aria-label="editingId ? '编辑题目' : '新建题目'">
+    <div id="mask" class="qb-mask" hidden>
+      <div id="dialog" class="qb-dialog" role="dialog" aria-modal="true" aria-label="新建题目">
         <div class="qb-dialog-head">
-          <span>{{ editingId ? '编辑题目' : '新建题目' }}</span>
-          <button class="qb-close" title="关闭" @click="closeCreate">✕</button>
+          <span id="dialogTitle">新建题目</span>
+          <button id="closeBtn" class="qb-close" title="关闭">✕</button>
         </div>
 
         <div class="qb-dialog-body">
           <div class="qb-field">
             <label>题目</label>
-            <textarea ref="q" v-model="form.question" class="qb-textarea" placeholder="题目"></textarea>
+            <textarea id="qInput" class="qb-textarea" placeholder="题目"></textarea>
           </div>
           <div class="qb-field">
             <label>答案</label>
-            <textarea v-model="form.answer" class="qb-textarea" placeholder="答案"></textarea>
+            <textarea id="aInput" class="qb-textarea" placeholder="答案"></textarea>
           </div>
 
           <!-- 这里只挑现成的模块，建模块的入口只在左栏那一个 -->
           <div class="qb-field">
             <label>模块</label>
-            <select v-model="form.moduleId" class="qb-select qb-select-block">
-              <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
-              <option v-if="!modules.length" :value="0" disabled>还没有模块，先在左侧新建一个</option>
-              <!-- 没归模块的老题(module_id=0)得有个对得上的选项：没有的话浏览器会
-                   退回显示第一个模块，看着像选好了，其实 form 里还是 0，一保存就报错 -->
-              <option v-else-if="form.moduleId === 0" :value="0" disabled>未归类，请选一个模块</option>
-            </select>
+            <select id="moduleSelect" class="qb-select qb-select-block"></select>
           </div>
         </div>
 
         <div class="qb-dialog-foot">
           <span class="qb-tip">Ctrl + Enter 保存</span>
-          <button class="qb-btn qb-btn-ghost" @click="closeCreate">取消</button>
-          <button class="qb-btn" :disabled="saving" @click="save">
-            {{ saving ? '保存中…' : '保存' }}
-          </button>
+          <button id="cancelBtn" class="qb-btn qb-btn-ghost">取消</button>
+          <button id="saveBtn" class="qb-btn">保存</button>
         </div>
       </div>
     </div>
 
-    <div v-if="toastMsg" class="qb-toast">{{ toastMsg }}</div>
+    <div id="toast" class="qb-toast" hidden></div>
   </div>
-</body>
 
-<script src="//static.class4ever.com/vuejs/v3.0.2/vue.global.prod.js"></script>
-<script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
+  <script>
+    (function() {
+      'use strict'
 
-<script>
-  // 所有 API 请求统一携带登录 token（从 localStorage 读取，放进 Authorization 头）
-  $.ajaxSetup({
-    beforeSend: function(xhr) {
-      var token = localStorage.getItem('access_token')
-      if (token) {
-        xhr.setRequestHeader('Authorization', 'Bearer ' + token)
-      }
-    }
-  })
+      // ===== 页面上的固定元素 =====
+      var side = document.querySelector('.qb-side')
+      var sideEmpty = document.getElementById('sideEmpty')
+      var sideAddBtn = document.getElementById('sideAddBtn')
+      var sideAddForm = document.getElementById('sideAddForm')
+      var sideName = document.getElementById('sideName')
+      var sideAddOk = document.getElementById('sideAddOk')
+      var sideAddCancel = document.getElementById('sideAddCancel')
 
-  Vue.createApp({
-    data() {
-      return {
+      var editBtn = document.getElementById('editBtn')
+      var createBtn = document.getElementById('createBtn')
+      var emptyBox = document.getElementById('emptyBox')
+      var card = document.getElementById('card')
+      var qText = document.getElementById('qText')
+      var aText = document.getElementById('aText')
+      var revealBtn = document.getElementById('revealBtn')
+      var pager = document.getElementById('pager')
+      var prevBtn = document.getElementById('prevBtn')
+      var countText = document.getElementById('countText')
+      var nextBtn = document.getElementById('nextBtn')
+
+      var mask = document.getElementById('mask')
+      var dialog = document.getElementById('dialog')
+      var dialogTitle = document.getElementById('dialogTitle')
+      var qInput = document.getElementById('qInput')
+      var aInput = document.getElementById('aInput')
+      var moduleSelect = document.getElementById('moduleSelect')
+      var closeBtn = document.getElementById('closeBtn')
+      var cancelBtn = document.getElementById('cancelBtn')
+      var saveBtn = document.getElementById('saveBtn')
+
+      var toastEl = document.getElementById('toast')
+
+      // ===== 状态 =====
+      var state = {
         list: [],
         // 当前翻到第几题（下标从 0 起）。一次只显示一道，靠它选。
         index: 0,
@@ -716,301 +697,473 @@
         modules: [],
         filterModuleIds: [],
 
-        showModal: false,
+        // 正在提交：提交期间不让关弹窗、不让重复点保存
         saving: false,
         // 弹窗在改哪道题：0 = 新建，>0 = 编辑这道题的 id。标题和提交的接口都看它
         editingId: 0,
-        // 每次开弹窗都重置，免得上次没存进去的内容又冒出来
-        form: { question: '', answer: '', moduleId: 0 },
-        // 左栏底部“＋ 新建模块”那一行
-        showSideAdd: false,
-        sideModuleName: '',
-
-        toastMsg: '',
+        // 弹窗里选中的模块。跟 select 的显示值分开记：select.value 是字符串，
+        // 而且「未归类」那条是 disabled 的，值 0 靠它才认得出
+        formModuleId: 0,
       }
-    },
 
-    computed: {
-      // 每页就一道题，list 只当数据源用
-      current() {
-        return this.list[this.index] || null
-      },
+      // ===== 提示 =====
+      var toastTimer = 0
 
-      total() {
-        return this.list.length
-      },
-    },
+      function toast(msg) {
+        toastEl.textContent = msg
+        toastEl.hidden = false
+        clearTimeout(toastTimer)
+        toastTimer = setTimeout(function() {
+          toastEl.hidden = true
+        }, 2000)
+      }
 
-    watch: {
+      /**
+       * 统一的接口调用：带 token、解析 JSON、处理错误码。
+       *
+       * 401 跳登录，code 非 200 弹后端给的 msg，剩下的交给 onOk(data)。
+       * 所以 onOk 里只管成功之后干什么，不用再抄一遍这套判断。
+       * failText 是拿不到后端 msg 时（HTTP 出错、响应不是 JSON）的兜底话术。
+       */
+      function req(method, url, data, failText, onOk) {
+        var opts = { method: method, headers: {} }
+
+        // 所有 API 请求统一携带登录 token（从 localStorage 读取，放进 Authorization 头）
+        var token = localStorage.getItem('access_token')
+        if (token) {
+          opts.headers['Authorization'] = 'Bearer ' + token
+        }
+
+        if (data) {
+          // 后端用 input('param.xxx') 取值，普通表单编码就够
+          opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
+          opts.body = new URLSearchParams(data).toString()
+        }
+
+        // 返回这条链：成败都会 resolve，调用方拿 .then 收尾用（比如把 saving 放下来），
+        // 不必在每条失败分支上各写一遍
+        return fetch(url, opts)
+          .then(function(res) {
+            // 服务端炸了(比如表还没建)回的是 HTML，不是 die_json 的 JSON，解析会抛。
+            // 这里不往外扔，交回一个 json=null 让它走下面那条「HTTP 出错」的路，
+            // 别让列表默默空着像「没数据」
+            return res.text().then(function(text) {
+              var json = null
+              try {
+                json = JSON.parse(text)
+              } catch (e) {}
+              return { status: res.status, json: json }
+            })
+          })
+          .then(function(r) {
+            if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')')
+            if (r.json.code === 401) return (window.location.href = '/login')
+            if (r.json.code !== 200) return toast(r.json.msg)
+            onOk(r.json.data)
+          })
+          .catch(function() {
+            // 断网、请求被掐断之类，没有状态码可报
+            toast(failText)
+          })
+      }
+
+      // ===== 渲染 =====
+
+      // 左栏一行 = 方框 + 名字 (+ 题数)
+      function sideRow(opt) {
+        var row = document.createElement('label')
+        row.className = 'qb-side-item' + (opt.active ? ' active' : '')
+        row.title = opt.title
+
+        var box = document.createElement('input')
+        box.type = 'checkbox'
+        box.className = 'qb-check'
+        box.checked = opt.active
+        box.addEventListener('change', opt.onChange)
+        row.appendChild(box)
+
+        var name = document.createElement('span')
+        name.className = 'qb-side-name'
+        name.textContent = opt.name
+        row.appendChild(name)
+
+        if (opt.count !== undefined) {
+          var count = document.createElement('span')
+          count.className = 'qb-side-count'
+          count.textContent = '(' + opt.count + ')'
+          row.appendChild(count)
+        }
+
+        return row
+      }
+
+      function renderModules() {
+        // 整栏重建。模块就几条，挑哪几行变了再改的代码比省下的这点 DOM 操作贵
+        var old = side.querySelectorAll('.qb-side-item')
+        for (var i = 0; i < old.length; i++) old[i].remove()
+
+        var rows = [
+          sideRow({
+            name: '全部模块',
+            title: '全部模块',
+            // 「全部模块」就是「一个都不勾」，所以它的勾选状态由 filterModuleIds 反推
+            active: !state.filterModuleIds.length,
+            onChange: clearFilter,
+          }),
+          // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，不是一个真模块，
+          // 所以不进 modules 清单、也不出现在新建弹窗的下拉里
+          sideRow({
+            name: '默认',
+            title: '没有归模块的题',
+            active: state.filterModuleIds.indexOf(0) >= 0,
+            onChange: function() {
+              toggleModule(0)
+            },
+          }),
+        ]
+
+        state.modules.forEach(function(m) {
+          rows.push(sideRow({
+            name: m.name,
+            title: m.name,
+            count: m.count,
+            active: state.filterModuleIds.indexOf(m.id) >= 0,
+            onChange: function() {
+              toggleModule(m.id)
+            },
+          }))
+        })
+
+        for (var j = 0; j < rows.length; j++) side.insertBefore(rows[j], sideEmpty)
+
+        sideEmpty.hidden = state.modules.length > 0
+      }
+
+      // 题目卡片和翻页条。current = list[index]，没有就是「暂无题目」
+      function renderMain() {
+        var current = state.list[state.index] || null
+
+        editBtn.hidden = !current
+        emptyBox.hidden = !!current
+        card.hidden = !current
+        pager.hidden = !state.list.length
+
+        if (current) {
+          // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
+          qText.textContent = current.question
+          aText.textContent = current.answer
+        }
+
+        aText.hidden = !state.showAnswer
+        revealBtn.textContent = state.showAnswer ? '收起答案' : '看答案'
+
+        countText.textContent = (state.index + 1) + ' / ' + state.list.length
+        prevBtn.disabled = state.index <= 0
+        nextBtn.disabled = state.index >= state.list.length - 1
+      }
+
+      // 弹窗里那个模块下拉：现成的模块 + 需要时一条禁用的占位项
+      function renderModuleSelect() {
+        moduleSelect.innerHTML = ''
+
+        state.modules.forEach(function(m) {
+          var opt = document.createElement('option')
+          opt.value = m.id
+          opt.textContent = m.name
+          moduleSelect.appendChild(opt)
+        })
+
+        var placeholder = ''
+        if (!state.modules.length) {
+          placeholder = '还没有模块，先在左侧新建一个'
+        } else if (Number(state.formModuleId) === 0) {
+          // 没归模块的老题(module_id=0)得有个对得上的选项：没有的话浏览器会退回选中
+          // 第一个模块，看着像选好了，其实一保存就把题挪到那个模块去了。
+          // 用 Number() 判：后端要是把 module_id 当字符串给，"0" 用 === 是比不过 0 的
+          placeholder = '未归类，请选一个模块'
+        }
+
+        if (placeholder) {
+          var opt = document.createElement('option')
+          opt.value = 0
+          opt.textContent = placeholder
+          opt.disabled = true
+          moduleSelect.appendChild(opt)
+        }
+
+        moduleSelect.value = String(state.formModuleId)
+      }
+
       // 换题就把答案收回去，否则翻到下一题答案直接摊在那，等于没遮。
-      // 放在 watch 里而不是 prev()/next() 里：刷新后夹下标、保存后跳回第一题，也都走这条
-      index() {
-        this.showAnswer = false
-      },
-    },
+      // 所有改下标的地方都走这里（不是只在 prev/next 里写），刷新后夹下标、保存后跳第一题也一样。
+      // 值没变就不动 showAnswer：到头了还按方向键，题没换，答案不该消失
+      function setIndex(i) {
+        if (i === state.index) return
+        state.index = i
+        state.showAnswer = false
+        renderMain()
+      }
 
-    mounted() {
-      // 两个请求互不依赖，一起发，别串着等
-      this.getModules()
-      this.getList()
+      // ===== 取数 =====
 
-      var that = this
+      function getModules() {
+        req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
+          state.modules = data || []
+          renderModules()
+        })
+      }
+
+      function getList() {
+        // 后端收逗号分隔的一串；勾空了就传空串 = 全部模块
+        var qs = 'module_id=' + encodeURIComponent(state.filterModuleIds.join(','))
+
+        req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
+          state.list = data || []
+
+          // 下拉刷新后下标得夹回有效范围：题少了以后原来停的那页可能已经不存在
+          if (state.index > state.list.length - 1) setIndex(state.list.length - 1)
+          if (state.index < 0) setIndex(0)
+
+          renderMain()
+        })
+      }
+
+      // 勾选变了就回第一题重新取数：翻页范围和计数都跟着新列表走，
+      // 因为 list 本身就是筛过的
+      function reloadPicked() {
+        state.index = 0
+        state.showAnswer = false
+        renderModules()
+        renderMain()
+        getList()
+      }
+
+      // 勾/取消一个模块
+      function toggleModule(id) {
+        var i = state.filterModuleIds.indexOf(id)
+        if (i < 0) {
+          state.filterModuleIds.push(id)
+        } else {
+          state.filterModuleIds.splice(i, 1)
+        }
+        reloadPicked()
+      }
+
+      // 点「全部模块」= 清空勾选。已经从「全部」点过来就不重取了
+      function clearFilter() {
+        if (!state.filterModuleIds.length) return
+        state.filterModuleIds = []
+        reloadPicked()
+      }
+
+      // ===== 翻页 =====
+
+      // 到头的按钮是 disabled 的，这里再兜一次：键盘触发时点不到 disabled 状态
+      function prev() {
+        if (state.index > 0) setIndex(state.index - 1)
+      }
+
+      function next() {
+        if (state.index < state.list.length - 1) setIndex(state.index + 1)
+      }
+
+      // ===== 左栏建模块 =====
+
+      function openSideAdd() {
+        sideAddForm.hidden = false
+        sideAddBtn.hidden = true
+        sideName.focus()
+      }
+
+      function cancelSideAdd() {
+        sideAddForm.hidden = true
+        sideAddBtn.hidden = false
+        sideName.value = ''
+      }
+
+      // 建完只把行收起，不动勾选（新模块是空的，勾上立刻就是「暂无题目」）
+      function addSideModule() {
+        var name = sideName.value.trim()
+        if (!name) {
+          toast('模块名不能为空')
+          return
+        }
+
+        req('POST', '/tiku/saveModule', { name: name }, '创建模块失败', function(data) {
+          // 新模块还没题，count 是 0
+          state.modules.push({ id: data.id, name: data.name, count: 0 })
+          toast('模块已创建')
+          cancelSideAdd()
+          renderModules()
+        })
+      }
+
+      // ===== 弹窗 =====
+
+      function openCreate() {
+        openForm(null)
+      }
+
+      // 编辑当前这道，现值原样填进同一个弹窗
+      function openEdit() {
+        openForm(state.list[state.index] || null)
+      }
+
+      // q 传 null 就是新建。字段一样、校验一样、接口只差一个地址，没必要摆两个弹窗
+      function openForm(q) {
+        state.editingId = q ? q.id : 0
+        qInput.value = q ? q.question : ''
+        aInput.value = q ? q.answer : ''
+        // 编辑：就是它原来那个模块（0 = 未归类，select 里有条禁用项顶着）。
+        // 新建：默认落到勾中的第一个模块；「全部」或者只勾了「默认」时退回模块清单的第一个
+        //（题必须归到一个真模块，0 后端不收）。
+        // 一个模块都没有就留 0，select 里那条提示会显示出来，让人先去左栏建一个
+        state.formModuleId = q ?
+          q.module_id :
+          (state.filterModuleIds[0] || (state.modules[0] ? state.modules[0].id : 0))
+
+        dialogTitle.textContent = state.editingId ? '编辑题目' : '新建题目'
+        dialog.setAttribute('aria-label', dialogTitle.textContent)
+        renderModal()
+        renderModuleSelect()
+
+        mask.hidden = false
+        // 元素刚露出来才 focus 得上（hidden 着的拿不到焦点）
+        qInput.focus()
+      }
+
+      function closeCreate() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新的界面
+        if (state.saving) return
+        mask.hidden = true
+      }
+
+      function renderModal() {
+        saveBtn.disabled = state.saving
+        saveBtn.textContent = state.saving ? '保存中…' : '保存'
+      }
+
+      function save() {
+        if (state.saving) return
+
+        // 先 trim 再提交，跟后端 checkForm() 的判空口径保持一致：
+        // 纯空白的题目存进去，列表里就是一行看不见的东西
+        var question = qInput.value.trim()
+        var answer = aInput.value.trim()
+        var moduleId = Number(moduleSelect.value)
+        // 这次是改还是新建，进函数时定下来；回调是异步跑的，别在里面再回头读状态
+        var editingId = state.editingId
+
+        // 校验不过就停在弹窗里，输入留着让人补
+        if (!question) return toast('题目不能为空')
+        if (!answer) return toast('答案不能为空')
+        if (!moduleId) return toast('请选择模块')
+
+        var payload = {
+          question: question,
+          answer: answer,
+          module_id: moduleId,
+        }
+        if (editingId) payload.id = editingId
+
+        state.saving = true
+        renderModal()
+
+        req('POST', editingId ? '/tiku/update' : '/tiku/save', payload, '保存失败', function() {
+          // 先放下来，下面 closeCreate() 才会肯关（按钮和标签交给尾巴上那个 then 还原）
+          state.saving = false
+          closeCreate()
+          toast('已保存')
+
+          // 存到没勾的模块去了就把勾选换成它：不然刚存的那道在当前筛选下压根不出现，
+          // 看着像没存上。「全部模块」下不用管，新题本来就排在第一个
+          var jumped = false
+          if (state.filterModuleIds.length && state.filterModuleIds.indexOf(moduleId) < 0) {
+            state.filterModuleIds = [moduleId]
+            jumped = true
+            renderModules()
+          }
+
+          if (editingId) {
+            // 编辑不改 id，而列表按 id 倒序，所以这道还在原来那一页，别把页码跳回开头。
+            // 只有上面换了筛选才得回第一题
+            if (jumped) setIndex(0)
+          } else {
+            // 新题排在最前，翻回第一页让刚存的那道直接露出来。
+            // showAnswer 得手动清：本来就停在第 1 题的话 index 没变，setIndex 不会动它
+            setIndex(0)
+            state.showAnswer = false
+            renderMain()
+          }
+
+          getList()
+          // 左栏的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
+          getModules()
+        }).then(function() {
+          // 请求失败时（断网、后端 500）上面那个回调不会跑，saving 得在这儿放下来。
+          // 漏了的话保存按钮一直卡在「保存中…」，弹窗也关不掉
+          state.saving = false
+          renderModal()
+        })
+      }
+
+      // ===== 事件 =====
+
+      sideAddBtn.addEventListener('click', openSideAdd)
+      sideAddOk.addEventListener('click', addSideModule)
+      sideAddCancel.addEventListener('click', cancelSideAdd)
+      sideName.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          addSideModule()
+        }
+      })
+
+      createBtn.addEventListener('click', openCreate)
+      editBtn.addEventListener('click', openEdit)
+      revealBtn.addEventListener('click', function() {
+        state.showAnswer = !state.showAnswer
+        renderMain()
+      })
+
+      prevBtn.addEventListener('click', prev)
+      nextBtn.addEventListener('click', next)
+
+      closeBtn.addEventListener('click', closeCreate)
+      cancelBtn.addEventListener('click', closeCreate)
+      saveBtn.addEventListener('click', save)
+
       document.addEventListener('keydown', function(e) {
         // 弹窗没开时，左右方向键翻题。弹窗开着就不抢，否则在 textarea 里按方向键会跳页
-        if (!that.showModal) {
+        if (mask.hidden) {
           // 左栏那行建模块开着时同理：方向键得留给输入框里的光标，Esc 先收这一行
-          if (that.showSideAdd) {
-            if (e.key === 'Escape') that.cancelSideAdd()
+          if (!sideAddForm.hidden) {
+            if (e.key === 'Escape') cancelSideAdd()
             return
           }
-          if (e.key === 'ArrowLeft') that.prev()
-          if (e.key === 'ArrowRight') that.next()
+          if (e.key === 'ArrowLeft') prev()
+          if (e.key === 'ArrowRight') next()
           return
         }
 
         // Ctrl/Cmd + Enter 保存：答案里要能正常打回车换行，所以不用裸 Enter 提交
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault()
-          that.save()
+          save()
           return
         }
 
         if (e.key === 'Escape') {
-          that.closeCreate()
+          closeCreate()
         }
       })
-    },
 
-    methods: {
-      // 到头的按钮是 disabled 的，这里再兜一次：键盘触发时点不到 disabled 状态
-      prev() {
-        if (this.index > 0) this.index--
-      },
-
-      next() {
-        if (this.index < this.total - 1) this.index++
-      },
-
-      toast(msg) {
-        var that = this
-        this.toastMsg = msg
-        clearTimeout(this._toastTimer)
-        this._toastTimer = setTimeout(function() {
-          that.toastMsg = ''
-        }, 2000)
-      },
-
-      getModules() {
-        var that = this
-        $.get('/tiku/modules', function(res) {
-          if (res.code === 401) {
-            window.location.href = '/login'
-            return
-          }
-          if (res.code !== 200) {
-            that.toast(res.msg)
-            return
-          }
-          that.modules = res.data || []
-        }).fail(function(xhr) {
-          that.toast('模块加载失败 (HTTP ' + xhr.status + ')')
-        })
-      },
-
-      // 勾/取消一个模块：回到第一题并重新取数。翻页和计数都跟着新列表走，因为 list 本身就是筛过的
-      toggleModule(id) {
-        var i = this.filterModuleIds.indexOf(id)
-        if (i < 0) this.filterModuleIds.push(id)
-        else this.filterModuleIds.splice(i, 1)
-        this.reloadPicked()
-      },
-
-      // 点「全部模块」= 清空勾选。已经从「全部」点过来就不重取了
-      clearFilter() {
-        if (!this.filterModuleIds.length) return
-        this.filterModuleIds = []
-        this.reloadPicked()
-      },
-
-      reloadPicked() {
-        this.index = 0
-        this.showAnswer = false
-        this.getList()
-      },
-
-      // 左栏那行：建完只把行收起，不动勾选（新模块是空的，勾上立刻就是「暂无题目」）
-      addSideModule() {
-        var name = this.sideModuleName.trim()
-        if (!name) {
-          this.toast('模块名不能为空')
-          return
-        }
-
-        var that = this
-        $.post('/tiku/saveModule', { name: name }, function(res) {
-          if (res.code === 401) {
-            window.location.href = '/login'
-            return
-          }
-          if (res.code !== 200) {
-            that.toast(res.msg)
-            return
-          }
-
-          // 新模块还没题，count 是 0
-          that.modules.push({ id: res.data.id, name: res.data.name, count: 0 })
-          that.toast('模块已创建')
-          that.cancelSideAdd()
-        }).fail(function() {
-          that.toast('创建模块失败')
-        })
-      },
-
-      openSideAdd() {
-        this.showSideAdd = true
-
-        // 等 v-if 把 input 渲出来再聚焦
-        var that = this
-        this.$nextTick(function() {
-          if (that.$refs.sideName) that.$refs.sideName.focus()
-        })
-      },
-
-      cancelSideAdd() {
-        this.showSideAdd = false
-        this.sideModuleName = ''
-      },
-
-      getList() {
-        var that = this
-        // 后端收逗号分隔的一串；勾空了就传空串 = 全部模块
-        $.get('/tiku/list', { module_id: this.filterModuleIds.join(',') }, function(res) {
-          if (res.code === 401) {
-            window.location.href = '/login'
-            return
-          }
-          if (res.code !== 200) {
-            that.toast(res.msg)
-            return
-          }
-          that.list = res.data || []
-
-          // 下拉刷新后下标得夹回有效范围：题少了以后原来停的那页可能已经不存在
-          if (that.index > that.list.length - 1) that.index = that.list.length - 1
-          if (that.index < 0) that.index = 0
-        }).fail(function(xhr) {
-          // 服务端炸了(比如表还没建)回的是 HTML，不是 die_json 的 JSON，
-          // 拿不到 msg，就说清楚状态码，别让列表默默空着像「没数据」
-          that.toast('加载失败 (HTTP ' + xhr.status + ')')
-        })
-      },
-
-      openCreate() {
-        this.openForm(null)
-      },
-
-      // 编辑当前这道，现值原样填进同一个弹窗
-      openEdit() {
-        this.openForm(this.current)
-      },
-
-      // q 传 null 就是新建。字段一样、校验一样、接口只差一个地址，没必要摆两个弹窗
-      openForm(q) {
-        this.editingId = q ? q.id : 0
-        this.form.question = q ? q.question : ''
-        this.form.answer = q ? q.answer : ''
-        // 编辑：就是它原来那个模块（0 = 未归类，select 里有条禁用项顶着）。
-        // 新建：默认落到勾中的第一个模块；「全部」或者只勾了「默认」时退回模块清单的第一个
-        //（题必须归到一个真模块，0 后端不收）。
-        // 一个模块都没有就留 0，select 里那条提示会显示出来，让人先去左栏建一个
-        this.form.moduleId = q
-          ? q.module_id
-          : (this.filterModuleIds[0] || (this.modules[0] ? this.modules[0].id : 0))
-        this.showModal = true
-
-        // 等 v-if 把 textarea 渲出来再聚焦
-        var that = this
-        this.$nextTick(function() {
-          if (that.$refs.q) that.$refs.q.focus()
-        })
-      },
-
-      closeCreate() {
-        // 正在提交就先别关，不然响应回来时找不到该刷新的界面
-        if (this.saving) return
-        this.showModal = false
-      },
-
-      save() {
-        if (this.saving) return
-
-        // 先 trim 再提交，跟后端 checkForm() 的判空口径保持一致：
-        // 纯空白的题目存进去，列表里就是一行看不见的东西
-        var question = this.form.question.trim()
-        var answer = this.form.answer.trim()
-        // 这次是改还是新建，进函数时定下来；回调是异步跑的，别在里面再回头读状态
-        var editingId = this.editingId
-
-        // 校验不过就停在弹窗里，输入留着让人补
-        if (!question) return this.toast('题目不能为空')
-        if (!answer) return this.toast('答案不能为空')
-        if (!this.form.moduleId) return this.toast('请选择模块')
-
-        var payload = {
-          question: question,
-          answer: answer,
-          module_id: this.form.moduleId,
-        }
-        if (editingId) payload.id = editingId
-
-        var that = this
-        this.saving = true
-
-        $.post(editingId ? '/tiku/update' : '/tiku/save', payload, function(res) {
-            that.saving = false
-
-            if (res.code === 401) {
-              window.location.href = '/login'
-              return
-            }
-            if (res.code !== 200) {
-              that.toast(res.msg)
-              return
-            }
-
-            that.showModal = false
-            that.toast('已保存')
-
-            // 存到没勾的模块去了就把勾选换成它：不然刚存的那道在当前筛选下压根不出现，
-            // 看着像没存上。「全部模块」下不用管，新题本来就排在第一个
-            var jumped = false
-            if (that.filterModuleIds.length && that.filterModuleIds.indexOf(that.form.moduleId) < 0) {
-              that.filterModuleIds = [that.form.moduleId]
-              jumped = true
-            }
-
-            if (editingId) {
-              // 编辑不改 id，而列表按 id 倒序，所以这道还在原来那一页，别把页码跳回开头。
-              // 只有上面换了筛选才得回第一题
-              if (jumped) that.index = 0
-            } else {
-              // 新题排在最前，翻回第一页让刚存的那道直接露出来。
-              // showAnswer 得手动清：本来就停在第 1 题的话 index 没变，watch 不会触发
-              that.index = 0
-              that.showAnswer = false
-            }
-
-            that.getList()
-            // 左栏的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
-            that.getModules()
-          }
-        ).fail(function() {
-          that.saving = false
-          that.toast('保存失败')
-        })
-      },
-    },
-  }).mount('#app')
-</script>
+      // 两个请求互不依赖，一起发，别串着等
+      getModules()
+      getList()
+      renderMain()
+    })()
+  </script>
+</body>
 
 </html>

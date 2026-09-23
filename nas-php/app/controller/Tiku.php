@@ -8,7 +8,7 @@ use think\facade\Db;
 /**
  * 题库的接口。
  *
- * 页面本身是 public/tiku.html，一个纯静态文件，不经过这里 —— 它自己用 Vue 取下面的接口，
+ * 页面本身是 public/tiku.html，一个纯静态文件，不经过这里 —— 它自己取下面的接口，
  * 所以这边只有数据，没有 view()。表结构见 sql/tiku.sql。
  */
 class Tiku extends BaseController
