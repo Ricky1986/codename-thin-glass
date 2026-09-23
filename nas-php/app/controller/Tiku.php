@@ -137,17 +137,15 @@ class Tiku extends BaseController
     if ($question === '') {
       die_json(code: 400, msg: '题目不能为空');
     }
-    if ($answer === '') {
-      die_json(code: 400, msg: '答案不能为空');
-    }
+    // 答案允许为空：有的题先记下来，答案回头再补
 
-    // 必须落到自己名下的模块：不校验的话，构造个 module_id 就能把题塞进别人的模块
-    if ($moduleId <= 0) {
-      die_json(code: 400, msg: '请选择模块');
-    }
-    $module = Db::name('vb_module')->where('id', $moduleId)->where('user_id', $userId)->find();
-    if (!$module) {
-      die_json(code: 400, msg: '模块不存在');
+    // 0 是合法值 = 未归类（左栏和下拉里的「默认」），不用查模块表。
+    // 其余必须是自己名下的模块：不校验的话，构造个 module_id 就能把题塞进别人的模块
+    if ($moduleId !== 0) {
+      $module = Db::name('vb_module')->where('id', $moduleId)->where('user_id', $userId)->find();
+      if (!$module) {
+        die_json(code: 400, msg: '模块不存在');
+      }
     }
 
     return [$question, $answer, $moduleId];

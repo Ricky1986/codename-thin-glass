@@ -862,9 +862,15 @@
         nextBtn.disabled = state.index >= state.list.length - 1
       }
 
-      // 弹窗里那个模块下拉：现成的模块 + 需要时一条禁用的占位项
+      // 弹窗里那个模块下拉：头一项是「默认」(未归类)，后面才是现成的模块
       function renderModuleSelect() {
         moduleSelect.innerHTML = ''
+
+        // module_id = 0 是个正经选择：这题先记下来，回头再归模块
+        var def = document.createElement('option')
+        def.value = 0
+        def.textContent = '默认（未归类）'
+        moduleSelect.appendChild(def)
 
         state.modules.forEach(function(m) {
           var opt = document.createElement('option')
@@ -872,24 +878,6 @@
           opt.textContent = m.name
           moduleSelect.appendChild(opt)
         })
-
-        var placeholder = ''
-        if (!state.modules.length) {
-          placeholder = '还没有模块，先在左侧新建一个'
-        } else if (Number(state.formModuleId) === 0) {
-          // 没归模块的老题(module_id=0)得有个对得上的选项：没有的话浏览器会退回选中
-          // 第一个模块，看着像选好了，其实一保存就把题挪到那个模块去了。
-          // 用 Number() 判：后端要是把 module_id 当字符串给，"0" 用 === 是比不过 0 的
-          placeholder = '未归类，请选一个模块'
-        }
-
-        if (placeholder) {
-          var opt = document.createElement('option')
-          opt.value = 0
-          opt.textContent = placeholder
-          opt.disabled = true
-          moduleSelect.appendChild(opt)
-        }
 
         moduleSelect.value = String(state.formModuleId)
       }
@@ -1014,10 +1002,10 @@
         state.editingId = q ? q.id : 0
         qInput.value = q ? q.question : ''
         aInput.value = q ? q.answer : ''
-        // 编辑：就是它原来那个模块（0 = 未归类，select 里有条禁用项顶着）。
-        // 新建：默认落到勾中的第一个模块；「全部」或者只勾了「默认」时退回模块清单的第一个
-        //（题必须归到一个真模块，0 后端不收）。
-        // 一个模块都没有就留 0，select 里那条提示会显示出来，让人先去左栏建一个
+        // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
+        // 新建：默认落到勾中的第一个模块；只勾了「默认」时 filterModuleIds[0] 是 0，
+        // 被 || 当成假值，退回模块清单的第一个。
+        // 一个模块都没有就留 0，也就是落到「默认」，存得进
         state.formModuleId = q ?
           q.module_id :
           (state.filterModuleIds[0] || (state.modules[0] ? state.modules[0].id : 0))
@@ -1054,10 +1042,9 @@
         // 这次是改还是新建，进函数时定下来；回调是异步跑的，别在里面再回头读状态
         var editingId = state.editingId
 
-        // 校验不过就停在弹窗里，输入留着让人补
+        // 校验不过就停在弹窗里，输入留着让人补。
+        // 答案允许为空（先记题、回头补答案），模块也允许是 0（「默认」），所以这两样都不查
         if (!question) return toast('题目不能为空')
-        if (!answer) return toast('答案不能为空')
-        if (!moduleId) return toast('请选择模块')
 
         var payload = {
           question: question,
