@@ -191,6 +191,18 @@
       color: var(--muted);
     }
 
+    /* “看答案”跟在题目下面：看完题目眼睛就在那，不用再往下找
+       尺寸比底部的翻页按钮小一档，免得跟主操作抢 */
+    .qb-reveal {
+      margin-top: 14px;
+    }
+
+    .qb-reveal .qb-btn {
+      height: 38px;
+      padding: 0 24px;
+      font-size: 14px;
+    }
+
     .qb-empty {
       padding: 48px 0;
       text-align: center;
@@ -342,7 +354,15 @@
 
     <div v-else class="qb-item">
       <div class="qb-question">{{ current.question }}</div>
-      <div class="qb-answer">{{ current.answer }}</div>
+
+      <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
+      <div v-if="showAnswer" class="qb-answer">{{ current.answer }}</div>
+
+      <div class="qb-reveal">
+        <button class="qb-btn qb-btn-ghost" @click="showAnswer = !showAnswer">
+          {{ showAnswer ? '收起答案' : '看答案' }}
+        </button>
+      </div>
     </div>
 
     <!-- 翻页在最下面。一道题都没有时不显示，省得两个禁用的按钮杵在那 -->
@@ -405,6 +425,8 @@
         list: [],
         // 当前翻到第几题（下标从 0 起）。一次只显示一道，靠它选。
         index: 0,
+        // 答案默认藏着
+        showAnswer: false,
         showModal: false,
         saving: false,
         // 每次开弹窗都重置，免得上次没存进去的内容又冒出来
@@ -421,6 +443,14 @@
 
       total() {
         return this.list.length
+      },
+    },
+
+    watch: {
+      // 换题就把答案收回去，否则翻到下一题答案直接摊在那，等于没遮。
+      // 放在 watch 里而不是 prev()/next() 里：刷新后夹下标、保存后跳回第一题，也都走这条
+      index() {
+        this.showAnswer = false
       },
     },
 
@@ -541,8 +571,10 @@
             that.showModal = false
             that.toast('已保存')
 
-            // 新题排在最前（list 按 id 倒序），翻回第一页让刚存的那道直接露出来
+            // 新题排在最前（list 按 id 倒序），翻回第一页让刚存的那道直接露出来。
+            // showAnswer 得手动清：本来就停在第 1 题的话 index 没变，watch 不会触发
             that.index = 0
+            that.showAnswer = false
             that.getList()
           }
         ).fail(function() {
