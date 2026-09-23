@@ -8,45 +8,166 @@
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
   <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
   <style>
+    /* 配色跟笔记页(view/note)是同一套 token，两个页面切换时不该像换了个应用 */
+    :root {
+      color-scheme: dark;
+      --bg: #0d1017;
+      --panel: #12161f;
+      --panel-2: #171c27;
+      --panel-hover: #1c2230;
+      --border: rgba(255, 255, 255, .07);
+      --border-strong: rgba(255, 255, 255, .13);
+      --text: #e8eaf0;
+      --muted: #98a1b3;
+      --faint: #646e82;
+      --accent: #5b8def;
+      --danger: #ff8a80;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
     body {
       padding: 20px;
+      font-family: var(--font);
       font-size: 14px;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1100px 600px at 90% -15%, rgba(91, 141, 239, .13), transparent 60%),
+        radial-gradient(900px 520px at -10% 115%, rgba(123, 108, 246, .10), transparent 55%),
+        var(--bg);
+    }
+
+    ::selection {
+      background: rgba(91, 141, 239, .35);
+    }
+
+    /* 跟笔记页同款的细滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .14);
+      border-radius: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, .24);
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
     }
 
     .qb-form,
     .qb-item {
-      border: 1px solid #e6e6e6;
-      border-radius: 6px;
-      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
       margin-bottom: 12px;
+    }
+
+    .qb-form {
+      background: var(--panel);
     }
 
     .qb-form label {
       display: block;
       margin-bottom: 6px;
-      color: #666;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: var(--muted);
     }
 
     .qb-form textarea {
       width: 100%;
-      min-height: 72px;
+      min-height: 76px;
       resize: vertical;
-      box-sizing: border-box;
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--text);
       font: inherit;
+      line-height: 1.6;
+      transition: border-color .15s ease, background .15s ease;
     }
 
-    .qb-form .qb-actions {
-      margin-top: 10px;
-      text-align: right;
+    .qb-form textarea::placeholder {
+      color: var(--faint);
+    }
+
+    .qb-form textarea:focus {
+      outline: none;
+      border-color: rgba(91, 141, 239, .55);
+      background: var(--panel-hover);
+    }
+
+    .qb-form .qb-field+.qb-field {
+      margin-top: 12px;
+    }
+
+    .qb-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
     }
 
     .qb-tip {
-      float: left;
-      color: #999;
-      line-height: 30px;
+      margin-right: auto;
+      font-size: 12px;
+      color: var(--faint);
+    }
+
+    /* layui 按钮在暗色底上要重画一遍，默认那套浅色主题是给白底用的 */
+    .qb-actions .layui-btn {
+      height: 34px;
+      line-height: 32px;
+      padding: 0 18px;
+      font-size: 13px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #fff;
+      background: linear-gradient(135deg, #5b8def, #7b6cf6);
+      transition: box-shadow .15s ease, filter .15s ease;
+    }
+
+    .qb-actions .layui-btn:not(.layui-btn-disabled):hover {
+      box-shadow: 0 4px 14px rgba(91, 141, 239, .35);
+      filter: brightness(1.07);
+    }
+
+    .qb-actions .layui-btn-disabled {
+      color: #5c6579 !important;
+      background: #262c3a !important;
+      box-shadow: none !important;
+      filter: none !important;
+      cursor: not-allowed;
+    }
+
+    .qb-item {
+      background: var(--panel-2);
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+    }
+
+    .qb-item:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
     }
 
     /* 题目和答案都按原样换行显示：写代码片段或分行的答案时，塌成一行就没法看了 */
@@ -54,21 +175,22 @@
     .qb-answer {
       white-space: pre-wrap;
       word-break: break-word;
+      line-height: 1.6;
     }
 
     .qb-answer {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px dashed #eee;
-      color: #444;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-strong);
+      color: var(--muted);
     }
 
     .qb-empty {
       padding: 48px 0;
       text-align: center;
-      color: #999;
-      border: 1px dashed #ddd;
-      border-radius: 6px;
+      color: var(--faint);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
     }
   </style>
 </head>
@@ -76,15 +198,19 @@
 <body>
   <div id="app">
     <div class="qb-form">
-      <label>题目</label>
-      <textarea v-model="form.question" placeholder="题目"></textarea>
+      <div class="qb-field">
+        <label>题目</label>
+        <textarea v-model="form.question" placeholder="题目"></textarea>
+      </div>
 
-      <label style="margin-top:10px">答案</label>
-      <textarea v-model="form.answer" placeholder="答案"></textarea>
+      <div class="qb-field">
+        <label>答案</label>
+        <textarea v-model="form.answer" placeholder="答案"></textarea>
+      </div>
 
       <div class="qb-actions">
         <span class="qb-tip">Ctrl + Enter 保存</span>
-        <button class="layui-btn layui-btn-sm" :class="{'layui-btn-disabled': saving}" @click="save">
+        <button class="layui-btn" :class="{'layui-btn-disabled': saving}" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </button>
       </div>
