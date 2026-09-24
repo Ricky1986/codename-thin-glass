@@ -110,18 +110,23 @@
       color: var(--faint);
     }
 
-    /* 一行 = 方框 + 模块名。用 label 包着：整行可点，且方框本身也能 Tab 到、空格能勾 */
+    /* 一行 = 方框 + 模块名。用 label 包着：整行可点，且方框本身也能 Tab 到、空格能勾。
+       每个模块是一个自己的圆角框，行间留缝，不然上下两条边贴一起看不出是几个框 */
     .qb-side-item {
       display: flex;
       align-items: center;
       gap: 8px;
       width: 100%;
-      padding: 8px 10px;
+      /* 竖着给得比横着多：一行高一点更好点，尤其触屏。顶上那排动作按钮共用这一条，
+         所以「选择全部」「清空」跟模块行一样高，一条栏看着是齐的 */
+      padding: 13px 10px;
+      margin-bottom: 6px;
       font-size: 14px;
       color: var(--muted);
+      border: 1px solid var(--border);
       border-radius: 8px;
       cursor: pointer;
-      transition: background .15s ease, color .15s ease;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
     }
 
     /* 模块名可能很长，撑破 240px 的栏就把整页挤歪了。min-width:0 是让 flex 子项肯收窄，
@@ -198,6 +203,27 @@
       background: rgba(91, 141, 239, .16);
     }
 
+    /* 顶上「选择全部」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
+    .qb-side-acts {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    /* 这两个是动作不是筛选项，所以共用 .qb-side-item 的框，但抹掉 button 自带的底色和
+       字体（不改的话会是系统按钮的灰底 + Arial）。字用 accent：跟下面那些「勾/不勾」的
+       行区分开，一眼看出是能点的 */
+    .qb-side-act {
+      flex: 1;
+      min-width: 0;
+      justify-content: center;
+      /* 缝由 .qb-side-acts 的 margin-bottom 出，自己别再带一条，不然这一条会高出来 */
+      margin-bottom: 0;
+      font-family: inherit;
+      color: var(--accent);
+      background: transparent;
+    }
+
     .qb-side-empty {
       padding: 6px 10px;
       font-size: 13px;
@@ -270,6 +296,9 @@
       .qb-side-item {
         width: auto;
         flex: none;
+        /* 横排时行距由 .qb-side 的 gap 管。留着这条 margin 的话只有模块行矮 6px，
+           旁边的「＋ 新建模块」跟它就不一样高了 */
+        margin-bottom: 0;
       }
 
       /* 建模块这两块也得躺平混进这一排。留 width:100% 的话它会占满整条，
@@ -625,7 +654,9 @@
 
 <body>
   <div id="app">
-    <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题，一个不勾就是全部。
+    <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
+         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点顶上那个「选择全部」——
+         所以「全部」也是一种勾选，不是一个不勾。
          勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
          模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
          所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
@@ -761,8 +792,9 @@
         // 答案默认藏着
         showAnswer: false,
 
-        // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些，
-        // 空数组 = 全部模块，里面出现 0 = 勾了「默认」（没归模块的题）
+        // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
+        // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
+        // 里面出现 0 = 勾了「默认」（没归模块的题）
         modules: [],
         filterModuleIds: [],
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
@@ -855,6 +887,26 @@
         return '默认'
       }
 
+      // 左栏顶上那两个动作：「选择全部」= 每一行都勾上，「清空」= 一个都不勾。
+      // 它们不是可勾的筛选项，是两个按钮，共用 .qb-side-item 那个圆角框的外壳
+      function sideActions() {
+        var wrap = document.createElement('div')
+        wrap.className = 'qb-side-acts'
+        wrap.appendChild(sideActBtn('选择全部', '勾选下面所有模块', pickAllModules))
+        wrap.appendChild(sideActBtn('清空', '取消勾选所有模块', clearPicked))
+        return wrap
+      }
+
+      function sideActBtn(text, title, onClick) {
+        var btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'qb-side-item qb-side-act'
+        btn.title = title
+        btn.textContent = text
+        btn.addEventListener('click', onClick)
+        return btn
+      }
+
       // 左栏一行 = 方框 + 名字 (+ 题数)
       function sideRow(opt) {
         var row = document.createElement('label')
@@ -880,7 +932,7 @@
           row.appendChild(count)
         }
 
-        // 行尾这两个按钮只有真模块有（「全部模块」「默认」不是能改能删的东西）。
+        // 行尾这两个按钮只有真模块有（「默认」不是能改能删的东西）。
         // 它们在 label 里，但 button 属于 interactive content，点它不会连带把方框也勾上
         if (opt.onEdit) {
           row.appendChild(rowBtn('qb-side-edit', '重命名', '✎', opt.onEdit))
@@ -977,17 +1029,12 @@
       function renderModules() {
         // 整栏重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
-        var old = side.querySelectorAll('.qb-side-item, .qb-side-form')
+        // 顶上那排动作也得一起清（它是个容器，身上没有 .qb-side-item）
+        var old = side.querySelectorAll('.qb-side-item, .qb-side-acts, .qb-side-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
         var rows = [
-          sideRow({
-            name: '全部模块',
-            title: '全部模块',
-            // 「全部模块」就是「一个都不勾」，所以它的勾选状态由 filterModuleIds 反推
-            active: !state.filterModuleIds.length,
-            onChange: clearFilter,
-          }),
+          sideActions(),
           // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
           // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）
           sideRow({
@@ -1057,6 +1104,10 @@
         card.hidden = !current
         pager.hidden = !state.list.length
 
+        // 一个模块都没勾时右边也是空的，但原因不是「没有题」，话得说准，
+        // 不然看着像题丢了
+        emptyBox.textContent = state.filterModuleIds.length ? '暂无题目' : '先在左边勾选模块'
+
         if (current) {
           // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
           qBadge.textContent = moduleName(current.module_id)
@@ -1116,7 +1167,17 @@
       }
 
       function getList() {
-        // 后端收逗号分隔的一串；勾空了就传空串 = 全部模块
+        // 一个模块都没勾 = 没有题可看，直接空着，不发请求。
+        // 这一条拦在这儿而不是后端：后端那个「module_id 传空 = 不筛」是接口层面的约定
+        //（0 是合法模块 id，拿它当不了「全部」，只剩传空这一种表示法），
+        // 而「不勾就没有题」是这一页的规矩，不该改接口的意思
+        if (!state.filterModuleIds.length) {
+          state.list = []
+          renderMain()
+          return
+        }
+
+        // 后端收逗号分隔的一串
         var qs = 'module_id=' + encodeURIComponent(state.filterModuleIds.join(','))
 
         req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
@@ -1151,8 +1212,28 @@
         reloadPicked()
       }
 
-      // 点「全部模块」= 清空勾选。已经从「全部」点过来就不重取了
-      function clearFilter() {
+      // 点「选择全部」= 左栏每一行都勾上。「默认」也是一行，一起勾 ——
+      // 漏掉它的话，按钮叫「全部」却看不到没归模块的题
+      function pickAllModules() {
+        var all = [0]
+        for (var i = 0; i < state.modules.length; i++) all.push(state.modules[i].id)
+
+        // 已经全勾上了就没必要再取一遍数（点两下不该把题翻回第一页）
+        var same = all.length === state.filterModuleIds.length
+        all.forEach(function(id) {
+          if (state.filterModuleIds.indexOf(id) < 0) same = false
+        })
+        if (same) return
+
+        // 全勾上就是把每个模块的 id 都放进去。这也是现在唯一能看全部题的办法 ——
+        // 空数组是「一个都没勾」，右边是空的
+        state.filterModuleIds = all
+        reloadPicked()
+      }
+
+      // 点「清空」= 一个都不勾，右边跟着空掉（没勾就没有题，判断在 getList 里）。
+      // 跟 pickAllModules 一样，本来就空就别再取一遍数
+      function clearPicked() {
         if (!state.filterModuleIds.length) return
         state.filterModuleIds = []
         reloadPicked()
@@ -1290,7 +1371,7 @@
         aInput.value = q ? q.answer : ''
         // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
         // 新建：跟左栏勾中的第一个走 —— 左栏勾着模块，多半就是要往里加题。
-        // 一个都没勾（「全部模块」）时没有可跟的，落「默认」。
+        // 一个都没勾时没有可跟的，落「默认」。
         // 勾了「默认」的话第一个就是 0，`|| 0` 正好还是它
         state.formModuleId = q ? q.module_id : (state.filterModuleIds[0] || 0)
 
@@ -1347,9 +1428,9 @@
           toast('已保存')
 
           // 存到没勾的模块去了就把勾选换成它：不然刚存的那道在当前筛选下压根不出现，
-          // 看着像没存上。「全部模块」下不用管，新题本来就排在第一个
+          // 看着像没存上（一个都没勾时右边本来是空的，更是什么都看不出来）
           var jumped = false
-          if (state.filterModuleIds.length && state.filterModuleIds.indexOf(moduleId) < 0) {
+          if (state.filterModuleIds.indexOf(moduleId) < 0) {
             state.filterModuleIds = [moduleId]
             jumped = true
             renderModules()
