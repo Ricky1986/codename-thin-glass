@@ -298,28 +298,7 @@
 
             <div class="card panel">
               <div class="card-hd">教育经历</div>
-              <div class="card-bd">
-                <div class="entry">
-                  <div class="school">北京城市学院</div>
-                  <div class="sub">软件工程 本科</div>
-                  <div class="sub">2004年 - 2009年</div>
-                </div>
-                <div class="entry">
-                  <div class="school">延庆县第一中学</div>
-                  <div class="sub">高中</div>
-                  <div class="sub">2001年 - 2004年</div>
-                </div>
-                <div class="entry">
-                  <div class="school">延庆县第二中学</div>
-                  <div class="sub">初中</div>
-                  <div class="sub">1998年 - 2001年</div>
-                </div>
-                <div class="entry">
-                  <div class="school">延庆县第三小学</div>
-                  <div class="sub">小学</div>
-                  <div class="sub">1992年 - 1998年</div>
-                </div>
-              </div>
+              <div class="card-bd" id="education"></div>
             </div>
 
             <div class="card panel">
@@ -496,6 +475,41 @@
         })
         .catch(function() {
           box.textContent = '工作经历加载失败';
+        });
+    })();
+
+    // 教育经历：读 /profile/education.json 渲染
+    (function() {
+      var box = document.getElementById('education');
+      if (!box) return;
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function entry(e) {
+        // 第一行「软件工程 本科」，只填了学历（高中）时就是「高中」
+        var sub = [e.major, e.degree].filter(Boolean).map(esc).join(' ');
+
+        return '<div class="entry">' +
+          '<div class="school">' + esc(e.school) + '</div>' +
+          '<div class="sub">' + sub + '</div>' +
+          '<div class="sub">' + esc(e.start_year) + '年 - ' + esc(e.end_year) + '年</div>' +
+          '</div>';
+      }
+
+      fetch('/profile/education.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(list) {
+          box.innerHTML = list.map(entry).join('');
+        })
+        .catch(function() {
+          box.textContent = '教育经历加载失败';
         });
     })();
   </script>
