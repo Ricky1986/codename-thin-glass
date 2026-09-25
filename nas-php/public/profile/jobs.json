@@ -90,5 +90,15 @@
             "做饮料、送餐"
         ],
         "is_deleted": false
+    },
+    {
+        "title": "aa",
+        "company": "dd",
+        "start": "2222年1月",
+        "end": "2323年1月",
+        "desc": [
+            "sdad"
+        ],
+        "is_deleted": true
     }
 ]

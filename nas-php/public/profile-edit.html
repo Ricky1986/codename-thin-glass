@@ -266,10 +266,6 @@
       border-top: 1px solid var(--line);
     }
 
-    .dlg-tip {
-      color: var(--ink-2);
-    }
-
     .spacer {
       flex: 1;
     }
@@ -453,7 +449,7 @@
 
       // editing = 正在改第几段，-1 表示弹窗开在「新增」
       // confirmDel = 列表里正等着确认删除的是第几段，-1 = 没有
-      var state = { jobs: [], editing: -1, saving: false, confirmingDelete: false, confirmDel: -1 };
+      var state = { jobs: [], editing: -1, saving: false, confirmDel: -1 };
 
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
@@ -648,19 +644,8 @@
       function renderFooter() {
         var saving = state.saving;
 
-        // 删除没有撤销，所以点「删除」不是直接删，先把底下换成这句问话
-        if (state.confirmingDelete) {
-          dlgFt.innerHTML =
-            '<span class="dlg-tip">删除这段经历？</span><span class="spacer"></span>' +
-            '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
-            '<button type="button" class="btn btn-del" data-act="delok"' + (saving ? ' disabled' : '') + '>确认删除</button>';
-          return;
-        }
-
+        // 弹窗里没有删除：要删就在列表那一行点「删除」，那儿有问话行兜着
         dlgFt.innerHTML =
-          (state.editing >= 0
-            ? '<button type="button" class="btn btn-del" data-act="del"' + (saving ? ' disabled' : '') + '>删除此经历</button>'
-            : '') +
           '<span class="spacer"></span>' +
           '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
           '<button type="button" class="btn btn-primary" data-act="save"' + (saving ? ' disabled' : '') + '>' +
@@ -670,7 +655,6 @@
       // i = 要改第几段，-1 表示新增
       function openModal(i) {
         state.editing = i;
-        state.confirmingDelete = false;
 
         // 列表里那行问话就撤了，别让它悬着
         if (state.confirmDel >= 0) {
@@ -701,7 +685,6 @@
         if (state.saving) return;
         mask.hidden = true;
         state.editing = -1;
-        state.confirmingDelete = false;
       }
 
       // 返回 { err: 提示语 } 或 { job }，两种结果只有一种能用
@@ -777,7 +760,7 @@
       }
 
       /**
-       * 删列表里第 i 段。调用方负责先确认过（弹窗里那一步、列表里的问话行）。
+       * 删列表里第 i 段。调用方负责先确认过（列表里那行问话）。
        *
        * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
        * 页面不再显示它。
@@ -844,20 +827,9 @@
         var btn = e.target.closest('[data-act]');
         if (!btn) return;
 
-        var act = btn.getAttribute('data-act');
+        // 底下只剩「取消」和「保存」两个按钮，不是保存就是关掉
+        if (btn.getAttribute('data-act') === 'save') return submit();
 
-        if (act === 'save') return submit();
-        if (act === 'del') {
-          state.confirmingDelete = true;
-          return renderFooter();
-        }
-        if (act === 'delok') return removeAt(state.editing);
-
-        // cancel：确认删除那一步是「不删了」，退回正常那一套；否则就是关弹窗
-        if (state.confirmingDelete) {
-          state.confirmingDelete = false;
-          return renderFooter();
-        }
         closeModal();
       });
 
