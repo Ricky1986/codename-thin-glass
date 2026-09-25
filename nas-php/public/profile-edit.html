@@ -250,8 +250,12 @@
       display: block;
     }
 
+    /* 标题行。flex 是为了让「结束时间」后面能跟上「至今」勾选框；
+       只有一个子元素的标题行看不出区别 */
     .field > span {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: 6px;
       margin-bottom: 4px;
       color: var(--ink-3);
       font-size: 12px;
@@ -306,13 +310,6 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 6px;
-    }
-
-    /* 结束那行前面还多一个「至今」，再多占一列（宽度按内容算，约一个勾选框）。
-       不能在开始那行也留出同样一列——那会把年份框整块往右推，
-       看着像缩进错了；两栏各自左右顶边反而更整齐 */
-    .ym-end {
-      grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
     }
 
     /* 单位字。自己占一格，默认会被拉伸到整格高、文字顶在上边，
@@ -380,19 +377,18 @@
       <div class="dlg-bd">
         <div class="fields">
           <label class="field"><span>职位</span><input type="text" id="f-title"></label>
-          <label class="field"><span>公司</span><input type="text" id="f-company"></label>
+          <label class="field"><span>公司/品牌</span><input type="text" id="f-company"></label>
           <!-- 这两栏不是 label：一个 label 套两个控件，点标题只会聚焦到年份框上。
                反正 .field > span 那条规则管的是里面的标题行 -->
-          <div class="field"><span>开始</span>
+          <div class="field"><span>开始时间</span>
             <div class="ym">
               <input type="text" id="f-start-year" inputmode="numeric" maxlength="4" placeholder="2025">
               <span class="unit">年</span>
               <select id="f-start-month"></select>
             </div>
           </div>
-          <div class="field"><span>结束</span>
-            <div class="ym ym-end">
-              <label class="now"><input type="checkbox" id="f-end-now">至今</label>
+          <div class="field"><span>结束时间<label class="now"><input type="checkbox" id="f-end-now">至今</label></span>
+            <div class="ym">
               <input type="text" id="f-end-year" inputmode="numeric" maxlength="4" placeholder="2025">
               <span class="unit">年</span>
               <select id="f-end-month"></select>
@@ -620,7 +616,7 @@
 
         dlgFt.innerHTML =
           (state.editing >= 0
-            ? '<button type="button" class="btn btn-del" data-act="del"' + (saving ? ' disabled' : '') + '>删除</button>'
+            ? '<button type="button" class="btn btn-del" data-act="del"' + (saving ? ' disabled' : '') + '>删除此经历</button>'
             : '') +
           '<span class="spacer"></span>' +
           '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
