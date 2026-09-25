@@ -303,16 +303,7 @@
 
             <div class="card panel">
               <div class="card-hd">居住历史</div>
-              <div class="card-bd">
-                <div class="entry">
-                  <div class="school">西三旗街道·北京</div>
-                  <div class="sub">2004年 至今 · 22年</div>
-                </div>
-                <div class="entry">
-                  <div class="school">延庆镇·北京</div>
-                  <div class="sub">1986年 - 2004年 · 18年</div>
-                </div>
-              </div>
+              <div class="card-bd" id="residence"></div>
             </div>
 
           </div>
@@ -475,6 +466,48 @@
         })
         .catch(function() {
           box.textContent = '工作经历加载失败';
+        });
+    })();
+
+    // 居住历史：读 /profile/residence.json 渲染
+    (function() {
+      var box = document.getElementById('residence');
+      if (!box) return;
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // 住到哪年：没写结束年份（null）就是还住着，算到今年
+      function endYear(item) {
+        return item.end_year || new Date().getFullYear();
+      }
+
+      function entry(item) {
+        // 住了多久只按年份相减，两头不加一：1986 - 2004 = 18年。
+        // 结束早于开始的（手写 json 写反了）就不显示这个数
+        var n = endYear(item) - item.start_year;
+
+        return '<div class="entry">' +
+          '<div class="school">' + esc(item.place) + '</div>' +
+          '<div class="sub">' + esc(item.start_year) + '年 ' +
+          (item.end_year ? '- ' + esc(item.end_year) + '年' : '至今') +
+          (n > 0 ? ' · ' + n + '年' : '') + '</div>' +
+          '</div>';
+      }
+
+      fetch('/profile/residence.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(list) {
+          box.innerHTML = list.map(entry).join('');
+        })
+        .catch(function() {
+          box.textContent = '居住历史加载失败';
         });
     })();
 
