@@ -480,9 +480,15 @@
         });
       }
 
-      // 住到哪年：没写结束年份（null）就是还住着，算到今年
+      // 还住着：勾了「至今」就算；没勾但搬离年份空着的也算
+      // （手写 json 时只留了 end_year: null，没补 still_living_here 这个字段）
+      function livingHere(item) {
+        return !!item.still_living_here || !item.end_year;
+      }
+
+      // 住到哪年：还住着的就算到今年
       function endYear(item) {
-        return item.end_year || new Date().getFullYear();
+        return livingHere(item) ? new Date().getFullYear() : item.end_year;
       }
 
       // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市
@@ -498,7 +504,7 @@
         return '<div class="entry">' +
           '<div class="school">' + placeText(item) + '</div>' +
           '<div class="sub">' + esc(item.start_year) + '年 ' +
-          (item.end_year ? '- ' + esc(item.end_year) + '年' : '至今') +
+          (livingHere(item) ? '至今' : '- ' + esc(item.end_year) + '年') +
           (n > 0 ? ' · ' + n + '年' : '') + '</div>' +
           '</div>';
       }

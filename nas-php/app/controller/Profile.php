@@ -233,14 +233,18 @@ class Profile extends BaseController
         die_json(code: 400, msg: '城市不能为空');
       }
 
-      // 搬离年份空着就是 null，页面按「至今」渲染
+      // 还住着的，搬离年份不作数，一律落 null（跟 checkJobs 的 still_this_job 一个规矩）。
+      // 展示页那边「至今」认的是这个布尔值，不是 end_year 空不空
+      $stillLivingHere = !empty($item['still_living_here']);
+
       $items[] = [
-        'district'   => trim((string) ($item['district'] ?? '')),
-        'city'       => $city,
-        'start_year' => $this->intOrNull($item['start_year'] ?? null),
-        'end_year'   => $this->intOrNull($item['end_year'] ?? null),
+        'district'          => trim((string) ($item['district'] ?? '')),
+        'city'              => $city,
+        'start_year'        => $this->intOrNull($item['start_year'] ?? null),
+        'end_year'          => $stillLivingHere ? null : $this->intOrNull($item['end_year'] ?? null),
+        'still_living_here' => $stillLivingHere,
         // 软删标记，跟工作经历一样：删掉的那条留在文件里，两个页面都跳过
-        'is_deleted' => !empty($item['is_deleted']),
+        'is_deleted'        => !empty($item['is_deleted']),
       ];
     }
 

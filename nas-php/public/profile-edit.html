@@ -495,7 +495,10 @@
           <label class="field"><span>乡/镇/街道</span><input type="text" id="f-res-district" placeholder="西三旗街道"></label>
           <label class="field"><span>城市</span><input type="text" id="f-res-city" placeholder="北京"></label>
           <label class="field"><span>入住年份</span><input type="text" id="f-res-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
-          <label class="field"><span>搬离年份（空着＝至今）</span><input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <!-- 勾了「至今」，搬离年份那一栏由 syncResEndNow() 收起来 -->
+          <label class="field"><span>搬离年份<label class="now"><input type="checkbox" id="f-res-end-now">至今</label></span>
+            <input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004">
+          </label>
         </div>
       </div>
       <div class="dlg-ft"></div>
@@ -1149,13 +1152,28 @@
         district: document.getElementById('f-res-district'),
         city: document.getElementById('f-res-city'),
         startYear: document.getElementById('f-res-start-year'),
-        endYear: document.getElementById('f-res-end-year')
+        endYear: document.getElementById('f-res-end-year'),
+        endNow: document.getElementById('f-res-end-now')
       };
 
-      // 住到哪年：没写结束年份（null）就是还住着，算到今年
-      function resEndYear(item) {
-        return item.end_year || new Date().getFullYear();
+      // 还住着：勾了「至今」就算；没勾但搬离年份空着的也算。
+      // 跟 profile.html 那边一字不差
+      function resLivingHere(item) {
+        return !!item.still_living_here || !item.end_year;
       }
+
+      // 住到哪年：还住着的就算到今年
+      function resEndYear(item) {
+        return resLivingHere(item) ? new Date().getFullYear() : item.end_year;
+      }
+
+      // 勾上「至今」，搬离年份就不作数了，整个收起来。值是留着不清的，
+      // 取消勾选时原样回来，不用重填（跟工作经历那边的结束时间一个做法）
+      function syncResEndNow() {
+        resInputs.endYear.hidden = resInputs.endNow.checked;
+      }
+
+      resInputs.endNow.addEventListener('change', syncResEndNow);
 
       // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市。
       // 跟 profile.html 那边一字不差
@@ -1170,7 +1188,7 @@
         var n = resEndYear(item) - item.start_year;
 
         return esc(item.start_year) + '年 ' +
-          (item.end_year ? '- ' + esc(item.end_year) + '年' : '至今') +
+          (resLivingHere(item) ? '至今' : '- ' + esc(item.end_year) + '年') +
           (n > 0 ? ' · ' + n + '年' : '');
       }
 
@@ -1192,7 +1210,7 @@
         },
 
         blank: function() {
-          return { district: '', city: '', start_year: null, end_year: null };
+          return { district: '', city: '', start_year: null, end_year: null, still_living_here: false };
         },
 
         fill: function(item) {
@@ -1200,6 +1218,9 @@
           resInputs.city.value = item.city || '';
           resInputs.startYear.value = item.start_year ? String(item.start_year) : '';
           resInputs.endYear.value = item.end_year ? String(item.end_year) : '';
+
+          resInputs.endNow.checked = !!item.still_living_here;
+          syncResEndNow();
         },
 
         read: function() {
@@ -1209,12 +1230,14 @@
           if (!city) return { err: '城市不能为空' };
 
           // 入住年份必填：这一行整段就是「从哪年住到哪年」，没有起始年份
-          // 的话页面那边会渲染成「年 至今 · 2026年」。搬离年份空着＝还住着
+          // 的话页面那边会渲染成「年 至今 · 2026年」
           var start = readYear(resInputs.startYear, '入住');
           if (start.err) return start;
           if (!start.year) return { err: '入住年份不能为空' };
 
-          var end = readYear(resInputs.endYear, '搬离');
+          // 勾了「至今」就用不着搬离年份了，所以放在最前面判（跟工作经历一样）
+          var now = resInputs.endNow.checked;
+          var end = now ? { year: null } : readYear(resInputs.endYear, '搬离');
           if (end.err) return end;
 
           return {
@@ -1222,7 +1245,9 @@
               district: resInputs.district.value.trim(),
               city: city,
               start_year: start.year,
-              end_year: end.year
+              end_year: end.year,
+              // 勾了「至今」时上面那头给的本来就是 null，两个字段说的是一回事
+              still_living_here: now
             }
           };
         },
