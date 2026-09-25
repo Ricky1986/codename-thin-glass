@@ -25,6 +25,7 @@
       --accent-soft: rgba(33, 116, 255, .22);
 
       --danger: #ff6b6b;
+      --danger-soft: rgba(255, 107, 107, .12);
     }
 
     html {
@@ -193,9 +194,15 @@
       border-color: var(--accent-ink);
     }
 
-    .btn-del:hover {
+    /* 确认框里那个「确认删除」。常驻红色，不是只在 hover 时才亮出来：
+       这是不可撤销的那一下，得一眼认出来 */
+    .btn-del {
       border-color: var(--danger);
       color: var(--danger);
+    }
+
+    .btn-del:hover {
+      background: var(--danger-soft);
     }
 
     .btn:disabled {
