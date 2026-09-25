@@ -110,9 +110,13 @@
       color: var(--faint);
     }
 
-    /* 一行 = 方框 + 模块名。用 label 包着：整行可点，且方框本身也能 Tab 到、空格能勾。
-       每个模块是一个自己的圆角框，行间留缝，不然上下两条边贴一起看不出是几个框 */
+    /* 一行 = 模块名 (+ 题数) + 行尾两个小按钮，里面还包着一个看不见的方框（见 .qb-check）。
+       整行用 label 包着：点哪都能勾，不用非得点到那个方框上。
+       每个模块是一个自己的圆角框，行间留缝，不然上下两条边贴一起看不出是几个框。
+       position:relative 是给下面那个藏起来的方框当锚点：不锚在自己这一行上的话，
+       键盘 Tab 到它时浏览器要把它滚进视野，页面会跳到顶上 */
     .qb-side-item {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -183,14 +187,27 @@
       background: rgba(255, 138, 128, .12);
     }
 
-    /* 原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 让它对上 */
+    /* 方框藏起来，但功能一样不少：点整行能勾、Tab 能到、空格能勾（label 包着它，
+       这些都还在）。不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
+       行亮不亮已经说明勾没勾，方框不必再露脸，让出来的地方给模块名。
+       原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 留着给下面那条 */
     .qb-check {
-      flex: none;
-      width: 15px;
-      height: 15px;
+      position: absolute;
+      width: 0;
+      height: 0;
       margin: 0;
       accent-color: var(--accent);
       cursor: pointer;
+      opacity: 0;
+    }
+
+    /* 键盘走过来时把它亮出来：平时不显示不等于永远不显示，不然 Tab 到哪一行看不出来。
+       用 :focus-visible 不是 :focus —— 鼠标点一下之后别在原地留个圈 */
+    .qb-check:focus-visible {
+      position: static;
+      width: 15px;
+      height: 15px;
+      opacity: .9;
     }
 
     .qb-side-item:hover {
@@ -198,9 +215,12 @@
       background: var(--panel-hover);
     }
 
+    /* 选中：底色比 hover 那档更实，边上再补一圈同色的，整张卡看着是亮的。
+       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在亮卡上不该变灰 */
     .qb-side-item.active {
-      color: #cfe0ff;
-      background: rgba(91, 141, 239, .16);
+      color: #dce8ff;
+      background: rgba(91, 141, 239, .3);
+      border-color: rgba(91, 141, 239, .55);
     }
 
     /* 顶上「选择全部」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
