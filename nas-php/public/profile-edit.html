@@ -300,18 +300,33 @@
       resize: vertical;
     }
 
-    /* 年月并排，各占一半，整块从栏位左边起 */
+    /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
+       中间那格必须是 auto 而不是 1fr，不然「年」会被拉得很开、离框老远 */
     .ym {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 6px;
     }
 
-    /* 结束那行前面多一个「至今」，多占一列（宽度按内容算，约一个勾选框）。
+    /* 结束那行前面还多一个「至今」，再多占一列（宽度按内容算，约一个勾选框）。
        不能在开始那行也留出同样一列——那会把年份框整块往右推，
        看着像缩进错了；两栏各自左右顶边反而更整齐 */
     .ym-end {
-      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    /* 单位字。自己占一格，默认会被拉伸到整格高、文字顶在上边，
+       跟框里的数字对不齐，所以单独居中 */
+    .unit {
+      align-self: center;
+      color: var(--ink-2);
+      font-size: 13px;
+    }
+
+    /* 勾了「至今」，结束那边的年份框会被 hidden 掉，「年」紧跟其后，
+       得跟着一起收——不然剩一个孤零零的「年」杵在那儿 */
+    .ym > input[hidden] + .unit {
+      display: none;
     }
 
     .now {
@@ -371,6 +386,7 @@
           <div class="field"><span>开始</span>
             <div class="ym">
               <input type="text" id="f-start-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <span class="unit">年</span>
               <select id="f-start-month"></select>
             </div>
           </div>
@@ -378,6 +394,7 @@
             <div class="ym ym-end">
               <label class="now"><input type="checkbox" id="f-end-now">至今</label>
               <input type="text" id="f-end-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <span class="unit">年</span>
               <select id="f-end-month"></select>
             </div>
           </div>
@@ -450,9 +467,9 @@
 
       // ===== 年月控件 =====
 
-      // 两处月份下拉一模一样。首项是「没选」，value 为空串
+      // 两处月份下拉一模一样：只有 12 个月，没有「未选」那一项
       function fillMonths(sel) {
-        var html = '<option value="">-</option>';
+        var html = '';
         for (var i = 1; i <= 12; i++) {
           html += '<option value="' + i + '">' + i + '月</option>';
         }
@@ -462,31 +479,38 @@
       fillMonths(inputs.startMonth);
       fillMonths(inputs.endMonth);
 
-      // 存着的 "2025年1月" -> 年份框、月份下拉。"至今" 解析不出来，
-      // 年月会清空，由「至今」那个勾选框自己表示
+      // 存着的 "2025年1月" -> 年份框、月份下拉。"至今" 和空串都解析不出来，
+      // 年份清空，由读的那边当成「没填」；结束的「至今」另有勾选框表示
       function setYm(yearEl, monthEl, text) {
         var ym = parseMonth(text);
-        yearEl.value = ym ? String(ym.year) : '';
-        monthEl.value = ym ? String(ym.month) : '';
+        if (ym) {
+          yearEl.value = String(ym.year);
+          monthEl.value = String(ym.month);
+          return;
+        }
+
+        // 认不出月份不能赋空串：下拉里已经没有 value="" 的项了，
+        // 那样会变成「一项都没选中」，框里空着，跟有值时分不出来
+        yearEl.value = '';
+        monthEl.selectedIndex = 0;
       }
 
       /**
        * 年份框 + 月份下拉 -> "2025年1月"。返回 { text } 或 { err }。
        *
-       * 年月必须成对：只填一个不知道该存成什么，拦下来比落个残废值强。
+       * 年份是主开关：下拉里只有 12 个月，永远显示着某个月，所以「填没填」
+       * 只能看年份框。年份空着就当这段时间没填，下拉选着「1月」也不作数。
        * nowEl 是结束那边的「至今」勾选框，开始那边不传。
        */
       function readYm(yearEl, monthEl, label, nowEl) {
-        var y = yearEl.value.trim();
-        var m = monthEl.value;
-
-        // 勾了「至今」就用不着年月了，所以放在最前面判，省得被下面那条拦住
+        // 勾了「至今」就用不着年月了，所以放在最前面判
         if (nowEl && nowEl.checked) return { text: '至今' };
-        if (!y && !m) return { text: '' };
-        if (!y || !m) return { err: label + '时间：年和月要一起选' };
+
+        var y = yearEl.value.trim();
+        if (!y) return { text: '' };
         if (!/^\d{4}$/.test(y)) return { err: label + '时间：年份要写 4 位数字' };
 
-        return { text: y + '年' + m + '月' };
+        return { text: y + '年' + monthEl.value + '月' };
       }
 
       // 勾上「至今」，年月就不作数了，整个收起来。值是留着不清的，
