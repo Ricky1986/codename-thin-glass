@@ -472,28 +472,29 @@
         });
       }
 
-      // ===== 时长（跟 profile.html 同一套算法） =====
+      // ===== 年月（跟 profile.html 同一套说法） =====
 
-      // "2025年1月" -> { year: 2025, month: 1 }；认不出来返回 null
-      function parseMonth(s) {
-        var m = /^(\d{4})年(\d{1,2})月$/.exec(s || '');
-        return m ? { year: +m[1], month: +m[2] } : null;
+      // 2025, 1 -> "2025年1月"；年份是主开关，没填（null）就是空串
+      function ymText(year, month) {
+        return year ? year + '年' + month + '月' : '';
       }
 
       // 干了多久。首尾两个月都算（+1），所以 2021年11月 - 2024年12月 = 38 个月 = 3年2个月；
-      // 结束时间写「至今」时按当前月算
+      // 勾了「至今」时结束那头按当前月算
       function duration(job) {
-        var from = parseMonth(job.start);
-        if (!from) return '';
+        if (!job.start_year) return '';
 
-        var to = parseMonth(job.end);
-        if (!to) {
-          if (job.end !== '至今') return '';
+        var to;
+        if (job.end_now) {
           var now = new Date();
           to = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        } else if (job.end_year) {
+          to = { year: job.end_year, month: job.end_month };
+        } else {
+          return '';
         }
 
-        var n = (to.year - from.year) * 12 + (to.month - from.month) + 1;
+        var n = (to.year - job.start_year) * 12 + (to.month - job.start_month) + 1;
         if (n < 1) return '';   // 结束早于开始，不显示
 
         var y = Math.floor(n / 12);
@@ -515,24 +516,24 @@
       fillMonths(inputs.startMonth);
       fillMonths(inputs.endMonth);
 
-      // 存着的 "2025年1月" -> 年份框、月份下拉。"至今" 和空串都解析不出来，
-      // 年份清空，由读的那边当成「没填」；结束的「至今」另有勾选框表示
-      function setYm(yearEl, monthEl, text) {
-        var ym = parseMonth(text);
-        if (ym) {
-          yearEl.value = String(ym.year);
-          monthEl.value = String(ym.month);
-          return;
-        }
+      // 存着的 start_year / start_month -> 年份框、月份下拉。
+      // 年份没填（null）就把框清空，由读的那边当成「没填」；
+      // 勾了「至今」的那段，结束那边的年月本来就是 null
+      function setYm(yearEl, monthEl, year, month) {
+        yearEl.value = year ? String(year) : '';
 
-        // 认不出月份不能赋空串：下拉里已经没有 value="" 的项了，
+        // 月份不能赋空串：下拉里已经没有 value="" 的项了，
         // 那样会变成「一项都没选中」，框里空着，跟有值时分不出来
-        yearEl.value = '';
-        monthEl.selectedIndex = 0;
+        if (month) {
+          monthEl.value = String(month);
+        } else {
+          monthEl.selectedIndex = 0;
+        }
       }
 
       /**
-       * 年份框 + 月份下拉 -> "2025年1月"。返回 { text } 或 { err }。
+       * 年份框 + 月份下拉 -> { year, month }，没填就是 { year: null, month: null }。
+       * 出错返回 { err }，两种结果只有一种能用。
        *
        * 年份是主开关：下拉里只有 12 个月，永远显示着某个月，所以「填没填」
        * 只能看年份框。年份空着就当这段时间没填，下拉选着「1月」也不作数。
@@ -540,13 +541,14 @@
        */
       function readYm(yearEl, monthEl, label, nowEl) {
         // 勾了「至今」就用不着年月了，所以放在最前面判
-        if (nowEl && nowEl.checked) return { text: '至今' };
+        if (nowEl && nowEl.checked) return { year: null, month: null };
 
         var y = yearEl.value.trim();
-        if (!y) return { text: '' };
+        if (!y) return { year: null, month: null };
         if (!/^\d{4}$/.test(y)) return { err: label + '时间：年份要写 4 位数字' };
 
-        return { text: y + '年' + monthEl.value + '月' };
+        // 月份从下拉来的一定是 1-12，转成数字好跟 json 里那两份对上
+        return { year: +y, month: +monthEl.value };
       }
 
       // 勾上「至今」，年月就不作数了，整个收起来。值是留着不清的，
@@ -636,7 +638,9 @@
             '</div>' +
             '<div class="title">' + esc(job.title) + '</div>' +
             '<div class="sub">' + esc(job.company) + '</div>' +
-            '<div class="sub">' + esc(job.start) + ' - ' + esc(job.end) + (d ? ' · ' + d : '') + '</div>' +
+            '<div class="sub">' + esc(ymText(job.start_year, job.start_month)) + ' - ' +
+            (job.end_now ? '至今' : esc(ymText(job.end_year, job.end_month))) +
+            (d ? ' · ' + d : '') + '</div>' +
             '<div class="desc">' + desc + '</div>' +
             '</div>';
         }
@@ -660,15 +664,15 @@
       function openModal(i) {
         state.editing = i;
 
-        var job = i >= 0 ? state.jobs[i] : { title: '', company: '', start: '', end: '', desc: [] };
+        var job = i >= 0 ? state.jobs[i] : { title: '', company: '', desc: [] };
 
         inputs.title.value = job.title || '';
         inputs.company.value = job.company || '';
         inputs.desc.value = (job.desc || []).join('\n');
 
-        setYm(inputs.startYear, inputs.startMonth, job.start);
-        setYm(inputs.endYear, inputs.endMonth, job.end);
-        inputs.endNow.checked = job.end === '至今';
+        setYm(inputs.startYear, inputs.startMonth, job.start_year, job.start_month);
+        setYm(inputs.endYear, inputs.endMonth, job.end_year, job.end_month);
+        inputs.endNow.checked = !!job.end_now;
         syncEndNow();
 
         dlgHd.textContent = i >= 0 ? '编辑工作经历' : '新增工作经历';
@@ -700,8 +704,12 @@
           job: {
             title: title,
             company: inputs.company.value.trim(),
-            start: start.text,
-            end: end.text,
+            start_year: start.year,
+            start_month: start.month,
+            end_year: end.year,
+            end_month: end.month,
+            // 勾了「至今」时 readYm 那头给的本来就是 null，两个字段说的是一回事
+            end_now: inputs.endNow.checked,
             desc: inputs.desc.value.split('\n').map(function(s) {
               return s.trim();
             }).filter(function(s) {

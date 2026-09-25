@@ -2,8 +2,11 @@
     {
         "title": "业务拓展专员",
         "company": "可类云",
-        "start": "2025年1月",
-        "end": "至今",
+        "start_year": 2025,
+        "start_month": 1,
+        "end_year": null,
+        "end_month": null,
+        "end_now": true,
         "desc": [
             "行政与企划, 核心业务落地, 契约研究"
         ],
@@ -12,8 +15,11 @@
     {
         "title": "软件交付工程师",
         "company": "北京南天软件有限公司",
-        "start": "2021年11月",
-        "end": "2024年12月",
+        "start_year": 2021,
+        "start_month": 11,
+        "end_year": 2024,
+        "end_month": 12,
+        "end_now": false,
         "desc": [
             "安装软件",
             "编写后台页面"
@@ -23,8 +29,11 @@
     {
         "title": "技术员",
         "company": "北京灵通经济咨询有限公司",
-        "start": "2020年9月",
-        "end": "2021年8月",
+        "start_year": 2020,
+        "start_month": 9,
+        "end_year": 2021,
+        "end_month": 8,
+        "end_now": false,
         "desc": [
             "做网站",
             "运维网站"
@@ -34,8 +43,11 @@
     {
         "title": "PHP程序员",
         "company": "北京梦创义科技有限公司",
-        "start": "2019年9月",
-        "end": "2020年5月",
+        "start_year": 2019,
+        "start_month": 9,
+        "end_year": 2020,
+        "end_month": 5,
+        "end_now": false,
         "desc": [
             "做网站, 这是外包公司"
         ],
@@ -44,8 +56,11 @@
     {
         "title": "机票操作员",
         "company": "北京言信航空服务有限公司",
-        "start": "2018年4月",
-        "end": "2018年12月",
+        "start_year": 2018,
+        "start_month": 4,
+        "end_year": 2018,
+        "end_month": 12,
+        "end_now": false,
         "desc": [
             "预订机票"
         ],
@@ -54,8 +69,11 @@
     {
         "title": "Shift Supervisor",
         "company": "星巴克",
-        "start": "2016年7月",
-        "end": "2017年9月",
+        "start_year": 2016,
+        "start_month": 7,
+        "end_year": 2017,
+        "end_month": 9,
+        "end_now": false,
         "desc": [
             "点单、做咖啡"
         ],
@@ -64,8 +82,11 @@
     {
         "title": "Senior Barista",
         "company": "Costa Coffee",
-        "start": "2015年4月",
-        "end": "2016年5月",
+        "start_year": 2015,
+        "start_month": 4,
+        "end_year": 2016,
+        "end_month": 5,
+        "end_now": false,
         "desc": [
             "做咖啡"
         ],
@@ -74,8 +95,11 @@
     {
         "title": "外勤",
         "company": "江河国际旅行社有限公司",
-        "start": "2012年7月",
-        "end": "2014年11月",
+        "start_year": 2012,
+        "start_month": 7,
+        "end_year": 2014,
+        "end_month": 11,
+        "end_now": false,
         "desc": [
             "送票、订机票"
         ],
@@ -84,8 +108,11 @@
     {
         "title": "星级训练员",
         "company": "肯德基",
-        "start": "2007年12月",
-        "end": "2012年3月",
+        "start_year": 2007,
+        "start_month": 12,
+        "end_year": 2012,
+        "end_month": 3,
+        "end_now": false,
         "desc": [
             "做饮料、送餐"
         ],
@@ -94,8 +121,11 @@
     {
         "title": "aa",
         "company": "dd",
-        "start": "2222年1月",
-        "end": "2323年1月",
+        "start_year": 2222,
+        "start_month": 1,
+        "end_year": 2323,
+        "end_month": 1,
+        "end_now": false,
         "desc": [
             "sdad"
         ],

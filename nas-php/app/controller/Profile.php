@@ -75,7 +75,7 @@ class Profile extends BaseController
   /**
    * 校验前端传来的工作经历，返回规整后的数组。
    *
-   * 只认这六个字段，其余的一律丢掉——存进 json 的东西就是页面上那几栏，
+   * 只认这九个字段，其余的一律丢掉——存进 json 的东西就是页面上那几栏，
    * 别让前端塞什么就落什么盘。
    *
    * @param  mixed $raw  jobs 字段的原始值（JSON 字符串）
@@ -110,16 +110,38 @@ class Profile extends BaseController
 
       // is_deleted 是软删标记：删掉的那条不从文件里消失，只打上 true，
       // 展示页和编辑器都跳过它。一律落成布尔值，不跟 1 / 0 混着写
+      // 年月分开存：页面上本来就是年份框 + 月份下拉两个控件，
+      // 合成 "2025年1月" 这种字符串再让页面拆回去是白绕一圈。
+      // 年份是主开关，没填就是 null，月份跟着落 null；勾了「至今」的，
+      // 结束那边的年月也不作数，一样落 null
+      $startYear = $this->intOrNull($item['start_year'] ?? null);
+      $endNow    = !empty($item['end_now']);
+      $endYear   = $endNow ? null : $this->intOrNull($item['end_year'] ?? null);
+
       $jobs[] = [
-        'title'      => $title,
-        'company'    => trim((string) ($item['company'] ?? '')),
-        'start'      => trim((string) ($item['start'] ?? '')),
-        'end'        => trim((string) ($item['end'] ?? '')),
-        'desc'       => $desc,
-        'is_deleted' => !empty($item['is_deleted']),
+        'title'       => $title,
+        'company'     => trim((string) ($item['company'] ?? '')),
+        'start_year'  => $startYear,
+        'start_month' => $startYear === null ? null : $this->intOrNull($item['start_month'] ?? null),
+        'end_year'    => $endYear,
+        'end_month'   => $endYear === null ? null : $this->intOrNull($item['end_month'] ?? null),
+        'end_now'     => $endNow,
+        'desc'        => $desc,
+        'is_deleted'  => !empty($item['is_deleted']),
       ];
     }
 
     return $jobs;
+  }
+
+  /**
+   * 年份 / 月份取出来变成 int，认不出来（空串、null、随手写的字）就是 null，
+   * 也就是「没填」。
+   *
+   * @param  mixed $v
+   */
+  private function intOrNull($v): ?int
+  {
+    return is_numeric($v) ? (int) $v : null;
   }
 }
