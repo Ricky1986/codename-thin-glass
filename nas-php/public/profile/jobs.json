@@ -6,7 +6,7 @@
         "start_month": 1,
         "end_year": null,
         "end_month": null,
-        "end_now": true,
+        "still_this_job": true,
         "desc": [
             "行政与企划, 核心业务落地, 契约研究"
         ],
@@ -19,7 +19,7 @@
         "start_month": 11,
         "end_year": 2024,
         "end_month": 12,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "安装软件",
             "编写后台页面"
@@ -33,7 +33,7 @@
         "start_month": 9,
         "end_year": 2021,
         "end_month": 8,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "做网站",
             "运维网站"
@@ -47,7 +47,7 @@
         "start_month": 9,
         "end_year": 2020,
         "end_month": 5,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "做网站, 这是外包公司"
         ],
@@ -60,7 +60,7 @@
         "start_month": 4,
         "end_year": 2018,
         "end_month": 12,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "预订机票"
         ],
@@ -73,7 +73,7 @@
         "start_month": 7,
         "end_year": 2017,
         "end_month": 9,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "点单、做咖啡"
         ],
@@ -86,7 +86,7 @@
         "start_month": 4,
         "end_year": 2016,
         "end_month": 5,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "做咖啡"
         ],
@@ -99,7 +99,7 @@
         "start_month": 7,
         "end_year": 2014,
         "end_month": 11,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "送票、订机票"
         ],
@@ -112,7 +112,7 @@
         "start_month": 12,
         "end_year": 2012,
         "end_month": 3,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "做饮料、送餐"
         ],
@@ -125,9 +125,22 @@
         "start_month": 1,
         "end_year": 2323,
         "end_month": 1,
-        "end_now": false,
+        "still_this_job": false,
         "desc": [
             "sdad"
+        ],
+        "is_deleted": true
+    },
+    {
+        "title": "ad",
+        "company": "asd",
+        "start_year": 2222,
+        "start_month": 2,
+        "end_year": 2222,
+        "end_month": 9,
+        "still_this_job": false,
+        "desc": [
+            "asd"
         ],
         "is_deleted": true
     }

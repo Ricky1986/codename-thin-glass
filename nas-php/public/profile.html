@@ -449,7 +449,7 @@
         if (!job.start_year) return '';
 
         var to;
-        if (job.end_now) {
+        if (job.still_this_job) {
           var now = new Date();
           to = { year: now.getFullYear(), month: now.getMonth() + 1 };
         } else if (job.end_year) {
@@ -472,7 +472,7 @@
         }).join('<br>');
 
         var span = esc(ymText(job.start_year, job.start_month)) + ' - ' +
-          (job.end_now ? '至今' : esc(ymText(job.end_year, job.end_month)));
+          (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month)));
         var span2 = duration(job);
 
         return '<div class="entry">' +

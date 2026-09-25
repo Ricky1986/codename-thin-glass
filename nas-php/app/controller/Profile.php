@@ -108,26 +108,26 @@ class Profile extends BaseController
         }
       }
 
-      // is_deleted 是软删标记：删掉的那条不从文件里消失，只打上 true，
-      // 展示页和编辑器都跳过它。一律落成布尔值，不跟 1 / 0 混着写
       // 年月分开存：页面上本来就是年份框 + 月份下拉两个控件，
       // 合成 "2025年1月" 这种字符串再让页面拆回去是白绕一圈。
-      // 年份是主开关，没填就是 null，月份跟着落 null；勾了「至今」的，
+      // 年份是主开关，没填就是 null，月份跟着落 null；still_this_job 为真的，
       // 结束那边的年月也不作数，一样落 null
-      $startYear = $this->intOrNull($item['start_year'] ?? null);
-      $endNow    = !empty($item['end_now']);
-      $endYear   = $endNow ? null : $this->intOrNull($item['end_year'] ?? null);
+      $startYear    = $this->intOrNull($item['start_year'] ?? null);
+      $stillThisJob = !empty($item['still_this_job']);
+      $endYear      = $stillThisJob ? null : $this->intOrNull($item['end_year'] ?? null);
 
       $jobs[] = [
-        'title'       => $title,
-        'company'     => trim((string) ($item['company'] ?? '')),
-        'start_year'  => $startYear,
-        'start_month' => $startYear === null ? null : $this->intOrNull($item['start_month'] ?? null),
-        'end_year'    => $endYear,
-        'end_month'   => $endYear === null ? null : $this->intOrNull($item['end_month'] ?? null),
-        'end_now'     => $endNow,
-        'desc'        => $desc,
-        'is_deleted'  => !empty($item['is_deleted']),
+        'title'          => $title,
+        'company'        => trim((string) ($item['company'] ?? '')),
+        'start_year'     => $startYear,
+        'start_month'    => $startYear === null ? null : $this->intOrNull($item['start_month'] ?? null),
+        'end_year'       => $endYear,
+        'end_month'      => $endYear === null ? null : $this->intOrNull($item['end_month'] ?? null),
+        'still_this_job' => $stillThisJob,
+        'desc'           => $desc,
+        // 软删标记：删掉的那条不从文件里消失，只打上 true，展示页和编辑器
+        // 都跳过它。一律落成布尔值，不跟 1 / 0 混着写
+        'is_deleted'     => !empty($item['is_deleted']),
       ];
     }
 

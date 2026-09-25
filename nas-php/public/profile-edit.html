@@ -485,7 +485,7 @@
         if (!job.start_year) return '';
 
         var to;
-        if (job.end_now) {
+        if (job.still_this_job) {
           var now = new Date();
           to = { year: now.getFullYear(), month: now.getMonth() + 1 };
         } else if (job.end_year) {
@@ -639,7 +639,7 @@
             '<div class="title">' + esc(job.title) + '</div>' +
             '<div class="sub">' + esc(job.company) + '</div>' +
             '<div class="sub">' + esc(ymText(job.start_year, job.start_month)) + ' - ' +
-            (job.end_now ? '至今' : esc(ymText(job.end_year, job.end_month))) +
+            (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month))) +
             (d ? ' · ' + d : '') + '</div>' +
             '<div class="desc">' + desc + '</div>' +
             '</div>';
@@ -672,7 +672,7 @@
 
         setYm(inputs.startYear, inputs.startMonth, job.start_year, job.start_month);
         setYm(inputs.endYear, inputs.endMonth, job.end_year, job.end_month);
-        inputs.endNow.checked = !!job.end_now;
+        inputs.endNow.checked = !!job.still_this_job;
         syncEndNow();
 
         dlgHd.textContent = i >= 0 ? '编辑工作经历' : '新增工作经历';
@@ -709,7 +709,7 @@
             end_year: end.year,
             end_month: end.month,
             // 勾了「至今」时 readYm 那头给的本来就是 null，两个字段说的是一回事
-            end_now: inputs.endNow.checked,
+            still_this_job: inputs.endNow.checked,
             desc: inputs.desc.value.split('\n').map(function(s) {
               return s.trim();
             }).filter(function(s) {
