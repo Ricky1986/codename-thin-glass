@@ -293,92 +293,7 @@
 
             <div class="card panel span-all">
               <div class="card-hd">主要工作经历</div>
-              <div class="card-bd">
-
-                <div class="entry">
-                  <div class="title">业务拓展专员</div>
-                  <div class="sub">可类云</div>
-                  <div class="sub">2025年1月 至今 · 1年9个月</div>
-                  <div class="desc">
-                    - 行政与企划, 核心业务落地, 契约研究
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">软件交付工程师</div>
-                  <div class="sub">北京南天软件有限公司</div>
-                  <div class="sub">2021年11月 - 2024年12月 · 3年2个月</div>
-                  <div class="desc">
-                    - 安装软件<br>
-                    - 编写后台页面
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">技术员</div>
-                  <div class="sub">北京灵通经济咨询有限公司</div>
-                  <div class="sub">2020年9月 - 2021年8月 · 1年</div>
-                  <div class="desc">
-                    - 做网站<br>
-                    - 运维网站
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">PHP程序员</div>
-                  <div class="sub">北京梦创义科技有限公司</div>
-                  <div class="sub">2019年9月 - 2020年5月 · 9个月</div>
-                  <div class="desc">
-                    - 做网站, 这是外包公司
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">机票操作员</div>
-                  <div class="sub">北京言信航空服务有限公司</div>
-                  <div class="sub">2018年4月 - 2018年12月 · 9个月</div>
-                  <div class="desc">
-                    - 预订机票
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">Shift Supervisor</div>
-                  <div class="sub">星巴克</div>
-                  <div class="sub">2016年7月 - 2017年9月 · 1年3个月</div>
-                  <div class="desc">
-                    - 点单、做咖啡
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">Senior Barista</div>
-                  <div class="sub">Costa Coffee</div>
-                  <div class="sub">2015年4月 - 2016年5月 · 1年2个月</div>
-                  <div class="desc">
-                    - 做咖啡
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">外勤</div>
-                  <div class="sub">江河国际旅行社有限公司</div>
-                  <div class="sub">2012年7月 - 2014年11月 · 2年5个月</div>
-                  <div class="desc">
-                    - 送票、订机票
-                  </div>
-                </div>
-
-                <div class="entry">
-                  <div class="title">星级训练员</div>
-                  <div class="sub">肯德基</div>
-                  <div class="sub">2007年12月 - 2012年3月 · 4年4个月</div>
-                  <div class="desc">
-                    - 做饮料、送餐
-                  </div>
-                </div>
-
-              </div>
+              <div class="card-bd" id="jobs"></div>
             </div>
 
             <div class="card panel">
@@ -510,6 +425,73 @@
         select(next);
         next.focus();
       });
+    })();
+
+    // 主要工作经历：读 /profile/jobs.json 渲染
+    (function() {
+      var box = document.getElementById('jobs');
+      if (!box) return;
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // "2025年1月" -> { year: 2025, month: 1 }；认不出来返回 null
+      function parseMonth(s) {
+        var m = /^(\d{4})年(\d{1,2})月$/.exec(s || '');
+        return m ? { year: +m[1], month: +m[2] } : null;
+      }
+
+      // 干了多久。首尾两个月都算（+1），所以 2021年11月 - 2024年12月 = 38 个月 = 3年2个月；
+      // 结束时间写「至今」时按当前月算
+      function duration(job) {
+        var from = parseMonth(job.start);
+        if (!from) return '';
+
+        var to = parseMonth(job.end);
+        if (!to) {
+          if (job.end !== '至今') return '';
+          var now = new Date();
+          to = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        }
+
+        var n = (to.year - from.year) * 12 + (to.month - from.month) + 1;
+        if (n < 1) return '';   // 结束早于开始，不显示
+
+        var y = Math.floor(n / 12);
+        var m = n % 12;
+        return (y ? y + '年' : '') + (m ? m + '个月' : '');
+      }
+
+      function entry(job) {
+        var desc = (job.desc || []).map(function(line) {
+          return '- ' + esc(line);
+        }).join('<br>');
+
+        var span = esc(job.start) + ' - ' + esc(job.end);
+        var span2 = duration(job);
+
+        return '<div class="entry">' +
+          '<div class="title">' + esc(job.title) + '</div>' +
+          '<div class="sub">' + esc(job.company) + '</div>' +
+          '<div class="sub">' + span + (span2 ? ' · ' + span2 : '') + '</div>' +
+          '<div class="desc">' + desc + '</div>' +
+          '</div>';
+      }
+
+      fetch('/profile/jobs.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(jobs) {
+          box.innerHTML = jobs.map(entry).join('');
+        })
+        .catch(function() {
+          box.textContent = '工作经历加载失败';
+        });
     })();
   </script>
 
