@@ -300,8 +300,7 @@
       margin-top: 12px;
     }
 
-    /* 收起「专业」时学历自己占满整行。不能只是把专业藏掉：空出来的那半格
-       还在的话，下面两个年份框会被顶上来挤成一行一个 */
+    /* 收起「专业」时学历自己占满整行，不然右边空着半格 */
     .field-full {
       grid-column: 1 / -1;
     }
@@ -455,6 +454,8 @@
       <div class="dlg-bd">
         <label class="field"><span>学校</span><input type="text" id="f-edu-school"></label>
         <div class="fields">
+          <label class="field"><span>入学年份</span><input type="text" id="f-edu-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <label class="field"><span>毕业年份</span><input type="text" id="f-edu-end-year" inputmode="numeric" maxlength="4" placeholder="2009"></label>
           <!-- 没有「未填」那一项：值对不上选项时（空着，或者 json 里手写了别的），
                下拉一项都不选中、框里是空的，存下去还是空串 -->
           <label class="field" id="f-edu-degree-field"><span>学历</span>
@@ -471,8 +472,6 @@
           </label>
           <!-- 小学 / 初中 / 高中时这一栏由 syncMajor() 收起来 -->
           <label class="field" id="f-edu-major-field"><span>专业</span><input type="text" id="f-edu-major" placeholder="软件工程"></label>
-          <label class="field"><span>入学年份</span><input type="text" id="f-edu-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
-          <label class="field"><span>毕业年份</span><input type="text" id="f-edu-end-year" inputmode="numeric" maxlength="4" placeholder="2009"></label>
         </div>
       </div>
       <div class="dlg-ft"></div>
@@ -1010,8 +1009,7 @@
       // 小学、初中、高中没有专业这一说
       var NO_MAJOR_DEGREES = ['小学', '初中', '高中'];
 
-      // 选到那三档就把专业那一栏收起来，学历自己占满整行 —— 不是让专业空着
-      // 占位：空位还在的话，下面两个年份框会被顶成一行一个，对不齐
+      // 选到那三档就把专业那一栏收起来，学历自己占满整行（不然右边空着半格）
       function syncMajor() {
         var hide = NO_MAJOR_DEGREES.indexOf(eduInputs.degree.value) >= 0;
 
