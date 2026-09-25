@@ -487,7 +487,10 @@
           return res.json();
         })
         .then(function(jobs) {
-          box.innerHTML = jobs.map(entry).join('');
+          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
+          box.innerHTML = jobs.filter(function(job) {
+            return !job.is_deleted;
+          }).map(entry).join('');
         })
         .catch(function() {
           box.textContent = '工作经历加载失败';

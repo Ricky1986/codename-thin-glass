@@ -21,6 +21,8 @@ class Profile extends BaseController
    * 收 JSON 字符串而不是让框架解析嵌套表单：前端本来就是 URLSearchParams
    * 表单编码（跟 tiku.html 一样），塞一个字符串最稳，不用赌框架对 [] 嵌套的解析。
    *
+   * 传上来的就是整份（软删的那些也在里面），原样覆盖写回。
+   *
    * 存回 public/profile/jobs.json，格式跟手写的一样（4 空格缩进、中文不转义）。
    */
   public function saveJobs()
@@ -59,13 +61,21 @@ class Profile extends BaseController
       return die_json(code: 500, msg: '写入 jobs.json 失败，看看 public/profile/ 的目录权限');
     }
 
-    return die_json(data: ['count' => count($jobs)]);
+    // 「共 N 段」只算还在的：软删的那些照样留在文件里，不能算进去
+    $alive = 0;
+    foreach ($jobs as $job) {
+      if (!$job['is_deleted']) {
+        $alive++;
+      }
+    }
+
+    return die_json(data: ['count' => $alive]);
   }
 
   /**
    * 校验前端传来的工作经历，返回规整后的数组。
    *
-   * 只认这五个字段，其余的一律丢掉——存进 json 的东西就是页面上那几栏，
+   * 只认这六个字段，其余的一律丢掉——存进 json 的东西就是页面上那几栏，
    * 别让前端塞什么就落什么盘。
    *
    * @param  mixed $raw  jobs 字段的原始值（JSON 字符串）
@@ -98,12 +108,15 @@ class Profile extends BaseController
         }
       }
 
+      // is_deleted 是软删标记：删掉的那条不从文件里消失，只打上 true，
+      // 展示页和编辑器都跳过它。一律落成布尔值，不跟 1 / 0 混着写
       $jobs[] = [
-        'title'   => $title,
-        'company' => trim((string) ($item['company'] ?? '')),
-        'start'   => trim((string) ($item['start'] ?? '')),
-        'end'     => trim((string) ($item['end'] ?? '')),
-        'desc'    => $desc,
+        'title'      => $title,
+        'company'    => trim((string) ($item['company'] ?? '')),
+        'start'      => trim((string) ($item['start'] ?? '')),
+        'end'        => trim((string) ($item['end'] ?? '')),
+        'desc'       => $desc,
+        'is_deleted' => !empty($item['is_deleted']),
       ];
     }
 

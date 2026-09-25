@@ -604,15 +604,14 @@
 
       // ===== 列表 =====
 
+      // 软删的那些还在 state.jobs 里（保存时整份传回去），只是不画出来。
+      // 按钮上带的 data-* 是它在 state.jobs 里的下标，不是画出来的第几行
       function renderList() {
-        if (!state.jobs.length) {
-          listEl.innerHTML = '<div class="empty">还没有工作经历，点下面「新增一段」。</div>';
-          return;
-        }
-
         var html = '';
+
         for (var i = 0; i < state.jobs.length; i++) {
           var job = state.jobs[i];
+          if (job.is_deleted) continue;
 
           // 点了「删除」的那一段整行换成问话。删除没有撤销，两个按钮又挨着，
           // 手滑点错整段就没了
@@ -641,7 +640,7 @@
             '<div class="desc">' + desc + '</div>' +
             '</div>';
         }
-        listEl.innerHTML = html;
+        listEl.innerHTML = html || '<div class="empty">还没有工作经历，点下面「新增一段」。</div>';
       }
 
       // ===== 弹窗 =====
@@ -766,6 +765,9 @@
 
         var next = state.jobs.slice();
         if (state.editing >= 0) {
+          // 整条换掉，软删标记得自己带上：form.job 是新造的，身上没有这个字段，
+          // 忘了带就等于编辑一下把删除记录抹了
+          form.job.is_deleted = !!state.jobs[state.editing].is_deleted;
           next[state.editing] = form.job;
         } else {
           next.push(form.job);
@@ -774,7 +776,12 @@
         persist(next, state.editing >= 0 ? '已保存' : '已新增');
       }
 
-      // 删列表里第 i 段。调用方负责先确认过（弹窗里那一步、列表里的问话行）
+      /**
+       * 删列表里第 i 段。调用方负责先确认过（弹窗里那一步、列表里的问话行）。
+       *
+       * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
+       * 页面不再显示它。
+       */
       function removeAt(i) {
         if (state.saving || i < 0) return;
 
@@ -783,7 +790,16 @@
         renderList();
 
         var next = state.jobs.slice();
-        next.splice(i, 1);
+
+        // 另造一个对象来打标记，不动 state.jobs 里那份：请求失败时界面还得是
+        // 原来那份，这是 persist 说好的规矩
+        var marked = {};
+        for (var k in next[i]) {
+          marked[k] = next[i][k];
+        }
+        marked.is_deleted = true;
+        next[i] = marked;
+
         persist(next, '已删除');
       }
 

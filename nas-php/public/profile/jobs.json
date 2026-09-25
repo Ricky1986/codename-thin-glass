@@ -6,7 +6,8 @@
         "end": "至今",
         "desc": [
             "行政与企划, 核心业务落地, 契约研究"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "软件交付工程师",
@@ -16,7 +17,8 @@
         "desc": [
             "安装软件",
             "编写后台页面"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "技术员",
@@ -26,7 +28,8 @@
         "desc": [
             "做网站",
             "运维网站"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "PHP程序员",
@@ -35,7 +38,8 @@
         "end": "2020年5月",
         "desc": [
             "做网站, 这是外包公司"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "机票操作员",
@@ -44,7 +48,8 @@
         "end": "2018年12月",
         "desc": [
             "预订机票"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "Shift Supervisor",
@@ -53,7 +58,8 @@
         "end": "2017年9月",
         "desc": [
             "点单、做咖啡"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "Senior Barista",
@@ -62,7 +68,8 @@
         "end": "2016年5月",
         "desc": [
             "做咖啡"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "外勤",
@@ -71,7 +78,8 @@
         "end": "2014年11月",
         "desc": [
             "送票、订机票"
-        ]
+        ],
+        "is_deleted": false
     },
     {
         "title": "星级训练员",
@@ -80,6 +88,7 @@
         "end": "2012年3月",
         "desc": [
             "做饮料、送餐"
-        ]
+        ],
+        "is_deleted": false
     }
 ]
