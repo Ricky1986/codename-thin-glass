@@ -885,12 +885,19 @@
           if (e.target === mask) closeModal();
         });
 
-        fetch(cfg.loadUrl)
+        // 读接口跟写接口一样要登录，所以这儿也得带 token（req() 是 POST 用的，
+        // 失败时只会 toast，覆盖不了下面那句「加载失败，刷新重试」）
+        var token = localStorage.getItem('access_token');
+
+        fetch(cfg.loadUrl, {
+            headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+          })
           .then(function(res) {
             return res.json();
           })
           .then(function(r) {
             // die_json 的失败也是 HTTP 200，成不成只能看 code
+            if (r.code === 401) return (window.location.href = '/login');
             if (r.code !== 200) throw new Error(r.msg);
             state.items = r.data;
             renderList();

@@ -17,8 +17,9 @@ use think\facade\Db;
  *   public/profile-edit.html  编辑，读同一批接口，保存走那三个写接口
  * 所以这边只有数据，没有 view()。
  *
- * 读接口不认人：展示页是公开的，谁都能看这份简历。写接口照旧要登录，
- * 但改的也是 PROFILE_USER_ID 那一行 —— 这份简历就属于那个用户。
+ * 读写都认人：没登录就 401，页面拿到 401 直接跳登录页，内容一个字都不给。
+ * 但改的都是 PROFILE_USER_ID 那一行 —— 这份简历就属于那个用户，
+ * 登录只是「允许看 / 允许改」的闸，不是「看谁的」。
  */
 class Profile extends BaseController
 {
@@ -31,7 +32,7 @@ class Profile extends BaseController
 
   /**
    * GET /profile/jobs
-   * 工作经历数组。展示页和编辑器都读它，不用登录。
+   * 工作经历数组。展示页和编辑器都读它，要登录。
    */
   public function jobs()
   {
@@ -57,7 +58,7 @@ class Profile extends BaseController
   }
 
   /**
-   * 三个读接口共用的那一段：取一列出来解析成数组。
+   * 三个读接口共用的那一段：认人、取一列出来解析成数组。
    *
    * 没这行、或者这列还是 NULL（建了行但没填过），都当空数组返回 ——
    * 页面上就是「还没有…」，不是加载失败。
@@ -66,6 +67,10 @@ class Profile extends BaseController
    */
   private function loadList(string $name)
   {
+    // 未登录 / token 无效会在这里 die_json(401) 终止，内容一个字都不返回。
+    // 拿到的 user_id 不用：这份简历固定是 PROFILE_USER_ID 那个用户的
+    get_current_user_id();
+
     $raw = Db::name('vb_user_profile')
       ->where('user_id', self::PROFILE_USER_ID)
       ->value($name);

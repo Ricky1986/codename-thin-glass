@@ -397,6 +397,32 @@
       });
     })();
 
+    /**
+     * 读一份列表。三个读接口都要登录，所以带 token；401 直接跳登录页。
+     *
+     * 跟 profile-edit.html 一个路子。注意 die_json 的 401 / 失败都是 HTTP 200
+     * 的业务码，fetch 不会 reject，只能从 json.code 里判。
+     */
+    function getList(url) {
+      var token = localStorage.getItem('access_token');
+
+      return fetch(url, {
+          headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+        })
+        .then(function(res) {
+          return res.json();
+        })
+        .then(function(r) {
+          if (r.code === 401) {
+            window.location.href = '/login';
+            return [];   // 页面正在跳走，别让下面那些渲染再报一次错
+          }
+          // 服务端炸了回的是 HTML 调试页，解析会抛，所以失败一律按「加载失败」处理
+          if (r.code !== 200) throw new Error(r.msg);
+          return r.data;
+        });
+    }
+
     // 主要工作经历：读 /profile/jobs 渲染
     (function() {
       var box = document.getElementById('jobs');
@@ -453,15 +479,10 @@
           '</div>';
       }
 
-      fetch('/profile/jobs')
-        .then(function(res) {
-          return res.json();
-        })
-        .then(function(r) {
-          // die_json 的失败也是 HTTP 200，成不成只能看 code
-          if (r.code !== 200) throw new Error(r.msg);
+      getList('/profile/jobs')
+        .then(function(jobs) {
           // 软删的那些还在库里（is_deleted: true），只是不显示
-          box.innerHTML = r.data.filter(function(job) {
+          box.innerHTML = jobs.filter(function(job) {
             return !job.is_deleted;
           }).map(entry).join('');
         })
@@ -510,15 +531,10 @@
           '</div>';
       }
 
-      fetch('/profile/residence')
-        .then(function(res) {
-          return res.json();
-        })
-        .then(function(r) {
-          // die_json 的失败也是 HTTP 200，成不成只能看 code
-          if (r.code !== 200) throw new Error(r.msg);
+      getList('/profile/residence')
+        .then(function(list) {
           // 软删的那些还在库里（is_deleted: true），只是不显示
-          box.innerHTML = r.data.filter(function(item) {
+          box.innerHTML = list.filter(function(item) {
             return !item.is_deleted;
           }).map(entry).join('');
         })
@@ -557,15 +573,10 @@
           '</div>';
       }
 
-      fetch('/profile/education')
-        .then(function(res) {
-          return res.json();
-        })
-        .then(function(r) {
-          // die_json 的失败也是 HTTP 200，成不成只能看 code
-          if (r.code !== 200) throw new Error(r.msg);
+      getList('/profile/education')
+        .then(function(list) {
           // 软删的那些还在库里（is_deleted: true），只是不显示
-          box.innerHTML = r.data.filter(function(e) {
+          box.innerHTML = list.filter(function(e) {
             return !e.is_deleted;
           }).map(entry).join('');
         })
