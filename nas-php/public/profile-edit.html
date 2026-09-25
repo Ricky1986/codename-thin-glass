@@ -90,7 +90,7 @@
     .entry {
       position: relative;
       margin: 0 -10px 4px;
-      /* 右边留宽点：给那个「编辑」按钮让位，免得长职责压在它底下 */
+      /* 右边留宽点：给那对「编辑 / 删除」按钮让位，免得长职责压在它底下 */
       padding: 8px 68px 8px 10px;
       border-radius: 6px;
       transition: background .15s ease;
@@ -122,14 +122,22 @@
       margin-top: 2px;
     }
 
-    /* 每行右侧的「编辑」。常驻不藏：触屏没有 hover，
-       藏起来就没人知道这行能点 */
-    .entry-edit {
+    /* 每行右侧那对「编辑 / 删除」。常驻不藏：触屏没有 hover，
+       藏起来就没人知道这行能点。
+       竖排、各按自己内容宽，所以用 align-items: flex-end 让两个按钮右边缘对齐 */
+    .entry-btns {
       position: absolute;
       /* 跟 .entry 的 padding 对齐：右边缘退 10px（抵掉那个负 margin），
          顶边退 8px 好跟职位那一行齐平 */
       right: 10px;
       top: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .entry-btns button {
       padding: 3px 10px;
       font-family: inherit;
       font-size: 12px;
@@ -142,9 +150,29 @@
       transition: border-color .15s ease, color .15s ease;
     }
 
-    .entry-edit:hover {
+    .entry-btns button:hover {
       border-color: var(--accent);
       color: var(--ink);
+    }
+
+    /* 删除那个 hover 换成告警色。排在上面那条后面：两条特异性一样，靠先后决出胜负 */
+    .entry-btns .entry-del:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* 点了「删除」，这一行整个换成问话。右边没有那对按钮了，
+       把 .entry 留给按钮的宽让回来 */
+    .entry-confirm {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+    }
+
+    .entry-confirm .del-tip {
+      flex: 1;
+      color: var(--ink-2);
     }
 
     .empty {
@@ -424,7 +452,8 @@
       };
 
       // editing = 正在改第几段，-1 表示弹窗开在「新增」
-      var state = { jobs: [], editing: -1, saving: false, confirmingDelete: false };
+      // confirmDel = 列表里正等着确认删除的是第几段，-1 = 没有
+      var state = { jobs: [], editing: -1, saving: false, confirmingDelete: false, confirmDel: -1 };
 
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
@@ -584,13 +613,28 @@
         var html = '';
         for (var i = 0; i < state.jobs.length; i++) {
           var job = state.jobs[i];
+
+          // 点了「删除」的那一段整行换成问话。删除没有撤销，两个按钮又挨着，
+          // 手滑点错整段就没了
+          if (state.confirmDel === i) {
+            html += '<div class="entry entry-confirm">' +
+              '<span class="del-tip">删除「' + esc(job.title) + '」这段经历？</span>' +
+              '<button type="button" class="btn btn-del" data-delok="' + i + '">确认删除</button>' +
+              '<button type="button" class="btn" data-delcancel="' + i + '">取消</button>' +
+              '</div>';
+            continue;
+          }
+
           var d = duration(job);
           var desc = (job.desc || []).map(function(line) {
             return '- ' + esc(line);
           }).join('<br>');
 
           html += '<div class="entry">' +
+            '<div class="entry-btns">' +
             '<button type="button" class="entry-edit" data-edit="' + i + '" title="编辑这段经历">编辑</button>' +
+            '<button type="button" class="entry-del" data-del="' + i + '" title="删除这段经历">删除</button>' +
+            '</div>' +
             '<div class="title">' + esc(job.title) + '</div>' +
             '<div class="sub">' + esc(job.company) + '</div>' +
             '<div class="sub">' + esc(job.start) + ' - ' + esc(job.end) + (d ? ' · ' + d : '') + '</div>' +
@@ -628,6 +672,12 @@
       function openModal(i) {
         state.editing = i;
         state.confirmingDelete = false;
+
+        // 列表里那行问话就撤了，别让它悬着
+        if (state.confirmDel >= 0) {
+          state.confirmDel = -1;
+          renderList();
+        }
 
         var job = i >= 0 ? state.jobs[i] : { title: '', company: '', start: '', end: '', desc: [] };
 
@@ -724,19 +774,41 @@
         persist(next, state.editing >= 0 ? '已保存' : '已新增');
       }
 
-      function removeEditing() {
-        if (state.saving || state.editing < 0) return;
+      // 删列表里第 i 段。调用方负责先确认过（弹窗里那一步、列表里的问话行）
+      function removeAt(i) {
+        if (state.saving || i < 0) return;
+
+        // 先把问话行收掉再发请求：连点两下「确认删除」也就只发一次
+        state.confirmDel = -1;
+        renderList();
 
         var next = state.jobs.slice();
-        next.splice(state.editing, 1);
+        next.splice(i, 1);
         persist(next, '已删除');
       }
 
       // ===== 事件 =====
 
       listEl.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-edit]');
-        if (btn) openModal(Number(btn.getAttribute('data-edit')));
+        var btn = e.target.closest('[data-edit],[data-del],[data-delok],[data-delcancel]');
+        if (!btn) return;
+
+        if (btn.hasAttribute('data-edit')) {
+          return openModal(Number(btn.getAttribute('data-edit')));
+        }
+
+        // 删除：先把这一行换成问话，确认了才真删
+        if (btn.hasAttribute('data-del')) {
+          state.confirmDel = Number(btn.getAttribute('data-del'));
+          return renderList();
+        }
+
+        if (btn.hasAttribute('data-delok')) {
+          return removeAt(Number(btn.getAttribute('data-delok')));
+        }
+
+        state.confirmDel = -1;
+        renderList();
       });
 
       addBtn.addEventListener('click', function() {
@@ -763,7 +835,7 @@
           state.confirmingDelete = true;
           return renderFooter();
         }
-        if (act === 'delok') return removeEditing();
+        if (act === 'delok') return removeAt(state.editing);
 
         // cancel：确认删除那一步是「不删了」，退回正常那一套；否则就是关弹窗
         if (state.confirmingDelete) {
