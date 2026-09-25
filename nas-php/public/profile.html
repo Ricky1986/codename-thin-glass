@@ -504,7 +504,10 @@
           return res.json();
         })
         .then(function(list) {
-          box.innerHTML = list.map(entry).join('');
+          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
+          box.innerHTML = list.filter(function(item) {
+            return !item.is_deleted;
+          }).map(entry).join('');
         })
         .catch(function() {
           box.textContent = '居住历史加载失败';

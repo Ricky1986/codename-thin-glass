@@ -413,10 +413,18 @@
         <button class="btn" type="button" id="edu-add">+ 新增一条</button>
       </div>
     </div>
+
+    <div class="panel">
+      <div class="card-hd">居住历史</div>
+      <div class="card-bd" id="res-list"></div>
+      <div class="card-ft">
+        <button class="btn" type="button" id="res-add">+ 新增一条</button>
+      </div>
+    </div>
   </div>
 
   <!-- 编辑弹窗。新增和编辑共用，靠 state.editing 区分（-1 = 新增）；
-       两个列表各一个，壳子长得一样，里面那几栏不一样 -->
+       每个列表各一个，壳子长得一样，里面那几栏不一样 -->
   <div class="mask" id="jobs-mask" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="jobs-dlg-hd">
       <div class="dlg-hd" id="jobs-dlg-hd">编辑工作经历</div>
@@ -478,6 +486,21 @@
     </div>
   </div>
 
+  <!-- 居住历史一样只有年份：搬离年份空着就是还住着，页面按「至今」渲染 -->
+  <div class="mask" id="res-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="res-dlg-hd">
+      <div class="dlg-hd" id="res-dlg-hd">编辑居住历史</div>
+      <div class="dlg-bd">
+        <label class="field"><span>居住地点</span><input type="text" id="f-res-place" placeholder="西三旗街道·北京"></label>
+        <div class="fields">
+          <label class="field"><span>入住年份</span><input type="text" id="f-res-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <label class="field"><span>搬离年份（空着＝至今）</span><input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+        </div>
+      </div>
+      <div class="dlg-ft"></div>
+    </div>
+  </div>
+
   <!-- 删除的确认框。删除没有撤销，列表里两个按钮又挨着，手滑点错整段就没了，
        所以点了「删除」先在这儿问一句。两个列表共用这一个框，问话是调用方给的 -->
   <div class="mask" id="del-mask" hidden>
@@ -496,12 +519,25 @@
 
   <script>
     (function() {
-      // ===== 公用：两个列表都用这一套 =====
+      // ===== 公用：每个列表都用这一套 =====
 
       function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
+      }
+
+      /**
+       * 年份框 -> { year }。教育经历和居住历史都只有年份、没有月份，
+       * 空着就是「没填」（null），填了就得是 4 位数字。
+       * 出错返回 { err }，两种结果只有一种能用。
+       */
+      function readYear(el, label) {
+        var v = el.value.trim();
+        if (!v) return { year: null };
+        if (!/^\d{4}$/.test(v)) return { err: label + '年份要写 4 位数字' };
+
+        return { year: +v };
       }
 
       // ===== 提示 =====
@@ -562,7 +598,7 @@
       }
 
       // ===== 删除确认框 =====
-      // 两个列表共用这一个框。问哪句话、确认之后干什么，都由调用方传进来
+      // 所有列表共用这一个框。问哪句话、确认之后干什么，都由调用方传进来
       var delMask = document.getElementById('del-mask');
       var delText = document.getElementById('del-text');
       var delCancel = delMask.querySelector('[data-delact="cancel"]');
@@ -597,8 +633,8 @@
       });
 
       // ===== 列表编辑器 =====
-      // 工作经历和教育经历各一份。共用的就是下面这整套骨架：读 json、画列表、
-      // 开关弹窗、保存、软删；两边的差别都收在 cfg 里
+      // 每个列表一份。共用的就是下面这整套骨架：读 json、画列表、
+      // 开关弹窗、保存、软删；各边的差别都收在 cfg 里
       var editors = [];
 
       /**
@@ -1036,18 +1072,6 @@
         return [item.major, item.degree].filter(Boolean).map(esc).join(' ');
       }
 
-      /**
-       * 教育经历只有年份没有月份：空着就是「没填」（null），填了就得是 4 位数字。
-       * 出错返回 { err }，两种结果只有一种能用。
-       */
-      function readYear(el, label) {
-        var v = el.value.trim();
-        if (!v) return { year: null };
-        if (!/^\d{4}$/.test(v)) return { err: label + '年份要写 4 位数字' };
-
-        return { year: +v };
-      }
-
       editors.push(makeEditor({
         noun: '教育经历',
         listId: 'edu-list',
@@ -1113,6 +1137,95 @@
 
       // 年份框只收数字，跟工作经历那边一样
       [eduInputs.startYear, eduInputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
+      });
+
+      // ===== 居住历史 =====
+
+      var resInputs = {
+        place: document.getElementById('f-res-place'),
+        startYear: document.getElementById('f-res-start-year'),
+        endYear: document.getElementById('f-res-end-year')
+      };
+
+      // 住到哪年：没写结束年份（null）就是还住着，算到今年
+      function resEndYear(item) {
+        return item.end_year || new Date().getFullYear();
+      }
+
+      // 「2004年 至今 · 22年」，跟 profile.html 那边一字不差
+      function resSub(item) {
+        // 住了多久只按年份相减，两头不加一：1986 - 2004 = 18年。
+        // 入住年份是必填的（下面 read 里挡着），所以这个差一定算得出来
+        var n = resEndYear(item) - item.start_year;
+
+        return esc(item.start_year) + '年 ' +
+          (item.end_year ? '- ' + esc(item.end_year) + '年' : '至今') +
+          (n > 0 ? ' · ' + n + '年' : '');
+      }
+
+      editors.push(makeEditor({
+        noun: '居住历史',
+        listId: 'res-list',
+        addId: 'res-add',
+        maskId: 'res-mask',
+        jsonUrl: '/profile/residence.json',
+        saveUrl: '/profile/saveResidence',
+        key: 'residence',
+        unit: '条',
+        emptyText: '还没有居住历史，点下面「新增一条」。',
+        failText: '居住历史加载失败，刷新重试。',
+
+        line: function(item) {
+          return '<div class="school">' + esc(item.place) + '</div>' +
+            '<div class="sub">' + resSub(item) + '</div>';
+        },
+
+        blank: function() {
+          return { place: '', start_year: null, end_year: null };
+        },
+
+        fill: function(item) {
+          resInputs.place.value = item.place || '';
+          resInputs.startYear.value = item.start_year ? String(item.start_year) : '';
+          resInputs.endYear.value = item.end_year ? String(item.end_year) : '';
+        },
+
+        read: function() {
+          var place = resInputs.place.value.trim();
+          if (!place) return { err: '居住地点不能为空' };
+
+          // 入住年份必填：这一行整段就是「从哪年住到哪年」，没有起始年份
+          // 的话页面那边会渲染成「年 至今 · 2026年」。搬离年份空着＝还住着
+          var start = readYear(resInputs.startYear, '入住');
+          if (start.err) return start;
+          if (!start.year) return { err: '入住年份不能为空' };
+
+          var end = readYear(resInputs.endYear, '搬离');
+          if (end.err) return end;
+
+          return {
+            item: {
+              place: place,
+              start_year: start.year,
+              end_year: end.year
+            }
+          };
+        },
+
+        ask: function(item) {
+          return '删除「' + item.place + '」这条居住历史？';
+        },
+
+        focus: function() {
+          resInputs.place.focus();
+        }
+      }));
+
+      // 年份框只收数字，跟上面两个一样
+      [resInputs.startYear, resInputs.endYear].forEach(function(el) {
         el.addEventListener('input', function() {
           el.value = el.value.replace(/\D/g, '').slice(0, 4);
         });

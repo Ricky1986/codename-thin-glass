@@ -8,11 +8,11 @@ use app\BaseController;
  * 个人主页（简历）的接口。
  *
  * 页面本身都是纯静态文件，不经过这里：
- *   public/profile.html       展示，自己 fetch /profile/jobs.json、/profile/education.json
- *   public/profile-edit.html  编辑，读同一批 json，保存走下面这两个接口
+ *   public/profile.html       展示，自己 fetch /profile/ 下的那几个 json
+ *   public/profile-edit.html  编辑，读同一批 json，保存走下面的接口
  * 所以这边只有数据，没有 view()。
  *
- * 两个接口是一套：Body 里各带一个 JSON 字符串，内容是整份数组
+ * 几个保存接口是一套：Body 里各带一个 JSON 字符串，内容是整份数组
  * （软删的那些也在里面），校验过之后原样覆盖写回对应的 json 文件。
  */
 class Profile extends BaseController
@@ -36,7 +36,16 @@ class Profile extends BaseController
   }
 
   /**
-   * 两个保存接口共用的那一段：挡 GET、认人、校验、写文件、数一遍还在几条。
+   * POST /profile/saveResidence
+   * Body: residence = 一个 JSON 字符串，内容是居住历史数组
+   */
+  public function saveResidence()
+  {
+    return $this->saveList('residence', '居住历史', [$this, 'checkResidence']);
+  }
+
+  /**
+   * 几个保存接口共用的那一段：挡 GET、认人、校验、写文件、数一遍还在几条。
    *
    * 收 JSON 字符串而不是让框架解析嵌套表单：前端本来就是 URLSearchParams
    * 表单编码（跟 tiku.html 一样），塞一个字符串最稳，不用赌框架对 [] 嵌套的解析。
@@ -186,6 +195,46 @@ class Profile extends BaseController
         'school'     => $school,
         'major'      => trim((string) ($item['major'] ?? '')),
         'degree'     => trim((string) ($item['degree'] ?? '')),
+        'start_year' => $this->intOrNull($item['start_year'] ?? null),
+        'end_year'   => $this->intOrNull($item['end_year'] ?? null),
+        // 软删标记，跟工作经历一样：删掉的那条留在文件里，两个页面都跳过
+        'is_deleted' => !empty($item['is_deleted']),
+      ];
+    }
+
+    return $items;
+  }
+
+  /**
+   * 校验前端传来的居住历史，返回规整后的数组。
+   *
+   * 跟 checkEducation 一个路子：只认这四个字段，其余的一律丢掉。
+   *
+   * @param  mixed $raw  residence 字段的原始值（JSON 字符串）
+   * @return array<int, array<string, mixed>>
+   */
+  private function checkResidence($raw): array
+  {
+    $list = json_decode((string) $raw, true);
+    if (!is_array($list)) {
+      die_json(code: 400, msg: 'residence 必须是一个 JSON 数组');
+    }
+
+    $items = [];
+    foreach ($list as $item) {
+      if (!is_array($item)) {
+        die_json(code: 400, msg: '每条居住历史都得是对象');
+      }
+
+      // 地点是唯一必填的：没名字的一条在页面上就是一行空白，没法认
+      $place = trim((string) ($item['place'] ?? ''));
+      if ($place === '') {
+        die_json(code: 400, msg: '居住地点不能为空');
+      }
+
+      // 搬离年份空着就是 null，页面按「至今」渲染
+      $items[] = [
+        'place'      => $place,
         'start_year' => $this->intOrNull($item['start_year'] ?? null),
         'end_year'   => $this->intOrNull($item['end_year'] ?? null),
         // 软删标记，跟工作经历一样：删掉的那条留在文件里，两个页面都跳过
