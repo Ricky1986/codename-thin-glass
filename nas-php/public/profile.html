@@ -485,13 +485,18 @@
         return item.end_year || new Date().getFullYear();
       }
 
+      // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市
+      function placeText(item) {
+        return [item.district, item.city].filter(Boolean).map(esc).join('·');
+      }
+
       function entry(item) {
         // 住了多久只按年份相减，两头不加一：1986 - 2004 = 18年。
         // 结束早于开始的（手写 json 写反了）就不显示这个数
         var n = endYear(item) - item.start_year;
 
         return '<div class="entry">' +
-          '<div class="school">' + esc(item.place) + '</div>' +
+          '<div class="school">' + placeText(item) + '</div>' +
           '<div class="sub">' + esc(item.start_year) + '年 ' +
           (item.end_year ? '- ' + esc(item.end_year) + '年' : '至今') +
           (n > 0 ? ' · ' + n + '年' : '') + '</div>' +

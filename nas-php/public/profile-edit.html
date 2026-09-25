@@ -491,8 +491,9 @@
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="res-dlg-hd">
       <div class="dlg-hd" id="res-dlg-hd">编辑居住历史</div>
       <div class="dlg-bd">
-        <label class="field"><span>居住地点</span><input type="text" id="f-res-place" placeholder="西三旗街道·北京"></label>
         <div class="fields">
+          <label class="field"><span>乡/镇/街道</span><input type="text" id="f-res-district" placeholder="西三旗街道"></label>
+          <label class="field"><span>城市</span><input type="text" id="f-res-city" placeholder="北京"></label>
           <label class="field"><span>入住年份</span><input type="text" id="f-res-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
           <label class="field"><span>搬离年份（空着＝至今）</span><input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
         </div>
@@ -1145,7 +1146,8 @@
       // ===== 居住历史 =====
 
       var resInputs = {
-        place: document.getElementById('f-res-place'),
+        district: document.getElementById('f-res-district'),
+        city: document.getElementById('f-res-city'),
         startYear: document.getElementById('f-res-start-year'),
         endYear: document.getElementById('f-res-end-year')
       };
@@ -1153,6 +1155,12 @@
       // 住到哪年：没写结束年份（null）就是还住着，算到今年
       function resEndYear(item) {
         return item.end_year || new Date().getFullYear();
+      }
+
+      // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市。
+      // 跟 profile.html 那边一字不差
+      function resPlace(item) {
+        return [item.district, item.city].filter(Boolean).map(esc).join('·');
       }
 
       // 「2004年 至今 · 22年」，跟 profile.html 那边一字不差
@@ -1179,23 +1187,26 @@
         failText: '居住历史加载失败，刷新重试。',
 
         line: function(item) {
-          return '<div class="school">' + esc(item.place) + '</div>' +
+          return '<div class="school">' + resPlace(item) + '</div>' +
             '<div class="sub">' + resSub(item) + '</div>';
         },
 
         blank: function() {
-          return { place: '', start_year: null, end_year: null };
+          return { district: '', city: '', start_year: null, end_year: null };
         },
 
         fill: function(item) {
-          resInputs.place.value = item.place || '';
+          resInputs.district.value = item.district || '';
+          resInputs.city.value = item.city || '';
           resInputs.startYear.value = item.start_year ? String(item.start_year) : '';
           resInputs.endYear.value = item.end_year ? String(item.end_year) : '';
         },
 
         read: function() {
-          var place = resInputs.place.value.trim();
-          if (!place) return { err: '居住地点不能为空' };
+          // 城市必填，乡/镇/街道可以空着：写不出街道的只写城市也行，
+          // 那一行就只显示城市
+          var city = resInputs.city.value.trim();
+          if (!city) return { err: '城市不能为空' };
 
           // 入住年份必填：这一行整段就是「从哪年住到哪年」，没有起始年份
           // 的话页面那边会渲染成「年 至今 · 2026年」。搬离年份空着＝还住着
@@ -1208,19 +1219,22 @@
 
           return {
             item: {
-              place: place,
+              district: resInputs.district.value.trim(),
+              city: city,
               start_year: start.year,
               end_year: end.year
             }
           };
         },
 
+        // 这儿不能用上面那个 resPlace()：确认框走的是 textContent，
+        // 它转义出来的 &amp; 会原样显示在问话里
         ask: function(item) {
-          return '删除「' + item.place + '」这条居住历史？';
+          return '删除「' + [item.district, item.city].filter(Boolean).join('·') + '」这条居住历史？';
         },
 
         focus: function() {
-          resInputs.place.focus();
+          resInputs.district.focus();
         }
       }));
 

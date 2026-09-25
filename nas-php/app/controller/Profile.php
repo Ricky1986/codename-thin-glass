@@ -226,15 +226,17 @@ class Profile extends BaseController
         die_json(code: 400, msg: '每条居住历史都得是对象');
       }
 
-      // 地点是唯一必填的：没名字的一条在页面上就是一行空白，没法认
-      $place = trim((string) ($item['place'] ?? ''));
-      if ($place === '') {
-        die_json(code: 400, msg: '居住地点不能为空');
+      // 地点分两栏：街道/乡镇 + 城市。城市必填，街道那栏可以空着
+      // （只知道城市、不知道具体街道的情况），页面那边就只显示城市
+      $city = trim((string) ($item['city'] ?? ''));
+      if ($city === '') {
+        die_json(code: 400, msg: '城市不能为空');
       }
 
       // 搬离年份空着就是 null，页面按「至今」渲染
       $items[] = [
-        'place'      => $place,
+        'district'   => trim((string) ($item['district'] ?? '')),
+        'city'       => $city,
         'start_year' => $this->intOrNull($item['start_year'] ?? null),
         'end_year'   => $this->intOrNull($item['end_year'] ?? null),
         // 软删标记，跟工作经历一样：删掉的那条留在文件里，两个页面都跳过
