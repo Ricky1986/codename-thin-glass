@@ -161,20 +161,6 @@
       color: var(--danger);
     }
 
-    /* 点了「删除」，这一行整个换成问话。右边没有那对按钮了，
-       把 .entry 留给按钮的宽让回来 */
-    .entry-confirm {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-right: 10px;
-    }
-
-    .entry-confirm .del-tip {
-      flex: 1;
-      color: var(--ink-2);
-    }
-
     .empty {
       color: var(--ink-3);
     }
@@ -252,6 +238,11 @@
       padding: 13px 18px;
       border-bottom: 1px solid var(--line);
       font-weight: 600;
+    }
+
+    /* 确认框就一句问话，不用编辑弹窗那么宽 */
+    .dialog-sm {
+      max-width: 360px;
     }
 
     .dlg-bd {
@@ -425,6 +416,20 @@
     </div>
   </div>
 
+  <!-- 删除的确认框。删除没有撤销，列表里两个按钮又挨着，手滑点错整段就没了，
+       所以点了「删除」先在这儿问一句 -->
+  <div class="mask" id="del-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true">
+      <div class="dlg-hd">删除工作经历</div>
+      <div class="dlg-bd" id="del-text"></div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-delact="cancel">取消</button>
+        <button type="button" class="btn btn-del" data-delact="ok">确认删除</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -435,6 +440,9 @@
       var mask = document.getElementById('mask');
       var dlgHd = document.getElementById('dlg-hd');
       var dlgFt = document.getElementById('dlg-ft');
+      var delMask = document.getElementById('del-mask');
+      var delText = document.getElementById('del-text');
+      var delCancel = delMask.querySelector('[data-delact="cancel"]');
 
       var inputs = {
         title: document.getElementById('f-title'),
@@ -448,7 +456,7 @@
       };
 
       // editing = 正在改第几段，-1 表示弹窗开在「新增」
-      // confirmDel = 列表里正等着确认删除的是第几段，-1 = 没有
+      // confirmDel = 确认框里问的是第几段，-1 = 框没开
       var state = { jobs: [], editing: -1, saving: false, confirmDel: -1 };
 
       function esc(s) {
@@ -609,17 +617,6 @@
           var job = state.jobs[i];
           if (job.is_deleted) continue;
 
-          // 点了「删除」的那一段整行换成问话。删除没有撤销，两个按钮又挨着，
-          // 手滑点错整段就没了
-          if (state.confirmDel === i) {
-            html += '<div class="entry entry-confirm">' +
-              '<span class="del-tip">删除「' + esc(job.title) + '」这段经历？</span>' +
-              '<button type="button" class="btn btn-del" data-delok="' + i + '">确认删除</button>' +
-              '<button type="button" class="btn" data-delcancel="' + i + '">取消</button>' +
-              '</div>';
-            continue;
-          }
-
           var d = duration(job);
           var desc = (job.desc || []).map(function(line) {
             return '- ' + esc(line);
@@ -655,12 +652,6 @@
       // i = 要改第几段，-1 表示新增
       function openModal(i) {
         state.editing = i;
-
-        // 列表里那行问话就撤了，别让它悬着
-        if (state.confirmDel >= 0) {
-          state.confirmDel = -1;
-          renderList();
-        }
 
         var job = i >= 0 ? state.jobs[i] : { title: '', company: '', start: '', end: '', desc: [] };
 
@@ -759,18 +750,31 @@
         persist(next, state.editing >= 0 ? '已保存' : '已新增');
       }
 
+      // ===== 删除确认框 =====
+
+      // 把第 i 段的名字填进问话里
+      function openDel(i) {
+        state.confirmDel = i;
+        delText.textContent = '删除「' + state.jobs[i].title + '」这段经历？';
+        delMask.hidden = false;
+
+        // 焦点给「取消」：手一快敲了回车，是撤销不是删除
+        delCancel.focus();
+      }
+
+      function closeDel() {
+        delMask.hidden = true;
+        state.confirmDel = -1;
+      }
+
       /**
-       * 删列表里第 i 段。调用方负责先确认过（列表里那行问话）。
+       * 删列表里第 i 段。调用方负责先确认过（上面那个确认框）。
        *
        * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
        * 页面不再显示它。
        */
       function removeAt(i) {
         if (state.saving || i < 0) return;
-
-        // 先把问话行收掉再发请求：连点两下「确认删除」也就只发一次
-        state.confirmDel = -1;
-        renderList();
 
         var next = state.jobs.slice();
 
@@ -789,25 +793,15 @@
       // ===== 事件 =====
 
       listEl.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-edit],[data-del],[data-delok],[data-delcancel]');
+        var btn = e.target.closest('[data-edit],[data-del]');
         if (!btn) return;
 
         if (btn.hasAttribute('data-edit')) {
           return openModal(Number(btn.getAttribute('data-edit')));
         }
 
-        // 删除：先把这一行换成问话，确认了才真删
-        if (btn.hasAttribute('data-del')) {
-          state.confirmDel = Number(btn.getAttribute('data-del'));
-          return renderList();
-        }
-
-        if (btn.hasAttribute('data-delok')) {
-          return removeAt(Number(btn.getAttribute('data-delok')));
-        }
-
-        state.confirmDel = -1;
-        renderList();
+        // 删除：先弹确认框，确认了才真删
+        openDel(Number(btn.getAttribute('data-del')));
       });
 
       addBtn.addEventListener('click', function() {
@@ -838,8 +832,25 @@
         if (e.target === mask) closeModal();
       });
 
+      delMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-delact]');
+
+        // 点框外面＝不删了
+        if (!btn && e.target !== delMask) return;
+
+        var i = state.confirmDel;
+
+        // 先收框再发请求：连点两下「确认删除」也就只发一次
+        closeDel();
+        if (btn && btn.getAttribute('data-delact') === 'ok') removeAt(i);
+      });
+
       document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && !mask.hidden) closeModal();
+        if (e.key !== 'Escape') return;
+
+        // 两个框不会同时开着，先关上面那层
+        if (!delMask.hidden) return closeDel();
+        if (!mask.hidden) closeModal();
       });
 
       // ===== 载入 =====
