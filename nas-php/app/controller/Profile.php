@@ -3,20 +3,78 @@
 namespace app\controller;
 
 use app\BaseController;
+use think\facade\Db;
 
 /**
  * 个人主页（简历）的接口。
  *
+ * 数据在 vb_user_profile 上，一段经历一类，各占一列：jobs / education / residence。
+ * 列里存的是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面）。
+ * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
+ *
  * 页面本身都是纯静态文件，不经过这里：
- *   public/profile.html       展示，自己 fetch /profile/ 下的那几个 json
- *   public/profile-edit.html  编辑，读同一批 json，保存走下面的接口
+ *   public/profile.html       展示，自己 fetch 上面那三个读接口
+ *   public/profile-edit.html  编辑，读同一批接口，保存走那三个写接口
  * 所以这边只有数据，没有 view()。
  *
- * 几个保存接口是一套：Body 里各带一个 JSON 字符串，内容是整份数组
- * （软删的那些也在里面），校验过之后原样覆盖写回对应的 json 文件。
+ * 读接口不认人：展示页是公开的，谁都能看这份简历。写接口照旧要登录，
+ * 但改的也是 PROFILE_USER_ID 那一行 —— 这份简历就属于那个用户。
  */
 class Profile extends BaseController
 {
+  /**
+   * 这份简历是哪个用户的。
+   *
+   * 展示页公开、URL 里没带 user_id，编辑器也只改这一份，所以读写都钉在这一个 id 上。
+   */
+  private const PROFILE_USER_ID = 1;
+
+  /**
+   * GET /profile/jobs
+   * 工作经历数组。展示页和编辑器都读它，不用登录。
+   */
+  public function jobs()
+  {
+    return $this->loadList('jobs');
+  }
+
+  /**
+   * GET /profile/education
+   * 教育经历数组。
+   */
+  public function education()
+  {
+    return $this->loadList('education');
+  }
+
+  /**
+   * GET /profile/residence
+   * 居住历史数组。
+   */
+  public function residence()
+  {
+    return $this->loadList('residence');
+  }
+
+  /**
+   * 三个读接口共用的那一段：取一列出来解析成数组。
+   *
+   * 没这行、或者这列还是 NULL（建了行但没填过），都当空数组返回 ——
+   * 页面上就是「还没有…」，不是加载失败。
+   *
+   * @param  string $name  vb_user_profile 上的列名
+   */
+  private function loadList(string $name)
+  {
+    $raw = Db::name('vb_user_profile')
+      ->where('user_id', self::PROFILE_USER_ID)
+      ->value($name);
+
+    $list = json_decode((string) $raw, true);
+
+    return die_json(data: is_array($list) ? $list : []);
+  }
+
   /**
    * POST /profile/saveJobs
    * Body: jobs = 一个 JSON 字符串，内容是工作经历数组
@@ -45,52 +103,40 @@ class Profile extends BaseController
   }
 
   /**
-   * 几个保存接口共用的那一段：挡 GET、认人、校验、写文件、数一遍还在几条。
+   * 几个保存接口共用的那一段：挡 GET、认人、校验、写库、数一遍还在几条。
    *
    * 收 JSON 字符串而不是让框架解析嵌套表单：前端本来就是 URLSearchParams
    * 表单编码（跟 tiku.html 一样），塞一个字符串最稳，不用赌框架对 [] 嵌套的解析。
    *
-   * @param  string   $name    json 文件名（去掉后缀），也是表单字段名
-   * @param  string   $label   出错提示里用的中文名
+   * @param  string   $name   vb_user_profile 上的列名，也是表单字段名
+   * @param  string   $label  出错提示里用的中文名
    * @param  callable $check  校验函数，返回规整后的数组
    */
   private function saveList(string $name, string $label, callable $check)
   {
     // 显式注册的 Route::post 拦不住 GET：框架按请求方法过滤规则，GET 匹配不到那条
     // POST 规则就 fall through 到控制器自动映射，全框架没有 405 机制。不自己挡的话
-    // GET /profile/saveJobs?jobs=... 一样会把文件写掉（同 Manage::save）
+    // GET /profile/saveJobs?jobs=... 一样会把库写掉（同 Manage::save）
     if (!request()->isPost()) {
       return die_json(code: 405, msg: '该接口仅支持 POST');
     }
 
-    // 未登录 / token 无效会在这里 die_json(401) 终止，跟别的写接口一个规矩
+    // 未登录 / token 无效会在这里 die_json(401) 终止，跟别的写接口一个规矩。
+    // 拿到的 user_id 不用：这份简历固定是 PROFILE_USER_ID 那个用户的
     get_current_user_id();
 
     $list = $check(input('param.' . $name, ''));
 
-    $json = json_encode(
-      $list,
-      JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-    );
+    // 存紧凑 JSON，不带 JSON_PRETTY_PRINT：这一列是给程序读的，不是给人看的。
+    // 中文和 / 不转义，跟页面上、跟原来那份文件一个样，出问题时肉眼也看得懂
+    $json = json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) {
       return die_json(code: 500, msg: $label . '序列化失败');
     }
 
-    // json_encode 不带结尾换行，文件原本是有的。这里必须写死 "\n"：
-    // PHP_EOL 在 Windows 上是 \r\n，补上去文件就变 CRLF 了
-    $json .= "\n";
+    $this->saveField($name, $json);
 
-    $file = $this->app->getRootPath() . 'public/profile/' . $name . '.json';
-
-    // 先写临时文件再 rename 覆盖。展示页是直接读这个文件的，就地往上写的话
-    // 正好读到写了一半的内容，页面那边就是 JSON 解析失败
-    $tmp = $file . '.tmp';
-    if (file_put_contents($tmp, $json) === false || !rename($tmp, $file)) {
-      @unlink($tmp);
-      return die_json(code: 500, msg: '写入 ' . $name . '.json 失败，看看 public/profile/ 的目录权限');
-    }
-
-    // 「共 N 段」只算还在的：软删的那些照样留在文件里，不能算进去
+    // 「共 N 段」只算还在的：软删的那些照样留在库里，不能算进去
     $alive = 0;
     foreach ($list as $item) {
       if (!$item['is_deleted']) {
@@ -99,6 +145,33 @@ class Profile extends BaseController
     }
 
     return die_json(data: ['count' => $alive]);
+  }
+
+  /**
+   * 把一列写回 vb_user_profile。这行没了就现插一行，不然 update 影响 0 行、
+   * 接口却照样报「已保存」，页面刷新回来还是空的。
+   *
+   * 先查 id 再决定 update / insert，而不是拿 update 的返回值判：值没变的时候
+   * MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开，照那个插会插出重复行
+   * （user_id 上没有唯一索引，拦不住）。
+   *
+   * @param string $name vb_user_profile 上的列名
+   * @param string $json 整份数组的紧凑 JSON
+   */
+  private function saveField(string $name, string $json): void
+  {
+    $id = Db::name('vb_user_profile')
+      ->where('user_id', self::PROFILE_USER_ID)
+      ->value('id');
+
+    if ($id) {
+      Db::name('vb_user_profile')->where('id', $id)->update([$name => $json]);
+    } else {
+      Db::name('vb_user_profile')->insert([
+        'user_id' => self::PROFILE_USER_ID,
+        $name     => $json,
+      ]);
+    }
   }
 
   /**

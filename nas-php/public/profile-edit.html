@@ -690,7 +690,7 @@
        * cfg:
        *   noun        中文名，用在弹窗标题上
        *   listId / addId / maskId   列表、新增按钮、编辑弹窗的元素 id
-       *   jsonUrl / saveUrl / key   读哪儿、存哪儿、提交时表单里的字段名
+       *   loadUrl / saveUrl / key   读哪儿、存哪儿、提交时表单里的字段名
        *   unit        「共 N 段 / N 条」里的量词
        *   emptyText / failText      空列表、加载失败时显示的话
        *   line(item)  列表里那一条长什么样
@@ -885,13 +885,14 @@
           if (e.target === mask) closeModal();
         });
 
-        fetch(cfg.jsonUrl)
+        fetch(cfg.loadUrl)
           .then(function(res) {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.json();
           })
-          .then(function(data) {
-            state.items = data;
+          .then(function(r) {
+            // die_json 的失败也是 HTTP 200，成不成只能看 code
+            if (r.code !== 200) throw new Error(r.msg);
+            state.items = r.data;
             renderList();
           })
           .catch(function() {
@@ -1041,7 +1042,7 @@
         listId: 'jobs-list',
         addId: 'jobs-add',
         maskId: 'jobs-mask',
-        jsonUrl: '/profile/jobs.json',
+        loadUrl: '/profile/jobs',
         saveUrl: '/profile/saveJobs',
         key: 'jobs',
         unit: '段',
@@ -1145,7 +1146,7 @@
         listId: 'edu-list',
         addId: 'edu-add',
         maskId: 'edu-mask',
-        jsonUrl: '/profile/education.json',
+        loadUrl: '/profile/education',
         saveUrl: '/profile/saveEducation',
         key: 'education',
         unit: '条',
@@ -1261,7 +1262,7 @@
         listId: 'res-list',
         addId: 'res-add',
         maskId: 'res-mask',
-        jsonUrl: '/profile/residence.json',
+        loadUrl: '/profile/residence',
         saveUrl: '/profile/saveResidence',
         key: 'residence',
         unit: '条',

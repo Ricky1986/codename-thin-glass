@@ -397,7 +397,7 @@
       });
     })();
 
-    // 主要工作经历：读 /profile/jobs.json 渲染
+    // 主要工作经历：读 /profile/jobs 渲染
     (function() {
       var box = document.getElementById('jobs');
       if (!box) return;
@@ -453,14 +453,15 @@
           '</div>';
       }
 
-      fetch('/profile/jobs.json')
+      fetch('/profile/jobs')
         .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
         })
-        .then(function(jobs) {
-          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
-          box.innerHTML = jobs.filter(function(job) {
+        .then(function(r) {
+          // die_json 的失败也是 HTTP 200，成不成只能看 code
+          if (r.code !== 200) throw new Error(r.msg);
+          // 软删的那些还在库里（is_deleted: true），只是不显示
+          box.innerHTML = r.data.filter(function(job) {
             return !job.is_deleted;
           }).map(entry).join('');
         })
@@ -469,7 +470,7 @@
         });
     })();
 
-    // 居住历史：读 /profile/residence.json 渲染
+    // 居住历史：读 /profile/residence 渲染
     (function() {
       var box = document.getElementById('residence');
       if (!box) return;
@@ -509,14 +510,15 @@
           '</div>';
       }
 
-      fetch('/profile/residence.json')
+      fetch('/profile/residence')
         .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
         })
-        .then(function(list) {
-          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
-          box.innerHTML = list.filter(function(item) {
+        .then(function(r) {
+          // die_json 的失败也是 HTTP 200，成不成只能看 code
+          if (r.code !== 200) throw new Error(r.msg);
+          // 软删的那些还在库里（is_deleted: true），只是不显示
+          box.innerHTML = r.data.filter(function(item) {
             return !item.is_deleted;
           }).map(entry).join('');
         })
@@ -525,7 +527,7 @@
         });
     })();
 
-    // 教育经历：读 /profile/education.json 渲染
+    // 教育经历：读 /profile/education 渲染
     (function() {
       var box = document.getElementById('education');
       if (!box) return;
@@ -555,14 +557,15 @@
           '</div>';
       }
 
-      fetch('/profile/education.json')
+      fetch('/profile/education')
         .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
         })
-        .then(function(list) {
-          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
-          box.innerHTML = list.filter(function(e) {
+        .then(function(r) {
+          // die_json 的失败也是 HTTP 200，成不成只能看 code
+          if (r.code !== 200) throw new Error(r.msg);
+          // 软删的那些还在库里（is_deleted: true），只是不显示
+          box.innerHTML = r.data.filter(function(e) {
             return !e.is_deleted;
           }).map(entry).join('');
         })
