@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN" dark="true">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人主页编辑器</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+
+      --bg: #000;
+      --card: #121214;
+      --raise: #232329;
+      --line: #26262b;
+      --line-2: #34343c;
+
+      --ink: #ededf0;
+      --ink-2: #a6a6af;
+      --ink-3: #8a8a93;
+
+      --accent: #2174ff;
+      --accent-ink: #6aa8ff;
+      --accent-soft: rgba(33, 116, 255, .22);
+
+      --danger: #ff6b6b;
+    }
+
+    html {
+      background: var(--bg);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Songti SC", "SimSun", "宋体", "Noto Serif CJK SC", serif;
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background: var(--accent-soft);
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+
+    /* ---------- 卡片（跟 profile.html 一套） ---------- */
+    .panel {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+    }
+
+    .card-hd {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .card-bd {
+      padding: 16px;
+    }
+
+    .card-ft {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* 悬停时整段底色高亮。为了高亮块有内边距、文字位置又跟 profile.html 分毫不差，
+       四周的 padding 用负 margin 抵掉：横的抵消、竖的让相邻两段之间仍是 20px，
+       首尾两段再各抵一次，卡片内边距也还是 16px */
+    .entry {
+      position: relative;
+      margin: 0 -10px 4px;
+      /* 右边留宽点：给那个「编辑」按钮让位，免得长职责压在它底下 */
+      padding: 8px 68px 8px 10px;
+      border-radius: 6px;
+      transition: background .15s ease;
+    }
+
+    .entry:first-child {
+      margin-top: -8px;
+    }
+
+    .entry:last-child {
+      margin-bottom: -8px;
+    }
+
+    .entry:hover {
+      background: var(--raise);
+    }
+
+    .entry .title,
+    .entry .school {
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .entry .sub {
+      color: var(--ink-2);
+    }
+
+    .entry .desc {
+      margin-top: 2px;
+    }
+
+    /* 每行右侧的「编辑」。常驻不藏：触屏没有 hover，
+       藏起来就没人知道这行能点 */
+    .entry-edit {
+      position: absolute;
+      /* 跟 .entry 的 padding 对齐：右边缘退 10px（抵掉那个负 margin），
+         顶边退 8px 好跟职位那一行齐平 */
+      right: 10px;
+      top: 8px;
+      padding: 3px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: var(--raise);
+      cursor: pointer;
+      transition: border-color .15s ease, color .15s ease;
+    }
+
+    .entry-edit:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .empty {
+      color: var(--ink-3);
+    }
+
+    /* ---------- 按钮 ---------- */
+    .btn {
+      padding: 7px 16px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      border-color: var(--accent-ink);
+    }
+
+    .btn-del:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .btn:disabled:hover {
+      border-color: var(--line-2);
+    }
+
+    .btn-primary:disabled:hover {
+      border-color: var(--accent);
+    }
+
+    /* ---------- 弹窗 ---------- */
+    .mask {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, .6);
+    }
+
+    .dialog {
+      width: 100%;
+      max-width: 520px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--line-2);
+      border-radius: 8px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    }
+
+    .dlg-hd {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+    }
+
+    .dlg-bd {
+      padding: 18px;
+    }
+
+    .dlg-ft {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .dlg-tip {
+      color: var(--ink-2);
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    .field {
+      display: block;
+    }
+
+    .field > span {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    /* 工作内容那一栏跟在 .fields 后面，间距自己给。不能用 .field + .field：
+       .fields 里那四个 label 也是彼此的兄弟，那条规则会挨个加上 margin-top，
+       把同一行的两个框顶得一高一低（行距本来就已经由 grid 的 gap 管了） */
+    .fields + .field {
+      margin-top: 12px;
+    }
+
+    /* 固定两列：第一行职位+公司，第二行开始+结束。
+       用 auto-fit 的话窄一点的弹窗会挤成「职位/公司/开始」一行三个，
+       结束被甩到第二行，跟公司对不齐 */
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* 排除勾选框：它不该吃这套宽 100%、7px 内边距的框样式 */
+    input:not([type="checkbox"]),
+    select,
+    textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: #0b0b0d;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    input:not([type="checkbox"]):focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    /* 年月并排，各占一半，整块从栏位左边起 */
+    .ym {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    /* 结束那行前面多一个「至今」，多占一列（宽度按内容算，约一个勾选框）。
+       不能在开始那行也留出同样一列——那会把年份框整块往右推，
+       看着像缩进错了；两栏各自左右顶边反而更整齐 */
+    .ym-end {
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .now {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      color: var(--ink-2);
+    }
+
+    .now input {
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    /* ---------- 轻提示（跟 tiku.html 一个做法） ---------- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 40px;
+      z-index: 1100;
+      transform: translateX(-50%);
+      padding: 9px 16px;
+      font-size: 13px;
+      color: var(--ink);
+      border: 1px solid var(--line-2);
+      border-radius: 8px;
+      background: var(--raise);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="card-hd">主要工作经历</div>
+      <div class="card-bd" id="list"></div>
+      <div class="card-ft">
+        <button class="btn" type="button" id="add">+ 新增一段</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑弹窗。新增和编辑共用，靠 state.editing 区分（-1 = 新增） -->
+  <div class="mask" id="mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-hd">
+      <div class="dlg-hd" id="dlg-hd">编辑工作经历</div>
+      <div class="dlg-bd">
+        <div class="fields">
+          <label class="field"><span>职位</span><input type="text" id="f-title"></label>
+          <label class="field"><span>公司</span><input type="text" id="f-company"></label>
+          <!-- 这两栏不是 label：一个 label 套两个控件，点标题只会聚焦到年份框上。
+               反正 .field > span 那条规则管的是里面的标题行 -->
+          <div class="field"><span>开始</span>
+            <div class="ym">
+              <input type="text" id="f-start-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <select id="f-start-month"></select>
+            </div>
+          </div>
+          <div class="field"><span>结束</span>
+            <div class="ym ym-end">
+              <label class="now"><input type="checkbox" id="f-end-now">至今</label>
+              <input type="text" id="f-end-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <select id="f-end-month"></select>
+            </div>
+          </div>
+        </div>
+        <label class="field"><span>工作内容（一行一条）</span><textarea id="f-desc"></textarea></label>
+      </div>
+      <div class="dlg-ft" id="dlg-ft"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    (function() {
+      var listEl = document.getElementById('list');
+      var addBtn = document.getElementById('add');
+      var toastEl = document.getElementById('toast');
+      var mask = document.getElementById('mask');
+      var dlgHd = document.getElementById('dlg-hd');
+      var dlgFt = document.getElementById('dlg-ft');
+
+      var inputs = {
+        title: document.getElementById('f-title'),
+        company: document.getElementById('f-company'),
+        startYear: document.getElementById('f-start-year'),
+        startMonth: document.getElementById('f-start-month'),
+        endYear: document.getElementById('f-end-year'),
+        endMonth: document.getElementById('f-end-month'),
+        endNow: document.getElementById('f-end-now'),
+        desc: document.getElementById('f-desc')
+      };
+
+      // editing = 正在改第几段，-1 表示弹窗开在「新增」
+      var state = { jobs: [], editing: -1, saving: false, confirmingDelete: false };
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // ===== 时长（跟 profile.html 同一套算法） =====
+
+      // "2025年1月" -> { year: 2025, month: 1 }；认不出来返回 null
+      function parseMonth(s) {
+        var m = /^(\d{4})年(\d{1,2})月$/.exec(s || '');
+        return m ? { year: +m[1], month: +m[2] } : null;
+      }
+
+      // 干了多久。首尾两个月都算（+1），所以 2021年11月 - 2024年12月 = 38 个月 = 3年2个月；
+      // 结束时间写「至今」时按当前月算
+      function duration(job) {
+        var from = parseMonth(job.start);
+        if (!from) return '';
+
+        var to = parseMonth(job.end);
+        if (!to) {
+          if (job.end !== '至今') return '';
+          var now = new Date();
+          to = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        }
+
+        var n = (to.year - from.year) * 12 + (to.month - from.month) + 1;
+        if (n < 1) return '';   // 结束早于开始，不显示
+
+        var y = Math.floor(n / 12);
+        var m = n % 12;
+        return (y ? y + '年' : '') + (m ? m + '个月' : '');
+      }
+
+      // ===== 年月控件 =====
+
+      // 两处月份下拉一模一样。首项是「没选」，value 为空串
+      function fillMonths(sel) {
+        var html = '<option value="">-</option>';
+        for (var i = 1; i <= 12; i++) {
+          html += '<option value="' + i + '">' + i + '月</option>';
+        }
+        sel.innerHTML = html;
+      }
+
+      fillMonths(inputs.startMonth);
+      fillMonths(inputs.endMonth);
+
+      // 存着的 "2025年1月" -> 年份框、月份下拉。"至今" 解析不出来，
+      // 年月会清空，由「至今」那个勾选框自己表示
+      function setYm(yearEl, monthEl, text) {
+        var ym = parseMonth(text);
+        yearEl.value = ym ? String(ym.year) : '';
+        monthEl.value = ym ? String(ym.month) : '';
+      }
+
+      /**
+       * 年份框 + 月份下拉 -> "2025年1月"。返回 { text } 或 { err }。
+       *
+       * 年月必须成对：只填一个不知道该存成什么，拦下来比落个残废值强。
+       * nowEl 是结束那边的「至今」勾选框，开始那边不传。
+       */
+      function readYm(yearEl, monthEl, label, nowEl) {
+        var y = yearEl.value.trim();
+        var m = monthEl.value;
+
+        // 勾了「至今」就用不着年月了，所以放在最前面判，省得被下面那条拦住
+        if (nowEl && nowEl.checked) return { text: '至今' };
+        if (!y && !m) return { text: '' };
+        if (!y || !m) return { err: label + '时间：年和月要一起选' };
+        if (!/^\d{4}$/.test(y)) return { err: label + '时间：年份要写 4 位数字' };
+
+        return { text: y + '年' + m + '月' };
+      }
+
+      // 勾上「至今」，年月就不作数了，整个收起来。值是留着不清的，
+      // 取消勾选时原样回来，不用重填
+      function syncEndNow() {
+        var on = inputs.endNow.checked;
+        inputs.endYear.hidden = on;
+        inputs.endMonth.hidden = on;
+      }
+
+      // ===== 提示 =====
+      var toastTimer = 0;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+          toastEl.hidden = true;
+        }, 2000);
+      }
+
+      /**
+       * 统一的接口调用：带 token、解析 JSON、处理错误码。
+       *
+       * 跟 tiku.html 那套一样。注意 die_json 的 401 是 HTTP 200 的业务码，
+       * fetch 不会 reject，只能从 json.code 里判。
+       */
+      function req(method, url, data, failText, onOk) {
+        var opts = { method: method, headers: {} };
+
+        var token = localStorage.getItem('access_token');
+        if (token) {
+          opts.headers['Authorization'] = 'Bearer ' + token;
+        }
+
+        if (data) {
+          // 后端用 input('param.xxx') 取值，普通表单编码就够
+          opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+          opts.body = new URLSearchParams(data).toString();
+        }
+
+        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）
+        return fetch(url, opts)
+          .then(function(res) {
+            // 服务端炸了回的是 HTML 调试页，不是 die_json 的 JSON，解析会抛。
+            // 这里不往外扔，交回 json=null 让它走「HTTP 出错」那条路
+            return res.text().then(function(text) {
+              var json = null;
+              try {
+                json = JSON.parse(text);
+              } catch (e) {}
+              return { status: res.status, json: json };
+            });
+          })
+          .then(function(r) {
+            if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
+            if (r.json.code === 401) return (window.location.href = '/login');
+            if (r.json.code !== 200) return toast(r.json.msg);
+            onOk(r.json.data);
+          })
+          .catch(function() {
+            toast(failText);
+          });
+      }
+
+      // ===== 列表 =====
+
+      function renderList() {
+        if (!state.jobs.length) {
+          listEl.innerHTML = '<div class="empty">还没有工作经历，点下面「新增一段」。</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < state.jobs.length; i++) {
+          var job = state.jobs[i];
+          var d = duration(job);
+          var desc = (job.desc || []).map(function(line) {
+            return '- ' + esc(line);
+          }).join('<br>');
+
+          html += '<div class="entry">' +
+            '<button type="button" class="entry-edit" data-edit="' + i + '" title="编辑这段经历">编辑</button>' +
+            '<div class="title">' + esc(job.title) + '</div>' +
+            '<div class="sub">' + esc(job.company) + '</div>' +
+            '<div class="sub">' + esc(job.start) + ' - ' + esc(job.end) + (d ? ' · ' + d : '') + '</div>' +
+            '<div class="desc">' + desc + '</div>' +
+            '</div>';
+        }
+        listEl.innerHTML = html;
+      }
+
+      // ===== 弹窗 =====
+
+      function renderFooter() {
+        var saving = state.saving;
+
+        // 删除没有撤销，所以点「删除」不是直接删，先把底下换成这句问话
+        if (state.confirmingDelete) {
+          dlgFt.innerHTML =
+            '<span class="dlg-tip">删除这段经历？</span><span class="spacer"></span>' +
+            '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
+            '<button type="button" class="btn btn-del" data-act="delok"' + (saving ? ' disabled' : '') + '>确认删除</button>';
+          return;
+        }
+
+        dlgFt.innerHTML =
+          (state.editing >= 0
+            ? '<button type="button" class="btn btn-del" data-act="del"' + (saving ? ' disabled' : '') + '>删除</button>'
+            : '') +
+          '<span class="spacer"></span>' +
+          '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
+          '<button type="button" class="btn btn-primary" data-act="save"' + (saving ? ' disabled' : '') + '>' +
+          (saving ? '保存中…' : '保存') + '</button>';
+      }
+
+      // i = 要改第几段，-1 表示新增
+      function openModal(i) {
+        state.editing = i;
+        state.confirmingDelete = false;
+
+        var job = i >= 0 ? state.jobs[i] : { title: '', company: '', start: '', end: '', desc: [] };
+
+        inputs.title.value = job.title || '';
+        inputs.company.value = job.company || '';
+        inputs.desc.value = (job.desc || []).join('\n');
+
+        setYm(inputs.startYear, inputs.startMonth, job.start);
+        setYm(inputs.endYear, inputs.endMonth, job.end);
+        inputs.endNow.checked = job.end === '至今';
+        syncEndNow();
+
+        dlgHd.textContent = i >= 0 ? '编辑工作经历' : '新增工作经历';
+        renderFooter();
+
+        mask.hidden = false;
+        inputs.title.focus();
+      }
+
+      function closeModal() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新的界面
+        if (state.saving) return;
+        mask.hidden = true;
+        state.editing = -1;
+        state.confirmingDelete = false;
+      }
+
+      // 返回 { err: 提示语 } 或 { job }，两种结果只有一种能用
+      function readForm() {
+        var title = inputs.title.value.trim();
+        if (!title) return { err: '职位不能为空' };
+
+        var start = readYm(inputs.startYear, inputs.startMonth, '开始');
+        if (start.err) return start;
+
+        var end = readYm(inputs.endYear, inputs.endMonth, '结束', inputs.endNow);
+        if (end.err) return end;
+
+        return {
+          job: {
+            title: title,
+            company: inputs.company.value.trim(),
+            start: start.text,
+            end: end.text,
+            desc: inputs.desc.value.split('\n').map(function(s) {
+              return s.trim();
+            }).filter(function(s) {
+              return s !== '';
+            })
+          }
+        };
+      }
+
+      /**
+       * 提交一整份新列表。
+       *
+       * 先发请求、成功了才换掉 state.jobs —— 失败时界面还是原来那份，
+       * 不用再写一套回滚。
+       */
+      function persist(next, okText) {
+        state.saving = true;
+        renderFooter();
+
+        req('POST', '/profile/saveJobs', { jobs: JSON.stringify(next) }, '保存失败', function(data) {
+          // 得先把 saving 放下来，否则下面 closeModal() 会被它自己那句
+          // 「正在提交就先别关」挡掉，弹窗关不上
+          state.saving = false;
+
+          state.jobs = next;
+          renderList();
+          closeModal();
+          toast(okText + '，共 ' + data.count + ' 段');
+        }).then(function() {
+          // 失败时上面那个回调不跑，saving 得在这儿放下来，
+          // 不然弹窗一直卡在「保存中…」且关不掉
+          state.saving = false;
+          renderFooter();
+        });
+      }
+
+      function submit() {
+        if (state.saving) return;
+
+        var form = readForm();
+        if (form.err) return toast(form.err);
+
+        var next = state.jobs.slice();
+        if (state.editing >= 0) {
+          next[state.editing] = form.job;
+        } else {
+          next.push(form.job);
+        }
+
+        persist(next, state.editing >= 0 ? '已保存' : '已新增');
+      }
+
+      function removeEditing() {
+        if (state.saving || state.editing < 0) return;
+
+        var next = state.jobs.slice();
+        next.splice(state.editing, 1);
+        persist(next, '已删除');
+      }
+
+      // ===== 事件 =====
+
+      listEl.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-edit]');
+        if (btn) openModal(Number(btn.getAttribute('data-edit')));
+      });
+
+      addBtn.addEventListener('click', function() {
+        openModal(-1);
+      });
+
+      // 年份框只收数字，输入法、粘贴进来的中文都拦掉
+      [inputs.startYear, inputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
+      });
+
+      inputs.endNow.addEventListener('change', syncEndNow);
+
+      dlgFt.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-act]');
+        if (!btn) return;
+
+        var act = btn.getAttribute('data-act');
+
+        if (act === 'save') return submit();
+        if (act === 'del') {
+          state.confirmingDelete = true;
+          return renderFooter();
+        }
+        if (act === 'delok') return removeEditing();
+
+        // cancel：确认删除那一步是「不删了」，退回正常那一套；否则就是关弹窗
+        if (state.confirmingDelete) {
+          state.confirmingDelete = false;
+          return renderFooter();
+        }
+        closeModal();
+      });
+
+      // 点弹窗外面、按 Esc 都关掉
+      mask.addEventListener('click', function(e) {
+        if (e.target === mask) closeModal();
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && !mask.hidden) closeModal();
+      });
+
+      // ===== 载入 =====
+
+      fetch('/profile/jobs.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          state.jobs = data;
+          renderList();
+        })
+        .catch(function() {
+          listEl.innerHTML = '<div class="empty">工作经历加载失败，刷新重试。</div>';
+        });
+    })();
+  </script>
+
+</body>
+
+</html>
