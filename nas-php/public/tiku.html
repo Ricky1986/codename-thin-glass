@@ -151,6 +151,13 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* 行尾那两个按钮推到卡片最右：名字和题数留在左边，中间那段空档由这条 margin 吃掉。
+       只给第一个（:first-of-type）—— 两个都给的话空档会摊在它俩中间，✎ 和 ✕ 就分家了。
+       名字长到挤满时没有空档，这条 auto 就是 0，不影响截断 */
+    .qb-side-item button:first-of-type {
+      margin-left: auto;
+    }
+
     /* 改名的 ✎。压暗常驻，不在 hover 时才冒出来：窄屏下左栏是一排可滑的按钮，
        触屏没有 hover，藏起来就没人知道这行能点。宽度固定，不然长名字 hover 时
        会因为腾地方而重排一下 */
