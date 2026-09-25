@@ -489,6 +489,14 @@
         });
       }
 
+      // 2004, 2009 -> "2004年 - 2009年"；只填了一头就只显示一头
+      function yearText(from, to) {
+        var parts = [];
+        if (from) parts.push(esc(from) + '年');
+        if (to) parts.push(esc(to) + '年');
+        return parts.join(' - ');
+      }
+
       function entry(e) {
         // 第一行「软件工程 本科」，只填了学历（高中）时就是「高中」
         var sub = [e.major, e.degree].filter(Boolean).map(esc).join(' ');
@@ -496,7 +504,7 @@
         return '<div class="entry">' +
           '<div class="school">' + esc(e.school) + '</div>' +
           '<div class="sub">' + sub + '</div>' +
-          '<div class="sub">' + esc(e.start_year) + '年 - ' + esc(e.end_year) + '年</div>' +
+          '<div class="sub">' + yearText(e.start_year, e.end_year) + '</div>' +
           '</div>';
       }
 
@@ -506,7 +514,10 @@
           return res.json();
         })
         .then(function(list) {
-          box.innerHTML = list.map(entry).join('');
+          // 软删的那些还留在 json 里（is_deleted: true），只是不显示
+          box.innerHTML = list.filter(function(e) {
+            return !e.is_deleted;
+          }).map(entry).join('');
         })
         .catch(function() {
           box.textContent = '教育经历加载失败';

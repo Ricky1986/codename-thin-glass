@@ -8,24 +8,44 @@ use app\BaseController;
  * 个人主页（简历）的接口。
  *
  * 页面本身都是纯静态文件，不经过这里：
- *   public/profile.html       展示，自己 fetch /profile/jobs.json
- *   public/profile-edit.html  编辑，读同一个 json，保存走下面这个接口
+ *   public/profile.html       展示，自己 fetch /profile/jobs.json、/profile/education.json
+ *   public/profile-edit.html  编辑，读同一批 json，保存走下面这两个接口
  * 所以这边只有数据，没有 view()。
+ *
+ * 两个接口是一套：Body 里各带一个 JSON 字符串，内容是整份数组
+ * （软删的那些也在里面），校验过之后原样覆盖写回对应的 json 文件。
  */
 class Profile extends BaseController
 {
   /**
    * POST /profile/saveJobs
    * Body: jobs = 一个 JSON 字符串，内容是工作经历数组
+   */
+  public function saveJobs()
+  {
+    return $this->saveList('jobs', '工作经历', [$this, 'checkJobs']);
+  }
+
+  /**
+   * POST /profile/saveEducation
+   * Body: education = 一个 JSON 字符串，内容是教育经历数组
+   */
+  public function saveEducation()
+  {
+    return $this->saveList('education', '教育经历', [$this, 'checkEducation']);
+  }
+
+  /**
+   * 两个保存接口共用的那一段：挡 GET、认人、校验、写文件、数一遍还在几条。
    *
    * 收 JSON 字符串而不是让框架解析嵌套表单：前端本来就是 URLSearchParams
    * 表单编码（跟 tiku.html 一样），塞一个字符串最稳，不用赌框架对 [] 嵌套的解析。
    *
-   * 传上来的就是整份（软删的那些也在里面），原样覆盖写回。
-   *
-   * 存回 public/profile/jobs.json，格式跟手写的一样（4 空格缩进、中文不转义）。
+   * @param  string   $name    json 文件名（去掉后缀），也是表单字段名
+   * @param  string   $label   出错提示里用的中文名
+   * @param  callable $check  校验函数，返回规整后的数组
    */
-  public function saveJobs()
+  private function saveList(string $name, string $label, callable $check)
   {
     // 显式注册的 Route::post 拦不住 GET：框架按请求方法过滤规则，GET 匹配不到那条
     // POST 规则就 fall through 到控制器自动映射，全框架没有 405 机制。不自己挡的话
@@ -37,34 +57,34 @@ class Profile extends BaseController
     // 未登录 / token 无效会在这里 die_json(401) 终止，跟别的写接口一个规矩
     get_current_user_id();
 
-    $jobs = $this->checkJobs(input('param.jobs', ''));
+    $list = $check(input('param.' . $name, ''));
 
     $json = json_encode(
-      $jobs,
+      $list,
       JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     );
     if ($json === false) {
-      return die_json(code: 500, msg: '工作经历序列化失败');
+      return die_json(code: 500, msg: $label . '序列化失败');
     }
 
     // json_encode 不带结尾换行，文件原本是有的。这里必须写死 "\n"：
     // PHP_EOL 在 Windows 上是 \r\n，补上去文件就变 CRLF 了
     $json .= "\n";
 
-    $file = $this->app->getRootPath() . 'public/profile/jobs.json';
+    $file = $this->app->getRootPath() . 'public/profile/' . $name . '.json';
 
     // 先写临时文件再 rename 覆盖。展示页是直接读这个文件的，就地往上写的话
     // 正好读到写了一半的内容，页面那边就是 JSON 解析失败
     $tmp = $file . '.tmp';
     if (file_put_contents($tmp, $json) === false || !rename($tmp, $file)) {
       @unlink($tmp);
-      return die_json(code: 500, msg: '写入 jobs.json 失败，看看 public/profile/ 的目录权限');
+      return die_json(code: 500, msg: '写入 ' . $name . '.json 失败，看看 public/profile/ 的目录权限');
     }
 
     // 「共 N 段」只算还在的：软删的那些照样留在文件里，不能算进去
     $alive = 0;
-    foreach ($jobs as $job) {
-      if (!$job['is_deleted']) {
+    foreach ($list as $item) {
+      if (!$item['is_deleted']) {
         $alive++;
       }
     }
@@ -132,6 +152,48 @@ class Profile extends BaseController
     }
 
     return $jobs;
+  }
+
+  /**
+   * 校验前端传来的教育经历，返回规整后的数组。
+   *
+   * 跟 checkJobs 一个路子：只认这六个字段，其余的一律丢掉。
+   *
+   * @param  mixed $raw  education 字段的原始值（JSON 字符串）
+   * @return array<int, array<string, mixed>>
+   */
+  private function checkEducation($raw): array
+  {
+    $list = json_decode((string) $raw, true);
+    if (!is_array($list)) {
+      die_json(code: 400, msg: 'education 必须是一个 JSON 数组');
+    }
+
+    $items = [];
+    foreach ($list as $item) {
+      if (!is_array($item)) {
+        die_json(code: 400, msg: '每条教育经历都得是对象');
+      }
+
+      // 学校是唯一必填的：没名字的一条在页面上就是一行空白，没法认
+      $school = trim((string) ($item['school'] ?? ''));
+      if ($school === '') {
+        die_json(code: 400, msg: '学校名称不能为空');
+      }
+
+      // 这里只有年份没有月份，没填就是 null（比如还在读，毕业年份空着）
+      $items[] = [
+        'school'     => $school,
+        'major'      => trim((string) ($item['major'] ?? '')),
+        'degree'     => trim((string) ($item['degree'] ?? '')),
+        'start_year' => $this->intOrNull($item['start_year'] ?? null),
+        'end_year'   => $this->intOrNull($item['end_year'] ?? null),
+        // 软删标记，跟工作经历一样：删掉的那条留在文件里，两个页面都跳过
+        'is_deleted' => !empty($item['is_deleted']),
+      ];
+    }
+
+    return $items;
   }
 
   /**

@@ -69,6 +69,11 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
     }
 
+    /* 一张卡一段（工作经历、教育经历），之间留出跟 .wrap 内边距一样宽的空 */
+    .panel + .panel {
+      margin-top: 10px;
+    }
+
     .card-hd {
       padding: 12px 16px;
       border-bottom: 1px solid var(--line);
@@ -385,17 +390,26 @@
   <div class="wrap">
     <div class="panel">
       <div class="card-hd">主要工作经历</div>
-      <div class="card-bd" id="list"></div>
+      <div class="card-bd" id="jobs-list"></div>
       <div class="card-ft">
-        <button class="btn" type="button" id="add">+ 新增一段</button>
+        <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card-hd">教育经历</div>
+      <div class="card-bd" id="edu-list"></div>
+      <div class="card-ft">
+        <button class="btn" type="button" id="edu-add">+ 新增一条</button>
       </div>
     </div>
   </div>
 
-  <!-- 编辑弹窗。新增和编辑共用，靠 state.editing 区分（-1 = 新增） -->
-  <div class="mask" id="mask" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-hd">
-      <div class="dlg-hd" id="dlg-hd">编辑工作经历</div>
+  <!-- 编辑弹窗。新增和编辑共用，靠 state.editing 区分（-1 = 新增）；
+       两个列表各一个，壳子长得一样，里面那几栏不一样 -->
+  <div class="mask" id="jobs-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="jobs-dlg-hd">
+      <div class="dlg-hd" id="jobs-dlg-hd">编辑工作经历</div>
       <div class="dlg-bd">
         <div class="fields">
           <label class="field"><span>职位</span><input type="text" id="f-title"></label>
@@ -419,15 +433,45 @@
         </div>
         <label class="field"><span>工作内容（一行一条）</span><textarea id="f-desc"></textarea></label>
       </div>
-      <div class="dlg-ft" id="dlg-ft"></div>
+      <div class="dlg-ft"></div>
+    </div>
+  </div>
+
+  <!-- 教育经历只记年份，所以没有月份下拉、也没有「至今」：还在读就是毕业年份空着 -->
+  <div class="mask" id="edu-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edu-dlg-hd">
+      <div class="dlg-hd" id="edu-dlg-hd">编辑教育经历</div>
+      <div class="dlg-bd">
+        <div class="fields">
+          <label class="field"><span>学校</span><input type="text" id="f-edu-school"></label>
+          <label class="field"><span>专业</span><input type="text" id="f-edu-major" placeholder="软件工程"></label>
+          <label class="field"><span>入学年份</span><input type="text" id="f-edu-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <label class="field"><span>毕业年份</span><input type="text" id="f-edu-end-year" inputmode="numeric" maxlength="4" placeholder="2009"></label>
+        </div>
+        <!-- 没有「未填」那一项：值对不上选项时（空着，或者 json 里手写了别的），
+             下拉一项都不选中、框里是空的，存下去还是空串 -->
+        <label class="field"><span>学历</span>
+          <select id="f-edu-degree">
+            <option>小学</option>
+            <option>初中</option>
+            <option>高中</option>
+            <option>中专/职高/技校</option>
+            <option>高职/高专</option>
+            <option>本科</option>
+            <option>硕士</option>
+            <option>博士</option>
+          </select>
+        </label>
+      </div>
+      <div class="dlg-ft"></div>
     </div>
   </div>
 
   <!-- 删除的确认框。删除没有撤销，列表里两个按钮又挨着，手滑点错整段就没了，
-       所以点了「删除」先在这儿问一句 -->
+       所以点了「删除」先在这儿问一句。两个列表共用这一个框，问话是调用方给的 -->
   <div class="mask" id="del-mask" hidden>
     <div class="dialog dialog-sm" role="dialog" aria-modal="true">
-      <div class="dlg-hd">删除工作经历</div>
+      <div class="dlg-hd">删除</div>
       <div class="dlg-bd" id="del-text"></div>
       <div class="dlg-ft">
         <span class="spacer"></span>
@@ -441,15 +485,313 @@
 
   <script>
     (function() {
-      var listEl = document.getElementById('list');
-      var addBtn = document.getElementById('add');
+      // ===== 公用：两个列表都用这一套 =====
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // ===== 提示 =====
       var toastEl = document.getElementById('toast');
-      var mask = document.getElementById('mask');
-      var dlgHd = document.getElementById('dlg-hd');
-      var dlgFt = document.getElementById('dlg-ft');
+      var toastTimer = 0;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+          toastEl.hidden = true;
+        }, 2000);
+      }
+
+      /**
+       * 统一的接口调用：带 token、解析 JSON、处理错误码。
+       *
+       * 跟 tiku.html 那套一样。注意 die_json 的 401 是 HTTP 200 的业务码，
+       * fetch 不会 reject，只能从 json.code 里判。
+       */
+      function req(method, url, data, failText, onOk) {
+        var opts = { method: method, headers: {} };
+
+        var token = localStorage.getItem('access_token');
+        if (token) {
+          opts.headers['Authorization'] = 'Bearer ' + token;
+        }
+
+        if (data) {
+          // 后端用 input('param.xxx') 取值，普通表单编码就够
+          opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+          opts.body = new URLSearchParams(data).toString();
+        }
+
+        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）
+        return fetch(url, opts)
+          .then(function(res) {
+            // 服务端炸了回的是 HTML 调试页，不是 die_json 的 JSON，解析会抛。
+            // 这里不往外扔，交回 json=null 让它走「HTTP 出错」那条路
+            return res.text().then(function(text) {
+              var json = null;
+              try {
+                json = JSON.parse(text);
+              } catch (e) {}
+              return { status: res.status, json: json };
+            });
+          })
+          .then(function(r) {
+            if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
+            if (r.json.code === 401) return (window.location.href = '/login');
+            if (r.json.code !== 200) return toast(r.json.msg);
+            onOk(r.json.data);
+          })
+          .catch(function() {
+            toast(failText);
+          });
+      }
+
+      // ===== 删除确认框 =====
+      // 两个列表共用这一个框。问哪句话、确认之后干什么，都由调用方传进来
       var delMask = document.getElementById('del-mask');
       var delText = document.getElementById('del-text');
       var delCancel = delMask.querySelector('[data-delact="cancel"]');
+      var delOk = null;
+
+      function openDel(text, onOk) {
+        delText.textContent = text;
+        delOk = onOk;
+        delMask.hidden = false;
+
+        // 焦点给「取消」：手一快敲了回车，是撤销不是删除
+        delCancel.focus();
+      }
+
+      function closeDel() {
+        delMask.hidden = true;
+        delOk = null;
+      }
+
+      delMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-delact]');
+
+        // 点框外面＝不删了
+        if (!btn && e.target !== delMask) return;
+
+        // 得先把它捞出来：下面 closeDel() 一跑，delOk 就清空了
+        var run = delOk;
+
+        // 先收框再发请求：连点两下「确认删除」也就只发一次
+        closeDel();
+        if (btn && btn.getAttribute('data-delact') === 'ok' && run) run();
+      });
+
+      // ===== 列表编辑器 =====
+      // 工作经历和教育经历各一份。共用的就是下面这整套骨架：读 json、画列表、
+      // 开关弹窗、保存、软删；两边的差别都收在 cfg 里
+      var editors = [];
+
+      /**
+       * cfg:
+       *   noun        中文名，用在弹窗标题上
+       *   listId / addId / maskId   列表、新增按钮、编辑弹窗的元素 id
+       *   jsonUrl / saveUrl / key   读哪儿、存哪儿、提交时表单里的字段名
+       *   unit        「共 N 段 / N 条」里的量词
+       *   emptyText / failText      空列表、加载失败时显示的话
+       *   line(item)  列表里那一条长什么样
+       *   blank()     新增时的空条目
+       *   fill(item)  条目 -> 表单
+       *   read()      { err } 或 { item }，两种结果只有一种能用
+       *   ask(item)   删除确认框里问的那句话
+       *   focus()     弹窗开了之后焦点给谁
+       */
+      function makeEditor(cfg) {
+        var listEl = document.getElementById(cfg.listId);
+        var addEl = document.getElementById(cfg.addId);
+        var mask = document.getElementById(cfg.maskId);
+        var dlgHd = mask.querySelector('.dlg-hd');
+        var dlgFt = mask.querySelector('.dlg-ft');
+
+        // editing = 正在改第几条，-1 表示弹窗开在「新增」
+        var state = { items: [], editing: -1, saving: false };
+
+        // 软删的那些还在 state.items 里（保存时整份传回去），只是不画出来。
+        // 按钮上带的 data-* 是它在 state.items 里的下标，不是画出来的第几行
+        function renderList() {
+          var html = '';
+
+          for (var i = 0; i < state.items.length; i++) {
+            if (state.items[i].is_deleted) continue;
+
+            html += '<div class="entry">' +
+              '<div class="entry-btns">' +
+              '<button type="button" class="entry-edit" data-edit="' + i + '" title="编辑这段经历">编辑</button>' +
+              '<button type="button" class="entry-del" data-del="' + i + '" title="删除这段经历">删除</button>' +
+              '</div>' +
+              cfg.line(state.items[i]) +
+              '</div>';
+          }
+
+          listEl.innerHTML = html || '<div class="empty">' + cfg.emptyText + '</div>';
+        }
+
+        function renderFooter() {
+          var saving = state.saving;
+
+          // 弹窗里没有删除：要删就在列表那一行点「删除」，那儿有问话行兜着
+          dlgFt.innerHTML =
+            '<span class="spacer"></span>' +
+            '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
+            '<button type="button" class="btn btn-primary" data-act="save"' + (saving ? ' disabled' : '') + '>' +
+            (saving ? '保存中…' : '保存') + '</button>';
+        }
+
+        // i = 要改第几条，-1 表示新增
+        function openModal(i) {
+          state.editing = i;
+
+          cfg.fill(i >= 0 ? state.items[i] : cfg.blank());
+          dlgHd.textContent = (i >= 0 ? '编辑' : '新增') + cfg.noun;
+          renderFooter();
+
+          mask.hidden = false;
+          cfg.focus();
+        }
+
+        function closeModal() {
+          // 正在提交就先别关，不然响应回来时找不到该刷新的界面
+          if (state.saving) return;
+          mask.hidden = true;
+          state.editing = -1;
+        }
+
+        /**
+         * 提交一整份新列表。
+         *
+         * 先发请求、成功了才换掉 state.items —— 失败时界面还是原来那份，
+         * 不用再写一套回滚。
+         */
+        function persist(next, okText) {
+          state.saving = true;
+          renderFooter();
+
+          var payload = {};
+          payload[cfg.key] = JSON.stringify(next);
+
+          req('POST', cfg.saveUrl, payload, '保存失败', function(data) {
+            // 得先把 saving 放下来，否则下面 closeModal() 会被它自己那句
+            // 「正在提交就先别关」挡掉，弹窗关不上
+            state.saving = false;
+
+            state.items = next;
+            renderList();
+            closeModal();
+            toast(okText + '，共 ' + data.count + ' ' + cfg.unit);
+          }).then(function() {
+            // 失败时上面那个回调不跑，saving 得在这儿放下来，
+            // 不然弹窗一直卡在「保存中…」且关不掉
+            state.saving = false;
+            renderFooter();
+          });
+        }
+
+        function submit() {
+          if (state.saving) return;
+
+          var form = cfg.read();
+          if (form.err) return toast(form.err);
+
+          var next = state.items.slice();
+          if (state.editing >= 0) {
+            // 整条换掉，软删标记得自己带上：form.item 是新造的，身上没有这个字段，
+            // 忘了带就等于编辑一下把删除记录抹了
+            form.item.is_deleted = !!state.items[state.editing].is_deleted;
+            next[state.editing] = form.item;
+          } else {
+            next.push(form.item);
+          }
+
+          persist(next, state.editing >= 0 ? '已保存' : '已新增');
+        }
+
+        /**
+         * 删第 i 条。调用方负责先确认过（上面那个确认框）。
+         *
+         * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
+         * 页面不再显示它。
+         */
+        function removeAt(i) {
+          if (state.saving || i < 0) return;
+
+          var next = state.items.slice();
+
+          // 另造一个对象来打标记，不动 state.items 里那份：请求失败时界面还得是
+          // 原来那份，这是 persist 说好的规矩
+          var marked = {};
+          for (var k in next[i]) {
+            marked[k] = next[i][k];
+          }
+          marked.is_deleted = true;
+          next[i] = marked;
+
+          persist(next, '已删除');
+        }
+
+        listEl.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-edit],[data-del]');
+          if (!btn) return;
+
+          if (btn.hasAttribute('data-edit')) {
+            return openModal(Number(btn.getAttribute('data-edit')));
+          }
+
+          // 删除：先弹确认框，确认了才真删
+          var i = Number(btn.getAttribute('data-del'));
+          openDel(cfg.ask(state.items[i]), function() {
+            removeAt(i);
+          });
+        });
+
+        addEl.addEventListener('click', function() {
+          openModal(-1);
+        });
+
+        dlgFt.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-act]');
+          if (!btn) return;
+
+          // 底下只剩「取消」和「保存」两个按钮，不是保存就是关掉
+          if (btn.getAttribute('data-act') === 'save') return submit();
+
+          closeModal();
+        });
+
+        // 点弹窗外面关掉
+        mask.addEventListener('click', function(e) {
+          if (e.target === mask) closeModal();
+        });
+
+        fetch(cfg.jsonUrl)
+          .then(function(res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function(data) {
+            state.items = data;
+            renderList();
+          })
+          .catch(function() {
+            listEl.innerHTML = '<div class="empty">' + cfg.failText + '</div>';
+          });
+
+        return {
+          isOpen: function() {
+            return !mask.hidden;
+          },
+          close: closeModal
+        };
+      }
+
+      // ===== 工作经历 =====
 
       var inputs = {
         title: document.getElementById('f-title'),
@@ -461,16 +803,6 @@
         endNow: document.getElementById('f-end-now'),
         desc: document.getElementById('f-desc')
       };
-
-      // editing = 正在改第几段，-1 表示弹窗开在「新增」
-      // confirmDel = 确认框里问的是第几段，-1 = 框没开
-      var state = { jobs: [], editing: -1, saving: false, confirmDel: -1 };
-
-      function esc(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-      }
 
       // ===== 年月（跟 profile.html 同一套说法） =====
 
@@ -559,138 +891,8 @@
         inputs.endMonth.hidden = on;
       }
 
-      // ===== 提示 =====
-      var toastTimer = 0;
-
-      function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function() {
-          toastEl.hidden = true;
-        }, 2000);
-      }
-
-      /**
-       * 统一的接口调用：带 token、解析 JSON、处理错误码。
-       *
-       * 跟 tiku.html 那套一样。注意 die_json 的 401 是 HTTP 200 的业务码，
-       * fetch 不会 reject，只能从 json.code 里判。
-       */
-      function req(method, url, data, failText, onOk) {
-        var opts = { method: method, headers: {} };
-
-        var token = localStorage.getItem('access_token');
-        if (token) {
-          opts.headers['Authorization'] = 'Bearer ' + token;
-        }
-
-        if (data) {
-          // 后端用 input('param.xxx') 取值，普通表单编码就够
-          opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
-          opts.body = new URLSearchParams(data).toString();
-        }
-
-        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）
-        return fetch(url, opts)
-          .then(function(res) {
-            // 服务端炸了回的是 HTML 调试页，不是 die_json 的 JSON，解析会抛。
-            // 这里不往外扔，交回 json=null 让它走「HTTP 出错」那条路
-            return res.text().then(function(text) {
-              var json = null;
-              try {
-                json = JSON.parse(text);
-              } catch (e) {}
-              return { status: res.status, json: json };
-            });
-          })
-          .then(function(r) {
-            if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
-            if (r.json.code === 401) return (window.location.href = '/login');
-            if (r.json.code !== 200) return toast(r.json.msg);
-            onOk(r.json.data);
-          })
-          .catch(function() {
-            toast(failText);
-          });
-      }
-
-      // ===== 列表 =====
-
-      // 软删的那些还在 state.jobs 里（保存时整份传回去），只是不画出来。
-      // 按钮上带的 data-* 是它在 state.jobs 里的下标，不是画出来的第几行
-      function renderList() {
-        var html = '';
-
-        for (var i = 0; i < state.jobs.length; i++) {
-          var job = state.jobs[i];
-          if (job.is_deleted) continue;
-
-          var d = duration(job);
-          var desc = (job.desc || []).map(function(line) {
-            return '- ' + esc(line);
-          }).join('<br>');
-
-          html += '<div class="entry">' +
-            '<div class="entry-btns">' +
-            '<button type="button" class="entry-edit" data-edit="' + i + '" title="编辑这段经历">编辑</button>' +
-            '<button type="button" class="entry-del" data-del="' + i + '" title="删除这段经历">删除</button>' +
-            '</div>' +
-            '<div class="title">' + esc(job.title) + '</div>' +
-            '<div class="sub">' + esc(job.company) + '</div>' +
-            '<div class="sub">' + esc(ymText(job.start_year, job.start_month)) + ' - ' +
-            (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month))) +
-            (d ? ' · ' + d : '') + '</div>' +
-            '<div class="desc">' + desc + '</div>' +
-            '</div>';
-        }
-        listEl.innerHTML = html || '<div class="empty">还没有工作经历，点下面「新增一段」。</div>';
-      }
-
-      // ===== 弹窗 =====
-
-      function renderFooter() {
-        var saving = state.saving;
-
-        // 弹窗里没有删除：要删就在列表那一行点「删除」，那儿有问话行兜着
-        dlgFt.innerHTML =
-          '<span class="spacer"></span>' +
-          '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
-          '<button type="button" class="btn btn-primary" data-act="save"' + (saving ? ' disabled' : '') + '>' +
-          (saving ? '保存中…' : '保存') + '</button>';
-      }
-
-      // i = 要改第几段，-1 表示新增
-      function openModal(i) {
-        state.editing = i;
-
-        var job = i >= 0 ? state.jobs[i] : { title: '', company: '', desc: [] };
-
-        inputs.title.value = job.title || '';
-        inputs.company.value = job.company || '';
-        inputs.desc.value = (job.desc || []).join('\n');
-
-        setYm(inputs.startYear, inputs.startMonth, job.start_year, job.start_month);
-        setYm(inputs.endYear, inputs.endMonth, job.end_year, job.end_month);
-        inputs.endNow.checked = !!job.still_this_job;
-        syncEndNow();
-
-        dlgHd.textContent = i >= 0 ? '编辑工作经历' : '新增工作经历';
-        renderFooter();
-
-        mask.hidden = false;
-        inputs.title.focus();
-      }
-
-      function closeModal() {
-        // 正在提交就先别关，不然响应回来时找不到该刷新的界面
-        if (state.saving) return;
-        mask.hidden = true;
-        state.editing = -1;
-      }
-
-      // 返回 { err: 提示语 } 或 { job }，两种结果只有一种能用
-      function readForm() {
+      // 返回 { err: 提示语 } 或 { item }，两种结果只有一种能用
+      function readJobForm() {
         var title = inputs.title.value.trim();
         if (!title) return { err: '职位不能为空' };
 
@@ -701,7 +903,7 @@
         if (end.err) return end;
 
         return {
-          job: {
+          item: {
             title: title,
             company: inputs.company.value.trim(),
             start_year: start.year,
@@ -719,109 +921,57 @@
         };
       }
 
-      /**
-       * 提交一整份新列表。
-       *
-       * 先发请求、成功了才换掉 state.jobs —— 失败时界面还是原来那份，
-       * 不用再写一套回滚。
-       */
-      function persist(next, okText) {
-        state.saving = true;
-        renderFooter();
+      editors.push(makeEditor({
+        noun: '工作经历',
+        listId: 'jobs-list',
+        addId: 'jobs-add',
+        maskId: 'jobs-mask',
+        jsonUrl: '/profile/jobs.json',
+        saveUrl: '/profile/saveJobs',
+        key: 'jobs',
+        unit: '段',
+        emptyText: '还没有工作经历，点下面「新增一段」。',
+        failText: '工作经历加载失败，刷新重试。',
 
-        req('POST', '/profile/saveJobs', { jobs: JSON.stringify(next) }, '保存失败', function(data) {
-          // 得先把 saving 放下来，否则下面 closeModal() 会被它自己那句
-          // 「正在提交就先别关」挡掉，弹窗关不上
-          state.saving = false;
+        line: function(job) {
+          var d = duration(job);
+          var desc = (job.desc || []).map(function(line) {
+            return '- ' + esc(line);
+          }).join('<br>');
 
-          state.jobs = next;
-          renderList();
-          closeModal();
-          toast(okText + '，共 ' + data.count + ' 段');
-        }).then(function() {
-          // 失败时上面那个回调不跑，saving 得在这儿放下来，
-          // 不然弹窗一直卡在「保存中…」且关不掉
-          state.saving = false;
-          renderFooter();
-        });
-      }
+          return '<div class="title">' + esc(job.title) + '</div>' +
+            '<div class="sub">' + esc(job.company) + '</div>' +
+            '<div class="sub">' + esc(ymText(job.start_year, job.start_month)) + ' - ' +
+            (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month))) +
+            (d ? ' · ' + d : '') + '</div>' +
+            '<div class="desc">' + desc + '</div>';
+        },
 
-      function submit() {
-        if (state.saving) return;
+        blank: function() {
+          return { title: '', company: '', desc: [] };
+        },
 
-        var form = readForm();
-        if (form.err) return toast(form.err);
+        fill: function(job) {
+          inputs.title.value = job.title || '';
+          inputs.company.value = job.company || '';
+          inputs.desc.value = (job.desc || []).join('\n');
 
-        var next = state.jobs.slice();
-        if (state.editing >= 0) {
-          // 整条换掉，软删标记得自己带上：form.job 是新造的，身上没有这个字段，
-          // 忘了带就等于编辑一下把删除记录抹了
-          form.job.is_deleted = !!state.jobs[state.editing].is_deleted;
-          next[state.editing] = form.job;
-        } else {
-          next.push(form.job);
+          setYm(inputs.startYear, inputs.startMonth, job.start_year, job.start_month);
+          setYm(inputs.endYear, inputs.endMonth, job.end_year, job.end_month);
+          inputs.endNow.checked = !!job.still_this_job;
+          syncEndNow();
+        },
+
+        read: readJobForm,
+
+        ask: function(job) {
+          return '删除「' + job.title + '」这段经历？';
+        },
+
+        focus: function() {
+          inputs.title.focus();
         }
-
-        persist(next, state.editing >= 0 ? '已保存' : '已新增');
-      }
-
-      // ===== 删除确认框 =====
-
-      // 把第 i 段的名字填进问话里
-      function openDel(i) {
-        state.confirmDel = i;
-        delText.textContent = '删除「' + state.jobs[i].title + '」这段经历？';
-        delMask.hidden = false;
-
-        // 焦点给「取消」：手一快敲了回车，是撤销不是删除
-        delCancel.focus();
-      }
-
-      function closeDel() {
-        delMask.hidden = true;
-        state.confirmDel = -1;
-      }
-
-      /**
-       * 删列表里第 i 段。调用方负责先确认过（上面那个确认框）。
-       *
-       * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
-       * 页面不再显示它。
-       */
-      function removeAt(i) {
-        if (state.saving || i < 0) return;
-
-        var next = state.jobs.slice();
-
-        // 另造一个对象来打标记，不动 state.jobs 里那份：请求失败时界面还得是
-        // 原来那份，这是 persist 说好的规矩
-        var marked = {};
-        for (var k in next[i]) {
-          marked[k] = next[i][k];
-        }
-        marked.is_deleted = true;
-        next[i] = marked;
-
-        persist(next, '已删除');
-      }
-
-      // ===== 事件 =====
-
-      listEl.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-edit],[data-del]');
-        if (!btn) return;
-
-        if (btn.hasAttribute('data-edit')) {
-          return openModal(Number(btn.getAttribute('data-edit')));
-        }
-
-        // 删除：先弹确认框，确认了才真删
-        openDel(Number(btn.getAttribute('data-del')));
-      });
-
-      addBtn.addEventListener('click', function() {
-        openModal(-1);
-      });
+      }));
 
       // 年份框只收数字，输入法、粘贴进来的中文都拦掉
       [inputs.startYear, inputs.endYear].forEach(function(el) {
@@ -832,56 +982,120 @@
 
       inputs.endNow.addEventListener('change', syncEndNow);
 
-      dlgFt.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-act]');
-        if (!btn) return;
+      // ===== 教育经历 =====
 
-        // 底下只剩「取消」和「保存」两个按钮，不是保存就是关掉
-        if (btn.getAttribute('data-act') === 'save') return submit();
+      var eduInputs = {
+        school: document.getElementById('f-edu-school'),
+        major: document.getElementById('f-edu-major'),
+        degree: document.getElementById('f-edu-degree'),
+        startYear: document.getElementById('f-edu-start-year'),
+        endYear: document.getElementById('f-edu-end-year')
+      };
 
-        closeModal();
+      // 2004, 2009 -> "2004年 - 2009年"；只填了一头就只显示一头
+      function yearText(from, to) {
+        var parts = [];
+        if (from) parts.push(esc(from) + '年');
+        if (to) parts.push(esc(to) + '年');
+        return parts.join(' - ');
+      }
+
+      // 「软件工程 本科」；只填了学历（高中）时就是「高中」
+      function eduSub(item) {
+        return [item.major, item.degree].filter(Boolean).map(esc).join(' ');
+      }
+
+      /**
+       * 教育经历只有年份没有月份：空着就是「没填」（null），填了就得是 4 位数字。
+       * 出错返回 { err }，两种结果只有一种能用。
+       */
+      function readYear(el, label) {
+        var v = el.value.trim();
+        if (!v) return { year: null };
+        if (!/^\d{4}$/.test(v)) return { err: label + '年份要写 4 位数字' };
+
+        return { year: +v };
+      }
+
+      editors.push(makeEditor({
+        noun: '教育经历',
+        listId: 'edu-list',
+        addId: 'edu-add',
+        maskId: 'edu-mask',
+        jsonUrl: '/profile/education.json',
+        saveUrl: '/profile/saveEducation',
+        key: 'education',
+        unit: '条',
+        emptyText: '还没有教育经历，点下面「新增一条」。',
+        failText: '教育经历加载失败，刷新重试。',
+
+        line: function(item) {
+          return '<div class="school">' + esc(item.school) + '</div>' +
+            '<div class="sub">' + eduSub(item) + '</div>' +
+            '<div class="sub">' + yearText(item.start_year, item.end_year) + '</div>';
+        },
+
+        blank: function() {
+          return { school: '', major: '', degree: '', start_year: null, end_year: null };
+        },
+
+        fill: function(item) {
+          eduInputs.school.value = item.school || '';
+          eduInputs.major.value = item.major || '';
+          eduInputs.degree.value = item.degree || '';
+          eduInputs.startYear.value = item.start_year ? String(item.start_year) : '';
+          eduInputs.endYear.value = item.end_year ? String(item.end_year) : '';
+        },
+
+        read: function() {
+          var school = eduInputs.school.value.trim();
+          if (!school) return { err: '学校不能为空' };
+
+          var start = readYear(eduInputs.startYear, '入学');
+          if (start.err) return start;
+
+          var end = readYear(eduInputs.endYear, '毕业');
+          if (end.err) return end;
+
+          return {
+            item: {
+              school: school,
+              major: eduInputs.major.value.trim(),
+              degree: eduInputs.degree.value.trim(),
+              start_year: start.year,
+              end_year: end.year
+            }
+          };
+        },
+
+        ask: function(item) {
+          return '删除「' + item.school + '」这条教育经历？';
+        },
+
+        focus: function() {
+          eduInputs.school.focus();
+        }
+      }));
+
+      // 年份框只收数字，跟工作经历那边一样
+      [eduInputs.startYear, eduInputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
       });
 
-      // 点弹窗外面、按 Esc 都关掉
-      mask.addEventListener('click', function(e) {
-        if (e.target === mask) closeModal();
-      });
-
-      delMask.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-delact]');
-
-        // 点框外面＝不删了
-        if (!btn && e.target !== delMask) return;
-
-        var i = state.confirmDel;
-
-        // 先收框再发请求：连点两下「确认删除」也就只发一次
-        closeDel();
-        if (btn && btn.getAttribute('data-delact') === 'ok') removeAt(i);
-      });
+      // ===== Esc =====
 
       document.addEventListener('keydown', function(e) {
         if (e.key !== 'Escape') return;
 
-        // 两个框不会同时开着，先关上面那层
+        // 两个框不会同时开着，先关上面那层（删除确认框压着编辑弹窗）
         if (!delMask.hidden) return closeDel();
-        if (!mask.hidden) closeModal();
+
+        for (var i = 0; i < editors.length; i++) {
+          if (editors[i].isOpen()) return editors[i].close();
+        }
       });
-
-      // ===== 载入 =====
-
-      fetch('/profile/jobs.json')
-        .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
-        .then(function(data) {
-          state.jobs = data;
-          renderList();
-        })
-        .catch(function() {
-          listEl.innerHTML = '<div class="empty">工作经历加载失败，刷新重试。</div>';
-        });
     })();
   </script>
 

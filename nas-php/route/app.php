@@ -37,5 +37,6 @@ Route::post('tiku/saveModule', 'Tiku/saveModule');
 Route::post('tiku/updateModule', 'Tiku/updateModule');
 Route::post('tiku/deleteModule', 'Tiku/deleteModule');
 
-// 同上，saveJobs 是驼峰，自动路由认不出来
+// 同上，saveJobs / saveEducation 是驼峰，自动路由认不出来
 Route::post('profile/saveJobs', 'Profile/saveJobs');
+Route::post('profile/saveEducation', 'Profile/saveEducation');
