@@ -535,16 +535,18 @@
     </div>
   </div>
 
-  <!-- 删除的确认框。删除没有撤销，列表里两个按钮又挨着，手滑点错整段就没了，
-       所以点了「删除」先在这儿问一句。两个列表共用这一个框，问话是调用方给的 -->
-  <div class="mask" id="del-mask" hidden>
+  <!-- 确认框。三个列表、删除和保存两件事，共用这一个框。
+       删除没有撤销，保存一按下去就整份覆盖文件，两头都得先问一句。
+       问什么话、按钮上写什么，都由调用方给 -->
+  <div class="mask" id="confirm-mask" hidden>
     <div class="dialog dialog-sm" role="dialog" aria-modal="true">
-      <div class="dlg-hd">删除</div>
-      <div class="dlg-bd" id="del-text"></div>
+      <div class="dlg-hd" id="confirm-hd"></div>
+      <div class="dlg-bd" id="confirm-text"></div>
       <div class="dlg-ft">
         <span class="spacer"></span>
-        <button type="button" class="btn" data-delact="cancel">取消</button>
-        <button type="button" class="btn btn-del" data-delact="ok">确认删除</button>
+        <button type="button" class="btn" data-cfact="cancel">取消</button>
+        <!-- 确认按钮的样式（红／蓝）和字都由 openConfirm() 现给 -->
+        <button type="button" class="btn" id="confirm-ok" data-cfact="ok"></button>
       </div>
     </div>
   </div>
@@ -631,39 +633,52 @@
           });
       }
 
-      // ===== 删除确认框 =====
-      // 所有列表共用这一个框。问哪句话、确认之后干什么，都由调用方传进来
-      var delMask = document.getElementById('del-mask');
-      var delText = document.getElementById('del-text');
-      var delCancel = delMask.querySelector('[data-delact="cancel"]');
-      var delOk = null;
+      // ===== 确认框 =====
+      // 所有列表、删除和保存，共用这一个框。问什么话、确认之后干什么，
+      // 都由调用方传进来
+      var confirmMask = document.getElementById('confirm-mask');
+      var confirmHd = document.getElementById('confirm-hd');
+      var confirmText = document.getElementById('confirm-text');
+      var confirmOk = document.getElementById('confirm-ok');
+      var confirmCancel = confirmMask.querySelector('[data-cfact="cancel"]');
+      var confirmRun = null;
 
-      function openDel(text, onOk) {
-        delText.textContent = text;
-        delOk = onOk;
-        delMask.hidden = false;
+      /**
+       * o: { title, text, okText, danger, onOk }
+       *
+       * danger 是「删了就没了」那类，确认按钮常驻红色（.btn-del），
+       * 其余（保存、新增）走蓝的 .btn-primary。
+       */
+      function openConfirm(o) {
+        confirmHd.textContent = o.title;
+        confirmText.textContent = o.text;
+        confirmOk.textContent = o.okText;
+        confirmOk.className = 'btn ' + (o.danger ? 'btn-del' : 'btn-primary');
+        confirmRun = o.onOk;
 
-        // 焦点给「取消」：手一快敲了回车，是撤销不是删除
-        delCancel.focus();
+        confirmMask.hidden = false;
+
+        // 焦点给「取消」：手一快敲了回车，是撤销不是确认
+        confirmCancel.focus();
       }
 
-      function closeDel() {
-        delMask.hidden = true;
-        delOk = null;
+      function closeConfirm() {
+        confirmMask.hidden = true;
+        confirmRun = null;
       }
 
-      delMask.addEventListener('click', function(e) {
-        var btn = e.target.closest('[data-delact]');
+      confirmMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-cfact]');
 
-        // 点框外面＝不删了
-        if (!btn && e.target !== delMask) return;
+        // 点框外面＝不确认了
+        if (!btn && e.target !== confirmMask) return;
 
-        // 得先把它捞出来：下面 closeDel() 一跑，delOk 就清空了
-        var run = delOk;
+        // 得先把它捞出来：下面 closeConfirm() 一跑，confirmRun 就清空了
+        var run = confirmRun;
 
-        // 先收框再发请求：连点两下「确认删除」也就只发一次
-        closeDel();
-        if (btn && btn.getAttribute('data-delact') === 'ok' && run) run();
+        // 先收框再干活：连点两下「确认」也就只走一次
+        closeConfirm();
+        if (btn && btn.getAttribute('data-cfact') === 'ok' && run) run();
       });
 
       // ===== 列表编辑器 =====
@@ -778,11 +793,14 @@
         function submit() {
           if (state.saving) return;
 
+          // 问在写之前：校验不过就别弹框了，直接提示哪栏填错
           var form = cfg.read();
           if (form.err) return toast(form.err);
 
+          var editing = state.editing >= 0;
+
           var next = state.items.slice();
-          if (state.editing >= 0) {
+          if (editing) {
             // 整条换掉，软删标记得自己带上：form.item 是新造的，身上没有这个字段，
             // 忘了带就等于编辑一下把删除记录抹了
             form.item.is_deleted = !!state.items[state.editing].is_deleted;
@@ -791,7 +809,17 @@
             next.push(form.item);
           }
 
-          persist(next, state.editing >= 0 ? '已保存' : '已新增');
+          // 保存是整份覆盖文件，按下去就发出去了，先问一句。
+          // editing 得在这儿定下来：persist 是确认之后才跑的，
+          // 那时 state 早不知道被谁动过了
+          openConfirm({
+            title: editing ? '保存' : '新增',
+            text: editing ? '保存对' + cfg.noun + '的修改？' : '新增一' + cfg.unit + cfg.noun + '？',
+            okText: '确认' + (editing ? '保存' : '新增'),
+            onOk: function() {
+              persist(next, editing ? '已保存' : '已新增');
+            }
+          });
         }
 
         /**
@@ -827,8 +855,14 @@
 
           // 删除：先弹确认框，确认了才真删
           var i = Number(btn.getAttribute('data-del'));
-          openDel(cfg.ask(state.items[i]), function() {
-            removeAt(i);
+          openConfirm({
+            title: '删除',
+            text: cfg.ask(state.items[i]),
+            okText: '确认删除',
+            danger: true,
+            onOk: function() {
+              removeAt(i);
+            }
           });
         });
 
@@ -1334,8 +1368,8 @@
       document.addEventListener('keydown', function(e) {
         if (e.key !== 'Escape') return;
 
-        // 两个框不会同时开着，先关上面那层（删除确认框压着编辑弹窗）
-        if (!delMask.hidden) return closeDel();
+        // 两个框不会同时开着，先关上面那层（确认框压着编辑弹窗）
+        if (!confirmMask.hidden) return closeConfirm();
 
         for (var i = 0; i < editors.length; i++) {
           if (editors[i].isOpen()) return editors[i].close();
