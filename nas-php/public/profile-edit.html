@@ -880,10 +880,7 @@
           closeModal();
         });
 
-        // 点弹窗外面关掉
-        mask.addEventListener('click', function(e) {
-          if (e.target === mask) closeModal();
-        });
+        // 点弹窗外面不关掉：只能按「取消」或「保存」走
 
         // 读接口跟写接口一样要登录，所以这儿也得带 token（req() 是 POST 用的，
         // 失败时只会 toast，覆盖不了下面那句「加载失败，刷新重试」）
@@ -1373,15 +1370,11 @@
 
       // ===== Esc =====
 
+      // 只关确认框；编辑弹窗不吃 Esc（只能按「取消」或「保存」走）
       document.addEventListener('keydown', function(e) {
         if (e.key !== 'Escape') return;
 
-        // 两个框不会同时开着，先关上面那层（确认框压着编辑弹窗）
         if (!confirmMask.hidden) return closeConfirm();
-
-        for (var i = 0; i < editors.length; i++) {
-          if (editors[i].isOpen()) return editors[i].close();
-        }
       });
     })();
   </script>
