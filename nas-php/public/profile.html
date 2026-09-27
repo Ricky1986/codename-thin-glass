@@ -467,8 +467,9 @@
           return '- ' + esc(line);
         }).join('<br>');
 
-        var span = esc(ymText(job.start_year, job.start_month)) + ' - ' +
-          (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month)));
+        // 还在职的没有结束那头，写成「2025年1月 至今」，不挂连接号
+        var span = esc(ymText(job.start_year, job.start_month)) +
+          (job.still_this_job ? ' 至今' : ' - ' + esc(ymText(job.end_year, job.end_month)));
         var span2 = duration(job);
 
         return '<div class="entry">' +
