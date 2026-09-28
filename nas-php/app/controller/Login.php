@@ -119,8 +119,15 @@ class Login extends BaseController
     die_json(400, '用户名或密码错误');
   }
 
+  // 登录页已搬到 public/login.html，一个纯静态文件，不经过这里。
+  //
+  // 只留跳转。之所以不能直接删，是因为 /login 是未登录时的落地地址：
+  // 后台首页、笔记、题库、主页展示/编辑页拿到 401 后都往这里跳，
+  // old_index.html 的「退出」也是。这些调用点因此一个字都不用改。
+  //
+  // 注意 doLogin / verifyCode / login 才是接口，不在这里，照常。
   function index()
   {
-    return view();
+    return redirect('/login.html');
   }
 }
