@@ -7,7 +7,7 @@
   <title>知识库</title>
   <!-- 不引 layui：这页的样式全在下面写死，它的 reset 只会来捣乱 -->
   <style>
-    /* 配色跟笔记页(view/note)、题库(public/tiku.html)同一套 token，几个页面切换时不该像换了个应用 */
+    /* 配色跟笔记页(view/note)、题库(public/app/tiku.html)同一套 token，几个页面切换时不该像换了个应用 */
     :root {
       color-scheme: dark;
       --bg: #0d1017;

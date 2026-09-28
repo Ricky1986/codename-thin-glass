@@ -3,7 +3,7 @@
       --nav-width: 70px;
       /* 视频与页面右侧的留白 */
       --video-gap-right: 10px;
-      /* 上留白 + 下留白 之和; 1.html 用它计算每次滚动的位移, 必须等于两者相加 */
+      /* 上留白 + 下留白 之和; videos.html 用它计算每次滚动的位移, 必须等于两者相加 */
       --video-margin-bottom: 20px;
     }
 

@@ -13,8 +13,8 @@ use think\facade\Db;
  * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
  *
  * 页面本身都是纯静态文件，不经过这里：
- *   public/homepage.html       展示，自己 fetch 上面那三个读接口
- *   public/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
+ *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
+ *   public/app/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
  * 所以这边只有数据，没有 view()。
  *
  * 读写都认人：没登录就 401，页面拿到 401 直接跳登录页，内容一个字都不给。

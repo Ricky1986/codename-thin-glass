@@ -623,11 +623,11 @@
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/device', width: 'min(760px, 72%)' },
-      { name: '视频', icon: '📽️', url: '/1.html' },
+      { name: '视频', icon: '📽️', url: '/app/videos.html' },
       { name: '文件管理', icon: '🗄️', url: '/file' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
       { name: '笔记', icon: '📒', url: '/note' },
-      { name: '题库', icon: '📚', url: '/tiku.html' },
+      { name: '题库', icon: '📚', url: '/app/tiku.html' },
       { name: '知识库', icon: '📖', url: '/wiki' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
       { name: '贪吃蛇', icon: '🐍', url: '/snake' },
@@ -635,7 +635,7 @@
       // 内容全挤在中间一条竖线上,这里收窄到跟二维码本身差不多宽。
       // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
       { name: '二维码', icon: '📱', url: '/qrcode', width: 'min(420px, 72%)' },
-      { name: '我的主页', icon: '👤', url: '/homepage.html' },
+      { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
       { name: '房间规划', icon: '📐', url: '/plan_your_room' }
     ];
 
