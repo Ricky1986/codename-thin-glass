@@ -174,7 +174,8 @@
     }
 
     /* ---------- tabs ---------- */
-    .tabs-nav {
+    .tabs-nav,
+    .subtabs-nav {
       display: flex;
       overflow-x: auto;
       background: var(--card);
@@ -185,7 +186,14 @@
       scrollbar-width: thin;
     }
 
-    .tab {
+    /* 下一级标签：坐在卡片上方，比顶层那条矮一点 */
+    .subtabs-nav {
+      margin-bottom: 10px;
+      padding: 0 6px;
+    }
+
+    .tab,
+    .subtab {
       flex: 0 0 auto;
       padding: 12px 18px;
       border: 0;
@@ -198,11 +206,18 @@
       transition: color .15s ease;
     }
 
-    .tab:hover {
+    .subtab {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .tab:hover,
+    .subtab:hover {
       color: var(--ink);
     }
 
-    .tab[aria-selected="true"] {
+    .tab[aria-selected="true"],
+    .subtab[aria-selected="true"] {
       border-bottom-color: var(--accent);
       color: var(--ink);
     }
@@ -222,11 +237,13 @@
       margin-top: 10px;
     }
 
-    .tab-panel[hidden] {
+    .tab-panel[hidden],
+    .subtab-panel[hidden] {
       display: none;
     }
 
-    .tab-panel:focus-visible {
+    .tab-panel:focus-visible,
+    .subtab-panel:focus-visible {
       outline: 2px solid var(--accent-ink);
       outline-offset: 2px;
     }
@@ -341,7 +358,6 @@
         <button class="tab" role="tab" id="tab-btn-info" aria-controls="tab-info" aria-selected="true">资料</button>
         <button class="tab" role="tab" id="tab-btn-feed" aria-controls="tab-feed" aria-selected="false" tabindex="-1">印象 <em>19</em></button>
         <button class="tab" role="tab" id="tab-btn-liked" aria-controls="tab-liked" aria-selected="false" tabindex="-1">喜欢 <em>2802</em></button>
-        <button class="tab" role="tab" id="tab-btn-music" aria-controls="tab-music" aria-selected="false" tabindex="-1">听歌 <em>0</em></button>
       </div>
 
       <div class="tabs-body">
@@ -386,31 +402,43 @@
 
         <!-- 喜欢 -->
         <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0" hidden>
-          <div class="card panel">
-            <div class="card-hd">喜欢的歌</div>
-            <div class="card-bd">
-              <span class="count">22</span> 首
-            </div>
+          <div class="subtabs-nav" role="tablist" aria-label="喜欢的时间范围">
+            <button class="subtab" role="tab" id="subtab-btn-liked-week" aria-controls="subtab-liked-week" aria-selected="true">近7日</button>
+            <button class="subtab" role="tab" id="subtab-btn-liked-all" aria-controls="subtab-liked-all" aria-selected="false" tabindex="-1">全部</button>
           </div>
-        </section>
 
-        <!-- 听歌 -->
-        <section class="tab-panel" id="tab-music" role="tabpanel" aria-labelledby="tab-btn-music" tabindex="0" hidden>
-          <div class="grid">
-            <div class="card panel">
-              <div class="card-hd">7天听歌榜</div>
-              <div class="card-bd">
-                <span class="count">22</span> 首
+          <section class="subtab-panel" id="subtab-liked-week" role="tabpanel" aria-labelledby="subtab-btn-liked-week" tabindex="0">
+            <div class="grid">
+              <div class="card panel">
+                <div class="card-hd">近7日音频榜单</div>
+                <div class="card-bd"></div>
+              </div>
+
+              <div class="card panel">
+                <div class="card-hd">近7日点赞</div>
+                <div class="card-bd"></div>
               </div>
             </div>
+          </section>
 
-            <div class="card panel">
-              <div class="card-hd">累计听歌榜</div>
-              <div class="card-bd">
-                <span class="count">2222</span> 首
+          <section class="subtab-panel" id="subtab-liked-all" role="tabpanel" aria-labelledby="subtab-btn-liked-all" tabindex="0" hidden>
+            <div class="grid">
+              <div class="card panel">
+                <div class="card-hd">历史音频榜</div>
+                <div class="card-bd"></div>
+              </div>
+
+              <div class="card panel">
+                <div class="card-hd">喜欢的视频</div>
+                <div class="card-bd"></div>
+              </div>
+
+              <div class="card panel">
+                <div class="card-hd">喜欢的音频</div>
+                <div class="card-bd"></div>
               </div>
             </div>
-          </div>
+          </section>
         </section>
 
       </div>
@@ -443,6 +471,44 @@
 
       // 左右方向键切换
       root.querySelector('.tabs-nav').addEventListener('keydown', function(e) {
+        var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+
+        var i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+
+        var next = tabs[(i + step + tabs.length) % tabs.length];
+        select(next);
+        next.focus();
+      });
+    })();
+
+    // 「喜欢」里那条下一级标签：近7日 / 全部，各带一摊卡片。数据还没接口，卡片先空着
+    (function() {
+      var nav = document.querySelector('.subtabs-nav');
+      if (!nav) return;
+
+      var tabs = Array.prototype.slice.call(nav.querySelectorAll('.subtab'));
+
+      function select(tab) {
+        tabs.forEach(function(item) {
+          var on = item === tab;
+          item.setAttribute('aria-selected', on ? 'true' : 'false');
+          item.tabIndex = on ? 0 : -1;
+
+          var panel = document.getElementById(item.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !on;
+        });
+      }
+
+      nav.addEventListener('click', function(e) {
+        var tab = e.target.closest('.subtab');
+        if (tab) select(tab);
+      });
+
+      // 左右方向键切换
+      nav.addEventListener('keydown', function(e) {
         var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
 
