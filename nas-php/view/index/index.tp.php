@@ -630,13 +630,13 @@
       { name: '题库', icon: '📚', url: '/app/tiku.html' },
       { name: '知识库', icon: '📖', url: '/app/wiki.html' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
-      { name: '贪吃蛇', icon: '🐍', url: '/snake' },
+      { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
       // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,
       // 内容全挤在中间一条竖线上,这里收窄到跟二维码本身差不多宽。
       // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
-      { name: '二维码', icon: '📱', url: '/qrcode', width: 'min(420px, 72%)' },
+      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)' },
       { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
-      { name: '房间规划', icon: '📐', url: '/plan_your_room' }
+      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' }
     ];
 
     var WALLPAPERS = [
