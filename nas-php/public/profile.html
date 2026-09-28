@@ -105,7 +105,32 @@
 
     /* ---------- 资料头 ---------- */
     .profile {
-      padding: 15px 32px;
+      /* 底部多留一点，给右下角的签名让位 */
+      padding: 20px 32px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .avatar {
+      flex: none;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--line);
+    }
+
+    .profile-main {
+      min-width: 0;
+    }
+
+    .signature {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      font-size: 12px;
+      color: var(--ink-2);
     }
 
     .dist-id {
@@ -117,7 +142,7 @@
     }
 
     .name {
-      font-size: 30px;
+      font-size: 28px;
       font-weight: 500;
       line-height: 1.3;
       color: var(--ink);
@@ -291,15 +316,21 @@
     <section class="panel profile">
       <div class="dist-id">分布式ID: 9428658@qq.com</div>
 
-      <div class="name">张里琦</div>
-      <div class="headline">
-        可类云 业务拓展专员
+      <img class="avatar" src="/static/ricky.jpg" alt="张里琦" width="96" height="96">
+
+      <div class="profile-main">
+        <div class="name">张里琦</div>
+        <div class="headline">
+          可类云 业务拓展专员
+        </div>
+        <div class="tags">
+          <span class="tag">♂️男·40岁</span>
+          <span class="tag">北京城市学院</span>
+          <span class="tag">获赞: 222</span>
+        </div>
       </div>
-      <div class="tags">
-        <span class="tag">♂️男·40岁</span>
-        <span class="tag">北京城市学院</span>
-        <span class="tag">获赞: 222</span>
-      </div>
+
+      <div class="signature">你若信, 就必看见神的荣耀</div>
 
       <!-- 做汉堡，送餐，做咖啡，写代码，装软件 -->
     </section>
