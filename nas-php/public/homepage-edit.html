@@ -410,6 +410,11 @@
       gap: 12px;
     }
 
+    /* 一项一行：基本资料那四栏挨着往下排。复用 .fields 的 12px 行距，只把两列改成一列 */
+    .fields-1col {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     /* 一行一条设置：左边写这项是什么，右边的下拉选公开范围。
        「喜欢的公开范围」跟「名字 / 生日」不是一回事：那几栏标题在上、框在下，
        这条是标题在左、框在右，所以另起一套，不套 .field */
@@ -420,7 +425,10 @@
       gap: 16px;
     }
 
-    .setting + .setting {
+    /* 两条设置之间隔开。中间夹了一句 .hint 的也算：那时后一条前面是 hint 不是 setting，
+       单靠上面那条选不中 */
+    .setting + .setting,
+    .hint + .setting {
       margin-top: 12px;
     }
 
@@ -564,7 +572,8 @@
           <div class="panel">
             <div class="card-hd" id="basic-hd" role="button" tabindex="0" aria-expanded="true">基本资料<span class="caret"></span></div>
             <div class="card-bd">
-              <div class="fields">
+              <div class="fields fields-1col">
+                <label class="field"><span>头像</span><input type="file" id="f-avatar" accept="image/*"></label>
                 <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
                 <label class="field"><span>性别</span>
                   <select id="f-gender">
@@ -573,7 +582,6 @@
                   </select>
                 </label>
                 <label class="field"><span>生日</span><input type="date" id="f-birthday"></label>
-                <label class="field"><span>头像</span><input type="file" id="f-avatar" accept="image/*"></label>
               </div>
             </div>
             <div class="card-ft">
@@ -621,6 +629,16 @@
                 </select>
               </div>
               <p class="hint" id="jobs-scope-hint">将在您的主页显示您的主要工作经历</p>
+
+              <div class="setting">
+                <span>选择一个在职的经历, 放在您主页的顶部卡片</span>
+                <!-- 选项以后由在读的那些工作经历填，现在先摆两条看着。「不放」打头，
+                     它也是默认那条：不选的话顶部卡片就不摆经历 -->
+                <select>
+                  <option>不放</option>
+                  <option>可类云 业务拓展专员</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -645,6 +663,16 @@
                 </select>
               </div>
               <p class="hint" id="edu-scope-hint">将在您的主页显示您的教育经历</p>
+
+              <div class="setting">
+                <span>选择一个学校, 放在您主页的顶部卡片</span>
+                <!-- 选项以后由教育经历那些学校填，现在先摆两条看着。「不放」打头，
+                     它也是默认那条：不选的话顶部卡片就不摆学校 -->
+                <select>
+                  <option>不放</option>
+                  <option>北京城市学院</option>
+                </select>
+              </div>
             </div>
           </div>
 
