@@ -174,8 +174,7 @@
     }
 
     /* ---------- tabs ---------- */
-    .tabs-nav,
-    .subtabs-nav {
+    .tabs-nav {
       display: flex;
       overflow-x: auto;
       background: var(--card);
@@ -186,14 +185,14 @@
       scrollbar-width: thin;
     }
 
-    /* 下一级标签：坐在卡片上方，比顶层那条矮一点 */
+    /* 下一级标签：两个按钮，坐在卡片上方 */
     .subtabs-nav {
-      margin-bottom: 10px;
-      padding: 0 6px;
+      display: flex;
+      gap: 6px;
+      margin: 0 0 10px;
     }
 
-    .tab,
-    .subtab {
+    .tab {
       flex: 0 0 auto;
       padding: 12px 18px;
       border: 0;
@@ -207,18 +206,36 @@
     }
 
     .subtab {
-      padding: 8px 14px;
+      flex: 0 0 auto;
+      padding: 6px 16px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink-2);
+      font: inherit;
       font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color .15s ease, border-color .15s ease, background .15s ease;
     }
 
-    .tab:hover,
-    .subtab:hover {
+    .tab:hover {
       color: var(--ink);
     }
 
-    .tab[aria-selected="true"],
-    .subtab[aria-selected="true"] {
+    .subtab:hover {
+      border-color: var(--accent-ink);
+      color: var(--ink);
+    }
+
+    .tab[aria-selected="true"] {
       border-bottom-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .subtab[aria-selected="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
       color: var(--ink);
     }
 
@@ -410,12 +427,12 @@
           <section class="subtab-panel" id="subtab-liked-week" role="tabpanel" aria-labelledby="subtab-btn-liked-week" tabindex="0">
             <div class="grid">
               <div class="card panel">
-                <div class="card-hd">近7日音频榜单</div>
+                <div class="card-hd">近7日常听</div>
                 <div class="card-bd"></div>
               </div>
 
               <div class="card panel">
-                <div class="card-hd">近7日点赞</div>
+                <div class="card-hd">近7日喜欢</div>
                 <div class="card-bd"></div>
               </div>
             </div>
@@ -424,17 +441,17 @@
           <section class="subtab-panel" id="subtab-liked-all" role="tabpanel" aria-labelledby="subtab-btn-liked-all" tabindex="0" hidden>
             <div class="grid">
               <div class="card panel">
-                <div class="card-hd">历史音频榜</div>
-                <div class="card-bd"></div>
-              </div>
-
-              <div class="card panel">
-                <div class="card-hd">喜欢的视频</div>
+                <div class="card-hd">最爱听</div>
                 <div class="card-bd"></div>
               </div>
 
               <div class="card panel">
                 <div class="card-hd">喜欢的音频</div>
+                <div class="card-bd"></div>
+              </div>
+
+              <div class="card panel span-all">
+                <div class="card-hd">喜欢的视频</div>
                 <div class="card-bd"></div>
               </div>
             </div>
