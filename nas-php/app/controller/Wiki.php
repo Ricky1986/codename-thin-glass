@@ -9,17 +9,6 @@ class Wiki extends BaseController
 {
 
 
-  // wiki 首页已搬到 public/app/wiki.html，一个纯静态文件，不经过这里。
-  //
-  // 只留跳转，兼容存了 /wiki 的书签和外部链接。
-  // 注意 detail / edit 这两页仍是这里的视图（名字是 URL 里的参数，静态不了），
-  // 它们内部的「← 知识库」和删除后跳转都已直接指向 /app/wiki.html，不再走这个 302。
-  public function index()
-  {
-    return redirect('/app/wiki.html');
-  }
-
-
   // wiki详情页
   public function detail($namo)
   {

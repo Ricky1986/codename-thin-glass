@@ -13,8 +13,5 @@ class Index extends BaseController
         return view();
     }
 
-    public function hello($name = 'ThinkPHP8')
-    {
-        return 'hello,' . $name;
-    }
+
 }

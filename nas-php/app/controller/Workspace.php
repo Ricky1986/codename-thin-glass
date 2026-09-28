@@ -212,16 +212,6 @@ class Workspace extends BaseController
     return $files;
   }
 
-  // 页面已搬到 public/app/workspace.html，一个纯静态文件，不经过这里。
-  //
-  // 只留跳转，兼容 layx 演示页（public/layx/index.html）和存了 /workspace 的书签。
-  // 注意扫描不是在这里做的 —— 静态页自己会去调下面的 refresh()，
-  // 所以走不走这个 302 都不影响数据新鲜度。
-  public function index()
-  {
-    return redirect('/app/workspace.html');
-  }
-
   /**
    * GET /workspace/refresh
    * 重新统计各仓库的提交，写出 public/json/git-updates.json 和 repos.json，供静态页读取。
