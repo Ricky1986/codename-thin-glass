@@ -7,7 +7,7 @@
   <title>文件管理</title>
   <link href="//cdn.staticfile.net/layui/2.11.0/css/layui.css" rel="stylesheet">
   <style> 
-    /* 配色与 note/index.tp.php 同一套变量，两个页面看起来才像同一个系统 */
+    /* 配色与 public/app/note.html 同一套变量，两个页面看起来才像同一个系统 */
     :root {
       --bg: #0d1017;
       --panel: #12161f;

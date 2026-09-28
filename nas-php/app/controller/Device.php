@@ -6,16 +6,18 @@ use app\BaseController;
 
 class Device extends BaseController
 {
+  // 设置页已搬到 public/app/settings.html，一个纯静态文件，不经过这里。
+  //
+  // 这里只留跳转，兼容遗留链接和存了 /device 的书签：
+  //   - Manage::index() 的 redirect('/device#manage')
+  //   - public/old_index.html 里的「首页」链接和默认 iframe src
+  // hash 不用管：#manage 这类片段由浏览器带过 302，Location 里没写也会继承下来。
+  //
+  // 页面原先靠 request()->domain() 拿本实例地址（换 IP / 端口 / 域名都不用改代码），
+  // 那部分现在由 settings.html 里的 location.origin 顶替，同样是 scheme://host[:port]。
   public function index()
   {
-    // 站点地址按当前请求算：换 IP、换端口、走域名访问都不用再改代码。
-    // 用 domain() 而不是 host()，取的是 scheme://host[:port] 整体；
-    // 注意它那个参数名叫 $port 但实际转发给 host($strict)，传 true 会把端口砍掉，
-    // 本机跑 8000 时二维码就扫不开了，这里必须用默认值
-    $siteUrl = request()->domain();
-    // 视图目录已改名 setting（页面标题是「设置」），但控制器和 URL /device 保持不变，
-    // 所以这里必须显式指定模板，不能用 view('') 走默认的 device/index
-    return view('/setting/index', ['siteUrl' => $siteUrl]);
+    return redirect('/app/settings.html');
   }
 
   function test()

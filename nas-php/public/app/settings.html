@@ -8,7 +8,7 @@
   <!-- 原来指向 /static/js/qrcanvas.js，该文件不存在(404)，二维码一直是空的；与 qrcode 页统一走 CDN -->
   <script src="//cdn.jsdelivr.net/npm/qrcanvas@3"></script>
   <style>
-    /* 与 view/note/index.tp.php 共用一套 token，两页在同一个桌面里观感一致 */
+    /* 与 public/app/note.html 共用一套 token，两页在同一个桌面里观感一致 */
     :root {
       color-scheme: dark;
       --bg: #0d1017;
@@ -704,9 +704,7 @@
             <div class="net">
               <div class="net-info">
                 <span class="net-label">本实例地址</span>
-                <a class="link" href="<?php echo htmlspecialchars($siteUrl); ?>" target="_blank" rel="noopener">
-                  <?php echo htmlspecialchars($siteUrl); ?>
-                </a>
+                <a class="link" id="site-url" target="_blank" rel="noopener"></a>
               </div>
               <div class="qr">
                 <div id="qrcode"></div>
@@ -722,12 +720,20 @@
   </div>
 
   <script>
+    // 本实例地址：原来是 Device::index() 注入的 request()->domain()，页面转静态后改在这里取。
+    // location.origin 同样是 scheme://host[:port]，换 IP、换端口、走域名访问都不用改代码。
+    var siteUrl = location.origin;
+
+    var siteLink = document.getElementById('site-url');
+    siteLink.href = siteUrl;
+    siteLink.textContent = siteUrl;
+
     // qrcanvas 来自 CDN，加载失败时它是 undefined。不做判断的话这里抛的
     // ReferenceError 会把同一块 <script> 里下面那段标签切换逻辑一起带走，
     // 表现是全部 tab 都点不动
     if (typeof qrcanvas !== 'undefined') {
       var canvas = qrcanvas.qrcanvas({
-        data: "<?php echo htmlspecialchars($siteUrl); ?>"
+        data: siteUrl
       });
       document.getElementById("qrcode").appendChild(canvas);
     }
@@ -932,7 +938,7 @@
         renderBox()
       }
 
-      // 统一带登录 token，与 note/index.tp.php 的做法一致（从 localStorage 取）
+      // 统一带登录 token，与 public/app/note.html 的做法一致（从 localStorage 取）
       function api(url, options) {
         var opt = options || {}
         var headers = {}

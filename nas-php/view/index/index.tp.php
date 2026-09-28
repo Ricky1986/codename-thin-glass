@@ -622,7 +622,7 @@
       // width 可省,省了就用默认的 72%。设置页是"左标签 + 右面板"的表单,
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '设置', icon: '⚙️', url: '/device', width: 'min(760px, 72%)' },
+      { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
       { name: '视频', icon: '📽️', url: '/app/videos.html' },
       { name: '文件管理', icon: '🗄️', url: '/file' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
@@ -708,7 +708,7 @@
     // 取不到就退回默认名，不弹提示 —— 任务栏少个名字不值得打断整个桌面。
     (function() {
       var headers = {};
-      // 和 setting/index.tp.php 的 api() 同一套：token 放 localStorage，走 Authorization 头
+      // 和 public/app/settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
@@ -722,7 +722,7 @@
         .catch(function() { setInstanceName(''); });
     })();
 
-    // 设置页在 iframe 窗口里改完站名后推过来的（见 setting/index.tp.php 的 save）。
+    // 设置页在 iframe 窗口里改完站名后推过来的（见 public/app/settings.html 的 save）。
     // 外层桌面页不会因为 iframe 内部的变化重新渲染，不推这一下就得手动刷新才看得到新名字。
     window.addEventListener('message', function(e) {
       // 同源校验：别的窗口/页面也能往这个窗口 postMessage，不加判断等于认了外来数据
