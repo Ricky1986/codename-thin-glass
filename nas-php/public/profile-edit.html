@@ -60,6 +60,27 @@
       padding: 10px;
     }
 
+    /* ---------- 右下角悬浮的退出入口（跟 profile.html 那个一套） ---------- */
+    .editor-link {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10;
+      padding: 6px 14px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.4;
+      text-decoration: none;
+      transition: border-color .15s ease;
+    }
+
+    .editor-link:hover {
+      border-color: var(--accent);
+    }
+
     /* ---------- 卡片（跟 profile.html 一套） ---------- */
     .panel {
       position: relative;
@@ -431,6 +452,8 @@
 </head>
 
 <body>
+
+  <a class="editor-link" href="/profile.html">退出编辑器</a>
 
   <div class="wrap">
     <div class="panel">
