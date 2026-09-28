@@ -282,6 +282,20 @@
       margin-top: 0;
     }
 
+    /* 瀑布流：卡片各自成列、互不拉齐。
+       原生的 display: grid-lanes 目前只有 Safari 26.4+ 默认开，Chrome/Firefox 还在开关后面，
+       所以走多列。column-width 和栅格的 minmax(300px, 1fr) 一个意思：宽度够就两列，窄了自动一列 */
+    .grid.masonry {
+      display: block;
+      columns: 300px;
+      column-gap: 10px;
+    }
+
+    .grid.masonry > .card {
+      margin: 0 0 10px;
+      break-inside: avoid;
+    }
+
     .feed {
       max-width: 560px;
     }
@@ -381,21 +395,21 @@
 
         <!-- 资料 -->
         <section class="tab-panel" id="tab-info" role="tabpanel" aria-labelledby="tab-btn-info" tabindex="0">
-          <div class="grid">
+          <div class="grid masonry">
 
-            <div class="card panel span-all">
+            <div class="card panel">
               <div class="card-hd">主要工作经历</div>
               <div class="card-bd" id="jobs"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd">教育经历</div>
-              <div class="card-bd" id="education"></div>
+              <div class="card-hd">居住历史</div>
+              <div class="card-bd" id="residence"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd">居住历史</div>
-              <div class="card-bd" id="residence"></div>
+              <div class="card-hd">教育经历</div>
+              <div class="card-bd" id="education"></div>
             </div>
 
           </div>
