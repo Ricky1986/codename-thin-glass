@@ -449,7 +449,6 @@
       top: calc(var(--taskbar-h) + 10px);
       width: 320px;
       max-height: 70vh;
-      overflow-y: auto;
       padding: 12px;
       background: rgba(28, 30, 40, .92);
       backdrop-filter: blur(24px);
@@ -462,7 +461,17 @@
     }
 
     #start-menu.open {
-      display: block;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 应用列表:菜单高度封顶(70vh)时滚的是这一层,"退出"留在外面钉在底部。
+       高度不够时列表要缩下去才能滚,而 flex 子项的 min-height 默认是 auto
+       (即内容高),不归零的话它顶多缩到内容高,整个菜单被撑破。 */
+    #start-menu .sm-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     #start-menu .sm-title {
@@ -492,11 +501,18 @@
       text-align: center;
     }
 
-    /* 退出项:与上面的应用列表之间用一条分隔线隔开 */
+    /* 退出项:与上面的应用列表之间用一条分隔线隔开。
+       分隔线和退出项都不参与伸缩(flex 子项默认可压缩),否则列表撑满时
+       先被压扁的是这条 1px 的线,退出项也会跟着矮一截 */
     #start-menu .sm-sep {
+      flex: none;
       height: 1px;
       margin: 8px 4px;
       background: rgba(255, 255, 255, .12);
+    }
+
+    #start-menu .sm-logout {
+      flex: none;
     }
 
     /* 悬停变红,和普通应用区分开(与窗口关闭按钮同一个红) */
@@ -1027,6 +1043,11 @@
     }
 
     // ===== 开始菜单 =====
+    // 应用列表单独包一层:菜单高度封顶时滚的是这一层,"退出"留在外面钉在底部
+    var smList = document.createElement('div');
+    smList.className = 'sm-list';
+    startMenu.appendChild(smList);
+
     APPS.forEach(function(app) {
       var item = document.createElement('div');
       item.className = 'sm-item';
@@ -1035,7 +1056,7 @@
         toggleStartMenu(false);
         openApp(app);
       });
-      startMenu.appendChild(item);
+      smList.appendChild(item);
     });
 
     // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
