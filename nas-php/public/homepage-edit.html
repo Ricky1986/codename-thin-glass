@@ -90,7 +90,8 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
     }
 
-    /* 一张卡一段（工作经历、教育经历），之间留出跟 .wrap 内边距一样宽的空 */
+    /* 一个标签里不止一张卡时（工作经历那张公开范围、下面那张列表），
+       卡与卡之间留出跟 .wrap 内边距一样宽的空 */
     .panel + .panel {
       margin-top: 10px;
     }
@@ -220,6 +221,50 @@
 
     .empty {
       color: var(--ink-3);
+    }
+
+    /* ---------- tabs（跟 homepage.html 那个一套） ---------- */
+    .tabs-nav {
+      display: flex;
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      margin: 0;
+      padding: 0 8px;
+      scrollbar-width: thin;
+    }
+
+    .tab {
+      flex: 0 0 auto;
+      padding: 12px 18px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      color: var(--ink-2);
+      font: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color .15s ease;
+    }
+
+    .tab:hover {
+      color: var(--ink);
+    }
+
+    .tab[aria-selected="true"] {
+      border-bottom-color: var(--accent);
+      color: var(--ink);
+    }
+
+    /* 标签底下那一摊，跟标签栏之间留出跟卡片之间一样宽的空 */
+    .tabs-body {
+      margin-top: 10px;
+    }
+
+    .tab-panel:focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
     }
 
     /* ---------- 按钮 ---------- */
@@ -365,6 +410,35 @@
       gap: 12px;
     }
 
+    /* 一行一条设置：左边写这项是什么，右边的下拉选公开范围。
+       「喜欢的公开范围」跟「名字 / 生日」不是一回事：那几栏标题在上、框在下，
+       这条是标题在左、框在右，所以另起一套，不套 .field */
+    .setting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .setting + .setting {
+      margin-top: 12px;
+    }
+
+    /* 得从上面那条 select 宽 100% 里逃出来：撑满整行的话它会跑到标题底下去，
+       跟这条「标题在左、框在右」的排法正好拧着 */
+    .setting > select {
+      width: auto;
+      min-width: 180px;
+    }
+
+    /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
+       显不显示由下面那段 JS 开关 hidden，不是常驻的 */
+    .hint {
+      margin: 6px 0 0;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
     /* 排除勾选框：它不该吃这套宽 100%、7px 内边距的框样式 */
     input:not([type="checkbox"]),
     select,
@@ -390,6 +464,24 @@
     textarea {
       min-height: 70px;
       resize: vertical;
+    }
+
+    /* 文件框里那颗系统按钮也按 .btn 的样子来：
+       不画它的话，深色卡片里会突然冒出一块系统灰 */
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      padding: 5px 12px;
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: var(--raise);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      border-color: var(--accent);
     }
 
     /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
@@ -456,27 +548,138 @@
   <a class="editor-link" href="/homepage.html">退出编辑器</a>
 
   <div class="wrap">
-    <div class="panel">
-      <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span></div>
-      <div class="card-bd" id="jobs-list"></div>
-      <div class="card-ft">
-        <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
-      </div>
-    </div>
 
-    <div class="panel">
-      <div class="card-hd" id="edu-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span></div>
-      <div class="card-bd" id="edu-list"></div>
-      <div class="card-ft">
-        <button class="btn" type="button" id="edu-add">+ 新增一条</button>
+    <!-- 一堆表单做成顶部几个标签：一次只看一摊，不用一路滚下去 -->
+    <div class="tabs" id="edit-tabs">
+      <div class="tabs-nav" role="tablist" aria-label="资料编辑器">
+        <button class="tab" role="tab" id="tab-btn-basic" aria-controls="tab-basic" aria-selected="true">基本资料</button>
+        <button class="tab" role="tab" id="tab-btn-liked" aria-controls="tab-liked" aria-selected="false" tabindex="-1">喜欢</button>
+        <button class="tab" role="tab" id="tab-btn-jobs" aria-controls="tab-jobs" aria-selected="false" tabindex="-1">工作经历</button>
+        <button class="tab" role="tab" id="tab-btn-edu" aria-controls="tab-edu" aria-selected="false" tabindex="-1">教育经历</button>
+        <button class="tab" role="tab" id="tab-btn-res" aria-controls="tab-res" aria-selected="false" tabindex="-1">居住历史</button>
       </div>
-    </div>
 
-    <div class="panel">
-      <div class="card-hd" id="res-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span></div>
-      <div class="card-bd" id="res-list"></div>
-      <div class="card-ft">
-        <button class="btn" type="button" id="res-add">+ 新增一条</button>
+      <div class="tabs-body">
+        <section class="tab-panel" id="tab-basic" role="tabpanel" aria-labelledby="tab-btn-basic" tabindex="0">
+          <div class="panel">
+            <div class="card-hd" id="basic-hd" role="button" tabindex="0" aria-expanded="true">基本资料<span class="caret"></span></div>
+            <div class="card-bd">
+              <div class="fields">
+                <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
+                <label class="field"><span>性别</span>
+                  <select id="f-gender">
+                    <option>男</option>
+                    <option>女</option>
+                  </select>
+                </label>
+                <label class="field"><span>生日</span><input type="date" id="f-birthday"></label>
+                <label class="field"><span>头像</span><input type="file" id="f-avatar" accept="image/*"></label>
+              </div>
+            </div>
+            <div class="card-ft">
+              <button class="btn btn-primary" type="button" id="basic-save">保存</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0" hidden>
+          <div class="panel">
+            <div class="card-hd" id="liked-hd" role="button" tabindex="0" aria-expanded="true">喜欢<span class="caret"></span></div>
+            <div class="card-bd">
+              <div class="setting">
+                <span>「听过的音频」的公开范围</span>
+                <!-- 五条公开范围的 select 都带 value：下面那段 JS 按值判。
+                     别的下拉（性别、学历）没人读值，照旧拿文字当值 -->
+                <select id="f-audio-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="audio-scope-hint">将在您的主页显示"近7日常听"和"历史最爱听"</p>
+
+              <div class="setting">
+                <span>「喜欢」的公开范围</span>
+                <select id="f-liked-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="liked-scope-hint">将在您的主页显示您"喜欢"过的音频和视频</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-jobs" role="tabpanel" aria-labelledby="tab-btn-jobs" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「主要工作经历」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「主要工作经历」的公开范围</span>
+                <select id="f-jobs-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="jobs-scope-hint">将在您的主页显示您的主要工作经历</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span></div>
+            <div class="card-bd" id="jobs-list"></div>
+            <div class="card-ft">
+              <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-edu" role="tabpanel" aria-labelledby="tab-btn-edu" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「教育经历」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「教育经历」的公开范围</span>
+                <select id="f-edu-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="edu-scope-hint">将在您的主页显示您的教育经历</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="edu-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span></div>
+            <div class="card-bd" id="edu-list"></div>
+            <div class="card-ft">
+              <button class="btn" type="button" id="edu-add">+ 新增一条</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-res" role="tabpanel" aria-labelledby="tab-btn-res" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「居住历史」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「居住历史」的公开范围</span>
+                <select id="f-res-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="res-scope-hint">将在您的主页显示您的居住历史</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="res-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span></div>
+            <div class="card-bd" id="res-list"></div>
+            <div class="card-ft">
+              <button class="btn" type="button" id="res-add">+ 新增一条</button>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -1367,6 +1570,48 @@
         });
       });
 
+      // ===== 标签页 =====
+
+      // 三个标签同一时刻只露一摊。只是 display 没了，另外两摊的列表还在 DOM 里，
+      // 切回来不用重新拉 json（跟下面折叠一个道理）。做法跟 homepage.html 那套一样
+      function tabbed(rootId) {
+        var root = document.getElementById(rootId);
+        var nav = root.querySelector('.tabs-nav');
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll('.tab'));
+
+        function select(tab) {
+          tabs.forEach(function(item) {
+            var on = item === tab;
+            item.setAttribute('aria-selected', on ? 'true' : 'false');
+            item.tabIndex = on ? 0 : -1;
+
+            var panel = document.getElementById(item.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !on;
+          });
+        }
+
+        nav.addEventListener('click', function(e) {
+          var tab = e.target.closest('.tab');
+          if (tab) select(tab);
+        });
+
+        // 左右方向键切换
+        nav.addEventListener('keydown', function(e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!step) return;
+
+          var i = tabs.indexOf(document.activeElement);
+          if (i < 0) return;
+          e.preventDefault();
+
+          var next = tabs[(i + step + tabs.length) % tabs.length];
+          select(next);
+          next.focus();
+        });
+      }
+
+      tabbed('edit-tabs');
+
       // ===== 折叠 =====
 
       // 点标题栏把这张卡片折起来。折起来只是 display 没了，列表还在 DOM 里，
@@ -1392,9 +1637,37 @@
         });
       }
 
+      collapsible('basic-hd');
+      collapsible('liked-hd');
       collapsible('jobs-hd');
       collapsible('edu-hd');
       collapsible('res-hd');
+
+      // ===== 公开范围 =====
+
+      // 五条公开范围各自管各自的：选到「本实例」时，底下补一句它会长在主页哪儿；
+      // 选「不公开」就收起来。还没接口，这儿只管显不显示，选了哪个都不存
+      (function() {
+        var pairs = [
+          ['f-audio-scope', 'audio-scope-hint'],
+          ['f-liked-scope', 'liked-scope-hint'],
+          ['f-jobs-scope', 'jobs-scope-hint'],
+          ['f-edu-scope', 'edu-scope-hint'],
+          ['f-res-scope', 'res-scope-hint']
+        ];
+
+        pairs.forEach(function(pair) {
+          var sel = document.getElementById(pair[0]);
+          var hint = document.getElementById(pair[1]);
+
+          function sync() {
+            hint.hidden = sel.value !== 'instance';
+          }
+
+          sel.addEventListener('change', sync);
+          sync();
+        });
+      })();
 
       // ===== Esc =====
 
