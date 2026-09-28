@@ -324,15 +324,25 @@
       break-inside: avoid;
     }
 
+    /* 动态：一行铺几张，放不下就换行。间距交给 gap */
     .feed {
-      max-width: 240px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
-    /* 动态卡片：宽:高 = 3:4，240 宽就是 320 高。
-       卡片撑成 flex，正文在上、时间用 margin-top:auto 顶到底部 */
+    /* 动态卡片：宽度按「一行正好 4 张」算，剩下的 3 个 gap 减掉。
+       再留 1px 是给小数取整的余量，不然宽度带小数时第 4 张会被挤去下一行。
+       宽度定了，高度由 3:4 自己算出来，卡片撑成 flex：正文在上、时间钉底 */
     .feed .card {
+      flex: 0 0 calc((100% - 31px) / 4);
       display: flex;
       aspect-ratio: 3 / 4;
+    }
+
+    /* 间距已经由 gap 管了，抵消 .card + .card 的 margin */
+    .feed > .card {
+      margin-top: 0;
     }
 
     .feed .card-bd {
@@ -342,7 +352,7 @@
       container-type: inline-size;
     }
 
-    /* 正文字号跟着卡片宽度走，12cqw 在 240 宽的卡片里是 25px，每行 8 个汉字、2 行。
+    /* 正文字号跟着卡片宽度走：一行 4 张时卡片约 212 宽，12cqw 就是 22px。
        上下都 auto：把剩下那点空隙平分给正文上下，正文就落在中间，时间自然被顶到底部 */
     .feed .post-text {
       margin: auto 0;
@@ -472,6 +482,34 @@
         <!-- 动态 -->
         <section class="tab-panel" id="tab-feed" role="tabpanel" aria-labelledby="tab-btn-feed" tabindex="0">
           <div class="feed">
+            <div class="card panel">
+              <div class="card-bd">
+                <p class="post-text">这是啥呀, 这也太香了</p>
+                <p class="post-time">2024-1-30 13:28</p>
+              </div>
+            </div>
+
+            <div class="card panel">
+              <div class="card-bd">
+                <p class="post-text">这是啥呀, 这也太香了</p>
+                <p class="post-time">2024-1-30 13:28</p>
+              </div>
+            </div>
+
+            <div class="card panel">
+              <div class="card-bd">
+                <p class="post-text">这是啥呀, 这也太香了</p>
+                <p class="post-time">2024-1-30 13:28</p>
+              </div>
+            </div>
+
+            <div class="card panel">
+              <div class="card-bd">
+                <p class="post-text">这是啥呀, 这也太香了</p>
+                <p class="post-time">2024-1-30 13:28</p>
+              </div>
+            </div>
+
             <div class="card panel">
               <div class="card-bd">
                 <p class="post-text">这是啥呀, 这也太香了</p>
