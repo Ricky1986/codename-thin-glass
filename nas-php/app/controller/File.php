@@ -5,13 +5,14 @@ namespace app\controller;
 use app\BaseController;
 use think\facade\Db;
 
+/**
+ * 文件管理的接口。
+ *
+ * 页面本身是 public/app/file.html，一个纯静态文件，不经过这里 —— 它自己取下面的接口，
+ * 所以这边只有数据，没有 view()。
+ */
 class File extends BaseController
 {
-
-  public function index()
-  {
-    return view();
-  }
 
   function list()
   {
