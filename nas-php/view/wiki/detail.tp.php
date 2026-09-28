@@ -140,7 +140,7 @@
 <body>
   <div id="app" class="wrap">
     <div class="bar">
-      <a class="back" href="/wiki">← 知识库</a>
+      <a class="back" href="/app/wiki.html">← 知识库</a>
       <!-- 页面不存在时不给编辑入口：点进去也只会得到一张空白页，再存就是新建一个同名页面 -->
       <a class="btn" v-if="loaded && exists" :href="'/wiki/edit?namo=' + encodeURIComponent(namo)">编辑</a>
     </div>

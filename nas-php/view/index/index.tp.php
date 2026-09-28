@@ -628,7 +628,7 @@
       { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
       { name: '笔记', icon: '📒', url: '/app/note.html' },
       { name: '题库', icon: '📚', url: '/app/tiku.html' },
-      { name: '知识库', icon: '📖', url: '/wiki' },
+      { name: '知识库', icon: '📖', url: '/app/wiki.html' },
       { name: '可类云SE', icon: '🆑', url: '/se' },
       { name: '贪吃蛇', icon: '🐍', url: '/snake' },
       // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,

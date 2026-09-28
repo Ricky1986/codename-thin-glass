@@ -227,7 +227,7 @@
 <body>
   <div id="app" class="wrap">
     <div class="bar">
-      <a class="back" href="/wiki">← 知识库</a>
+      <a class="back" href="/app/wiki.html">← 知识库</a>
       <span class="bar-title">{{ isNew ? '新建页面' : '编辑页面' }}</span>
 
       <!-- 新建时不给删除：这时候后端还没有这个 namo，点了只会报「不存在项目」 -->
@@ -347,7 +347,7 @@
           console.log(res)
 
           if (res.code === 200) {
-            window.location.href = '/wiki'
+            window.location.href = '/app/wiki.html'
           } else {
             // 后端在「查到了但 is_deleted 本来就是 1」这条路上什么都不回，res 会是空串，
             // 直接取 res.msg 就弹个 undefined 出来，这里兜一句人话
