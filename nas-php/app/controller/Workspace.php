@@ -212,7 +212,24 @@ class Workspace extends BaseController
     return $files;
   }
 
+  // 页面已搬到 public/app/workspace.html，一个纯静态文件，不经过这里。
+  //
+  // 只留跳转，兼容 layx 演示页（public/layx/index.html）和存了 /workspace 的书签。
+  // 注意扫描不是在这里做的 —— 静态页自己会去调下面的 refresh()，
+  // 所以走不走这个 302 都不影响数据新鲜度。
   public function index()
+  {
+    return redirect('/app/workspace.html');
+  }
+
+  /**
+   * GET /workspace/refresh
+   * 重新统计各仓库的提交，写出 public/json/git-updates.json 和 repos.json，供静态页读取。
+   *
+   * 这段原是 index() 在渲染视图前顺手做的，页面转静态后单独拆出来。
+   * 和以前一样不要求登录：只读 git 日志和仓库名，写出的 json 里不含服务器路径。
+   */
+  public function refresh()
   {
     $outputFile = dirname(__DIR__, 2) . '/public/json/git-updates.json';
     $reposFile = dirname(__DIR__, 2) . '/public/json/repos.json';
@@ -263,7 +280,7 @@ class Workspace extends BaseController
     // 一个仓库都没读成功时保留上一次的结果，避免把图清空
     if ($ok === 0) {
       trace('Workspace: 所有仓库都读取失败，保留上一次的统计结果', 'error');
-      return view();
+      return die_json(200);
     }
 
     ksort($counts);
@@ -278,7 +295,7 @@ class Workspace extends BaseController
       json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
     );
 
-    return view();
+    return die_json(200);
   }
 
   /**

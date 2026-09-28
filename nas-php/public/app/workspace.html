@@ -537,7 +537,16 @@
   const MONTH_LABELS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
   const MS_PER_DAY = 86400000;
 
+  // 页面转静态后，扫描各仓库、生成下面那两个 json 的那一步从原来的 Workspace::index()
+  // 挪到了 GET /workspace/refresh。主图和右侧仓库面板都要读它写出来的东西，
+  // 所以先把这次刷新 await 掉，否则读到的是上一次打开时的快照。
+  // 刷新失败（接口挂了 / git 跑不动）就照旧读现成的 json，总比整页空白强。
+  const refreshed = fetch('/workspace/refresh')
+    .then(r => r.json())
+    .catch(() => null);
+
   // ── fetch data ──────────────────────────────────
+  await refreshed;
   const res = await fetch('/json/git-updates.json');
   const raw = await res.json();
 
@@ -696,6 +705,7 @@
   // ── 仓库面板 ────────────────────────────────────
   (async function renderRepos() {
     try {
+      await refreshed;
       const res = await fetch('/json/repos.json');
       const list = await res.json();
       if (!list.length) return;
