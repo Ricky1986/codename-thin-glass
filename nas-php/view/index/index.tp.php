@@ -640,7 +640,7 @@
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
       { name: '视频', icon: '📽️', url: '/app/videos.html' },
-      { name: '文件管理', icon: '🗄️', url: '/app/file.html' },
+      { name: '文件库', icon: '🗄️', url: '/app/file.html' },
       { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
       { name: '笔记', icon: '📒', url: '/app/note.html' },
       { name: '题库', icon: '📚', url: '/app/tiku.html' },
