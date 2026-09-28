@@ -669,7 +669,6 @@
       <!-- 站名由 JS 调 /desktop/loadInstanceName 取（见文件末尾），标签先留空 -->
       <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text" id="brand-text"></span></button>
       <!-- 桌面操作(原右键菜单) -->
-      <button class="tb-btn" id="tb-refresh" title="刷新桌面">🔄</button>
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
       <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
@@ -1201,10 +1200,6 @@
     }
 
     // ===== 桌面操作(原来在右键菜单里) =====
-    $('tb-refresh').addEventListener('click', function() {
-      location.reload();
-    });
-
     $('tb-wallpaper').addEventListener('click', function() {
       wpIndex = (wpIndex + 1) % WALLPAPERS.length;
       desktop.style.background = WALLPAPERS[wpIndex];
