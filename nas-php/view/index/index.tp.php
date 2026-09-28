@@ -501,9 +501,9 @@
       text-align: center;
     }
 
-    /* 退出项:与上面的应用列表之间用一条分隔线隔开。
-       分隔线和退出项都不参与伸缩(flex 子项默认可压缩),否则列表撑满时
-       先被压扁的是这条 1px 的线,退出项也会跟着矮一截 */
+    /* 页脚:与上面的应用列表之间用一条分隔线隔开。
+       分隔线不参与伸缩(flex 子项默认可压缩),否则列表撑满时先被压扁的是
+       这条 1px 的线 */
     #start-menu .sm-sep {
       flex: none;
       height: 1px;
@@ -511,13 +511,72 @@
       background: rgba(255, 255, 255, .12);
     }
 
-    #start-menu .sm-logout {
+    /* 页脚这一行:左边是小退出按钮,右边是用户名。同样不参与伸缩,钉在底部 */
+    #start-menu .sm-foot {
       flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+    }
+
+    /* 退出是个小按钮,不再占满整行 */
+    #start-menu .sm-logout {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    #start-menu .sm-logout .icon {
+      font-size: 14px;
     }
 
     /* 悬停变红,和普通应用区分开(与窗口关闭按钮同一个红) */
     #start-menu .sm-logout:hover {
       background: #e81123;
+      border-color: #e81123;
+    }
+
+    /* 用户名:头像 + 名字合起来是一个按钮,点了等同于点"我的主页"(见下方 JS)。
+       弱化处理,别抢"退出"的注意力 */
+    #start-menu .sm-user {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: rgba(255, 255, 255, .6);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    #start-menu .sm-user:hover {
+      background: rgba(255, 255, 255, .1);
+      color: #fff;
+    }
+
+    /* 头像(与 app/homepage.html 的资料头同一张图),圆形裁切。
+       宽高要一起给:只改高度的话 border-radius:50% 会把它拉成椭圆 */
+    #start-menu .sm-avatar {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    #start-menu .sm-user span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* ===== 确认框(layer.confirm,skin: dt-dialog) =====
@@ -1065,8 +1124,12 @@
     sep.className = 'sm-sep';
     startMenu.appendChild(sep);
 
+    // 退出做成小按钮贴在页脚左侧,右侧放用户名
+    var foot = document.createElement('div');
+    foot.className = 'sm-foot';
+
     var logoutItem = document.createElement('div');
-    logoutItem.className = 'sm-item sm-logout';
+    logoutItem.className = 'sm-logout';
     logoutItem.innerHTML = '<span class="icon">🚪</span><span>退出</span>';
     logoutItem.addEventListener('click', function() {
       // 先收起菜单,和上面那些应用项一致;这样点了"取消"也不会把菜单晾在屏幕上
@@ -1076,7 +1139,20 @@
         location.href = '/login';
       });
     });
-    startMenu.appendChild(logoutItem);
+    foot.appendChild(logoutItem);
+
+    // 头像 + 名字:点了和点应用列表里的"我的主页"一样。
+    // 那一项从 APPS 里现取,url 和窗口宽度跟应用列表共用一份配置,不另写一遍
+    var userName = document.createElement('div');
+    userName.className = 'sm-user';
+    userName.innerHTML = '<img class="sm-avatar" src="/static/ricky.jpg" alt="张里琦"><span>张里琦</span>';
+    userName.addEventListener('click', function() {
+      toggleStartMenu(false);
+      openApp(APPS.filter(function(a) { return a.name === '我的主页'; })[0]);
+    });
+    foot.appendChild(userName);
+
+    startMenu.appendChild(foot);
 
     $('btn-start').addEventListener('click', function(e) {
       e.stopPropagation();
