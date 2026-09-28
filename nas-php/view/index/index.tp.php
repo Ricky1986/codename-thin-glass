@@ -511,7 +511,7 @@
       background: rgba(255, 255, 255, .12);
     }
 
-    /* 页脚这一行:左边是小退出按钮,右边是用户名。同样不参与伸缩,钉在底部 */
+    /* 页脚这一行:左边是"头像 + 名字",右边是小退出按钮。同样不参与伸缩,钉在底部 */
     #start-menu .sm-foot {
       flex: none;
       display: flex;
@@ -1124,22 +1124,9 @@
     sep.className = 'sm-sep';
     startMenu.appendChild(sep);
 
-    // 退出做成小按钮贴在页脚左侧,右侧放用户名
+    // 页脚:左边是"头像 + 名字",右边是小退出按钮
     var foot = document.createElement('div');
     foot.className = 'sm-foot';
-
-    var logoutItem = document.createElement('div');
-    logoutItem.className = 'sm-logout';
-    logoutItem.innerHTML = '<span class="icon">🚪</span><span>退出</span>';
-    logoutItem.addEventListener('click', function() {
-      // 先收起菜单,和上面那些应用项一致;这样点了"取消"也不会把菜单晾在屏幕上
-      toggleStartMenu(false);
-      askConfirm('您确定要退出登录吗？', function() {
-        localStorage.removeItem('access_token');
-        location.href = '/login';
-      });
-    });
-    foot.appendChild(logoutItem);
 
     // 头像 + 名字:点了和点应用列表里的"我的主页"一样。
     // 那一项从 APPS 里现取,url 和窗口宽度跟应用列表共用一份配置,不另写一遍
@@ -1151,6 +1138,21 @@
       openApp(APPS.filter(function(a) { return a.name === '我的主页'; })[0]);
     });
     foot.appendChild(userName);
+
+    // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
+    // ——清掉 localStorage 的 access_token 再跳登录页(那边靠它判断是否已登录)
+    var logoutItem = document.createElement('div');
+    logoutItem.className = 'sm-logout';
+    logoutItem.innerHTML = '<span class="icon">🚪</span><span>退出登录</span>';
+    logoutItem.addEventListener('click', function() {
+      // 先收起菜单,和上面那些应用项一致;这样点了"取消"也不会把菜单晾在屏幕上
+      toggleStartMenu(false);
+      askConfirm('您确定要退出登录吗？', function() {
+        localStorage.removeItem('access_token');
+        location.href = '/login';
+      });
+    });
+    foot.appendChild(logoutItem);
 
     startMenu.appendChild(foot);
 
