@@ -112,6 +112,14 @@
       user-select: none;
     }
 
+    /* 标题栏里那颗「新增」：推到最右边，比正文按钮小一圈、也矮一点，
+       不然 12px 的内边距被它撑得卡片头很胖 */
+    .card-hd .btn {
+      margin-left: auto;
+      padding: 4px 12px;
+      font-size: 12px;
+    }
+
     /* 折叠三角。展开时朝下，折起来转成朝右 */
     .card-hd .caret {
       width: 0;
@@ -643,11 +651,10 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span></div>
-            <div class="card-bd" id="jobs-list"></div>
-            <div class="card-ft">
+            <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span>
               <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
             </div>
+            <div class="card-bd" id="jobs-list"></div>
           </div>
         </section>
 
@@ -677,11 +684,10 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="edu-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span></div>
-            <div class="card-bd" id="edu-list"></div>
-            <div class="card-ft">
+            <div class="card-hd" id="edu-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span>
               <button class="btn" type="button" id="edu-add">+ 新增一条</button>
             </div>
+            <div class="card-bd" id="edu-list"></div>
           </div>
         </section>
 
@@ -701,11 +707,10 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="res-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span></div>
-            <div class="card-bd" id="res-list"></div>
-            <div class="card-ft">
+            <div class="card-hd" id="res-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span>
               <button class="btn" type="button" id="res-add">+ 新增一条</button>
             </div>
+            <div class="card-bd" id="res-list"></div>
           </div>
         </section>
       </div>
@@ -1654,11 +1659,17 @@
           hd.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         }
 
-        hd.addEventListener('click', toggle);
+        // 标题栏右边那颗「新增」也在 hd 里，点它会冒泡上来。它是来新增的，不是来折叠的
+        hd.addEventListener('click', function(e) {
+          if (e.target.closest('button')) return;
+          toggle();
+        });
 
-        // 标题栏是个 role="button" 的 div，键盘也得能用：回车和空格都算按下去
+        // 标题栏是个 role="button" 的 div，键盘也得能用：回车和空格都算按下去。
+        // 那颗「新增」自己就能收回车，事件冒到这儿时也得让开，不然一下新增 + 一下折叠
         hd.addEventListener('keydown', function(e) {
           if (e.key !== 'Enter' && e.key !== ' ') return;
+          if (e.target.closest('button')) return;
 
           e.preventDefault();
           toggle();
