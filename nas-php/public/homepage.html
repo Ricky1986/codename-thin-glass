@@ -103,6 +103,34 @@
       padding: 16px;
     }
 
+    /* 能折叠的标题栏：手型、不能选中（点两下别把标题选蓝了） */
+    .card-hd[role="button"] {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* 折叠三角。展开时朝下，折起来转成朝右 */
+    .card-hd .caret {
+      width: 0;
+      height: 0;
+      border: 4px solid transparent;
+      border-top-color: var(--ink-3);
+      border-bottom-width: 0;
+      transition: transform .15s ease;
+    }
+
+    .panel.is-collapsed .card-hd .caret {
+      transform: rotate(-90deg);
+    }
+
+    /* 折起来只留标题栏。只是 display 没了，列表还在 DOM 里，展开回来不用重新拉一遍 json */
+    .panel.is-collapsed .card-bd {
+      display: none;
+    }
+
     /* ---------- 资料头 ---------- */
     .profile {
       /* 底部多留一点，给右下角的签名让位 */
@@ -398,17 +426,17 @@
           <div class="grid masonry">
 
             <div class="card panel">
-              <div class="card-hd">主要工作经历</div>
+              <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span></div>
               <div class="card-bd" id="jobs"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd">居住历史</div>
+              <div class="card-hd" id="residence-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span></div>
               <div class="card-bd" id="residence"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd">教育经历</div>
+              <div class="card-hd" id="education-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span></div>
               <div class="card-bd" id="education"></div>
             </div>
 
@@ -455,12 +483,12 @@
           <section class="subtab-panel" id="subtab-liked-all" role="tabpanel" aria-labelledby="subtab-btn-liked-all" tabindex="0" hidden>
             <div class="grid">
               <div class="card panel">
-                <div class="card-hd">最爱听</div>
+                <div class="card-hd" id="fav-songs-hd" role="button" tabindex="0" aria-expanded="true">最爱听<span class="caret"></span></div>
                 <div class="card-bd"></div>
               </div>
 
               <div class="card panel">
-                <div class="card-hd">喜欢的音频</div>
+                <div class="card-hd" id="fav-audio-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频<span class="caret"></span></div>
                 <div class="card-bd"></div>
               </div>
 
@@ -551,6 +579,39 @@
         select(next);
         next.focus();
       });
+    })();
+
+    // 卡片折叠：点标题栏把这张卡片折起来。折起来只是 display 没了，列表还在 DOM 里，
+    // 展开回来不用重新拉一遍 json。面板就是标题栏外面那一层，不用再给每张卡片起一个 id
+    (function() {
+      function collapsible(hdId) {
+        var hd = document.getElementById(hdId);
+        if (!hd) return;
+
+        var panel = hd.closest('.panel');
+
+        function toggle() {
+          var collapsed = panel.classList.toggle('is-collapsed');
+          hd.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        }
+
+        hd.addEventListener('click', toggle);
+
+        // 标题栏是个 role="button" 的 div，键盘也得能用：回车和空格都算按下去
+        hd.addEventListener('keydown', function(e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+
+          e.preventDefault();
+          toggle();
+        });
+      }
+
+      collapsible('jobs-hd');
+      collapsible('residence-hd');
+      collapsible('education-hd');
+
+      collapsible('fav-songs-hd');
+      collapsible('fav-audio-hd');
     })();
 
     /**
