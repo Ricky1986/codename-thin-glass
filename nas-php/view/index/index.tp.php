@@ -626,7 +626,7 @@
       { name: '视频', icon: '📽️', url: '/app/videos.html' },
       { name: '文件管理', icon: '🗄️', url: '/file' },
       { name: '工作空间', icon: '🗂️', url: '/workspace' },
-      { name: '笔记', icon: '📒', url: '/note' },
+      { name: '笔记', icon: '📒', url: '/app/note.html' },
       { name: '题库', icon: '📚', url: '/app/tiku.html' },
       { name: '知识库', icon: '📖', url: '/wiki' },
       { name: '可类云SE', icon: '🆑', url: '/se' },

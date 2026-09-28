@@ -6,16 +6,17 @@ use app\BaseController;
 use think\facade\Db;
 // use app\controller\ControllerTrait;
 
+/**
+ * 笔记的接口。
+ *
+ * 页面本身是 public/app/note.html，一个纯静态文件，不经过这里 —— 它自己取下面的接口，
+ * 所以这边只有数据，没有 view()。
+ */
 class Note extends BaseController
 {
   // use ControllerTrait;
 
   // use TraitA;
-
-  public function index()
-  {
-    return view();
-  }
 
   function list()
   {
