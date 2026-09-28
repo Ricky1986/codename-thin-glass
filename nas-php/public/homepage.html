@@ -325,7 +325,33 @@
     }
 
     .feed {
-      max-width: 560px;
+      max-width: 240px;
+    }
+
+    /* 动态卡片：宽:高 = 3:4，240 宽就是 320 高。
+       卡片撑成 flex，正文在上、时间用 margin-top:auto 顶到底部 */
+    .feed .card {
+      display: flex;
+      aspect-ratio: 3 / 4;
+    }
+
+    .feed .card-bd {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      container-type: inline-size;
+    }
+
+    /* 正文字号跟着卡片宽度走，12cqw 在 240 宽的卡片里是 25px，每行 8 个汉字、2 行。
+       上下都 auto：把剩下那点空隙平分给正文上下，正文就落在中间，时间自然被顶到底部 */
+    .feed .post-text {
+      margin: auto 0;
+      font-size: 12cqw;
+      line-height: 1.25;
+    }
+
+    .feed .post-time {
+      margin: 0;
     }
 
     .post-meta {
@@ -448,12 +474,8 @@
           <div class="feed">
             <div class="card panel">
               <div class="card-bd">
-                <p class="post-meta">
-                  <span>张里琦</span>
-                  <span class="mail">(9428658@qq.com)</span>
-                </p>
-                <p class="post-time">2024-1-30 13:28</p>
                 <p class="post-text">这是啥呀, 这也太香了</p>
+                <p class="post-time">2024-1-30 13:28</p>
               </div>
             </div>
           </div>
