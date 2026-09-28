@@ -308,7 +308,7 @@
 
 <body>
 
-  <a class="editor-link" href="/profile-edit.html">编辑器</a>
+  <a class="editor-link" href="/homepage-edit.html">编辑器</a>
 
   <div class="wrap">
 
@@ -459,7 +459,7 @@
     /**
      * 读一份列表。三个读接口都要登录，所以带 token；401 直接跳登录页。
      *
-     * 跟 profile-edit.html 一个路子。注意 die_json 的 401 / 失败都是 HTTP 200
+     * 跟 homepage-edit.html 一个路子。注意 die_json 的 401 / 失败都是 HTTP 200
      * 的业务码，fetch 不会 reject，只能从 json.code 里判。
      */
     function getList(url) {

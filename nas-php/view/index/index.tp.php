@@ -632,7 +632,7 @@
       { name: '可类云SE', icon: '🆑', url: '/se' },
       { name: '贪吃蛇', icon: '🐍', url: '/snake' },
       { name: '二维码', icon: '📱', url: '/qrcode' },
-      { name: '我的主页', icon: '👤', url: '/profile.html' },
+      { name: '我的主页', icon: '👤', url: '/homepage.html' },
       { name: '房间规划', icon: '📐', url: '/plan_your_room' }
     ];
 

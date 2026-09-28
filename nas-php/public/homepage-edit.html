@@ -60,7 +60,7 @@
       padding: 10px;
     }
 
-    /* ---------- 左下角悬浮的退出入口（跟 profile.html 那个一套） ---------- */
+    /* ---------- 左下角悬浮的退出入口（跟 homepage.html 那个一套） ---------- */
     .editor-link {
       position: fixed;
       left: 12px;
@@ -81,7 +81,7 @@
       border-color: var(--accent);
     }
 
-    /* ---------- 卡片（跟 profile.html 一套） ---------- */
+    /* ---------- 卡片（跟 homepage.html 一套） ---------- */
     .panel {
       position: relative;
       background: var(--card);
@@ -141,7 +141,7 @@
       border-top: 1px solid var(--line);
     }
 
-    /* 悬停时整段底色高亮。为了高亮块有内边距、文字位置又跟 profile.html 分毫不差，
+    /* 悬停时整段底色高亮。为了高亮块有内边距、文字位置又跟 homepage.html 分毫不差，
        四周的 padding 用负 margin 抵掉：横的抵消、竖的让相邻两段之间仍是 20px，
        首尾两段再各抵一次，卡片内边距也还是 16px */
     .entry {
@@ -453,7 +453,7 @@
 
 <body>
 
-  <a class="editor-link" href="/profile.html">退出编辑器</a>
+  <a class="editor-link" href="/homepage.html">退出编辑器</a>
 
   <div class="wrap">
     <div class="panel">
@@ -952,7 +952,7 @@
         desc: document.getElementById('f-desc')
       };
 
-      // ===== 年月（跟 profile.html 同一套说法） =====
+      // ===== 年月（跟 homepage.html 同一套说法） =====
 
       // 2025, 1 -> "2025年1月"；年份是主开关，没填（null）就是空串
       function ymText(year, month) {
@@ -1254,7 +1254,7 @@
       };
 
       // 还住着：勾了「至今」就算；没勾但搬离年份空着的也算。
-      // 跟 profile.html 那边一字不差
+      // 跟 homepage.html 那边一字不差
       function resLivingHere(item) {
         return !!item.still_living_here || !item.end_year;
       }
@@ -1273,12 +1273,12 @@
       resInputs.endNow.addEventListener('change', syncResEndNow);
 
       // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市。
-      // 跟 profile.html 那边一字不差
+      // 跟 homepage.html 那边一字不差
       function resPlace(item) {
         return [item.district, item.city].filter(Boolean).map(esc).join('·');
       }
 
-      // 「2004年 至今 · 22年」，跟 profile.html 那边一字不差
+      // 「2004年 至今 · 22年」，跟 homepage.html 那边一字不差
       function resSub(item) {
         // 住了多久只按年份相减，两头不加一：1986 - 2004 = 18年。
         // 入住年份是必填的（下面 read 里挡着），所以这个差一定算得出来
