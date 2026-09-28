@@ -96,20 +96,15 @@
       margin-top: 10px;
     }
 
+    /* 标题栏是 flex：右边那颗「新增」靠 margin-left: auto 推过去 */
     .card-hd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       padding: 12px 16px;
       border-bottom: 1px solid var(--line);
       font-weight: 600;
       color: var(--ink);
-    }
-
-    /* 能折叠的标题栏：手型、不能选中（点两下别把标题选蓝了） */
-    .card-hd[role="button"] {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      user-select: none;
     }
 
     /* 标题栏里那颗「新增」：推到最右边，比正文按钮小一圈、也矮一点，
@@ -118,27 +113,6 @@
       margin-left: auto;
       padding: 4px 12px;
       font-size: 12px;
-    }
-
-    /* 折叠三角。展开时朝下，折起来转成朝右 */
-    .card-hd .caret {
-      width: 0;
-      height: 0;
-      border: 4px solid transparent;
-      border-top-color: var(--ink-3);
-      border-bottom-width: 0;
-      transition: transform .15s ease;
-    }
-
-    .panel.is-collapsed .card-hd .caret {
-      transform: rotate(-90deg);
-    }
-
-    /* 折起来只留标题栏，底下两段一起收。只是 display 没了，
-       列表和表单还在 DOM 里，展开回来不用重新拉一遍 json */
-    .panel.is-collapsed .card-bd,
-    .panel.is-collapsed .card-ft {
-      display: none;
     }
 
     .card-bd {
@@ -578,7 +552,7 @@
       <div class="tabs-body">
         <section class="tab-panel" id="tab-basic" role="tabpanel" aria-labelledby="tab-btn-basic" tabindex="0">
           <div class="panel">
-            <div class="card-hd" id="basic-hd" role="button" tabindex="0" aria-expanded="true">基本资料<span class="caret"></span></div>
+            <div class="card-hd" id="basic-hd">基本资料</div>
             <div class="card-bd">
               <div class="fields fields-1col">
                 <label class="field"><span>头像</span><input type="file" id="f-avatar" accept="image/*"></label>
@@ -600,7 +574,7 @@
 
         <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0" hidden>
           <div class="panel">
-            <div class="card-hd" id="liked-hd" role="button" tabindex="0" aria-expanded="true">喜欢<span class="caret"></span></div>
+            <div class="card-hd" id="liked-hd">喜欢</div>
             <div class="card-bd">
               <div class="setting">
                 <span>「听过的音频」的公开范围</span>
@@ -651,7 +625,7 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="jobs-hd" role="button" tabindex="0" aria-expanded="true">主要工作经历<span class="caret"></span>
+            <div class="card-hd" id="jobs-hd">主要工作经历
               <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
             </div>
             <div class="card-bd" id="jobs-list"></div>
@@ -684,7 +658,7 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="edu-hd" role="button" tabindex="0" aria-expanded="true">教育经历<span class="caret"></span>
+            <div class="card-hd" id="edu-hd">教育经历
               <button class="btn" type="button" id="edu-add">+ 新增一条</button>
             </div>
             <div class="card-bd" id="edu-list"></div>
@@ -707,7 +681,7 @@
           </div>
 
           <div class="panel">
-            <div class="card-hd" id="res-hd" role="button" tabindex="0" aria-expanded="true">居住历史<span class="caret"></span>
+            <div class="card-hd" id="res-hd">居住历史
               <button class="btn" type="button" id="res-add">+ 新增一条</button>
             </div>
             <div class="card-bd" id="res-list"></div>
@@ -1606,7 +1580,7 @@
       // ===== 标签页 =====
 
       // 三个标签同一时刻只露一摊。只是 display 没了，另外两摊的列表还在 DOM 里，
-      // 切回来不用重新拉 json（跟下面折叠一个道理）。做法跟 homepage.html 那套一样
+      // 切回来不用重新拉 json。做法跟 homepage.html 那套一样
       function tabbed(rootId) {
         var root = document.getElementById(rootId);
         var nav = root.querySelector('.tabs-nav');
@@ -1644,43 +1618,6 @@
       }
 
       tabbed('edit-tabs');
-
-      // ===== 折叠 =====
-
-      // 点标题栏把这张卡片折起来。折起来只是 display 没了，列表还在 DOM 里，
-      // 展开回来不用重新拉 json，也不会把编辑到一半的东西弄丢。
-      // 面板就是标题栏外面那一层，不用再给每张卡片起一个 id
-      function collapsible(hdId) {
-        var hd = document.getElementById(hdId);
-        var panel = hd.closest('.panel');
-
-        function toggle() {
-          var collapsed = panel.classList.toggle('is-collapsed');
-          hd.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        }
-
-        // 标题栏右边那颗「新增」也在 hd 里，点它会冒泡上来。它是来新增的，不是来折叠的
-        hd.addEventListener('click', function(e) {
-          if (e.target.closest('button')) return;
-          toggle();
-        });
-
-        // 标题栏是个 role="button" 的 div，键盘也得能用：回车和空格都算按下去。
-        // 那颗「新增」自己就能收回车，事件冒到这儿时也得让开，不然一下新增 + 一下折叠
-        hd.addEventListener('keydown', function(e) {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          if (e.target.closest('button')) return;
-
-          e.preventDefault();
-          toggle();
-        });
-      }
-
-      collapsible('basic-hd');
-      collapsible('liked-hd');
-      collapsible('jobs-hd');
-      collapsible('edu-hd');
-      collapsible('res-hd');
 
       // ===== 公开范围 =====
 
