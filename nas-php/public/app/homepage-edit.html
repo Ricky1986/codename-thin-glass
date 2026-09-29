@@ -709,7 +709,7 @@
               <select id="f-start-month"></select>
             </div>
           </div>
-          <div class="field"><span>离职时间<label class="now now-end"><input type="checkbox" id="f-end-now">工作到至今</label></span>
+          <div class="field"><span><span id="f-end-lbl">离职时间</span><label class="now now-end"><input type="checkbox" id="f-end-now">工作到至今</label></span>
             <div class="ym">
               <input type="text" id="f-end-year" inputmode="numeric" maxlength="4" placeholder="2025">
               <span class="unit">年</span>
@@ -1241,10 +1241,13 @@
         return { year: +y, month: +monthEl.value };
       }
 
-      // 勾上「至今」，年月就不作数了，整个收起来。值是留着不清的，
-      // 取消勾选时原样回来，不用重填
+      var endLabel = document.getElementById('f-end-lbl');
+
+      // 勾上「至今」，年月就不作数了，整个收起来，「离职时间」这四个字也一起收，
+      // 只剩一个勾选框在标题行右边。值是留着不清的，取消勾选时原样回来，不用重填
       function syncEndNow() {
         var on = inputs.endNow.checked;
+        endLabel.hidden = on;
         inputs.endYear.hidden = on;
         inputs.endMonth.hidden = on;
       }
