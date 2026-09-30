@@ -693,7 +693,10 @@
   <script>
     // ===== 链接清单(与后台控制台左侧导航一致) =====
     var APPS = [
-      // width 可省,省了就用默认的 72%。设置页是"左标签 + 右面板"的表单,
+      // width / height 都可省,省了就用默认的 72% / 74%。
+      // height 用整数百分比(别用 calc):layer 的窗口 resize 只在 area 能匹配
+      // /^\d+%$/ 时才重算 iframe 高度,写成 calc 的话浏览器一变尺寸窗口就会脱节。
+      // 设置页是"左标签 + 右面板"的表单,
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
@@ -710,7 +713,12 @@
       // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
       { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)' },
       { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
-      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' }
+      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
+      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_music/)。
+      // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
+      // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
+      // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
+      { name: '音乐', icon: '🎵', url: '/h5_music/index.html', width: 'min(480px, 72%)', height: '90%' }
     ];
 
     var WALLPAPERS = [
@@ -890,7 +898,7 @@
         content: url,
         title: app.icon + ' ' + app.name,
         // 必须显式给 area:type 2 的默认值只按 iframe 内容算高度,宽度会塌成 0
-        area: [app.width || '72%', '74%'],
+        area: [app.width || '72%', app.height || '74%'],
         // layer 的数组顺序是 [上, 左],和 CSS 的 top/left 同序
         offset: [TASKBAR_H + 20 + off, 60 + off],
         maxmin: true, // 不给就根本不渲染最小化/最大化按钮

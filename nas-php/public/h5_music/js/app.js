@@ -1,21 +1,22 @@
 /**
  * 音乐 H5
  *
- * 四个视图（首页 / 歌单 / 我的 / 全屏播放页）走 hash 路由。
- * 之所以做成一个页面而不是四个 html，是因为 <audio> 挂在当前文档上：
- * 一翻页音频就断了，而且浏览器也不允许新页面在没有用户手势的情况下自动播放。
+ * 歌单没了：歌是从 /music/list 随机取的（vb_file 里 uri 以 .mp3 结尾的条目），
+ * 库里没有歌单这个概念，所以首页就是一批随机歌 + 「换一批」。
+ *
+ * 视图（首页 / 我的 / 全屏播放页）走 hash 路由。之所以做成一个页面而不是几个 html，
+ * 是因为 <audio> 挂在当前文档上：一翻页音频就断了，而且浏览器也不允许新页面
+ * 在没有用户手势的情况下自动播放。
  */
 (function () {
   'use strict'
 
-  var DATA = window.MUSIC_DATA
-  var SONGS = DATA.songs
-  var COVERS = DATA.covers
-  var PLAYLISTS = DATA.playlists
+  var COVERS = window.MUSIC_DATA.covers
+  var API = '/music/list'
+  var PAGE_SIZE = 30
 
   var $ = function (sel, root) { return (root || document).querySelector(sel) }
-
-  // ---------- 小工具 ----------
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)) }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -31,25 +32,7 @@
   }
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n }
-
-  function firstChar(s) { return (s || '').trim().charAt(0) }
-
-  var COVER_OF = {}
-  SONGS.forEach(function (s, i) { COVER_OF[s.id] = COVERS[i % COVERS.length] })
-
-  function coverOf(id) { return COVER_OF[id] || COVERS[0] }
-
-  function songById(id) {
-    for (var i = 0; i < SONGS.length; i++) if (SONGS[i].id === id) return SONGS[i]
-    return null
-  }
-
-  function playlistById(id) {
-    for (var i = 0; i < PLAYLISTS.length; i++) if (PLAYLISTS[i].id === id) return PLAYLISTS[i]
-    return null
-  }
-
-  function allIds() { return SONGS.map(function (s) { return s.id }) }
+  function idOf(song) { return song.id }
 
   // localStorage 在无痕模式下可能直接抛错，全部包一层
   var store = {
@@ -68,7 +51,6 @@
   var viewsEl = $('#views')
   var mini = $('#mini')
   var miniCover = $('#miniCover')
-  var miniInfo = $('#miniInfo')
   var miniTitle = $('#miniTitle')
   var miniArtist = $('#miniArtist')
   var miniPlay = $('#miniPlay')
@@ -99,14 +81,9 @@
   var sheetClear = $('#sheetClear')
   var mask = $('#mask')
   var toastEl = $('#toast')
-  var homePlaylists = $('#homePlaylists')
+  var homeSub = $('#homeSub')
   var homeSongs = $('#homeSongs')
-  var plCover = $('#plCover')
-  var plCoverSm = $('#plCoverSm')
-  var plName = $('#plName')
-  var plDesc = $('#plDesc')
-  var plPlayAll = $('#plPlayAll')
-  var plSongs = $('#plSongs')
+  var btnRefresh = $('#btnRefresh')
   var likeSongs = $('#likeSongs')
   var likeCount = $('#likeCount')
   var recentSongs = $('#recentSongs')
@@ -123,25 +100,60 @@
     { key: 'shuffle', name: '随机播放', icon: '#i-shuffle' }
   ]
 
+  var SONGS = []       // 当前这批随机歌
+  var COVER_OF = {}    // id -> 渐变
+  var extra = {}       // id -> song，不在当前批里的（我喜欢的 / 最近播放 / 上次播的）
+  var lastSong = null  // 上次听到的那首，单独拎着，免得被 reindexExtra 清掉
+  var listState = 'loading'
+  var loading = false
+
   var state = {
-    queue: [],        // 队列里的歌曲 id
-    queueName: '',
+    queue: [],
     index: -1,
     mode: store.get('mode', 'loop'),
     playing: false,
     view: 'home'
   }
 
-  var likes = store.get('likes', [])
-  var recent = store.get('recent', [])
+  // 喜欢和最近播放存的是整首歌，不是 id —— 列表每次都是新随机的一批，
+  // 只存 id 的话下次打开这些歌就查不到了（歌词、播放地址全没了）
+  var likes = loadSongList('likes')
+  var recent = loadSongList('recent')
   var durations = store.get('durations', {})
-  var currentPlaylist = null
 
-  function current() {
-    return state.index >= 0 ? songById(state.queue[state.index]) : null
+  function loadSongList(key) {
+    var raw = store.get(key, [])
+    if (!Array.isArray(raw)) return []
+    // 早先版本存的是 id 字符串数组，顺手滤掉
+    return raw.filter(function (s) { return s && typeof s === 'object' && s.url })
   }
 
+  function songById(id) {
+    for (var i = 0; i < SONGS.length; i++) if (SONGS[i].id === id) return SONGS[i]
+    return extra[id] || null
+  }
+
+  function allIds() { return SONGS.map(idOf) }
+
+  function current() { return state.index >= 0 ? songById(state.queue[state.index]) : null }
+
   function durOf(id) { return durations[id] ? fmtTime(durations[id]) : '--:--' }
+
+  function coverOf(id) {
+    if (COVER_OF[id]) return COVER_OF[id]
+
+    // 不在当前这批里的（我喜欢的 / 最近播放的），按 id 算个稳定的封面，别都挤在第一张
+    var h = 0
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+    return COVERS[h % COVERS.length]
+  }
+
+  // 这批之外的歌（喜欢/最近/上次播的）也要能查到
+  function reindexExtra() {
+    extra = {}
+    likes.concat(recent).forEach(function (s) { extra[s.id] = s })
+    if (lastSong) extra[lastSong.id] = lastSong
+  }
 
   // ---------- 轻提示 ----------
   var toastTimer = null
@@ -158,15 +170,18 @@
   // ==========================================================================
 
   function songRowHtml(song, n) {
-    var playing = current() && current().id === song.id
+    var cur = current()
+    var playing = cur && cur.id === song.id
+    var sub = song.artist + (song.album ? ' · ' + song.album : '')
+
     return '<div class="song' + (playing ? ' playing' : '') + (playing && !state.playing ? ' paused' : '') +
-      '" data-id="' + song.id + '">' +
+      '" data-id="' + esc(song.id) + '">' +
       '<div class="song-idx" data-n="' + pad2(n) + '">' +
       (playing ? '<span class="bars"><i></i><i></i><i></i></span>' : pad2(n)) +
       '</div>' +
       '<div class="song-main">' +
       '<div class="song-title">' + esc(song.title) + '</div>' +
-      '<div class="song-sub">' + esc(song.artist) + ' · ' + esc(song.album) + '</div>' +
+      '<div class="song-sub">' + esc(sub) + '</div>' +
       '</div>' +
       '<div class="song-dur">' + durOf(song.id) + '</div>' +
       '</div>'
@@ -182,34 +197,23 @@
   }
 
   function renderHome() {
-    homePlaylists.innerHTML = PLAYLISTS.map(function (p) {
-      return '<a class="pl-card" href="#/playlist/' + p.id + '">' +
-        '<div class="cover" style="--cover:' + COVERS[p.cover] + '"></div>' +
-        '<div class="pl-card-name">' + esc(p.name) + '</div>' +
-        '</a>'
-    }).join('')
+    if (!SONGS.length) {
+      homeSub.textContent = ''
+      homeSongs.innerHTML = listState === 'error'
+        ? '<div class="song-empty retry">没取到歌曲，点这里重试</div>'
+        : '<div class="song-empty">加载中…</div>'
+      return
+    }
 
-    homeSongs.innerHTML = songListHtml(allIds(), '还没有歌曲')
-  }
-
-  function renderPlaylist(id) {
-    var p = playlistById(id)
-    if (!p) return false
-
-    currentPlaylist = p
-    plCover.style.setProperty('--cover', COVERS[p.cover])
-    plCoverSm.style.setProperty('--cover', COVERS[p.cover])
-    plName.textContent = p.name
-    plDesc.textContent = p.desc + ' · ' + p.songIds.length + ' 首'
-    plSongs.innerHTML = songListHtml(p.songIds, '这个歌单还是空的')
-    return true
+    homeSub.textContent = SONGS.length + ' 首'
+    homeSongs.innerHTML = songListHtml(allIds(), '一首歌都没有')
   }
 
   function renderMine() {
     mineSub.textContent = recent.length ? '最近播放 ' + recent.length + ' 首' : '还没有听过歌'
     likeCount.textContent = likes.length ? likes.length + ' 首' : ''
-    likeSongs.innerHTML = songListHtml(likes, '还没有喜欢的音乐，在播放页点右上角的心')
-    recentSongs.innerHTML = songListHtml(recent, '还没有播放记录')
+    likeSongs.innerHTML = songListHtml(likes.map(idOf), '还没有喜欢的音乐，在播放页点右上角的心')
+    recentSongs.innerHTML = songListHtml(recent.map(idOf), '还没有播放记录')
   }
 
   function renderSheet() {
@@ -221,19 +225,65 @@
   function refreshPlayingMarks() {
     var cur = current()
     var curId = cur ? cur.id : ''
-    var rows = document.querySelectorAll('.song')
 
-    for (var i = 0; i < rows.length; i++) {
-      var on = rows[i].dataset.id === curId
-      rows[i].classList.toggle('playing', on)
-      rows[i].classList.toggle('paused', on && !state.playing)
+    $$('.song').forEach(function (row) {
+      var on = row.dataset.id === curId
+      row.classList.toggle('playing', on)
+      row.classList.toggle('paused', on && !state.playing)
 
-      var idx = rows[i].querySelector('.song-idx')
-      if (!idx) continue
+      var idx = row.querySelector('.song-idx')
+      if (!idx) return
       var hasBars = !!idx.querySelector('.bars')
 
       if (on && !hasBars) idx.innerHTML = '<span class="bars"><i></i><i></i><i></i></span>'
       else if (!on && hasBars) idx.textContent = idx.dataset.n || ''
+    })
+  }
+
+  // ==========================================================================
+  // 取歌
+  // ==========================================================================
+
+  function loadSongs() {
+    if (loading) return
+
+    loading = true
+    btnRefresh.disabled = true
+    // 手上已经有列表就留着，等新的回来了整体换掉，别先闪一下空白
+    if (!SONGS.length) renderHome()
+
+    fetch(API + '?limit=' + PAGE_SIZE)
+      .then(function (r) { return r.json() })
+      .then(function (res) {
+        var list = res && res.code === 200 && res.data ? res.data.list : null
+        if (!list || !list.length) throw new Error('empty')
+
+        SONGS = list.map(normalize)
+        COVER_OF = {}
+        SONGS.forEach(function (s, i) { COVER_OF[s.id] = COVERS[i % COVERS.length] })
+
+        renderHome()
+        refreshPlayingMarks()
+        setTimeout(probeDurations, 300)
+      })
+      .catch(function () {
+        if (SONGS.length) toast('没取到新歌，稍后再试')
+        else { listState = 'error'; renderHome() }
+      })
+      .then(function () {
+        loading = false
+        btnRefresh.disabled = false
+      })
+  }
+
+  function normalize(s) {
+    return {
+      id: String(s.id),
+      title: s.title || '未命名',
+      artist: s.artist || '未知歌手',
+      album: s.album || '',
+      url: s.url,
+      lyric: s.lyric || ''
     }
   }
 
@@ -265,10 +315,10 @@
     var cov = coverOf(song.id)
     discArt.style.setProperty('--cover', cov)
     playerBg.style.setProperty('--cover', cov)
-    discLabel.textContent = firstChar(song.title)
+    discLabel.textContent = (song.title || '').trim().charAt(0)
     pTitle.textContent = song.title
     pArtist.textContent = song.artist
-    playerHeart.classList.toggle('liked', likes.indexOf(song.id) >= 0)
+    playerHeart.classList.toggle('liked', likes.some(function (s) { return s.id === song.id }))
     updateModeBtn()
     renderLyric(song)
   }
@@ -288,17 +338,12 @@
     refreshPlayingMarks()
   }
 
-  // 换歌之后要刷的东西
   function onTrackChange() {
     updateMini()
     updatePlayer()
     refreshPlayingMarks()
-    renderSheetIfOpen()
-    if (state.view === 'mine') renderMine()
-  }
-
-  function renderSheetIfOpen() {
     if (sheet.classList.contains('show')) renderSheet()
+    if (state.view === 'mine') renderMine()
   }
 
   // ==========================================================================
@@ -326,6 +371,9 @@
 
   // ==========================================================================
   // 歌词
+  //
+  // 库里的 lyric 两种都有：带 [mm:ss] 时间轴的 LRC，和不带时间轴的纯文本
+  // （有的还用 [Verse 1:] 这种段落标记，别当成时间轴）。带时间轴的才逐行滚动。
   // ==========================================================================
 
   var lyricLines = []
@@ -353,20 +401,32 @@
   function renderLyric(song) {
     activeLyric = -1
 
-    if (!song || !song.lrc) {
+    var raw = song && song.lyric ? song.lyric.replace(/\r\n?/g, '\n').trim() : ''
+    if (!raw) {
       lyricLines = []
-      lyricEl.innerHTML = '<div class="lyric-empty">纯音乐，请欣赏</div>'
+      lyricEl.innerHTML = '<div class="lyric-empty">暂无歌词</div>'
       return
     }
 
-    lyricLines = parseLrc(song.lrc)
-    lyricEl.innerHTML = '<div class="lyric-in">' + lyricLines.map(function (l) {
-      return '<div class="lyric-line">' + (esc(l.text) || '&nbsp;') + '</div>'
-    }).join('') + '</div>'
+    var timed = parseLrc(raw)
 
-    var nodes = lyricEl.querySelectorAll('.lyric-line')
-    for (var i = 0; i < lyricLines.length; i++) lyricLines[i].el = nodes[i]
-    lyricEl.scrollTop = 0
+    // 零星几行带时间轴的不算，得够多才按 LRC 走
+    if (timed.length >= 5) {
+      lyricLines = timed
+      lyricEl.innerHTML = '<div class="lyric-in">' + timed.map(function (l) {
+        return '<div class="lyric-line">' + (esc(l.text) || '&nbsp;') + '</div>'
+      }).join('') + '</div>'
+
+      var nodes = $$('.lyric-line', lyricEl)
+      for (var i = 0; i < timed.length; i++) timed[i].el = nodes[i]
+      lyricEl.scrollTop = 0
+      return
+    }
+
+    lyricLines = []
+    lyricEl.innerHTML = '<div class="lyric-plain">' + raw.split('\n').map(function (l) {
+      return '<div>' + (esc(l.trim()) || '&nbsp;') + '</div>'
+    }).join('') + '</div>'
   }
 
   function syncLyric(t) {
@@ -405,10 +465,9 @@
   // 播放
   // ==========================================================================
 
-  function playList(ids, startIndex, name) {
+  function playList(ids, startIndex) {
     if (!ids.length) return
     state.queue = ids.slice()
-    state.queueName = name || ''
     playAt(startIndex || 0)
   }
 
@@ -424,14 +483,14 @@
     audio.src = song.url
     audio.play().catch(function () { /* 被浏览器拦下就等用户点播放键 */ })
 
-    pushRecent(song.id)
+    pushRecent(song)
     onTrackChange()
     saveLast(true)
   }
 
   function togglePlay() {
     if (!state.queue.length) {
-      playList(allIds(), 0, '全部歌曲')
+      if (SONGS.length) playList(allIds(), 0)
       return
     }
     if (audio.paused) audio.play().catch(function () { })
@@ -488,36 +547,44 @@
     var i = 0
     for (var k = 0; k < MODES.length; k++) if (MODES[k].key === state.mode) i = k
 
-    state.mode = MODES[(i + 1) % MODES.length].key
+    var nextMode = MODES[(i + 1) % MODES.length]
+    state.mode = nextMode.key
     store.set('mode', state.mode)
     updateModeBtn()
-    toast(MODES[(i + 1) % MODES.length].name)
+    toast(nextMode.name)
   }
 
   function toggleLike() {
     var song = current()
     if (!song) return
 
-    var i = likes.indexOf(song.id)
+    var i = -1
+    for (var k = 0; k < likes.length; k++) if (likes[k].id === song.id) i = k
+
     if (i >= 0) {
       likes.splice(i, 1)
       toast('已取消喜欢')
     } else {
-      likes.unshift(song.id)
+      likes.unshift(song)
       toast('已加入我喜欢的音乐')
     }
 
     store.set('likes', likes)
-    playerHeart.classList.toggle('liked', likes.indexOf(song.id) >= 0)
+    reindexExtra()
+    playerHeart.classList.toggle('liked', i < 0)
     if (state.view === 'mine') renderMine()
   }
 
-  function pushRecent(id) {
-    var i = recent.indexOf(id)
+  function pushRecent(song) {
+    var i = -1
+    for (var k = 0; k < recent.length; k++) if (recent[k].id === song.id) i = k
+
     if (i >= 0) recent.splice(i, 1)
-    recent.unshift(id)
+    recent.unshift(song)
     if (recent.length > 50) recent.length = 50
+
     store.set('recent', recent)
+    reindexExtra()
   }
 
   // 记下「听到哪儿了」，下次打开能接着放（不自动播，等用户点）
@@ -528,14 +595,27 @@
     if (!song) return
 
     var now = Date.now()
-    if (!force && now - lastSaveAt < 4000) return
+    if (!force && now - lastSaveAt < 15000) return
     lastSaveAt = now
 
-    store.set('last', {
-      id: song.id,
-      index: state.index,
-      queue: state.queue,
-      time: audio.currentTime || 0
+    store.set('last', { song: song, time: audio.currentTime || 0 })
+  }
+
+  function restoreLast() {
+    var last = store.get('last', null)
+    if (!last || !last.song || !last.song.url) return
+
+    var song = normalize(last.song)
+    lastSong = song
+    extra[song.id] = song
+    state.queue = [song.id]
+    state.index = 0
+
+    audio.src = song.url
+    // 元数据没到之前设 currentTime 是无效的，等 loadedmetadata
+    audio.addEventListener('loadedmetadata', function once() {
+      audio.removeEventListener('loadedmetadata', once)
+      audio.currentTime = last.time || 0
     })
   }
 
@@ -548,24 +628,20 @@
     var changed = state.view !== name
     state.view = name
 
-    ;['home', 'playlist', 'mine'].forEach(function (n) {
+    ;['home', 'mine'].forEach(function (n) {
       $('#view-' + n).classList.toggle('active', n === name)
     })
 
-    var tabs = document.querySelectorAll('.tab')
-    for (var i = 0; i < tabs.length; i++) {
-      // 歌单页算在首页那一支
-      var on = tabs[i].dataset.tab === (name === 'playlist' ? 'home' : name)
-      tabs[i].classList.toggle('active', on)
-    }
+    $$('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === name)
+    })
 
     if (changed) viewsEl.scrollTop = 0
   }
 
   function onRoute() {
-    var m = (location.hash || '#/home').match(/^#\/?([a-z]+)(?:\/([^?]+))?/)
+    var m = (location.hash || '#/home').match(/^#\/?([a-z]+)/)
     var name = m ? m[1] : 'home'
-    var arg = m ? m[2] : null
 
     // 播放页是盖在当前视图上的浮层，路由到它时底下的页面不动
     if (name === 'player') {
@@ -577,8 +653,7 @@
     setLyric(false)
     closeSheet()
 
-    if (name === 'playlist' && renderPlaylist(arg)) showView('playlist')
-    else if (name === 'mine') { renderMine(); showView('mine') }
+    if (name === 'mine') { renderMine(); showView('mine') }
     else { renderHome(); showView('home') }
   }
 
@@ -592,8 +667,6 @@
     setLyric(false)
     if (location.hash === '#/player') history.back()
   }
-
-  // ---------- 弹层 ----------
 
   function openSheet() {
     renderSheet()
@@ -620,9 +693,8 @@
     var ids
 
     if (ctx === 'home') ids = allIds()
-    else if (ctx === 'pl') ids = currentPlaylist ? currentPlaylist.songIds : []
-    else if (ctx === 'like') ids = likes.slice()
-    else if (ctx === 'recent') ids = recent.slice()
+    else if (ctx === 'like') ids = likes.map(idOf)
+    else if (ctx === 'recent') ids = recent.map(idOf)
     else ids = state.queue
 
     var i = ids.indexOf(row.dataset.id)
@@ -634,13 +706,16 @@
       return
     }
 
-    playList(ids, i, {
-      home: '全部歌曲',
-      pl: currentPlaylist ? currentPlaylist.name : '',
-      like: '我喜欢的音乐',
-      recent: '最近播放',
-      queue: '当前播放'
-    }[ctx] || '')
+    playList(ids, i)
+  })
+
+  homeSongs.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.song-empty.retry')) loadSongs()
+  })
+
+  btnRefresh.addEventListener('click', function () {
+    if (btnRefresh.disabled) return
+    loadSongs()
   })
 
   mini.addEventListener('click', function (e) {
@@ -678,18 +753,6 @@
   })
 
   mask.addEventListener('click', closeSheet)
-
-  plPlayAll.addEventListener('click', function () {
-    if (!currentPlaylist) return
-    playList(currentPlaylist.songIds, 0, currentPlaylist.name)
-    toast('开始播放：' + currentPlaylist.name)
-  })
-
-  // 从首页点进来的，返回上一条历史；直接拿链接打开的就退回首页
-  $('#plBack').addEventListener('click', function () {
-    if (history.length > 1) history.back()
-    else location.hash = '#/home'
-  })
 
   // ---------- 进度条拖拽 ----------
 
@@ -759,7 +822,8 @@
 
   // ==========================================================================
   // 补时长
-  // 列表里的时长要读音频元数据才知道，一次性探完存起来，之后直接读缓存
+  // 列表里的时长要读音频元数据才知道（vb_file.length 是文件字节数，不是时长），
+  // 探到就存起来，之后直接读缓存。只取头部，不整首下载。
   // ==========================================================================
 
   function probeDurations() {
@@ -779,8 +843,9 @@
         store.set('durations', durations)
 
         // 只改这一首的时长格子，不重建列表
-        var cells = document.querySelectorAll('.song[data-id="' + song.id + '"] .song-dur')
-        for (var k = 0; k < cells.length; k++) cells[k].textContent = durOf(song.id)
+        $$('.song[data-id="' + song.id + '"] .song-dur').forEach(function (cell) {
+          cell.textContent = durOf(song.id)
+        })
 
         step()
       }
@@ -796,20 +861,8 @@
   // ==========================================================================
 
   function init() {
-    var last = store.get('last', null)
-
-    if (last && last.queue && last.queue.length && songById(last.id)) {
-      state.queue = last.queue.slice()
-      state.queueName = '上次播放'
-      state.index = Math.min(Math.max(last.index | 0, 0), state.queue.length - 1)
-
-      audio.src = songById(state.queue[state.index]).url
-      // 元数据没到之前设 currentTime 是无效的，等 loadedmetadata
-      audio.addEventListener('loadedmetadata', function once() {
-        audio.removeEventListener('loadedmetadata', once)
-        audio.currentTime = last.time || 0
-      })
-    }
+    reindexExtra()
+    restoreLast()
 
     onRoute()
     updateModeBtn()
@@ -817,8 +870,9 @@
     updateMini()
     updatePlayer()
     refreshPlayingMarks()
+    renderMine()
 
-    setTimeout(probeDurations, 600)
+    loadSongs()
   }
 
   init()

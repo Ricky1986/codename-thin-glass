@@ -135,7 +135,8 @@ em {
   font-size: 16px;
   font-weight: 600;
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 
@@ -143,6 +144,26 @@ em {
   font-size: 12px;
   font-weight: 400;
   color: var(--ink-3);
+}
+
+.btn-refresh {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+  transition: border-color .15s ease, color .15s ease;
+}
+
+.btn-refresh:active {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.btn-refresh[disabled] {
+  opacity: .45;
 }
 
 .icon-btn {
@@ -226,38 +247,6 @@ em {
 /* ==========================================================================
    首页
    ========================================================================== */
-
-.pl-row {
-  display: flex;
-  gap: 12px;
-  padding: 4px 16px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.pl-row::-webkit-scrollbar {
-  display: none;
-}
-
-.pl-card {
-  flex: none;
-  width: 116px;
-}
-
-.pl-card .cover {
-  width: 116px;
-  height: 116px;
-}
-
-.pl-card .pl-card-name {
-  margin-top: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 
 /* ---------- 歌曲列表 ---------- */
 .song-list {
@@ -373,101 +362,10 @@ em {
   font-size: 13px;
 }
 
-/* ==========================================================================
-   歌单详情
-   ========================================================================== */
-
-.pl-head {
-  position: relative;
-  padding: 12px 16px 20px;
-  overflow: hidden;
-}
-
-/* 用歌单封面本身做背景，压暗后当头部底图 */
-.pl-head-bg {
-  position: absolute;
-  inset: 0;
-  background-image: var(--cover);
-  filter: blur(28px) saturate(1.3);
-  opacity: .45;
-  transform: scale(1.4);
-}
-
-.pl-head-bg::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(13, 13, 15, .35), rgba(13, 13, 15, .92));
-}
-
-.pl-back {
-  position: relative;
-  margin-left: -8px;
-}
-
-.pl-head-in {
-  position: relative;
-  display: flex;
-  gap: 14px;
-  margin-top: 16px;
-}
-
-.pl-cover {
-  flex: none;
-  width: 108px;
-  height: 108px;
-  border-radius: 8px;
-  background-image: var(--cover);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
-}
-
-.pl-meta {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.pl-name {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.pl-desc {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--ink-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.pl-actions {
-  padding: 4px 16px 12px;
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 20px 0 14px;
-  border-radius: 18px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.btn-primary svg {
-  width: 18px;
-  height: 18px;
-}
-
-.btn-primary:active {
-  background: #d63a3a;
+/* 取歌失败时，这行字本身就是重试按钮 */
+.song-empty.retry {
+  color: var(--accent-2);
+  cursor: pointer;
 }
 
 /* ==========================================================================
@@ -844,6 +742,15 @@ em {
   color: var(--ink-3);
   font-size: 14px;
   padding: 40% 0;
+}
+
+/* 不带时间轴的歌词：整篇左对齐排下来，不做逐行高亮 */
+.lyric-plain {
+  padding: 20px 0;
+  text-align: left;
+  font-size: 14px;
+  line-height: 2;
+  color: var(--ink-2);
 }
 
 /* ---------- 进度条 ---------- */
