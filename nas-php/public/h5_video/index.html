@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>视频</title>
+
+  <link rel="stylesheet" href="/h5_video/css/style.css">
+</head>
+
+<body>
+
+  <!-- 图标一律走内联 SVG，整页除了视频本身不依赖任何外部资源 -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M8 5v14l11-7z" />
+    </symbol>
+    <symbol id="i-sound-on" viewBox="0 0 24 24">
+      <path
+        d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z" />
+    </symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24">
+      <path
+        d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zM19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12a8.99 8.99 0 0 0-7-8.77v2.06A7 7 0 0 1 19 12zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73 4.27 3zM12 4 9.91 6.09 12 8.18V4z" />
+    </symbol>
+  </svg>
+
+  <div id="app">
+
+    <!-- 视频流，一项一屏，靠 CSS scroll-snap 吸附 -->
+    <div class="feed" id="feed"></div>
+
+    <!-- 声音开关 -->
+    <div class="rail" id="rail" hidden>
+      <button class="icon-btn" id="btnSound" title="声音">
+        <svg><use id="soundUse" href="#i-sound-on" /></svg>
+      </button>
+    </div>
+
+    <!-- 被浏览器拦下自动播放时的提示 -->
+    <button class="hint" id="hint" hidden>轻触开启声音</button>
+
+    <!-- 暂停时的大播放键 -->
+    <div class="big-play" id="bigPlay" hidden><svg><use href="#i-play" /></svg></div>
+
+    <!-- 加载中 / 加载失败 -->
+    <div class="boot" id="boot">
+      <div class="boot-spin"></div>
+      <div class="boot-text" id="bootText">加载中…</div>
+      <button class="boot-retry" id="bootRetry" hidden>重试</button>
+    </div>
+
+  </div>
+
+  <script src="/h5_video/js/app.js"></script>
+</body>
+
+</html>
