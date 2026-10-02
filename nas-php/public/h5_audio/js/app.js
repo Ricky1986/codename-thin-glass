@@ -610,7 +610,7 @@
       toast('已取消喜欢')
     } else {
       likes.unshift(song)
-      toast('已加入我喜欢的音乐')
+      toast('已加入我喜欢的')
     }
 
     store.set('likes', likes)
