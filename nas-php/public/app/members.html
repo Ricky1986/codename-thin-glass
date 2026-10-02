@@ -40,6 +40,16 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    /* 不是在桌面窗口里打开时，整个页面只留这一句（见脚本里的 openedFromDesktop） */
+    #standalone-tip {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
     /* 面板：左边聊天、右边成员 */
     #panel {
       height: 100vh;
@@ -297,6 +307,30 @@
       word-break: break-all;
     }
 
+    /* 卡片底部的操作按钮。功能还没接，先只做样子 */
+    .card-btn {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 8px 0;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    .card-btn:hover {
+      background: #4a7de0;
+    }
+
+    .card-btn:active {
+      background: #3f6fcc;
+    }
+
     /* 滚动条 */
     ::-webkit-scrollbar {
       width: 8px;
@@ -374,6 +408,8 @@
       <span class="k">ID</span>
       <span class="v">{{ cardUser.id }}</span>
     </div>
+    <!-- 还没接功能 -->
+    <button class="card-btn" type="button">打开主页</button>
   </div>
 
 
@@ -381,106 +417,127 @@
 <script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
 <script src="//static.class4ever.com/vuejs/v3.2.38/vue.global.prod.js"></script>
 <script>
-  const app = Vue.createApp({
-    data() {
-      return {
-        users: [],
-        loaded: false, // 接口回来了没（回来之前列表显示"加载中"）
-        error: '',
-        cardUser: null, // 卡片正开着的那个人，null = 没开
-        cardPos: null, // 卡片坐标，渲染完量出来才有值（见 toggleCard）
-      }
-    },
-    computed: {
-      emptyText() {
-        if (this.error) return this.error
-        return this.loaded ? '暂无成员' : '加载中…'
-      },
+  // 这个页面只能从桌面（view/index/index.tp.php，就是挂在 / 上的那页）里以窗口形式打开。
+  // 桌面是唯一渲染 #desktop 的页面，所以拿它当判据：
+  //   单独打开时 parent === window，读到的就是本页，没有 #desktop；
+  //   被别人嵌时若跨域，读 parent.document 会抛错，一并按"不是"处理。
+  function openedFromDesktop() {
+    try {
+      return !!window.parent.document.getElementById('desktop')
+    } catch (e) {
+      return false
+    }
+  }
 
-      cardStyle() {
+  if (!openedFromDesktop()) {
+    // 全页只留这一句：面板、卡片、右侧名单都不渲染，名单也就不去取了
+    document.body.innerHTML = '<div id="standalone-tip">请由首页打开此页</div>'
+  } else {
+    mountPage()
+  }
+
+  function mountPage() {
+    const app = Vue.createApp({
+      data() {
         return {
-          top: (this.cardPos ? this.cardPos.top : 0) + 'px',
-          left: (this.cardPos ? this.cardPos.left : 0) + 'px',
-          // 还没量出坐标就先藏着，免得在左上角闪一下
-          visibility: this.cardPos ? 'visible' : 'hidden',
+          users: [],
+          loaded: false, // 接口回来了没（回来之前列表显示"加载中"）
+          error: '',
+          cardUser: null, // 卡片正开着的那个人，null = 没开
+          cardPos: null, // 卡片坐标，渲染完量出来才有值（见 toggleCard）
         }
       },
-    },
-    mounted() {
-      var headers = {}
-      // 和 settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
-      var token = localStorage.getItem('access_token')
-      if (token) headers['Authorization'] = 'Bearer ' + token
+      computed: {
+        emptyText() {
+          if (this.error) return this.error
+          return this.loaded ? '暂无成员' : '加载中…'
+        },
 
-      fetch('/users/members', { headers: headers })
-        .then(function(res) { return res.json().catch(function() { return null }) })
-        .then(function(res) {
-          app.loaded = true
-          // 401/500 之类的业务码走的是 HTTP 200，fetch 不会 reject，只能自己判
-          if (!res || res.code !== 200) {
-            app.error = (res && res.msg) || '加载失败'
+        cardStyle() {
+          return {
+            top: (this.cardPos ? this.cardPos.top : 0) + 'px',
+            left: (this.cardPos ? this.cardPos.left : 0) + 'px',
+            // 还没量出坐标就先藏着，免得在左上角闪一下
+            visibility: this.cardPos ? 'visible' : 'hidden',
+          }
+        },
+      },
+      mounted() {
+        var headers = {}
+        // 和 settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
+        var token = localStorage.getItem('access_token')
+        if (token) headers['Authorization'] = 'Bearer ' + token
+
+        fetch('/users/members', { headers: headers })
+          .then(function(res) { return res.json().catch(function() { return null }) })
+          .then(function(res) {
+            app.loaded = true
+            // 401/500 之类的业务码走的是 HTTP 200，fetch 不会 reject，只能自己判
+            if (!res || res.code !== 200) {
+              app.error = (res && res.msg) || '加载失败'
+              return
+            }
+            app.users = res.data || []
+          })
+          .catch(function() {
+            app.loaded = true
+            app.error = '加载失败'
+          })
+
+        // 点卡片以外的地方收起来。列表里那几行要排除掉 —— 点它们是"换一个人"，
+        // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开
+        document.addEventListener('mousedown', function(e) {
+          if (!app.cardUser) return
+          if (e.target.closest('.card') || e.target.closest('.user')) return
+          app.cardUser = null
+        })
+
+        // 卡片是 fixed 定位，不跟着列表滚。一滚它就跟原来那一行对不上了，直接收掉
+        document.getElementById('user-list').addEventListener('scroll', function() {
+          app.cardUser = null
+        })
+      },
+      methods: {
+        // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
+        displayName(user) {
+          return user.alias_name || user.name || ''
+        },
+
+        // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
+        toggleCard(user, e) {
+          if (this.cardUser && this.cardUser.id === user.id) {
+            this.cardUser = null
             return
           }
-          app.users = res.data || []
-        })
-        .catch(function() {
-          app.loaded = true
-          app.error = '加载失败'
-        })
 
-      // 点卡片以外的地方收起来。列表里那几行要排除掉 —— 点它们是"换一个人"，
-      // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开
-      document.addEventListener('mousedown', function(e) {
-        if (!app.cardUser) return
-        if (e.target.closest('.card') || e.target.closest('.user')) return
-        app.cardUser = null
-      })
+          // currentTarget 只在事件派发期间有效，nextTick 之前先取出来
+          var row = e.currentTarget
 
-      // 卡片是 fixed 定位，不跟着列表滚。一滚它就跟原来那一行对不上了，直接收掉
-      document.getElementById('user-list').addEventListener('scroll', function() {
-        app.cardUser = null
-      })
-    },
-    methods: {
-      // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
-      displayName(user) {
-        return user.alias_name || user.name || ''
+          this.cardUser = user
+          this.cardPos = null
+
+          this.$nextTick(function() {
+            var card = app.$refs.card
+            if (!card) return
+
+            var r = row.getBoundingClientRect()
+            var h = card.offsetHeight
+            var w = card.offsetWidth
+
+            // 竖直方向跟这一行居中对齐，再把整个卡片夹进视口（列表顶部/底部的行
+            // 靠这一下才不会把卡片顶出去）
+            var top = r.top + r.height / 2 - h / 2
+            top = Math.max(8, Math.min(top, window.innerHeight - h - 8))
+
+            // 往这一行的左边弹，留 10px 间隙；窗口太窄时兜底贴左缘
+            var left = Math.max(8, r.left - w - 10)
+
+            app.cardPos = { top: top, left: left }
+          })
+        },
       },
-
-      // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
-      toggleCard(user, e) {
-        if (this.cardUser && this.cardUser.id === user.id) {
-          this.cardUser = null
-          return
-        }
-
-        // currentTarget 只在事件派发期间有效，nextTick 之前先取出来
-        var row = e.currentTarget
-
-        this.cardUser = user
-        this.cardPos = null
-
-        this.$nextTick(function() {
-          var card = app.$refs.card
-          if (!card) return
-
-          var r = row.getBoundingClientRect()
-          var h = card.offsetHeight
-          var w = card.offsetWidth
-
-          // 竖直方向跟这一行居中对齐，再把整个卡片夹进视口（列表顶部/底部的行
-          // 靠这一下才不会把卡片顶出去）
-          var top = r.top + r.height / 2 - h / 2
-          top = Math.max(8, Math.min(top, window.innerHeight - h - 8))
-
-          // 往这一行的左边弹，留 10px 间隙；窗口太窄时兜底贴左缘
-          var left = Math.max(8, r.left - w - 10)
-
-          app.cardPos = { top: top, left: left }
-        })
-      },
-    },
-  }).mount('#app')
+    }).mount('#app')
+  }
 </script>
 
 </html>
