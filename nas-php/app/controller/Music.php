@@ -38,7 +38,8 @@ class Music extends BaseController
    * 当前登录用户喜欢的歌，按点喜欢的时间倒序（刚点的在最前）。
    *
    * 和视频的喜欢同一张表 vb_user_file_rel：一行 = 一个用户对一个文件的关系。
-   * 视频那边是 mp4、这边是 mp3，file_id 各是各的，互不影响。
+   * 表里 mp4 / mp3 都有，所以取的时候要按扩展名筛一道，
+   * 不然视频页点的喜欢会当作歌混进这个列表。
    *
    * 返回整首歌而不是 id：喜欢列表里的歌基本都不在当前那批随机歌里，
    * 光给 id 前端就查不到播放地址和歌词了。
@@ -62,6 +63,7 @@ class Music extends BaseController
     $files = Db::name('vb_file')
       ->field('id, title, uri')
       ->where('id', 'in', array_column($rows, 'file_id'))
+      ->where('uri', 'like', '%.mp3')
       ->select()
       ->toArray();
 
