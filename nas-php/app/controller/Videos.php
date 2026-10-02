@@ -101,6 +101,85 @@ class Videos extends BaseController
   }
 
   /**
+   * GET /videos/liked
+   * 某个人喜欢的视频，按点喜欢的时间倒序（刚点的在最前）。
+   *
+   * URL 上带 user_id 就是那个人的（展示页 /app/homepage.html?user_id=2 用这条），
+   * 没带就退回当前登录用户 —— 和 Profile::readUserId() 一个规矩。
+   *
+   * 跟上面的 likes() 不是一回事：likes() 是给播放器页用的「所有视频的喜欢情况」，
+   * 一次给全量；这里只给这个人点过的那几条，而且直接给整条视频 —— 主页那张卡片
+   * 要缩略图、标题、作者，光给 id 前端还得再拉一遍全部视频。
+   *
+   * vb_user_file_rel 里 mp3 和 mp4 混着放，所以得按 uri 再收一道，
+   * 不然喜欢的歌会跑到「喜欢的视频」里来。
+   */
+  function liked()
+  {
+    $currentId = get_current_user_id();
+
+    $userId = (int) input('param.user_id', 0);
+    if ($userId <= 0) $userId = $currentId;
+
+    $ids = Db::name('vb_user_file_rel')
+      ->where('user_id', $userId)
+      ->where('is_liked', 1)
+      ->order('liked_updated_time', 'desc')
+      ->column('file_id');
+
+    if (!$ids) {
+      die_json(200, 'success', ['list' => []]);
+    }
+
+    $videos = Db::name('vb_file')
+      ->field('id, title, uri')
+      ->where('id', 'in', $ids)
+      ->where('uri', 'like', '%.mp4')
+      ->select()
+      ->toArray();
+
+    // 作者在 vb_meta 里，一次把这批的取回来，别在循环里逐条查
+    $authors = Db::name('vb_meta')
+      ->where('file_id', 'in', $ids)
+      ->where('name', 'author')
+      ->column('value', 'file_id');
+
+    // 点赞数不另存一份，就数 is_liked=1 的行（别人点的也算），一次 GROUP BY 取回来
+    $countRows = Db::name('vb_user_file_rel')
+      ->field(['file_id', Db::raw('count(*) as cnt')])
+      ->where('file_id', 'in', $ids)
+      ->where('is_liked', 1)
+      ->group('file_id')
+      ->select()
+      ->toArray();
+    $counts = array_column($countRows, 'cnt', 'file_id');
+
+    $videosById = [];
+    foreach ($videos as $video) {
+      $id = $video['id'];
+
+      $videosById[$id] = [
+        'id' => $id,
+        'title' => $video['title'],
+        'uri' => $video['uri'],
+        // 嵌套成 metadata.author，跟 /videos/list 一个形状，
+        // 前端渲染卡片那段就能从 videos.html 直接搬过来
+        'metadata' => ['author' => $authors[$id] ?? ''],
+        'like_count' => (int) ($counts[$id] ?? 0),
+      ];
+    }
+
+    // 按 vb_user_file_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
+    // 文件已经删了的行（$videosById 里没有）跳过
+    $list = [];
+    foreach ($ids as $id) {
+      if (isset($videosById[$id])) $list[] = $videosById[$id];
+    }
+
+    die_json(200, 'success', ['list' => $list]);
+  }
+
+  /**
    * POST /videos/like
    * Body: { id: 视频id }
    *

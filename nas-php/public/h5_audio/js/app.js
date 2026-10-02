@@ -15,6 +15,8 @@
   // 我最常听两个 tab 都是写死的（见 data.js），不改动，也不参与「最近播放」那套存储
   var RANK = window.MUSIC_DATA.rank || {}
   var API = '/music/list'
+  var API_LIKES = '/music/likes'  // 我喜欢的，要带登录 token
+  var API_LIKE = '/music/like'    // 点/取消喜欢，要带登录 token
   var PAGE_SIZE = 30
 
   var $ = function (sel, root) { return (root || document).querySelector(sel) }
@@ -123,9 +125,11 @@
     view: 'home'
   }
 
-  // 喜欢和最近播放存的是整首歌，不是 id —— 列表每次都是新随机的一批，
-  // 只存 id 的话下次打开这些歌就查不到了（歌词、播放地址全没了）
-  var likes = loadSongList('likes')
+  // 喜欢在服务端（vb_user_file_rel），登录后换台设备也还在，启动时 loadLikes() 取回来。
+  // 接口给的是整首歌，不是 id —— 列表每次都是新随机的一批，
+  // 光有 id 的话这些歌下次打开就查不到了（歌词、播放地址全没了）
+  var likes = []
+  // 最近播放还在本地：它只对这台机器有意义，没必要往服务端存
   var recent = loadSongList('recent')
   var durations = store.get('durations', {})
 
@@ -319,6 +323,33 @@
       url: s.url,
       lyric: s.lyric || ''
     }
+  }
+
+  // ---------- 我喜欢的 ----------
+
+  // /music/likes、/music/like 要认人，得带上登录 token
+  // （和 videos/note 那些页同一个键）。token 是裸字符串，不能走上面的 store.get。
+  function tokenHeaders() {
+    var token = null
+    try { token = localStorage.getItem('access_token') } catch (e) { }
+
+    return token ? { 'Authorization': 'Bearer ' + token } : {}
+  }
+
+  function loadLikes() {
+    fetch(API_LIKES, { headers: tokenHeaders() })
+      .then(function (r) { return r.json() })
+      .then(function (res) {
+        if (!res || res.code !== 200) return
+
+        likes = (res.data && res.data.list || []).map(normalize)
+        // 喜欢里的歌多半不在当前这批随机歌里，塞进 extra 点开才找得到
+        reindexExtra()
+        updatePlayer()
+        refreshPlayingMarks()
+        if (state.view === 'like') renderLike()
+      })
+      .catch(function () { })
   }
 
   // ==========================================================================
@@ -598,25 +629,37 @@
     toast(nextMode.name)
   }
 
+  // 点喜欢：切换由后端做，返回什么就是什么，前端不自己算
   function toggleLike() {
     var song = current()
     if (!song) return
 
-    var i = -1
-    for (var k = 0; k < likes.length; k++) if (likes[k].id === song.id) i = k
+    var headers = tokenHeaders()
+    headers['Content-Type'] = 'application/x-www-form-urlencoded'
 
-    if (i >= 0) {
-      likes.splice(i, 1)
-      toast('已取消喜欢')
-    } else {
-      likes.unshift(song)
-      toast('已加入我喜欢的')
-    }
+    fetch(API_LIKE, {
+      method: 'POST',
+      headers: headers,
+      body: 'id=' + encodeURIComponent(song.id)
+    })
+      .then(function (r) { return r.json() })
+      .then(function (res) {
+        if (res && res.code === 401) return (location.href = '/login')
+        if (!res || res.code !== 200) return toast('操作失败，稍后再试')
 
-    store.set('likes', likes)
-    reindexExtra()
-    playerHeart.classList.toggle('liked', i < 0)
-    if (state.view === 'like') renderLike()
+        if (res.data.liked) {
+          likes.unshift(song)
+          toast('已加入我喜欢的')
+        } else {
+          likes = likes.filter(function (s) { return s.id !== song.id })
+          toast('已取消喜欢')
+        }
+
+        reindexExtra()
+        playerHeart.classList.toggle('liked', !!res.data.liked)
+        if (state.view === 'like') renderLike()
+      })
+      .catch(function () { toast('操作失败，稍后再试') })
   }
 
   function pushRecent(song) {
@@ -940,6 +983,7 @@
     renderMine()
 
     loadSongs()
+    loadLikes()
   }
 
   init()

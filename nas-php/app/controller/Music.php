@@ -30,9 +30,107 @@ class Music extends BaseController
       ->select()
       ->toArray();
 
-    if (!$files) {
+    die_json(200, 'success', ['list' => array_values($this->songsOf($files))]);
+  }
+
+  /**
+   * GET /music/likes
+   * 当前登录用户喜欢的歌，按点喜欢的时间倒序（刚点的在最前）。
+   *
+   * 和视频的喜欢同一张表 vb_user_file_rel：一行 = 一个用户对一个文件的关系。
+   * 视频那边是 mp4、这边是 mp3，file_id 各是各的，互不影响。
+   *
+   * 返回整首歌而不是 id：喜欢列表里的歌基本都不在当前那批随机歌里，
+   * 光给 id 前端就查不到播放地址和歌词了。
+   */
+  function likes()
+  {
+    $userId = get_current_user_id();
+
+    $rows = Db::name('vb_user_file_rel')
+      ->field('file_id')
+      ->where('user_id', $userId)
+      ->where('is_liked', 1)
+      ->order('liked_updated_time', 'desc')
+      ->select()
+      ->toArray();
+
+    if (!$rows) {
       die_json(200, 'success', ['list' => []]);
     }
+
+    $files = Db::name('vb_file')
+      ->field('id, title, uri')
+      ->where('id', 'in', array_column($rows, 'file_id'))
+      ->select()
+      ->toArray();
+
+    $songs = $this->songsOf($files);
+
+    // 按 vb_user_file_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
+    // 文件已经删了的行（$songs 里没有）跳过
+    $list = [];
+    foreach ($rows as $row) {
+      $id = $row['file_id'];
+      if (isset($songs[$id])) $list[] = $songs[$id];
+    }
+
+    die_json(200, 'success', ['list' => $list]);
+  }
+
+  /**
+   * POST /music/like
+   * Body: { id: 歌曲id }
+   *
+   * 点一下就是切换：没点过就点上，点过就取消。返回切换后的状态，前端直接照抄，
+   * 不用自己算 —— 前端自己记状态的话，多开一个页面就会不同步。
+   *
+   * 和视频那边同一套：一个人对一个文件只有一行，取消喜欢是把 is_liked 置 0 而不是删行。
+   */
+  function like()
+  {
+    $userId = get_current_user_id();
+
+    $id = input('param.id');
+    if (!is_numeric($id)) {
+      return die_json(400, '缺少 id 参数');
+    }
+    $id = (int) $id;
+
+    $rel = Db::name('vb_user_file_rel')
+      ->where('user_id', $userId)
+      ->where('file_id', $id)
+      ->find();
+
+    $liked = !($rel && $rel['is_liked']);
+    $now = time();
+
+    if ($rel) {
+      Db::name('vb_user_file_rel')->where('id', $rel['id'])->update([
+        'is_liked' => $liked ? 1 : 0,
+        // 取消喜欢就没有「喜欢时间」了，置空；留着个旧时间会让人以为这会儿刚点的
+        'liked_updated_time' => $liked ? $now : null,
+      ]);
+    } else {
+      Db::name('vb_user_file_rel')->insert([
+        'user_id' => $userId,
+        'file_id' => $id,
+        'is_liked' => 1,
+        'liked_updated_time' => $now,
+      ]);
+    }
+
+    die_json(200, 'success', ['id' => $id, 'liked' => $liked]);
+  }
+
+  /**
+   * 把 vb_file 的一批行拼成页面要的歌曲结构（歌手/专辑/歌词在 vb_meta 里）。
+   * 返回 id => 歌曲 的映射，顺序由调用方自己定：随机列表不在乎，
+   * 「我喜欢的」要按点喜欢的时间排。
+   */
+  private function songsOf(array $files): array
+  {
+    if (!$files) return [];
 
     // 一次把这批歌的元信息全取回来，别在循环里逐条查
     $meta = Db::name('vb_meta')
@@ -52,12 +150,12 @@ class Music extends BaseController
       }
     }
 
-    $list = [];
+    $songs = [];
     foreach ($files as $file) {
       $id = $file['id'];
       $title = trim((string) $file['title']);
 
-      $list[] = [
+      $songs[$id] = [
         'id'     => $id,
         'title'  => $title !== '' ? $title : ('未命名 ' . $id),
         'artist' => trim($byFile[$id]['author'] ?? '') ?: '未知歌手',
@@ -67,6 +165,6 @@ class Music extends BaseController
       ];
     }
 
-    die_json(200, 'success', ['list' => $list]);
+    return $songs;
   }
 }

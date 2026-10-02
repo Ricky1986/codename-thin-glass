@@ -377,6 +377,61 @@
       margin-top: 2px;
     }
 
+    /* ---------- 喜欢的视频 ---------- */
+    .video-grid {
+      display: grid;
+      /* 这一栏铺几张：调小 -> 每行变多、缩略图变小 */
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .video-card {
+      min-width: 0;
+    }
+
+    /* 16:9 的封面，图由 js 塞进 background-image */
+    .video-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 4px;
+      background-color: var(--raise);
+      background-size: cover;
+      background-position: center;
+    }
+
+    .video-title {
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink);
+      /* 标题最多两行，超出省略：长短不一会把卡片撑得参差不齐 */
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .video-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .video-meta .author {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    /* 能出现在这个列表里的都是点过喜欢的，所以心是红的，和 videos.html 一致 */
+    .video-likes {
+      flex: none;
+      color: #fe2c55;
+    }
+
     .count {
       font-size: 20px;
       font-weight: 600;
@@ -507,8 +562,8 @@
             </div>
 
             <div class="card panel">
-              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的视频<span class="caret"></span></div>
-              <div class="card-bd"></div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的视频 <em id="liked-videos-count"></em><span class="caret"></span></div>
+              <div class="card-bd" id="liked-videos"></div>
             </div>
           </div>
         </section>
@@ -820,6 +875,51 @@
         })
         .catch(function() {
           box.textContent = '教育经历加载失败';
+        });
+    })();
+
+    // 喜欢的视频：读 /videos/liked 渲染。
+    // 返回的就是整条视频（跟 /videos/list 一个形状），卡片那段照搬 videos.html 的「我喜欢的」
+    (function() {
+      var box = document.getElementById('liked-videos');
+      if (!box) return;
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // 封面取视频第 50 秒那帧，和 videos.html 的缩略图同一个 OSS 参数
+      function card(video) {
+        var author = video.metadata && video.metadata.author;
+
+        return '<div class="video-card">' +
+          '<div class="video-thumb" style="background-image:url(\'' +
+          esc(video.uri + '?x-oss-process=video/snapshot,t_50000,m_fast') + '\')"></div>' +
+          '<div class="video-title">' + esc(video.title) + '</div>' +
+          '<div class="video-meta">' +
+          '<span class="author">' + (author ? '#' + esc(author) : '') + '</span>' +
+          '<span class="video-likes">♥ ' + esc(video.like_count) + '</span>' +
+          '</div>' +
+          '</div>';
+      }
+
+      getList('/videos/liked')
+        .then(function(data) {
+          var list = data.list || [];
+
+          // 一条都没有时留句话，别让卡片空着像是没加载出来
+          if (!list.length) {
+            box.textContent = '还没有喜欢的视频';
+            return;
+          }
+
+          document.getElementById('liked-videos-count').textContent = list.length;
+          box.innerHTML = '<div class="video-grid">' + list.map(card).join('') + '</div>';
+        })
+        .catch(function() {
+          box.textContent = '喜欢的视频加载失败';
         });
     })();
   </script>
