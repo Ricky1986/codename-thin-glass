@@ -1631,7 +1631,7 @@
 
       // 五条公开范围各自管各自的：选到「本实例」时，底下补一句它会长在主页哪儿；
       // 选「不公开」就收起来。选完即存 —— 这几项没有单独的「保存」按钮，
-      // 存在后端 public/json/profile-scopes.json，一次把五项都交上去
+      // 存到用户的 profile_scopes 列（接口见 Profile::scopes），一次把五项都交上去
       (function() {
         // [接口字段名, select 的 id, 提示那行的 id]
         var pairs = [

@@ -12,6 +12,9 @@ use think\facade\Db;
  * 列里存的是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面）。
  * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
  *
+ * 另有 profile_scopes 一列，存五项「公开范围」的选择（喜欢 / 听过的音频 / 工作经历 /
+ * 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
+ *
  * 页面本身都是纯静态文件，不经过这里：
  *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
  *   public/app/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
@@ -372,33 +375,27 @@ class Profile extends BaseController
    * GET  /profile/scopes   读，返回 { scopes: { liked: 'instance', audio: 'private', ... } }
    * POST /profile/scopes   写，Body 就是这五个字段，一次交齐五项
    *
+   * 数据在 vb_user_profile 的 profile_scopes 列（MySQL 的 json 类型），
+   * 整份五项存一个对象，跟 jobs / education / residence 那几列一个存法。
+   * 原来是 public/json/profile-scopes.json，里面的记录已按同样的语义导进这一列。
+   *
    * 读谁的：URL 上带 user_id 就是那个人（展示页 /app/homepage.html?user_id=2
    * 拿它决定卡片露不露 —— 公开范围是主页主人的，不是看的人的），
    * 不带就退回当前登录用户，跟 jobs / education 那几条一个规矩。
    * 写的一律是当前登录用户，跟 saveJobs 那几条一样。
    *
-   * 存在 public/json/profile-scopes.json，形如：
-   *   { "1": { "liked": "instance", "audio": "private", ... } }
-   * 外层 key 是 user_id，跟连播开关（Videos::autonext）一个存法：
-   * 换台设备登同一个账号，选择还是那个。读写合一个 action，靠请求方法区分，
-   * 也是照那边来的。
-   *
-   * 没进 vb_user_profile 那几列：那边一列是一整份数组（一段经历一条），
-   * 而这是五项各自独立的选择，塞进去得为一列单编一套结构。
-   *
-   * 一次交齐五项，不是只交改动的那一项：写文件本来就是整份覆盖，
+   * 一次交齐五项，不是只交改动的那一项：这一列存的就是整份，
    * 只收改动项的话，剩下四项要么被抹掉、要么得在这儿读出旧值来补，
    * 那才是真麻烦。
    */
   public function scopes()
   {
-    $file = $this->jsonFile('profile-scopes');
-
     if (!request()->isPost()) {
-      $settings = $this->readJson($file);
-      $ownerId = $this->readUserId();
+      $raw = Db::name('vb_user_profile')
+        ->where('user_id', $this->readUserId())
+        ->value('profile_scopes');
 
-      return die_json(data: ['scopes' => $this->fillScopes($settings[$ownerId] ?? [])]);
+      return die_json(data: ['scopes' => $this->fillScopes(json_decode((string) $raw, true))]);
     }
 
     $userId = get_current_user_id();
@@ -414,10 +411,14 @@ class Profile extends BaseController
       $scopes[$key] = $value;
     }
 
-    // 先读再写：这文件里存着所有人的选择，不能拿自己这五项盖掉整份
-    $settings = $this->readJson($file);
-    $settings[$userId] = $scopes;
-    $this->writeJson($file, $settings);
+    // 存紧凑 JSON，不带 JSON_PRETTY_PRINT：这一列是给程序读的，不是给人看的。
+    // 中文不转义，跟 jobs 那几列一个样
+    $json = json_encode($scopes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+      return die_json(code: 500, msg: '公开范围序列化失败');
+    }
+
+    $this->saveField('profile_scopes', $json, $userId);
 
     return die_json(data: ['scopes' => $scopes]);
   }
@@ -439,39 +440,5 @@ class Profile extends BaseController
     }
 
     return $scopes;
-  }
-
-  private function jsonFile(string $name): string
-  {
-    return dirname(__DIR__, 2) . '/public/json/' . $name . '.json';
-  }
-
-  /**
-   * 读 public/json 下的一个文件。
-   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据处理，不抛异常：
-   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
-   * （跟 Videos::readJson 一份，那边管连播开关；两边都是私有方法，
-   * 为一个二十行的读写去建个公共类不划算）
-   */
-  private function readJson(string $file): array
-  {
-    if (!is_file($file)) return [];
-
-    $data = json_decode((string) file_get_contents($file), true);
-
-    return is_array($data) ? $data : [];
-  }
-
-  private function writeJson(string $file, array $data): void
-  {
-    $dir = dirname($file);
-    if (!is_dir($dir)) mkdir($dir, 0755, true);
-
-    // LOCK_EX：两个请求同时写时，避免后写的把先写的整个覆盖掉
-    file_put_contents(
-      $file,
-      json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
-      LOCK_EX
-    );
   }
 }
