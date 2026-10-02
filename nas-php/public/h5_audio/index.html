@@ -55,6 +55,16 @@
     <symbol id="i-trash" viewBox="0 0 24 24">
       <path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 8h12l-1 13H7L6 8z" />
     </symbol>
+    <symbol id="i-back" viewBox="0 0 24 24">
+      <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+    </symbol>
+    <symbol id="i-right" viewBox="0 0 24 24">
+      <path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z" />
+    </symbol>
+    <symbol id="i-history" viewBox="0 0 24 24">
+      <path
+        d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
+    </symbol>
   </svg>
 
   <div id="app">
@@ -144,12 +154,30 @@
           </div>
         </div>
 
-        <div class="hd-sub">
-          <span>随机推荐 <em id="homeSub"></em></span>
-          <button class="btn-refresh" id="btnRefresh">换一批</button>
-        </div>
+        <a class="nav-link" href="#/random">
+          <svg><use href="#i-shuffle" /></svg>
+          <span>随机推荐</span>
+          <svg class="arrow"><use href="#i-right" /></svg>
+        </a>
 
-        <div class="song-list" id="homeSongs" data-ctx="home"></div>
+        <a class="nav-link" href="#/like">
+          <svg><use href="#i-heart" /></svg>
+          <span>我喜欢的音乐</span>
+          <svg class="arrow"><use href="#i-right" /></svg>
+        </a>
+
+        <a class="nav-link" href="#/rank">
+          <svg><use href="#i-order" /></svg>
+          <span>我最常听</span>
+          <svg class="arrow"><use href="#i-right" /></svg>
+        </a>
+
+        <a class="nav-link" href="#/recent">
+          <svg><use href="#i-history" /></svg>
+          <span>最近播放</span>
+          <svg class="arrow"><use href="#i-right" /></svg>
+        </a>
+
       </section>
 
       <!-- ==================== 我的 ==================== -->
@@ -161,12 +189,52 @@
             <div class="mine-sub" id="mineSub">还没有听过歌</div>
           </div>
         </div>
+      </section>
 
-        <div class="hd-sub">我喜欢的音乐 <em id="likeCount"></em></div>
-        <div class="song-list" id="likeSongs" data-ctx="like"></div>
+      <!-- ==================== 随机推荐 ==================== -->
+      <section class="view" id="view-random">
+        <header class="hd hd-bar">
+          <button class="icon-btn" id="randomBack"><svg><use href="#i-back" /></svg></button>
+          <div class="hd-title">随机推荐</div>
+          <button class="btn-refresh" id="btnRefresh">换一批</button>
+        </header>
 
-        <div class="hd-sub">最近播放</div>
+        <div class="song-list" id="randomSongs" data-ctx="random"></div>
+      </section>
+
+      <!-- ==================== 最近播放 ==================== -->
+      <section class="view" id="view-recent">
+        <header class="hd hd-bar">
+          <button class="icon-btn" id="recentBack"><svg><use href="#i-back" /></svg></button>
+          <div class="hd-title">最近播放</div>
+        </header>
+
         <div class="song-list" id="recentSongs" data-ctx="recent"></div>
+      </section>
+
+      <!-- ==================== 我喜欢的音乐 ==================== -->
+      <section class="view" id="view-like">
+        <header class="hd hd-bar">
+          <button class="icon-btn" id="likeBack"><svg><use href="#i-back" /></svg></button>
+          <div class="hd-title">我喜欢的音乐</div>
+        </header>
+
+        <div class="song-list" id="likeSongs" data-ctx="like"></div>
+      </section>
+
+      <!-- ==================== 我最常听 ==================== -->
+      <section class="view" id="view-rank">
+        <header class="hd hd-bar">
+          <button class="icon-btn" id="rankBack"><svg><use href="#i-back" /></svg></button>
+          <div class="hd-title">我最常听</div>
+        </header>
+
+        <div class="rank-tabs" id="rankTabs">
+          <button class="rank-tab active" data-tab="week">近7日</button>
+          <button class="rank-tab" data-tab="all">所有时间</button>
+        </div>
+
+        <div class="song-list" id="rankSongs" data-ctx="rank"></div>
       </section>
 
     </div>
@@ -182,16 +250,6 @@
       <button class="icon-btn" id="miniNext"><svg><use href="#i-next" /></svg></button>
       <div class="mini-progress"><i id="miniProgress"></i></div>
     </div>
-
-    <!-- ==================== 底部导航 ==================== -->
-    <nav class="tabbar">
-      <a class="tab" href="#/home" data-tab="home">
-        <svg><use href="#i-note" /></svg><span>首页</span>
-      </a>
-      <a class="tab" href="#/mine" data-tab="mine">
-        <svg><use href="#i-heart" /></svg><span>我的</span>
-      </a>
-    </nav>
 
     <!-- ==================== 全屏播放页 ==================== -->
     <div class="player" id="player">

@@ -12,6 +12,8 @@
   'use strict'
 
   var COVERS = window.MUSIC_DATA.covers
+  // 我最常听两个 tab 都是写死的（见 data.js），不改动，也不参与「最近播放」那套存储
+  var RANK = window.MUSIC_DATA.rank || {}
   var API = '/music/list'
   var PAGE_SIZE = 30
 
@@ -81,13 +83,17 @@
   var sheetClear = $('#sheetClear')
   var mask = $('#mask')
   var toastEl = $('#toast')
-  var homeSub = $('#homeSub')
-  var homeSongs = $('#homeSongs')
+  var randomBack = $('#randomBack')
+  var randomSongs = $('#randomSongs')
   var btnRefresh = $('#btnRefresh')
+  var likeBack = $('#likeBack')
   var likeSongs = $('#likeSongs')
-  var likeCount = $('#likeCount')
+  var recentBack = $('#recentBack')
   var recentSongs = $('#recentSongs')
   var mineSub = $('#mineSub')
+  var rankBack = $('#rankBack')
+  var rankTabs = $('#rankTabs')
+  var rankSongs = $('#rankSongs')
 
   var audio = $('#audio')
 
@@ -106,6 +112,7 @@
   var lastSong = null  // 上次听到的那首，单独拎着，免得被 reindexExtra 清掉
   var listState = 'loading'
   var loading = false
+  var rankTab = 'week'  // 我最常听当前选中的 tab
 
   var state = {
     queue: [],
@@ -148,12 +155,19 @@
     return COVERS[h % COVERS.length]
   }
 
-  // 这批之外的歌（喜欢/最近/上次播的）也要能查到
+  // 这批之外的歌（喜欢/最近/排行里/上次播的）也要能查到。
+  // 榜上的歌基本都不在当前这批随机歌里，不塞进 extra 点开就找不到歌、放不出来。
+  // 两个榜都塞：切到另一个 tab 时，队列里还留着上一个榜的歌。
   function reindexExtra() {
     extra = {}
     likes.concat(recent).forEach(function (s) { extra[s.id] = s })
+    Object.keys(RANK).forEach(function (k) {
+      (RANK[k] || []).forEach(function (s) { extra[s.id] = s })
+    })
     if (lastSong) extra[lastSong.id] = lastSong
   }
+
+  function rankList() { return RANK[rankTab] || [] }
 
   // ---------- 轻提示 ----------
   var toastTimer = null
@@ -169,7 +183,8 @@
   // 渲染
   // ==========================================================================
 
-  function songRowHtml(song, n) {
+  // tail 给了就顶掉右边的时长格子（排行里放播放次数）
+  function songRowHtml(song, n, tail) {
     var cur = current()
     var playing = cur && cur.id === song.id
     var sub = song.artist + (song.album ? ' · ' + song.album : '')
@@ -183,7 +198,9 @@
       '<div class="song-title">' + esc(song.title) + '</div>' +
       '<div class="song-sub">' + esc(sub) + '</div>' +
       '</div>' +
-      '<div class="song-dur">' + durOf(song.id) + '</div>' +
+      (tail == null
+        ? '<div class="song-dur">' + durOf(song.id) + '</div>'
+        : '<div class="song-count">' + esc(tail) + '</div>') +
       '</div>'
   }
 
@@ -196,24 +213,38 @@
     return rows || '<div class="song-empty">' + empty + '</div>'
   }
 
-  function renderHome() {
+  function renderRandom() {
     if (!SONGS.length) {
-      homeSub.textContent = ''
-      homeSongs.innerHTML = listState === 'error'
+      randomSongs.innerHTML = listState === 'error'
         ? '<div class="song-empty retry">没取到歌曲，点这里重试</div>'
         : '<div class="song-empty">加载中…</div>'
       return
     }
 
-    homeSub.textContent = SONGS.length + ' 首'
-    homeSongs.innerHTML = songListHtml(allIds(), '一首歌都没有')
+    randomSongs.innerHTML = songListHtml(allIds(), '一首歌都没有')
   }
 
   function renderMine() {
     mineSub.textContent = recent.length ? '最近播放 ' + recent.length + ' 首' : '还没有听过歌'
-    likeCount.textContent = likes.length ? likes.length + ' 首' : ''
-    likeSongs.innerHTML = songListHtml(likes.map(idOf), '还没有喜欢的音乐，在播放页点右上角的心')
+  }
+
+  function renderRecent() {
     recentSongs.innerHTML = songListHtml(recent.map(idOf), '还没有播放记录')
+  }
+
+  function renderLike() {
+    likeSongs.innerHTML = songListHtml(likes.map(idOf), '还没有喜欢的音乐，在播放页点右上角的心')
+  }
+
+  function renderRank() {
+    var list = rankList()
+    rankSongs.innerHTML = list.map(function (song, i) {
+      return songRowHtml(song, i + 1, song.n + ' 次')
+    }).join('') || '<div class="song-empty">榜单是空的</div>'
+
+    $$('.rank-tab', rankTabs).forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === rankTab)
+    })
   }
 
   function renderSheet() {
@@ -250,7 +281,7 @@
     loading = true
     btnRefresh.disabled = true
     // 手上已经有列表就留着，等新的回来了整体换掉，别先闪一下空白
-    if (!SONGS.length) renderHome()
+    if (!SONGS.length) renderRandom()
 
     fetch(API + '?limit=' + PAGE_SIZE)
       .then(function (r) { return r.json() })
@@ -262,13 +293,13 @@
         COVER_OF = {}
         SONGS.forEach(function (s, i) { COVER_OF[s.id] = COVERS[i % COVERS.length] })
 
-        renderHome()
+        renderRandom()
         refreshPlayingMarks()
         setTimeout(probeDurations, 300)
       })
       .catch(function () {
         if (SONGS.length) toast('没取到新歌，稍后再试')
-        else { listState = 'error'; renderHome() }
+        else { listState = 'error'; renderRandom() }
       })
       .then(function () {
         loading = false
@@ -344,6 +375,7 @@
     refreshPlayingMarks()
     if (sheet.classList.contains('show')) renderSheet()
     if (state.view === 'mine') renderMine()
+    if (state.view === 'recent') renderRecent()
   }
 
   // ==========================================================================
@@ -572,7 +604,7 @@
     store.set('likes', likes)
     reindexExtra()
     playerHeart.classList.toggle('liked', i < 0)
-    if (state.view === 'mine') renderMine()
+    if (state.view === 'like') renderLike()
   }
 
   function pushRecent(song) {
@@ -628,12 +660,8 @@
     var changed = state.view !== name
     state.view = name
 
-    ;['home', 'mine'].forEach(function (n) {
+    ;['home', 'random', 'mine', 'like', 'recent', 'rank'].forEach(function (n) {
       $('#view-' + n).classList.toggle('active', n === name)
-    })
-
-    $$('.tab').forEach(function (t) {
-      t.classList.toggle('active', t.dataset.tab === name)
     })
 
     if (changed) viewsEl.scrollTop = 0
@@ -653,8 +681,17 @@
     setLyric(false)
     closeSheet()
 
-    if (name === 'mine') { renderMine(); showView('mine') }
-    else { renderHome(); showView('home') }
+    if (name === 'random') { renderRandom(); showView('random') }
+    else if (name === 'mine') { renderMine(); showView('mine') }
+    else if (name === 'like') { renderLike(); showView('like') }
+    else if (name === 'recent') { renderRecent(); showView('recent') }
+    else if (name === 'rank') { renderRank(); showView('rank') }
+    else showView('home')
+  }
+
+  // 四个子页都挂在首页下，进去时压了一条记录，返回键退回去
+  function closeSub(hash) {
+    if (location.hash === hash) history.back()
   }
 
   function openPlayer() {
@@ -692,9 +729,10 @@
     var ctx = box ? box.dataset.ctx : ''
     var ids
 
-    if (ctx === 'home') ids = allIds()
+    if (ctx === 'random') ids = allIds()
     else if (ctx === 'like') ids = likes.map(idOf)
     else if (ctx === 'recent') ids = recent.map(idOf)
+    else if (ctx === 'rank') ids = rankList().map(idOf)
     else ids = state.queue
 
     var i = ids.indexOf(row.dataset.id)
@@ -709,8 +747,22 @@
     playList(ids, i)
   })
 
-  homeSongs.addEventListener('click', function (e) {
+  randomSongs.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.song-empty.retry')) loadSongs()
+  })
+
+  randomBack.addEventListener('click', function () { closeSub('#/random') })
+  likeBack.addEventListener('click', function () { closeSub('#/like') })
+  recentBack.addEventListener('click', function () { closeSub('#/recent') })
+  rankBack.addEventListener('click', function () { closeSub('#/rank') })
+
+  rankTabs.addEventListener('click', function (e) {
+    var tab = e.target.closest ? e.target.closest('.rank-tab') : null
+    if (!tab || tab.dataset.tab === rankTab) return
+
+    rankTab = tab.dataset.tab
+    renderRank()
+    viewsEl.scrollTop = 0
   })
 
   btnRefresh.addEventListener('click', function () {
