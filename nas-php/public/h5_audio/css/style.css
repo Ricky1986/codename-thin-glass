@@ -22,6 +22,8 @@
   --accent-soft: rgba(236, 65, 65, .18);
 
   --mini-h: 56px;
+  /* 入口那排方块最高也就这么高（420px 封顶 ÷ 4 列），吐司按它抬起来 */
+  --dock-h: 110px;
 }
 
 * {
@@ -222,7 +224,7 @@ em {
 .toast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--mini-h) + 24px);
+  bottom: calc(var(--mini-h) + var(--dock-h) + 12px);
   z-index: 60;
   transform: translate(-50%, 8px);
   padding: 8px 16px;
@@ -399,34 +401,53 @@ em {
   color: var(--ink-2);
 }
 
-/* 进子页的入口行，首页和我的页都用 */
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 16px 4px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--card);
-  font-size: 15px;
-  font-weight: 600;
+/* 进子页的入口：常驻在最底下、播放条上面的一排四个方块，图标在上文字在下 */
+.dock {
+  display: none;
+  flex: none;
 }
 
-.nav-link:active {
+/* 只有首页显示（showView 里跟着视图切） */
+.dock.show {
+  display: block;
+}
+
+.entry-grid {
+  display: grid;
+  /* 四个方块平分整行；封个顶，免得桌面端（#app 最宽 560px）一格长到 120px，
+     封顶之后靠 margin 居中，不然宽屏上右边会空出一截 */
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 420px;
+  margin: 0 auto;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: center;
+}
+
+.entry:active {
   background: var(--raise);
 }
 
-.nav-link > svg {
-  width: 20px;
-  height: 20px;
+.entry svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
   color: var(--accent-2);
-}
-
-.nav-link .arrow {
-  width: 18px;
-  height: 18px;
-  margin-left: auto;
-  color: var(--ink-3);
 }
 
 /* ==========================================================================

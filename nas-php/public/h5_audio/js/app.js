@@ -83,6 +83,7 @@
   var sheetClear = $('#sheetClear')
   var mask = $('#mask')
   var toastEl = $('#toast')
+  var dock = $('#dock')
   var randomBack = $('#randomBack')
   var randomSongs = $('#randomSongs')
   var btnRefresh = $('#btnRefresh')
@@ -674,6 +675,9 @@
     ;['home', 'random', 'mine', 'like', 'recent', 'rank'].forEach(function (n) {
       $('#view-' + n).classList.toggle('active', n === name)
     })
+
+    // 入口那排只跟着首页出现，子页上让位给内容
+    dock.classList.toggle('show', name === 'home')
 
     if (changed) viewsEl.scrollTop = 0
   }

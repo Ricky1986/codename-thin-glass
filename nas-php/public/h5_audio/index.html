@@ -58,9 +58,6 @@
     <symbol id="i-back" viewBox="0 0 24 24">
       <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
     </symbol>
-    <symbol id="i-right" viewBox="0 0 24 24">
-      <path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z" />
-    </symbol>
     <symbol id="i-history" viewBox="0 0 24 24">
       <path
         d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" />
@@ -74,15 +71,15 @@
       <!-- ==================== 首页 ==================== -->
       <section class="view" id="view-home">
         <header class="hd">
-          <div class="hd-title">发现音乐</div>
+          <div class="hd-title">音频</div>
         </header>
 
-        <!-- 热门音频：从设置页「媒体」标签搬过来的那张静态卡。
+        <!-- 全站热门：从设置页「媒体」标签搬过来的那张静态卡。
              这 11 首只有歌名，库里没有对应的歌曲条目，所以不挂 data-id ——
              列表的点击是委托在 .song 上、按 data-id 去找歌的（见 app.js），
              没有它点了就是没反应，也不会报错 -->
         <div class="hd-sub">
-          <span>热门音频 <em>11 首</em></span>
+          <span>全站热门 <em>11 首</em></span>
         </div>
 
         <div class="song-list">
@@ -154,30 +151,6 @@
           </div>
         </div>
 
-        <a class="nav-link" href="#/random">
-          <svg><use href="#i-shuffle" /></svg>
-          <span>随机FM</span>
-          <svg class="arrow"><use href="#i-right" /></svg>
-        </a>
-
-        <a class="nav-link" href="#/like">
-          <svg><use href="#i-heart" /></svg>
-          <span>我喜欢的音乐</span>
-          <svg class="arrow"><use href="#i-right" /></svg>
-        </a>
-
-        <a class="nav-link" href="#/rank">
-          <svg><use href="#i-order" /></svg>
-          <span>我最常听</span>
-          <svg class="arrow"><use href="#i-right" /></svg>
-        </a>
-
-        <a class="nav-link" href="#/recent">
-          <svg><use href="#i-history" /></svg>
-          <span>最近播放</span>
-          <svg class="arrow"><use href="#i-right" /></svg>
-        </a>
-
       </section>
 
       <!-- ==================== 我的 ==================== -->
@@ -237,6 +210,31 @@
         <div class="song-list" id="rankSongs" data-ctx="rank"></div>
       </section>
 
+    </div>
+
+    <!-- ==================== 入口（只在首页露出来，位置压在播放条上面） ==================== -->
+    <div class="dock" id="dock">
+      <div class="entry-grid">
+        <a class="entry" href="#/rank">
+          <svg><use href="#i-order" /></svg>
+          <span>我最常听</span>
+        </a>
+
+        <a class="entry" href="#/like">
+          <svg><use href="#i-heart" /></svg>
+          <span>我喜欢的</span>
+        </a>
+
+        <a class="entry" href="#/random">
+          <svg><use href="#i-shuffle" /></svg>
+          <span>随机FM</span>
+        </a>
+
+        <a class="entry" href="#/recent">
+          <svg><use href="#i-history" /></svg>
+          <span>最近播放</span>
+        </a>
+      </div>
     </div>
 
     <!-- ==================== 迷你播放条 ==================== -->
