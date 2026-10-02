@@ -10,6 +10,114 @@ use think\facade\Db;
 // 这里的 list() 等接口照常，供该页调用。
 class Videos extends BaseController
 {
+  /*
+   * 喜欢数据存在 public/json/video-likes.json，形如：
+   *   { "134022": { "1": 1759392000, "7": 1759392100 } }
+   * 外层 key 是视频 id，内层 key 是 user_id，值是点喜欢的时间。
+   *
+   * 计数不另存一份，就是内层 key 的个数 —— 存两份迟早会对不上，
+   * 而且「谁点过」本来就是计数的来源，多存一个数字没有任何信息量。
+   */
+  private function likesFile(): string
+  {
+    return dirname(__DIR__, 2) . '/public/json/video-likes.json';
+  }
+
+  /**
+   * 读整个喜欢文件。
+   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据处理，不抛异常：
+   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
+   */
+  private function readLikes(): array
+  {
+    $file = $this->likesFile();
+
+    if (!is_file($file)) return [];
+
+    $data = json_decode((string) file_get_contents($file), true);
+
+    return is_array($data) ? $data : [];
+  }
+
+  private function writeLikes(array $likes): void
+  {
+    $dir = dirname($this->likesFile());
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+    // LOCK_EX：两个请求同时点喜欢时，避免后写的把先写的整个覆盖掉
+    file_put_contents(
+      $this->likesFile(),
+      json_encode($likes, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+      LOCK_EX
+    );
+  }
+
+  /**
+   * GET /videos/likes
+   * 所有视频的喜欢情况，供页面加载时渲染按钮：
+   *   { "134022": { "count": 2, "liked": true }, ... }
+   *
+   * 只列出至少被点过一次的视频；没出现在结果里的就是 count=0、liked=false。
+   * liked 是「当前登录用户点没点过」，所以要带 token。
+   */
+  function likes()
+  {
+    $userId = get_current_user_id();
+
+    $result = [];
+    foreach ($this->readLikes() as $videoId => $users) {
+      if (!is_array($users) || !$users) continue;
+
+      $result[(string) $videoId] = [
+        'count' => count($users),
+        'liked' => isset($users[$userId]),
+      ];
+    }
+
+    die_json(200, 'success', $result);
+  }
+
+  /**
+   * POST /videos/like
+   * Body: { id: 视频id }
+   *
+   * 点一下就是切换：没点过就点上，点过就取消。返回切换后的状态，前端直接照抄，
+   * 不用自己算 —— 前端自己记状态的话，多开一个标签页就会不同步。
+   */
+  function like()
+  {
+    $userId = get_current_user_id();
+
+    $id = input('param.id');
+    if (!is_numeric($id)) {
+      return die_json(400, '缺少 id 参数');
+    }
+    $id = (string) (int) $id;
+
+    $likes = $this->readLikes();
+
+    if (!isset($likes[$id]) || !is_array($likes[$id])) {
+      $likes[$id] = [];
+    }
+
+    if (isset($likes[$id][$userId])) {
+      unset($likes[$id][$userId]);
+      $liked = false;
+    } else {
+      $likes[$id][$userId] = time();
+      $liked = true;
+    }
+
+    $count = count($likes[$id]);
+
+    // 取消到没人点了，就把这个视频整条删掉，免得文件里积一堆空对象
+    if ($count === 0) unset($likes[$id]);
+
+    $this->writeLikes($likes);
+
+    die_json(200, 'success', ['id' => (int) $id, 'liked' => $liked, 'count' => $count]);
+  }
+
   function list()
   {
     $recommend = [134022, 134023, 134024];

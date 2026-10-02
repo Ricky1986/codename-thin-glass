@@ -113,22 +113,15 @@
             <div class="user-control">
 
               <template v-if="infoVisible">
-<!-- 
-                <i class="layui-icon layui-icon-heart-fill" @click="star=!star" :style="{color:star?'#fe2c55':''}"></i>
+                <i class="layui-icon layui-icon-heart-fill" @click="toggleLike(video)"
+                  :style="{color:video.liked?'#fe2c55':''}"></i>
                 <div class="counter">
-                  222
+                  {{ video.like_count }}
                 </div>
 
-                <i class="layui-icon layui-icon-star-fill" @click="favorite=!favorite"
-                  :style="{color:favorite?'#fcb602':''}"></i>
-                <div class="counter">
-                  111
-                </div>
 
                 <i class="layui-icon layui-icon-about color-opacity" style="margin-top:15px;" @click="fit=!fit"></i>
 
-
-                 -->
 
                 <i class="color-opacity" :class="fit?'fas fa-square-full':'far fa-square'"
                   style="margin-top:15px;font-size:20px;margin-bottom:15px;"
@@ -165,7 +158,6 @@
       currentIndex: 0,
       stopMoving: true,
       list: [],
-      star: false,
       favorite: false,
       infoVisible: true,
       fit: false,
@@ -215,8 +207,17 @@
           console.log(res)
 
           if (res.code === 200) {
+            // 喜欢状态得在赋值前挂到视频对象上：Vue 2 只把赋值那一刻已存在的属性做成响应式，
+            // 之后再加 like_count / liked，改动不会触发重渲染
+            res.data.forEach(function (video) {
+              video.like_count = 0
+              video.liked = false
+            })
+
             app.list = res.data
             app.stopMoving = false
+
+            app.getLikes()
 
             //读取列表后, 自动播放第1个视频
             app.$nextTick(function () {
@@ -284,6 +285,52 @@
         if (!this.autoNext) return
 
         this.move('next')
+      },
+
+      // /videos/like(s) 要认人，得带上登录 token（和 note/tiku 那些页同一个键）
+      tokenHeaders() {
+        var token = localStorage.getItem('access_token')
+
+        return token ? { 'Authorization': 'Bearer ' + token } : {}
+      },
+
+      // 取所有视频的喜欢情况，填进列表
+      getLikes() {
+        $.ajax({
+          url: '/videos/likes',
+          type: 'GET',
+          headers: this.tokenHeaders(),
+          success: function (res) {
+            if (res.code !== 200) return
+
+            var likes = res.data || {}
+
+            app.list.forEach(function (video) {
+              // 返回里没有的就是没人点过，保持 0
+              if (!likes[video.id]) return
+
+              video.like_count = likes[video.id].count
+              video.liked = likes[video.id].liked
+            })
+          }
+        })
+      },
+
+      // 点喜欢：切换由后端做，返回什么就是什么，前端不自己算
+      toggleLike(video) {
+        $.ajax({
+          url: '/videos/like',
+          type: 'POST',
+          data: { id: video.id },
+          headers: this.tokenHeaders(),
+          success: function (res) {
+            if (res.code === 401) return (window.location.href = '/login')
+            if (res.code !== 200) return layui.layer.msg(res.msg)
+
+            video.like_count = res.data.count
+            video.liked = res.data.liked
+          }
+        })
       },
 
       playCurrent() {
