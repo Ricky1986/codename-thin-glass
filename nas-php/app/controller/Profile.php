@@ -8,12 +8,15 @@ use think\facade\Db;
 /**
  * 个人主页（简历）的接口。
  *
- * 数据在 vb_user_profile 上，一段经历一类，各占一列：jobs / education / residence。
- * 列里存的是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面）。
+ * 数据一段经历一类，各占一列，存的都是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面），
+ * 全在 vb_user_info 上，列名是 profile_ 开头的三个：
+ *   profile_jobs        工作经历
+ *   profile_education   教育经历
+ *   profile_residence   居住历史
  * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
  *
- * 另有 profile_scopes 一列，存五项「公开范围」的选择（喜欢 / 听过的音频 / 工作经历 /
- * 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
+ * 另有 profile_scopes 一列（也在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
+ * 工作经历 / 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
  *
  * 页面本身都是纯静态文件，不经过这里：
  *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
@@ -56,21 +59,41 @@ class Profile extends BaseController
   }
 
   /**
+   * 接口上的字段名 -> [表名, 列名]，只列改了名的。
+   *
+   * 三段经历在库里的列名都是 profile_ 开头，接口名和表单字段名没变，页面那边不用动。
+   * 没写的就是 vb_user_info 上的同名列 —— 现在只剩 profile_scopes 一个，它前后同名。
+   */
+  private const FIELDS = [
+    'jobs'      => ['vb_user_info', 'profile_jobs'],
+    'education' => ['vb_user_info', 'profile_education'],
+    'residence' => ['vb_user_info', 'profile_residence'],
+  ];
+
+  /** 字段名查它落在哪张表的哪一列 */
+  private function fieldOf(string $name): array
+  {
+    return self::FIELDS[$name] ?? ['vb_user_info', $name];
+  }
+
+  /**
    * 三个读接口共用的那一段：认人、取一列出来解析成数组。
    *
    * 没这行、或者这列还是 NULL（建了行但没填过），都当空数组返回 ——
    * 页面上就是「还没有…」，不是加载失败。
    *
-   * @param  string $name  vb_user_profile 上的列名
+   * @param  string $name  接口上的字段名
    */
   private function loadList(string $name)
   {
     // 未登录 / token 无效会在这里 die_json(401) 终止，内容一个字都不返回
     $userId = $this->readUserId();
 
-    $raw = Db::name('vb_user_profile')
+    [$table, $column] = $this->fieldOf($name);
+
+    $raw = Db::name($table)
       ->where('user_id', $userId)
-      ->value($name);
+      ->value($column);
 
     $list = json_decode((string) $raw, true);
 
@@ -126,7 +149,7 @@ class Profile extends BaseController
    * 收 JSON 字符串而不是让框架解析嵌套表单：前端本来就是 URLSearchParams
    * 表单编码（跟 tiku.html 一样），塞一个字符串最稳，不用赌框架对 [] 嵌套的解析。
    *
-   * @param  string   $name   vb_user_profile 上的列名，也是表单字段名
+   * @param  string   $name   接口上的字段名，也是表单字段名
    * @param  string   $label  出错提示里用的中文名
    * @param  callable $check  校验函数，返回规整后的数组
    */
@@ -166,29 +189,34 @@ class Profile extends BaseController
   }
 
   /**
-   * 把一列写回 vb_user_profile。这行没了就现插一行，不然 update 影响 0 行、
+   * 把一列写回它所在的表。这行没了就现插一行，不然 update 影响 0 行、
    * 接口却照样报「已保存」，页面刷新回来还是空的。
    *
-   * 先查 id 再决定 update / insert，而不是拿 update 的返回值判：值没变的时候
+   * 先查一次再决定 update / insert，而不是拿 update 的返回值判：值没变的时候
    * MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开，照那个插会插出重复行
    * （user_id 上没有唯一索引，拦不住）。
    *
-   * @param string $name   vb_user_profile 上的列名
+   * 查行按 user_id 找、更新也按 user_id 更，不绕 id：vb_user_info 那边（Desktop 也在写）
+   * 就是按 user_id 找行的。
+   *
+   * @param string $name   接口上的字段名
    * @param string $json   整份数组的紧凑 JSON
    * @param int    $userId  写谁的那一行（当前登录用户）
    */
   private function saveField(string $name, string $json, int $userId): void
   {
-    $id = Db::name('vb_user_profile')
-      ->where('user_id', $userId)
-      ->value('id');
+    [$table, $column] = $this->fieldOf($name);
 
-    if ($id) {
-      Db::name('vb_user_profile')->where('id', $id)->update([$name => $json]);
+    $exists = Db::name($table)
+      ->where('user_id', $userId)
+      ->find();
+
+    if ($exists) {
+      Db::name($table)->where('user_id', $userId)->update([$column => $json]);
     } else {
-      Db::name('vb_user_profile')->insert([
+      Db::name($table)->insert([
         'user_id' => $userId,
-        $name     => $json,
+        $column   => $json,
       ]);
     }
   }
@@ -375,8 +403,8 @@ class Profile extends BaseController
    * GET  /profile/scopes   读，返回 { scopes: { liked: 'instance', audio: 'private', ... } }
    * POST /profile/scopes   写，Body 就是这五个字段，一次交齐五项
    *
-   * 数据在 vb_user_profile 的 profile_scopes 列（MySQL 的 json 类型），
-   * 整份五项存一个对象，跟 jobs / education / residence 那几列一个存法。
+   * 数据在 vb_user_info 的 profile_scopes 列（MySQL 的 json 类型），
+   * 整份五项存一个对象，跟三段经历那几列一个存法。
    * 原来是 public/json/profile-scopes.json，里面的记录已按同样的语义导进这一列。
    *
    * 读谁的：URL 上带 user_id 就是那个人（展示页 /app/homepage.html?user_id=2
@@ -391,9 +419,11 @@ class Profile extends BaseController
   public function scopes()
   {
     if (!request()->isPost()) {
-      $raw = Db::name('vb_user_profile')
+      [$table, $column] = $this->fieldOf('profile_scopes');
+
+      $raw = Db::name($table)
         ->where('user_id', $this->readUserId())
-        ->value('profile_scopes');
+        ->value($column);
 
       return die_json(data: ['scopes' => $this->fillScopes(json_decode((string) $raw, true))]);
     }
