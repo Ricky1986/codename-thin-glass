@@ -875,7 +875,8 @@
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
       // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
-      { name: '音频', icon: '🎵', url: '/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%' }
+      // noMax / noResize:同二维码,内容是手机版固定布局,放大和拉伸只把留白拉长。
+      { name: '音频', icon: '🎵', url: '/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
     ];
 
     var WALLPAPERS = [
