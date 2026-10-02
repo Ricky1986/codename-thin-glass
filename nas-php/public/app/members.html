@@ -215,6 +215,15 @@
       color: var(--text);
     }
 
+    /* 列表为空时的占位（还没加载完 / 加载失败 / 真的一个都没有） */
+    #user-list .empty {
+      padding: 24px 8px;
+      text-align: center;
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
     /* 滚动条 */
     ::-webkit-scrollbar {
       width: 8px;
@@ -256,13 +265,14 @@
       </div>
     </div>
     <div id="right">
-      <div id="user-title">全员 39</div>
+      <div id="user-title">全员 {{ users.length }}</div>
 
       <div id="user-list">
-        <div class="user" v-for="(user,k) in users" :key="k">
-          <span class="avatar">{{ user.name.charAt(0) }}</span>
-          <span class="name">{{ user.name }}</span>
+        <div class="user" v-for="user in users" :key="user.id">
+          <span class="avatar">{{ displayName(user).charAt(0) }}</span>
+          <span class="name">{{ displayName(user) }}</span>
         </div>
+        <div class="empty" v-if="!users.length">{{ emptyText }}</div>
       </div>
 
 
@@ -278,90 +288,45 @@
   const app = Vue.createApp({
     data() {
       return {
-        users: [{
-            name: '六一班张里琦'
-          },
-          {
-            name: '安稳'
-          },
-          {
-            name: '张超'
-          }, {
-            name: '安大宝'
-          }, {
-            name: '白莹'
-          }, {
-            name: '陈庆瑜'
-          }, {
-            name: '石毅'
-          }, {
-            name: '赫拉之女'
-          }, {
-            name: '几班的孙倩'
-          }, {
-            name: '空白人生'
-          }, {
-            name: '六(2)张志超'
-          }, {
-            name: '六(3)吴冰'
-          }, {
-            name: '六(1)谢志远'
-          }, {
-            name: '六(3)班吴腾飞'
-          }, {
-            name: '六1班郭丹丹'
-          }, {
-            name: '刘畅'
-          }, {
-            name: '李宏斌'
-          }, {
-            name: '郎建超'
-          }, {
-            name: '六年一班申泽'
-          }, {
-            name: '六三班池硕'
-          }, {
-            name: '郎小牛'
-          }, {
-            name: '卢燕'
-          }, {
-            name: '六一班高勇'
-          }, {
-            name: '鲁怡然'
-          }, {
-            name: '孟爽'
-          }, {
-            name: '孟伟男'
-          }, {
-            name: '乔珉'
-          }, {
-            name: '丘岳'
-          }, {
-            name: '三班?李晶'
-          }, {
-            name: '沈文娟'
-          }, {
-            name: '孙叶'
-          }, {
-            name: '喋血碟'
-          }, {
-            name: '天生丽质'
-          }, {
-            name: '王姿瑾'
-          }, {
-            name: 'ZD'
-          }, {
-            name: '张罕奇'
-          }, {
-            name: '张倩'
-          }, {
-            name: '张文琪'
-          }, {
-            name: '小丑鱼~'
-          },
-        ],
+        users: [],
+        loaded: false, // 接口回来了没（回来之前列表显示"加载中"）
+        error: '',
       }
-    }
+    },
+    computed: {
+      emptyText() {
+        if (this.error) return this.error
+        return this.loaded ? '暂无成员' : '加载中…'
+      },
+    },
+    mounted() {
+      var headers = {}
+      // 和 settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
+      var token = localStorage.getItem('access_token')
+      if (token) headers['Authorization'] = 'Bearer ' + token
+
+      fetch('/users/members', { headers: headers })
+        .then(function(res) { return res.json().catch(function() { return null }) })
+        .then(function(res) {
+          app.loaded = true
+          // 401/500 之类的业务码走的是 HTTP 200，fetch 不会 reject，只能自己判
+          if (!res || res.code !== 200) {
+            app.error = (res && res.msg) || '加载失败'
+            return
+          }
+          app.users = res.data || []
+        })
+        .catch(function() {
+          app.loaded = true
+          app.error = '加载失败'
+        })
+    },
+    methods: {
+      // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
+      displayName(user) {
+        return user.alias_name || user.name || ''
+      },
+    },
   }).mount('#app')
 </script>
 
