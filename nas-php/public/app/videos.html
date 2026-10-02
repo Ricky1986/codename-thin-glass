@@ -58,6 +58,98 @@
     .auto-next.active .switch::after{
       transform:translateX(16px);
     }
+
+    /* 左栏标签: 钉在左上角。翻页按钮仍然垂直居中, 所以不再跟它共用一个容器 */
+    .tabs{
+      position:fixed;
+      left:0;
+      top:0;
+      width:var(--nav-width);
+      padding-top:20px;
+      padding-right:20px;
+      z-index:3;
+      display:flex;
+      flex-direction:column;
+      align-items:flex-end;
+      gap:12px;
+    }
+
+    .tabs .tab{
+      font-size:17px;
+      line-height:1.4;
+      color:rgba(255,255,255,.3);
+      cursor:pointer;
+      user-select:none;
+      white-space:nowrap;
+    }
+
+    .tabs .tab:hover{
+      color:#fff;
+    }
+
+    /* 选中和 hover 都是白色，靠字重区分开 */
+    .tabs .tab.active{
+      color:#fff;
+      font-weight:600;
+    }
+
+    /* 「我喜欢的」是一张卡片列表，和「全部视频」那套上下滑的播放器完全分开 */
+    .liked-box{
+      height:calc(100vh - var(--video-margin-bottom));
+      margin-left:var(--nav-width);
+      margin-right:var(--video-gap-right);
+      overflow-y:auto;
+      padding:10px 4px 20px;
+    }
+
+    .liked-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));
+      gap:14px;
+    }
+
+    /* 这一版点了不播，所以不给 hover 反馈，免得看着像能点 */
+    .liked-card{
+      cursor:default;
+    }
+
+    .liked-thumb{
+      width:100%;
+      aspect-ratio:16 / 9;
+      background-size:cover;
+      background-position:center;
+      background-color:rgba(255,255,255,.09);
+      border-radius:12px;
+    }
+
+    .liked-title{
+      margin-top:6px;
+      font-size:13px;
+      line-height:1.4;
+      color:#fff;
+      /* 标题最多两行，超出省略：长短不一会把卡片撑得参差不齐 */
+      display:-webkit-box;
+      -webkit-line-clamp:2;
+      -webkit-box-orient:vertical;
+      overflow:hidden;
+    }
+
+    .liked-meta{
+      margin-top:3px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      font-size:12px;
+      color:rgba(255,255,255,.3);
+    }
+
+    /* 能出现在这个列表里的都是点过喜欢的，所以心是红的，和播放器里一致 */
+    .liked-count{
+      display:flex;
+      align-items:center;
+      gap:3px;
+      color:#fe2c55;
+    }
   </style>
 </head>
 
@@ -65,18 +157,24 @@
 
   <div id="app">
 
+    <!-- 左部标签: 钉在左上角 -->
+    <div class="tabs" v-show="infoVisible">
+      <div class="tab" :class="{active: activeTab === 'all'}" @click="switchTab('all')">全部视频</div>
+      <div class="tab" :class="{active: activeTab === 'liked'}" @click="switchTab('liked')">我喜欢的({{ likedList.length }})</div>
+    </div>
+
     <!-- 左部翻页按钮 -->
     <div class="nav-control" v-show="infoVisible">
-      <i class="fas fa-chevron-up color-opacity" @click="handleNav('prev')"></i>
-      <i class="fas fa-chevron-down color-opacity" @click="handleNav('next')"></i>
-      <div class="auto-next" :class="{active:autoNext}" @click="autoNext=!autoNext">
+      <i class="fas fa-chevron-up color-opacity" v-show="activeTab !== 'liked'" @click="handleNav('prev')"></i>
+      <i class="fas fa-chevron-down color-opacity" v-show="activeTab !== 'liked'" @click="handleNav('next')"></i>
+      <div class="auto-next" v-show="activeTab !== 'liked'" :class="{active:autoNext}" @click="autoNext=!autoNext">
         <span>连播</span>
         <span class="switch"></span>
       </div>
     </div>
     <!-- /左部翻页按钮 -->
 
-    <div class="video-box" @wheel="handleWheel($event)">
+    <div class="video-box" v-show="activeTab !== 'liked'" @wheel="handleWheel($event)">
       <div class="video-list"
         :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + currentIndex +'), 0px)'">
 
@@ -144,6 +242,23 @@
 
       </div>
     </div>
+
+    <!-- 我喜欢的: 卡片列表 -->
+    <div class="liked-box" v-show="activeTab === 'liked'">
+      <div class="liked-grid">
+        <div class="liked-card" v-for="video in likedList" :key="video.id">
+          <div class="liked-thumb"
+            :style="`background-image: url('${video.uri}?x-oss-process=video/snapshot,t_50000,m_fast')`"></div>
+          <div class="liked-title">{{ video.title }}</div>
+          <div class="liked-meta">
+            <span>{{ video.metadata.author ? '#' + video.metadata.author : '' }}</span>
+            <span class="liked-count">
+              <i class="layui-icon layui-icon-heart-fill"></i>{{ video.like_count }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
@@ -157,7 +272,8 @@
     data: {
       currentIndex: 0,
       stopMoving: true,
-      list: [],
+      list: [], //全部视频
+      activeTab: 'all', //当前标签: all=全部视频, liked=我喜欢的
       favorite: false,
       infoVisible: true,
       fit: false,
@@ -165,6 +281,13 @@
       delayTime: 1000, //视频切换后等待时间
       bufferBefore: 3, //往前刷视频, 保留的渲染数量; 此数量以前的视频, 将重新渲染, 播放位置将归0
       bufferAfter: 6, //往后刷视频, 提前渲染的数量; 过大影响浏览器性能, 过小影响视频加载速度
+    },
+    computed: {
+      //「我喜欢的」卡片列表
+      //直接从同一份 list 里过滤, 不再单独存一份, 否则取消喜欢之后两边的状态迟早对不上
+      likedList() {
+        return this.list.filter(video => video.liked)
+      },
     },
     mounted() {
       this.getList()
@@ -261,6 +384,30 @@
         this.move(action)
       },
 
+      //切换标签
+      switchTab(tab) {
+        if (this.activeTab === tab) return
+
+        this.activeTab = tab
+
+        if (tab === 'liked') {
+          //列表模式下播放器整个被藏起来, 不暂停的话视频会在后台接着出声
+          this.pauseAll()
+          return
+        }
+
+        //回到全部视频, 接着刚才那条播
+        this.$nextTick(() => {
+          this.playCurrent()
+        })
+      },
+
+      pauseAll() {
+        if (!this.$refs.videos) return
+
+        this.$refs.videos.forEach(videoEl => videoEl.pause())
+      },
+
       move(action) {
         //取得下一个index
         let gotoIndex = action === 'next' ? this.currentIndex + 1 : this.currentIndex - 1
@@ -334,6 +481,9 @@
       },
 
       playCurrent() {
+        //空列表时下面取 .id 会炸: 「我喜欢的」一个都没有就是这种情况
+        if (!this.list.length) return
+
         let currentFileId = this.list[this.currentIndex].id + ''
 
         // if (!this.list.length || this.currentIndex >= this.list.length) return;
