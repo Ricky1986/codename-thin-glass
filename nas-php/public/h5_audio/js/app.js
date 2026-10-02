@@ -295,6 +295,8 @@
 
         renderRandom()
         refreshPlayingMarks()
+        // 进随机FM时列表还在路上（冷启动常见），回来了就补上自动播放
+        if (state.view === 'random') autoPlayRandom()
         setTimeout(probeDurations, 300)
       })
       .catch(function () {
@@ -497,6 +499,15 @@
   // 播放
   // ==========================================================================
 
+  // 点开随机FM就出声：播的已经是这批（比如从播放页返回）就别重头再来，单纯接着放
+  function autoPlayRandom() {
+    if (!SONGS.length) return
+
+    var ids = allIds()
+    if (state.queue.join() !== ids.join()) { playList(ids, 0); return }
+    if (audio.paused) audio.play().catch(function () { })
+  }
+
   function playList(ids, startIndex) {
     if (!ids.length) return
     state.queue = ids.slice()
@@ -681,7 +692,7 @@
     setLyric(false)
     closeSheet()
 
-    if (name === 'random') { renderRandom(); showView('random') }
+    if (name === 'random') { renderRandom(); showView('random'); autoPlayRandom() }
     else if (name === 'mine') { renderMine(); showView('mine') }
     else if (name === 'like') { renderLike(); showView('like') }
     else if (name === 'recent') { renderRecent(); showView('recent') }
