@@ -298,13 +298,19 @@
       background: rgba(255, 255, 255, .12);
     }
 
-    .tb-app.active::after {
+    /* 打开着就有一条 bar:在跑但没在最前面的显示灰色(短),最前面那条是主题蓝(长) */
+    .tb-app::after {
       content: '';
       position: absolute;
       top: 3px;
-      width: 10px;
+      width: 8px;
       height: 3px;
       border-radius: 2px;
+      background: rgba(255, 255, 255, .35);
+    }
+
+    .tb-app.active::after {
+      width: 16px;
       background: var(--accent);
     }
 
