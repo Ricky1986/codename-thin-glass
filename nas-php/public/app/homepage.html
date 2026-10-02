@@ -235,7 +235,8 @@
       color: var(--ink);
     }
 
-    .tab em {
+    .tab em,
+    .card-hd em {
       margin-left: 4px;
       color: var(--ink-3);
       font-style: normal;
@@ -265,6 +266,10 @@
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 10px;
       align-items: start;
+    }
+
+    .grid > .span-all {
+      grid-column: 1 / -1;
     }
 
     /* 栅格内的卡片由 gap 控制间距，抵消 .card + .card 的 margin */
@@ -413,8 +418,7 @@
     <!-- tabs -->
     <div class="tabs" id="profile-tabs">
       <div class="tabs-nav" role="tablist" aria-label="个人主页">
-        <button class="tab" role="tab" id="tab-btn-feed" aria-controls="tab-feed" aria-selected="true">印象 <em>19</em></button>
-        <button class="tab" role="tab" id="tab-btn-liked" aria-controls="tab-liked" aria-selected="false" tabindex="-1">喜欢</button>
+        <button class="tab" role="tab" id="tab-btn-liked" aria-controls="tab-liked" aria-selected="true">动态</button>
         <button class="tab" role="tab" id="tab-btn-info" aria-controls="tab-info" aria-selected="false" tabindex="-1">资料</button>
       </div>
 
@@ -443,65 +447,67 @@
         </section>
 
         <!-- 动态 -->
-        <section class="tab-panel" id="tab-feed" role="tabpanel" aria-labelledby="tab-btn-feed" tabindex="0">
-          <div class="feed">
-            <div class="card panel">
-              <div class="card-bd">
-                <p class="post-text">这是啥呀, 这也太香了</p>
-                <p class="post-time">2024-1-30 13:28</p>
-              </div>
-            </div>
-
-            <div class="card panel">
-              <div class="card-bd">
-                <p class="post-text">这是啥呀, 这也太香了</p>
-                <p class="post-time">2024-1-30 13:28</p>
-              </div>
-            </div>
-
-            <div class="card panel">
-              <div class="card-bd">
-                <p class="post-text">这是啥呀, 这也太香了</p>
-                <p class="post-time">2024-1-30 13:28</p>
-              </div>
-            </div>
-
-            <div class="card panel">
-              <div class="card-bd">
-                <p class="post-text">这是啥呀, 这也太香了</p>
-                <p class="post-time">2024-1-30 13:28</p>
-              </div>
-            </div>
-
-            <div class="card panel">
-              <div class="card-bd">
-                <p class="post-text">这是啥呀, 这也太香了</p>
-                <p class="post-time">2024-1-30 13:28</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 喜欢 -->
-        <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0" hidden>
+        <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0">
           <div class="grid">
+            <div class="card panel span-all">
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">印象 <em>19</em><span class="caret"></span></div>
+              <div class="card-bd">
+                <div class="feed">
+                  <div class="card panel">
+                    <div class="card-bd">
+                      <p class="post-text">这是啥呀, 这也太香了</p>
+                      <p class="post-time">2024-1-30 13:28</p>
+                    </div>
+                  </div>
+
+                  <div class="card panel">
+                    <div class="card-bd">
+                      <p class="post-text">这是啥呀, 这也太香了</p>
+                      <p class="post-time">2024-1-30 13:28</p>
+                    </div>
+                  </div>
+
+                  <div class="card panel">
+                    <div class="card-bd">
+                      <p class="post-text">这是啥呀, 这也太香了</p>
+                      <p class="post-time">2024-1-30 13:28</p>
+                    </div>
+                  </div>
+
+                  <div class="card panel">
+                    <div class="card-bd">
+                      <p class="post-text">这是啥呀, 这也太香了</p>
+                      <p class="post-time">2024-1-30 13:28</p>
+                    </div>
+                  </div>
+
+                  <div class="card panel">
+                    <div class="card-bd">
+                      <p class="post-text">这是啥呀, 这也太香了</p>
+                      <p class="post-time">2024-1-30 13:28</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div class="card panel">
-              <div class="card-hd">近7日常听</div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">近7日常听<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd" id="fav-songs-hd" role="button" tabindex="0" aria-expanded="true">历史最爱听<span class="caret"></span></div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">历史最爱听<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd" id="fav-audio-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频<span class="caret"></span></div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
 
             <div class="card panel">
-              <div class="card-hd">喜欢的视频</div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的视频<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
           </div>
@@ -553,10 +559,7 @@
     // 卡片折叠：点标题栏把这张卡片折起来。折起来只是 display 没了，列表还在 DOM 里，
     // 展开回来不用重新拉一遍 json。面板就是标题栏外面那一层，不用再给每张卡片起一个 id
     (function() {
-      function collapsible(hdId) {
-        var hd = document.getElementById(hdId);
-        if (!hd) return;
-
+      function collapsible(hd) {
         var panel = hd.closest('.panel');
 
         function toggle() {
@@ -575,8 +578,11 @@
         });
       }
 
-      collapsible('fav-songs-hd');
-      collapsible('fav-audio-hd');
+      // 「动态」里每张顶层卡片的标题栏都能折；.card-bd 里再嵌的卡片不跟着折
+      Array.prototype.forEach.call(
+        document.querySelectorAll('#tab-liked .grid > .card > .card-hd'),
+        collapsible
+      );
     })();
 
     // 这页看谁的：/app/homepage.html?user_id=2 看的是 2 号。
