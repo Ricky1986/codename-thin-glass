@@ -909,12 +909,18 @@
     var wallpaperBtn = $('tb-wallpaper'); // 最右那个壁纸按钮,同理(它更靠右,先被压住)
 
     // ===== 桌面图标 =====
+    var membersApp = null; // 「全员」那条（见下面那段 fetch）
+    var membersLabel = null; // 它的图标文字节点
     APPS.forEach(function(app) {
       var div = document.createElement('div');
       div.className = 'desktop-icon';
       div.tabIndex = 0;
       div.title = app.name + ' (' + app.url + ')';
       div.innerHTML = '<div class="icon">' + app.icon + '</div><div class="label">' + app.name + '</div>';
+      if (app.url === '/app/members.html') {
+        membersApp = app;
+        membersLabel = div.querySelector('.label');
+      }
       div.addEventListener('click', function(e) {
         e.stopPropagation();
         selectIcon(div);
@@ -925,6 +931,31 @@
       });
       iconArea.appendChild(div);
     });
+
+    // 「全员」后面缀的数是库里的用户数，跟 public/app/members.html 走同一个 /users/members。
+    // 桌面页本身不查库（见 Index::index 的注释），所以照站名那套在前端取。
+    // 取不到就还是光秃秃的「全员」—— 少个数字不值得让桌面变样，也不弹提示。
+    // 改的是 app.name 本身：图标文字是自己拼的，窗口标题（openApp）和任务栏按钮
+    // （addTaskBtn）都是开的时候现读 app.name，改这一处三边一起变。
+    (function() {
+      if (!membersApp) return;
+      var headers = {};
+      // 和 public/app/members.html 同一套：token 放 localStorage，走 Authorization 头
+      var token = localStorage.getItem('access_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      fetch('/users/members', { headers: headers })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错，一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          // members.html 只认 code，这里连 data 一起判：拿不到数组就没得数
+          if (!res || res.code !== 200 || !res.data) return;
+          membersApp.name += '(' + res.data.length + ')';
+          membersLabel.textContent = membersApp.name;
+        })
+        .catch(function() {});
+    })();
 
     function selectIcon(el) {
       if (selected) selected.classList.remove('selected');
