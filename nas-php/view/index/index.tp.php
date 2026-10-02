@@ -369,13 +369,10 @@
        配色按桌面这套来:比任务栏(.72 的黑)亮一档的淡白底、1px 淡白描边、
        窗口那档的 10px 圆角。 */
     #tb-search {
-      /* 贴在任务栏右侧。任务栏是 left:0/right:0 的定位祖先且没有边框,所以它的
-         padding box 原点就在屏幕边缘,right:200px 即离屏幕右边 200px。
-         这个距离是给 #tb-winctl 让位的:那排控制按钮从 right:12px 往左铺开约
-         172px(4 个 40px 的方块 + 间隙 + 内边距 + 描边),200px 正好在它左边
-         留出 16px,窗口最大化时两者不会叠在一起。 */
+      /* 贴着任务栏最右边。任务栏是 left:0/right:0 的定位祖先且没有边框,所以它的
+         padding box 原点就在屏幕边缘,right:12px 正好对上任务栏自己的右内边距。 */
       position: absolute;
-      right: 200px;
+      right: 12px;
       top: 50%;
       transform: translateY(-50%);
       /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
@@ -388,7 +385,15 @@
       background: rgba(255, 255, 255, .10);
       border: 1px solid rgba(255, 255, 255, .16);
       border-radius: 10px;
-      transition: background .18s, border-color .18s, box-shadow .18s;
+      /* right 也进 transition:下面那条左移要滑过去,不然是原地跳一下 */
+      transition: background .18s, border-color .18s, box-shadow .18s, right .18s;
+    }
+
+    /* 有最大化窗口时,任务栏最右边会浮出 #tb-winctl 那排控制按钮(从 right:12px
+       往左铺开约 172px),搜索框往左让 200px,避免压在它上面。
+       显隐由 syncTaskbar 切 .push-left,和 #tb-winctl 的 .open 同一个条件。 */
+    #tb-search.push-left {
+      right: 212px;
     }
 
     /* 悬停整块亮一档。原来那套是两层结构:悬停时外层底色和描边全撤掉、改由内层
@@ -875,6 +880,7 @@
     var winOrder = []; // 窗口 url,末尾 = 最前
     var taskBtns = {}; // url -> 任务栏按钮
     var winCtl = $('tb-winctl'); // 任务栏最右侧那排"最大化窗口"控制按钮
+    var searchBox = $('tb-search'); // 任务栏搜索框,那排按钮露出来时给它让位
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -1318,6 +1324,8 @@
       });
       var maxed = topMaxedWin();
       winCtl.classList.toggle('open', !!maxed);
+      // 搜索框跟着让位,不然会被那排按钮压住
+      searchBox.classList.toggle('push-left', !!maxed);
       // 顶上那条蓝 bar 只在"最大化窗口就是当前窗口"时亮:被小窗口盖住的那个
       // 最大化窗口只是还开着,不代表在最前面,不该跟着亮
       winCtl.classList.toggle('is-current', !!maxed && maxed === top);
