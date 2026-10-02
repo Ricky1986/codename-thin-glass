@@ -1630,27 +1630,62 @@
       // ===== 公开范围 =====
 
       // 五条公开范围各自管各自的：选到「本实例」时，底下补一句它会长在主页哪儿；
-      // 选「不公开」就收起来。还没接口，这儿只管显不显示，选了哪个都不存
+      // 选「不公开」就收起来。选完即存 —— 这几项没有单独的「保存」按钮，
+      // 存在后端 public/json/profile-scopes.json，一次把五项都交上去
       (function() {
+        // [接口字段名, select 的 id, 提示那行的 id]
         var pairs = [
-          ['f-audio-scope', 'audio-scope-hint'],
-          ['f-liked-scope', 'liked-scope-hint'],
-          ['f-jobs-scope', 'jobs-scope-hint'],
-          ['f-edu-scope', 'edu-scope-hint'],
-          ['f-res-scope', 'res-scope-hint']
+          ['liked', 'f-liked-scope', 'liked-scope-hint'],
+          ['audio', 'f-audio-scope', 'audio-scope-hint'],
+          ['jobs', 'f-jobs-scope', 'jobs-scope-hint'],
+          ['education', 'f-edu-scope', 'edu-scope-hint'],
+          ['residence', 'f-res-scope', 'res-scope-hint']
         ];
 
-        pairs.forEach(function(pair) {
-          var sel = document.getElementById(pair[0]);
-          var hint = document.getElementById(pair[1]);
+        function sel(pair) {
+          return document.getElementById(pair[1]);
+        }
+
+        function save() {
+          var payload = {};
+          pairs.forEach(function(pair) {
+            payload[pair[0]] = sel(pair).value;
+          });
+
+          req('POST', '/profile/scopes', payload, '保存公开范围失败', function() {
+            toast('已保存');
+          });
+        }
+
+        // 每条 select 各有一个 sync，填完存过的值要拿它把提示重新亮/收一遍。
+        // 不能靠派发 change 事件来触发：那会顺手再存一次
+        var syncs = pairs.map(function(pair) {
+          var hint = document.getElementById(pair[2]);
 
           function sync() {
             // 不公开时把这行留成等高的空位，不用 hidden：一收起来下面那条设置会往上跳
-            hint.style.visibility = sel.value === 'instance' ? '' : 'hidden';
+            hint.style.visibility = sel(pair).value === 'instance' ? '' : 'hidden';
           }
 
-          sel.addEventListener('change', sync);
+          sel(pair).addEventListener('change', function() {
+            sync();
+            save();
+          });
+
+          return sync;
+        });
+
+        // 先按页面上的默认值把提示摆好：没登录或接口挂了时，看到的就是默认那一份
+        syncs.forEach(function(sync) {
           sync();
+        });
+
+        // 存过的选择回来再覆盖一遍（没存过的人后端按「本实例」补一份）
+        req('GET', '/profile/scopes', null, '读取公开范围失败', function(data) {
+          pairs.forEach(function(pair, i) {
+            sel(pair).value = data.scopes[pair[0]];
+            syncs[i]();
+          });
         });
       })();
 

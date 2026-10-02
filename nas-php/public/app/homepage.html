@@ -532,17 +532,17 @@
         <section class="tab-panel" id="tab-info" role="tabpanel" aria-labelledby="tab-btn-info" tabindex="0" hidden>
           <div class="grid masonry">
 
-            <div class="card panel">
+            <div class="card panel" id="jobs-card">
               <div class="card-hd" id="jobs-hd">主要工作经历</div>
               <div class="card-bd" id="jobs"></div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="residence-card">
               <div class="card-hd" id="residence-hd">居住历史</div>
               <div class="card-bd" id="residence"></div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="education-card">
               <div class="card-hd" id="education-hd">教育经历</div>
               <div class="card-bd" id="education"></div>
             </div>
@@ -595,22 +595,22 @@
               </div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="recent-songs-card">
               <div class="card-hd" role="button" tabindex="0" aria-expanded="true">近7日常听<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="top-songs-card">
               <div class="card-hd" role="button" tabindex="0" aria-expanded="true">历史最爱听<span class="caret"></span></div>
               <div class="card-bd"></div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="liked-songs-card">
               <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频 <em id="liked-songs-count"></em><span class="caret"></span></div>
               <div class="card-bd" id="liked-songs"></div>
             </div>
 
-            <div class="card panel">
+            <div class="card panel" id="liked-videos-card">
               <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的视频 <em id="liked-videos-count"></em><span class="caret"></span></div>
               <div class="card-bd" id="liked-videos"></div>
             </div>
@@ -650,11 +650,17 @@
         var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
 
-        var i = tabs.indexOf(document.activeElement);
+        // 藏起来的 tab（三项资料都不公开后就没了的「资料」）不参与循环：
+        // 不然左右键能切到一个没有按钮的面板上
+        var alive = tabs.filter(function(item) {
+          return !item.hidden;
+        });
+
+        var i = alive.indexOf(document.activeElement);
         if (i < 0) return;
         e.preventDefault();
 
-        var next = tabs[(i + step + tabs.length) % tabs.length];
+        var next = alive[(i + step + alive.length) % alive.length];
         select(next);
         next.focus();
       });
@@ -764,8 +770,9 @@
       });
     })();
 
-    // 主要工作经历：读 /profile/jobs 渲染
-    (function() {
+    // 主要工作经历：读 /profile/jobs 渲染。
+    // 什么时候跑由下面那段「公开范围」决定，所以这儿只定义，不自己执行
+    function renderJobs() {
       var box = document.getElementById('jobs');
       if (!box) return;
 
@@ -831,10 +838,11 @@
         .catch(function() {
           box.textContent = '工作经历加载失败';
         });
-    })();
+    }
 
-    // 居住历史：读 /profile/residence 渲染
-    (function() {
+    // 居住历史：读 /profile/residence 渲染。
+    // 同样只定义，由「公开范围」那段决定跑不跑
+    function renderResidence() {
       var box = document.getElementById('residence');
       if (!box) return;
 
@@ -883,10 +891,11 @@
         .catch(function() {
           box.textContent = '居住历史加载失败';
         });
-    })();
+    }
 
-    // 教育经历：读 /profile/education 渲染
-    (function() {
+    // 教育经历：读 /profile/education 渲染。
+    // 同样只定义，由「公开范围」那段决定跑不跑
+    function renderEducation() {
       var box = document.getElementById('education');
       if (!box) return;
 
@@ -925,11 +934,12 @@
         .catch(function() {
           box.textContent = '教育经历加载失败';
         });
-    })();
+    }
 
     // 喜欢的音频：读 /music/likes 渲染，跟 h5_audio 的「喜欢」同一个接口同一个形状
-    // （整首歌、按点喜欢的时间倒序）
-    (function() {
+    // （整首歌、按点喜欢的时间倒序）。
+    // 什么时候跑由下面那段「公开范围」决定，所以这儿只定义，不自己执行
+    function renderLikedSongs() {
       var box = document.getElementById('liked-songs');
       if (!box) return;
 
@@ -966,11 +976,11 @@
         .catch(function() {
           box.textContent = '喜欢的音频加载失败';
         });
-    })();
+    }
 
     // 喜欢的视频：读 /videos/liked 渲染。
     // 返回的就是整条视频（跟 /videos/list 一个形状），卡片那段照搬 videos.html 的「我喜欢的」
-    (function() {
+    function renderLikedVideos() {
       var box = document.getElementById('liked-videos');
       if (!box) return;
 
@@ -1011,6 +1021,48 @@
         .catch(function() {
           box.textContent = '喜欢的视频加载失败';
         });
+    }
+
+    // 七张卡片露不露，看主页主人把对应的公开范围设成了什么：设成不公开就撤掉壳，
+    // 里面的内容也不去请求。读的是主页主人那份范围 —— 看别人的主页（?user_id=2）时
+    // 按人家的设置来，不是看的人自己的
+    (function() {
+      // [公开范围里的字段名, 卡片壳的 id, 往卡片里填内容的函数（还没有内容的写 null）]
+      var cards = [
+        ['audio', 'recent-songs-card', null],
+        ['audio', 'top-songs-card', null],
+        ['liked', 'liked-songs-card', renderLikedSongs],
+        ['liked', 'liked-videos-card', renderLikedVideos],
+        ['jobs', 'jobs-card', renderJobs],
+        ['residence', 'residence-card', renderResidence],
+        ['education', 'education-card', renderEducation]
+      ];
+
+      function apply(data) {
+        var scopes = data.scopes || {};
+
+        // 三项资料全不公开，「资料」这个 tab 就没什么可看的了，整个撤掉。
+        // 按钮藏起来之后还得把选中挪回「动态」—— 那一下顺带会收掉资料面板，
+        // 否则在范围回来之前先点了「资料」的人，会停在一个没有按钮的面板上
+        if (scopes.jobs === 'private' && scopes.education === 'private' && scopes.residence === 'private') {
+          document.getElementById('tab-btn-info').hidden = true;
+          document.getElementById('tab-btn-liked').click();
+        }
+
+        cards.forEach(function(card) {
+          var isPrivate = scopes[card[0]] === 'private';
+
+          document.getElementById(card[1]).hidden = isPrivate;
+
+          // 不公开就把接口也省了，不光是看不见
+          if (!isPrivate && card[2]) card[2]();
+        });
+      }
+
+      // 问不到就先按公开算：这一个接口挂了不该把这七张卡片一起吞掉
+      getList('/profile/scopes').then(apply).catch(function() {
+        apply({});
+      });
     })();
   </script>
 

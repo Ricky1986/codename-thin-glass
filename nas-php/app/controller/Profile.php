@@ -350,4 +350,128 @@ class Profile extends BaseController
   {
     return is_numeric($v) ? (int) $v : null;
   }
+
+  // ===== 公开范围 =====
+
+  /**
+   * 五项公开范围。键是接口上的字段名，值是谁都没选过时的默认值 ——
+   * 跟页面上每条 select 的第一项「本实例:可类云」对齐。
+   */
+  private const SCOPES = [
+    'liked'     => 'instance',
+    'audio'     => 'instance',
+    'jobs'      => 'instance',
+    'education' => 'instance',
+    'residence' => 'instance',
+  ];
+
+  // 只认这两个值：前端乱塞的、以后改过的旧值，一律不收
+  private const SCOPE_VALUES = ['instance', 'private'];
+
+  /**
+   * GET  /profile/scopes   读，返回 { scopes: { liked: 'instance', audio: 'private', ... } }
+   * POST /profile/scopes   写，Body 就是这五个字段，一次交齐五项
+   *
+   * 读谁的：URL 上带 user_id 就是那个人（展示页 /app/homepage.html?user_id=2
+   * 拿它决定卡片露不露 —— 公开范围是主页主人的，不是看的人的），
+   * 不带就退回当前登录用户，跟 jobs / education 那几条一个规矩。
+   * 写的一律是当前登录用户，跟 saveJobs 那几条一样。
+   *
+   * 存在 public/json/profile-scopes.json，形如：
+   *   { "1": { "liked": "instance", "audio": "private", ... } }
+   * 外层 key 是 user_id，跟连播开关（Videos::autonext）一个存法：
+   * 换台设备登同一个账号，选择还是那个。读写合一个 action，靠请求方法区分，
+   * 也是照那边来的。
+   *
+   * 没进 vb_user_profile 那几列：那边一列是一整份数组（一段经历一条），
+   * 而这是五项各自独立的选择，塞进去得为一列单编一套结构。
+   *
+   * 一次交齐五项，不是只交改动的那一项：写文件本来就是整份覆盖，
+   * 只收改动项的话，剩下四项要么被抹掉、要么得在这儿读出旧值来补，
+   * 那才是真麻烦。
+   */
+  public function scopes()
+  {
+    $file = $this->jsonFile('profile-scopes');
+
+    if (!request()->isPost()) {
+      $settings = $this->readJson($file);
+      $ownerId = $this->readUserId();
+
+      return die_json(data: ['scopes' => $this->fillScopes($settings[$ownerId] ?? [])]);
+    }
+
+    $userId = get_current_user_id();
+
+    $scopes = [];
+    foreach (self::SCOPES as $key => $default) {
+      $value = input('param.' . $key, $default);
+
+      if (!in_array($value, self::SCOPE_VALUES, true)) {
+        return die_json(code: 400, msg: '公开范围只能是 ' . implode(' 或 ', self::SCOPE_VALUES));
+      }
+
+      $scopes[$key] = $value;
+    }
+
+    // 先读再写：这文件里存着所有人的选择，不能拿自己这五项盖掉整份
+    $settings = $this->readJson($file);
+    $settings[$userId] = $scopes;
+    $this->writeJson($file, $settings);
+
+    return die_json(data: ['scopes' => $scopes]);
+  }
+
+  /**
+   * 补成完整的一份：没存过的项用默认值，存了个不认识的值也退回默认。
+   * 页面拿它直接填五条 select，少一项就会有一栏空着。
+   *
+   * @param  mixed $saved  json 文件里这个人那份（可能压根没有）
+   */
+  private function fillScopes($saved): array
+  {
+    $scopes = [];
+
+    foreach (self::SCOPES as $key => $default) {
+      $value = is_array($saved) ? ($saved[$key] ?? null) : null;
+
+      $scopes[$key] = in_array($value, self::SCOPE_VALUES, true) ? $value : $default;
+    }
+
+    return $scopes;
+  }
+
+  private function jsonFile(string $name): string
+  {
+    return dirname(__DIR__, 2) . '/public/json/' . $name . '.json';
+  }
+
+  /**
+   * 读 public/json 下的一个文件。
+   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据处理，不抛异常：
+   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
+   * （跟 Videos::readJson 一份，那边管连播开关；两边都是私有方法，
+   * 为一个二十行的读写去建个公共类不划算）
+   */
+  private function readJson(string $file): array
+  {
+    if (!is_file($file)) return [];
+
+    $data = json_decode((string) file_get_contents($file), true);
+
+    return is_array($data) ? $data : [];
+  }
+
+  private function writeJson(string $file, array $data): void
+  {
+    $dir = dirname($file);
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+    // LOCK_EX：两个请求同时写时，避免后写的把先写的整个覆盖掉
+    file_put_contents(
+      $file,
+      json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+      LOCK_EX
+    );
+  }
 }
