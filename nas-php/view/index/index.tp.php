@@ -970,7 +970,10 @@
     var brandText = $('brand-text');
 
     function setInstanceName(v) {
-      brandText.textContent = String(v == null ? '' : v).trim() || DEFAULT_INSTANCE_NAME;
+      var name = String(v == null ? '' : v).trim() || DEFAULT_INSTANCE_NAME;
+      brandText.textContent = name;
+      // 标签页标题跟着站名走。取值和兜底都跟任务栏那一处共用，不再另写一份
+      document.title = name;
       brandText.classList.add('ready'); // 藏着的样式等这一步放出来，见 .brand-text 的 visibility
     }
 
