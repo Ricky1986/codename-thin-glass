@@ -84,6 +84,39 @@
       color: var(--text);
     }
 
+    /* ---- 顶部筛选 ---- */
+
+    .filters {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 和表格里的 .badge 同款胶囊，只是这里是个按钮，还要一个「选中」态 */
+    .filter {
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 11px;
+      line-height: 22px;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color .15s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .filter:hover {
+      color: var(--text);
+      background: var(--panel-hover);
+      border-color: var(--border-strong);
+    }
+
+    .filter.on {
+      color: #93b3ff;
+      background: rgba(91, 141, 239, .12);
+      border-color: rgba(91, 141, 239, .3);
+    }
+
     /* ---- 表格 ---- */
 
     /* 加载图标的定位参照：只罩住表格区，标题栏和分页条保持可见 */
@@ -376,6 +409,12 @@
     <section class="panel">
       <header class="head">
         <h1 class="title">文件管理</h1>
+
+        <!-- 单选：点中的那个只看该类，再点一下取消回到全部 -->
+        <div class="filters">
+          <button v-for="(name,k) in types" :key="k" class="filter"
+            :class="{'on': type === k}" @click="setType(k)">{{name}}</button>
+        </div>
       </header>
 
       <div class="table-area">
@@ -398,7 +437,7 @@
                     {{ item.filename }}
                   </a>
                 </td>
-                <td><span class="badge">图片</span></td>
+                <td><span class="badge">{{ item.type_name }}</span></td>
                 <td>{{ betterLength(item.length) }} </td>
                 <td>{{ date('Y-m-d H:i:s',item.create_at) }} </td>
               </tr>
@@ -469,6 +508,15 @@
       loading: true,
       //首次加载是否已完成, 控制分页条何时出现
       loaded: false,
+      //筛选按钮：key 传给接口，value 是按钮上的字。顺序就是显示顺序
+      types: {
+        image: '图片',
+        pdf: 'PDF',
+        audio: '音频',
+        video: '视频',
+      },
+      //当前选中的筛选，空串=全部
+      type: '',
     },
     mounted() {
       console.log('222')
@@ -549,6 +597,12 @@
           this.current_page = page
       },
 
+      /**切筛选：点中的那个再点一下就取消，换类型一律回到第 1 页 */
+      setType(type) {
+        this.type = this.type === type ? '' : type
+        this.getList(1)
+      },
+
       getList(page) {
         let that = this
 
@@ -558,7 +612,7 @@
         console.log('开始调用接口')
         let startTime = Date.now()
 
-        $.get('/file/list', { page }, function (res) {
+        $.get('/file/list', { page, type: this.type }, function (res) {
           console.log(res)
           if (res.code === 200) {
             console.log('succ')

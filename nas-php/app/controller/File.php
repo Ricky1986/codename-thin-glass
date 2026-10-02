@@ -20,15 +20,37 @@ class File extends BaseController
   /** 全站文件总数的缓存：public/json/file-total.json，refreshTotal() 写，list() 读 */
   const TOTAL_JSON = '/public/json/file-total.json';
 
+  /**
+   * 页面顶部的四个筛选：key 是接口的 type 参数，值是 [中文名, uri 后缀]。
+   * 中文名同时也用来填表格里的类型列，两边用同一张表才不会各说各话。
+   */
+  const TYPES = [
+    'image' => ['图片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']],
+    'pdf'   => ['PDF',  ['pdf']],
+    'audio' => ['音频', ['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg']],
+    'video' => ['视频', ['mp4', 'mov', 'mkv', 'avi', 'webm']],
+  ];
+
   function list()
   {
+    $type = input('param.type', '');
+
     $query = Db::name('vb_file')
       ->field('id, title, length, uri, is_public, create_at')
       ->order('id desc');
 
+    if (isset(self::TYPES[$type])) {
+      $query->where(function ($q) use ($type) {
+        foreach (self::TYPES[$type][1] as $i => $ext) {
+          $i === 0 ? $q->where('uri', 'like', "%.$ext") : $q->whereOr('uri', 'like', "%.$ext");
+        }
+      });
+    }
+
     // 第二个参数是 int 时，paginate 把它当已知总数，那次 count(*) 就不跑了
     // （见 think-orm 的 BaseQuery::paginate）。缓存没有才退回让 paginate 自己数。
-    $total = $this->readTotal();
+    // 带筛选时也走 count：缓存里那个是全站总数，不是这一类的。
+    $total = isset(self::TYPES[$type]) ? null : $this->readTotal();
 
     $data = $total === null
       ? $query->paginate(self::PER_PAGE)->toArray()
@@ -39,6 +61,7 @@ class File extends BaseController
       $suffix = pathinfo($item['uri'])['extension'];
 
       $item['filename'] = $item['title'] . ".$suffix";
+      $item['type_name'] = self::typeName(strtolower($suffix));
       unset($item['title']);
     }
     unset($item);
@@ -73,6 +96,16 @@ class File extends BaseController
     ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
 
     return die_json(200, 'success', ['total' => $total]);
+  }
+
+  /** 后缀反查中文类型，四个筛选之外的都算「其他」（现在库里只有这四种） */
+  private static function typeName(string $suffix): string
+  {
+    foreach (self::TYPES as [$name, $exts]) {
+      if (in_array($suffix, $exts, true)) return $name;
+    }
+
+    return '其他';
   }
 
   private function totalFile(): string
