@@ -377,7 +377,7 @@
       transform: translateY(-50%);
       /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
       z-index: 1;
-      width: 480px;
+      width: 360px;
       /* 上限跟着放宽,否则窄屏上 30vw 会把这个宽度卡回去 */
       max-width: 46vw;
       /* 36 而不是撑满 40:上下各留 6px,在这条 48px 的任务栏里不顶天立地 */
