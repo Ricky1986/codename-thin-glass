@@ -27,7 +27,7 @@ class Tiku extends BaseController
     $userId = get_current_user_id();
     $raw = trim((string) input('param.module_id', ''));
 
-    $query = Db::name('vb_question')->where('user_id', $userId);
+    $query = Db::name('vb_tiku')->where('user_id', $userId);
 
     // "3,7"、"0"、"" 都能吃。空串跟 "0" 是两回事，别混
     if ($raw !== '') {
@@ -50,7 +50,7 @@ class Tiku extends BaseController
   {
     $userId = get_current_user_id();
 
-    $data = Db::name('vb_module')
+    $data = Db::name('vb_tiku_module')
       ->where('user_id', $userId)
       ->order('id', 'asc')
       ->select()
@@ -59,7 +59,7 @@ class Tiku extends BaseController
     // 一次 GROUP BY 把题数全取回来，比在循环里逐个 count 少 N 次查询。
     // 不按模块 id 过滤：module_id = 0 那些（「默认」）也得一起数出来，
     // 反正都在同一张表上，多扫的就是它们
-    $rows = Db::name('vb_question')
+    $rows = Db::name('vb_tiku')
       ->where('user_id', $userId)
       ->field(['module_id', Db::raw('count(*) as cnt')])
       ->group('module_id')
@@ -105,7 +105,7 @@ class Tiku extends BaseController
     }
 
     // 先查一次是为了给出人话的提示；查完到写入之间还有窗口，兜底靠 uk_user_name
-    $query = Db::name('vb_module')->where('user_id', $userId)->where('name', $name);
+    $query = Db::name('vb_tiku_module')->where('user_id', $userId)->where('name', $name);
     if ($excludeId) {
       $query->where('id', '<>', $excludeId);
     }
@@ -128,7 +128,7 @@ class Tiku extends BaseController
     $now = intval(microtime(1) * 1000);
 
     try {
-      $id = Db::name('vb_module')->insertGetId([
+      $id = Db::name('vb_tiku_module')->insertGetId([
         'user_id' => $userId,
         'name' => $name,
         'created_time' => $now,
@@ -147,7 +147,7 @@ class Tiku extends BaseController
    * Body: { id, name }
    *
    * 改自己名下的模块名。题目是靠 module_id 挂上来的，改名不动这层关系，
-   * 所以这里不碰 vb_question。
+   * 所以这里不碰 vb_tiku。
    */
   public function updateModule()
   {
@@ -156,7 +156,7 @@ class Tiku extends BaseController
 
     // 带 user_id 一起查：只按 id 查、不校验归属的话，构造个 id 就能改别人的模块。
     // 放在名字校验之前：id 不对就直说「不存在」，别拿重名说事
-    $exists = Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->find();
+    $exists = Db::name('vb_tiku_module')->where('id', $id)->where('user_id', $userId)->find();
     if (!$exists) {
       return die_json(code: 400, msg: '模块不存在');
     }
@@ -164,7 +164,7 @@ class Tiku extends BaseController
     $name = $this->checkModuleName($userId, (string) input('param.name'), $id);
 
     try {
-      Db::name('vb_module')
+      Db::name('vb_tiku_module')
         ->where('id', $id)
         ->where('user_id', $userId)
         ->update([
@@ -193,7 +193,7 @@ class Tiku extends BaseController
     $id = intval(input('param.id'));
 
     // 带 user_id 一起查：只按 id 查、不校验归属的话，构造个 id 就能删别人的模块
-    $module = Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->find();
+    $module = Db::name('vb_tiku_module')->where('id', $id)->where('user_id', $userId)->find();
     if (!$module) {
       return die_json(code: 400, msg: '模块不存在');
     }
@@ -201,13 +201,13 @@ class Tiku extends BaseController
     // 题数以后端为准：页面只在空模块上显示删除按钮，但那是页面的事，接口得自己拦。
     // 查完到删之间还有窗口（另一个标签页正好往里存了道题），没做事务，认了
     $count = intval(
-      Db::name('vb_question')->where('user_id', $userId)->where('module_id', $id)->count()
+      Db::name('vb_tiku')->where('user_id', $userId)->where('module_id', $id)->count()
     );
     if ($count > 0) {
       return die_json(code: 400, msg: '模块「' . $module['name'] . '」里还有 ' . $count . ' 道题，先挪走再删');
     }
 
-    Db::name('vb_module')->where('id', $id)->where('user_id', $userId)->delete();
+    Db::name('vb_tiku_module')->where('id', $id)->where('user_id', $userId)->delete();
 
     return die_json();
   }
@@ -235,7 +235,7 @@ class Tiku extends BaseController
     // 0 是合法值 = 未归类（左栏和下拉里的「默认」），不用查模块表。
     // 其余必须是自己名下的模块：不校验的话，构造个 module_id 就能把题塞进别人的模块
     if ($moduleId !== 0) {
-      $module = Db::name('vb_module')->where('id', $moduleId)->where('user_id', $userId)->find();
+      $module = Db::name('vb_tiku_module')->where('id', $moduleId)->where('user_id', $userId)->find();
       if (!$module) {
         die_json(code: 400, msg: '模块不存在');
       }
@@ -258,7 +258,7 @@ class Tiku extends BaseController
 
     $now = intval(microtime(1) * 1000);
 
-    $id = Db::name('vb_question')->insertGetId([
+    $id = Db::name('vb_tiku')->insertGetId([
       'user_id' => $userId,
       'module_id' => $moduleId,
       'question' => $question,
@@ -284,12 +284,12 @@ class Tiku extends BaseController
     [$question, $answer, $moduleId] = $this->checkForm($userId);
 
     // 带 user_id 一起查：只按 id 查、不校验归属的话，构造个 id 就能改别人的题
-    $exists = Db::name('vb_question')->where('id', $id)->where('user_id', $userId)->find();
+    $exists = Db::name('vb_tiku')->where('id', $id)->where('user_id', $userId)->find();
     if (!$exists) {
       return die_json(code: 400, msg: '题目不存在');
     }
 
-    Db::name('vb_question')
+    Db::name('vb_tiku')
       ->where('id', $id)
       ->where('user_id', $userId)
       ->update([

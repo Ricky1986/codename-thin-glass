@@ -34,7 +34,7 @@ class Wiki extends BaseController
   function list()
   {
 
-    $data = Db::name('vb_namo')
+    $data = Db::name('vb_wiki_namo')
       ->where('is_deleted', 0)
       ->select();
 
@@ -46,7 +46,7 @@ class Wiki extends BaseController
   {
     $sql = <<<SQL
   SELECT n.`name` as namo, content FROM vb_wiki as w 
-  JOIN vb_namo n ON w.namo_id = n.id
+  JOIN vb_wiki_namo n ON w.namo_id = n.id
   WHERE n.`name` = '$namo'
   ORDER BY w.id DESC
   LIMIT 1
@@ -71,7 +71,7 @@ SQL;
     $content = input('param.content');
 
     //判断namo是否存在
-    $namoExists = Db::name('vb_namo')
+    $namoExists = Db::name('vb_wiki_namo')
       ->where('name', $namo)
       ->find();
 
@@ -85,7 +85,7 @@ SQL;
       ];
 
       //创建namo
-      $namoId = Db::name('vb_namo')
+      $namoId = Db::name('vb_wiki_namo')
         ->insertGetId($namo);
     }
 
@@ -95,7 +95,7 @@ SQL;
 
       //恢复删除的内容
       if ($namoExists['is_deleted']) {
-        Db::name('vb_namo')
+        Db::name('vb_wiki_namo')
           ->where('name', $namo)
           ->update('is_deleted', 0);
       }
@@ -126,7 +126,7 @@ SQL;
   {
     $namo = input('param.namo');
 
-    $item = Db::name('vb_namo')
+    $item = Db::name('vb_wiki_namo')
       ->where('name', $namo)
       ->find();
 
@@ -134,7 +134,7 @@ SQL;
       die_json('201', "不存在项目 $namo");
     }
 
-    $a = Db::name('vb_namo')
+    $a = Db::name('vb_wiki_namo')
       ->where('name', $namo)
       ->update(['is_deleted' => 1]);
 

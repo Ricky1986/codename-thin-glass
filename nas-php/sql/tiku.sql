@@ -1,4 +1,4 @@
--- 题库：vb_module(模块) + vb_question(题目)。
+-- 题库：vb_tiku_module(模块) + vb_tiku(题目)。
 -- 题目就「题目」和「答案」两部分，都是字符串，没有题型/选项/解析那些。
 --
 -- 执行（库、账号密码见 nas-php/.env，别把它提交上来）：
@@ -16,7 +16,7 @@
 --   * 字符集 utf8mb4，题目里可能带 emoji 或生僻字，utf8(3 字节) 存不下。
 
 -- 模块。每道题归属一个模块，模块按人分开。
-CREATE TABLE IF NOT EXISTS `vb_module` (
+CREATE TABLE IF NOT EXISTS `vb_tiku_module` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int unsigned NOT NULL COMMENT '归属用户，取 vb_access_token.user_id',
   `name` varchar(50) NOT NULL COMMENT '模块名',
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS `vb_module` (
   UNIQUE KEY `uk_user_name` (`user_id`, `name`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '题库模块';
 
-CREATE TABLE IF NOT EXISTS `vb_question` (
+CREATE TABLE IF NOT EXISTS `vb_tiku` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int unsigned NOT NULL COMMENT '归属用户，取 vb_access_token.user_id',
   `question` text NOT NULL COMMENT '题目',
@@ -47,6 +47,6 @@ CREATE TABLE IF NOT EXISTS `vb_question` (
 --
 -- 这行不是幂等的（MySQL 没有 ADD COLUMN IF NOT EXISTS），重复执行会报
 -- 1060 Duplicate column name，看到这个说明已经加过了，忽略即可。
-ALTER TABLE `vb_question`
-  ADD COLUMN `module_id` int unsigned NOT NULL DEFAULT 0 COMMENT '所属模块，取 vb_module.id；0 = 未分类' AFTER `user_id`,
+ALTER TABLE `vb_tiku`
+  ADD COLUMN `module_id` int unsigned NOT NULL DEFAULT 0 COMMENT '所属模块，取 vb_tiku_module.id；0 = 未分类' AFTER `user_id`,
   ADD KEY `idx_module` (`module_id`);
