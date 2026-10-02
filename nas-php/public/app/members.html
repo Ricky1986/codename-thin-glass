@@ -178,8 +178,9 @@
       background: var(--panel-hover);
     }
 
-    /* 首字母头像，颜色按行号轮换 */
-    .user .avatar {
+    /* 首字母头像。底色不在这里轮换（见下面 .user:nth-child），卡片上的头像
+       不带行号，用这一档底色，所以这条不能挂在 .user 上 */
+    .avatar {
       flex: none;
       width: 26px;
       height: 26px;
@@ -222,6 +223,78 @@
       color: var(--faint);
       font-size: 12px;
       line-height: 1.6;
+    }
+
+    /* ===== 用户卡片 =====
+       钉在被点的那一行左边。列表贴着屏幕右缘，所以卡片只能往左弹。
+       用 fixed 而不是在 #user-list 里做绝对定位：#user-list 是 overflow:auto
+       的滚动容器，绝对定位的子元素一出去就被它裁掉了。
+       具体坐标由 JS 按那一行的位置算出来写进 inline style（见 toggleCard）。 */
+    .card {
+      position: fixed;
+      z-index: 10;
+      width: 260px;
+      padding: 18px 20px 20px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    /* 卡片上的头像比列表里大一号 */
+    .card .avatar {
+      width: 44px;
+      height: 44px;
+      font-size: 18px;
+    }
+
+    .card-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .card-close {
+      flex: none;
+      color: var(--faint);
+      font-size: 14px;
+      font-style: normal;
+      cursor: pointer;
+    }
+
+    .card-close:hover {
+      color: var(--text);
+    }
+
+    .card-row {
+      display: flex;
+      gap: 14px;
+      padding: 8px 0;
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+    }
+
+    .card-row .k {
+      flex: none;
+      width: 40px;
+      color: var(--faint);
+    }
+
+    .card-row .v {
+      flex: 1;
+      color: var(--text);
+      word-break: break-all;
     }
 
     /* 滚动条 */
@@ -268,7 +341,7 @@
       <div id="user-title">全员 {{ users.length }}</div>
 
       <div id="user-list">
-        <div class="user" v-for="user in users" :key="user.id">
+        <div class="user" v-for="user in users" :key="user.id" @click="toggleCard(user, $event)">
           <span class="avatar">{{ displayName(user).charAt(0) }}</span>
           <span class="name">{{ displayName(user) }}</span>
         </div>
@@ -279,6 +352,29 @@
     </div>
   </div>
   <!-- /panel -->
+
+  <!-- 用户卡片：点右侧列表里的人打开，钉在那一行旁边。
+       弹出前先藏住（见 cardStyle 的 visibility）—— 要等渲染完才量得到卡片高度，
+       不藏的话第一帧会在屏幕左上角闪一下 -->
+  <div class="card" v-if="cardUser" ref="card" :style="cardStyle">
+    <div class="card-head">
+      <span class="avatar">{{ displayName(cardUser).charAt(0) }}</span>
+      <span class="card-title">{{ displayName(cardUser) }}</span>
+      <i class="card-close" title="关闭" @click="cardUser = null">✕</i>
+    </div>
+    <div class="card-row">
+      <span class="k">昵称</span>
+      <span class="v">{{ cardUser.alias_name || '—' }}</span>
+    </div>
+    <div class="card-row">
+      <span class="k">姓名</span>
+      <span class="v">{{ cardUser.name || '—' }}</span>
+    </div>
+    <div class="card-row">
+      <span class="k">ID</span>
+      <span class="v">{{ cardUser.id }}</span>
+    </div>
+  </div>
 
 
 </body>
@@ -291,12 +387,23 @@
         users: [],
         loaded: false, // 接口回来了没（回来之前列表显示"加载中"）
         error: '',
+        cardUser: null, // 卡片正开着的那个人，null = 没开
+        cardPos: null, // 卡片坐标，渲染完量出来才有值（见 toggleCard）
       }
     },
     computed: {
       emptyText() {
         if (this.error) return this.error
         return this.loaded ? '暂无成员' : '加载中…'
+      },
+
+      cardStyle() {
+        return {
+          top: (this.cardPos ? this.cardPos.top : 0) + 'px',
+          left: (this.cardPos ? this.cardPos.left : 0) + 'px',
+          // 还没量出坐标就先藏着，免得在左上角闪一下
+          visibility: this.cardPos ? 'visible' : 'hidden',
+        }
       },
     },
     mounted() {
@@ -320,11 +427,57 @@
           app.loaded = true
           app.error = '加载失败'
         })
+
+      // 点卡片以外的地方收起来。列表里那几行要排除掉 —— 点它们是"换一个人"，
+      // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开
+      document.addEventListener('mousedown', function(e) {
+        if (!app.cardUser) return
+        if (e.target.closest('.card') || e.target.closest('.user')) return
+        app.cardUser = null
+      })
+
+      // 卡片是 fixed 定位，不跟着列表滚。一滚它就跟原来那一行对不上了，直接收掉
+      document.getElementById('user-list').addEventListener('scroll', function() {
+        app.cardUser = null
+      })
     },
     methods: {
       // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
       displayName(user) {
         return user.alias_name || user.name || ''
+      },
+
+      // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
+      toggleCard(user, e) {
+        if (this.cardUser && this.cardUser.id === user.id) {
+          this.cardUser = null
+          return
+        }
+
+        // currentTarget 只在事件派发期间有效，nextTick 之前先取出来
+        var row = e.currentTarget
+
+        this.cardUser = user
+        this.cardPos = null
+
+        this.$nextTick(function() {
+          var card = app.$refs.card
+          if (!card) return
+
+          var r = row.getBoundingClientRect()
+          var h = card.offsetHeight
+          var w = card.offsetWidth
+
+          // 竖直方向跟这一行居中对齐，再把整个卡片夹进视口（列表顶部/底部的行
+          // 靠这一下才不会把卡片顶出去）
+          var top = r.top + r.height / 2 - h / 2
+          top = Math.max(8, Math.min(top, window.innerHeight - h - 8))
+
+          // 往这一行的左边弹，留 10px 间隙；窗口太窄时兜底贴左缘
+          var left = Math.max(8, r.left - w - 10)
+
+          app.cardPos = { top: top, left: left }
+        })
       },
     },
   }).mount('#app')
