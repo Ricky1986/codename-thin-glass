@@ -279,19 +279,28 @@
       gap: 6px;
     }
 
-    /* 任务栏里的窗口按钮 */
+    /* 任务栏里的窗口按钮:图标 + 应用名 */
     .tb-app {
-      width: 40px;
+      /* 原来是固定 40px 的方块,加上名字后按内容撑开 */
+      width: auto;
       height: 40px;
+      padding: 0 11px;
+      gap: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
       border-radius: 6px;
       cursor: pointer;
-      font-size: 18px;
+      font-size: 18px; /* 图标那一格的字号 */
       border: 0;
       background: transparent;
       position: relative;
+    }
+
+    .tb-app .tb-name {
+      color: #fff;
+      font-size: 13px;
+      white-space: nowrap;
     }
 
     .tb-app:hover {
@@ -1021,6 +1030,8 @@
       var w = wins[url];
       if (!w) return;
       if (w.minimized) {
+        // 可能是在收起动画飞完之前点的,先把那趟飞掐掉再摆回来
+        clearFly(w);
         w.minimized = false;
         w.layero.show();
         // 收起来这段时间里如果浏览器窗口变过尺寸,layer 的 resize 自适应是按
@@ -1030,11 +1041,62 @@
       raiseWin(url);
     }
 
+    // ===== 收起动画 =====
+    // 窗口先缩成任务栏上对应按钮那么大、飞到它的位置上,飞完再真正 hide。
+    // 只动 transform/opacity,不碰 inline 的 top/left/宽高 —— 还原时把这几个值
+    // 清掉就回到原位,不用额外记任何东西。
+    var FLY_MS = 260;
+
+    // 开窗那下带的 .layer-anim-00(bounceIn)是 animation-fill-mode:both,动画跑完
+    // 它的最终帧(opacity:1 / transform:scale(1))会一直压着 inline 的 opacity 和
+    // transform —— 不把这个动画摘掉,下面写的 transform 完全不生效。
+    // 摘掉等于取消动画,元素直接落到最终状态,视觉上没有变化;之后也不再恢复,
+    // 免得把动画名写回去时 bounceIn 又从头跑一遍(现在隐藏着,反而看不出来)。
+    function startFly(w, url) {
+      var el = w.layero[0];
+      var btn = taskBtns[url];
+      var from = el.getBoundingClientRect();
+      var to = btn && btn.getBoundingClientRect();
+      if (!to || !to.width || !from.width) { w.layero.hide(); return; }
+
+      // 终点取任务栏按钮的中心,缩放比取 按钮宽 / 窗口宽
+      var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+
+      el.style.animation = 'none';
+      el.style.transformOrigin = '50% 50%';
+      el.style.transition = 'transform ' + FLY_MS + 'ms ease-in, opacity ' + FLY_MS + 'ms ease-in';
+      // 窗口本来压在任务栏底下(z-index 是 1000+ 那档,任务栏 2e7),不抬起来的话
+      // 最后一段路是在任务栏背后糊掉的,看不到"落进按钮"那一下
+      el.style.zIndex = 20000001;
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + to.width / from.width + ')';
+      el.style.opacity = '0';
+
+      w.flyTimer = setTimeout(function() {
+        w.flyTimer = 0;
+        clearFly(w);
+        w.layero.hide(); // zIndex 不在这里还:还原走 raiseWin,那边会重新发号
+      }, FLY_MS);
+    }
+
+    // 清掉飞行动画留下的值。animation 和 zIndex 是故意不清的,见 startFly 的注释
+    function clearFly(w) {
+      if (w.flyTimer) {
+        clearTimeout(w.flyTimer);
+        w.flyTimer = 0;
+      }
+      var el = w.layero[0];
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      el.style.transformOrigin = '';
+    }
+
     function minimizeWin(url) {
       var w = wins[url];
       if (!w || w.minimized) return;
       w.minimized = true;
-      w.layero.hide();
+      startFly(w, url);
       syncTaskbar();
     }
 
@@ -1095,6 +1157,7 @@
     function destroyWin(url) {
       var w = wins[url];
       if (!w) return;
+      if (w.flyTimer) clearFly(w); // 飞行途中被关掉的话,把那个定时器收走
       delete wins[url];
       var i = winOrder.indexOf(url);
       if (i !== -1) winOrder.splice(i, 1);
@@ -1190,8 +1253,8 @@
       var btn = document.createElement('button');
       btn.className = 'tb-app';
       btn.dataset.url = app.url;
-      btn.title = app.name;
-      btn.textContent = app.icon;
+      // 图标 + 应用名。名字原来只挂在 title 上,要悬停才看得见
+      btn.innerHTML = '<span>' + app.icon + '</span><span class="tb-name">' + app.name + '</span>';
       btn.addEventListener('click', function() {
         var w = wins[app.url];
         if (!w) { removeTaskBtn(app.url); return; }
