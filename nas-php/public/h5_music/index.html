@@ -67,6 +67,83 @@
           <div class="hd-title">发现音乐</div>
         </header>
 
+        <!-- 热门音频：从设置页「媒体」标签搬过来的那张静态卡。
+             这 11 首只有歌名，库里没有对应的歌曲条目，所以不挂 data-id ——
+             列表的点击是委托在 .song 上、按 data-id 去找歌的（见 app.js），
+             没有它点了就是没反应，也不会报错 -->
+        <div class="hd-sub">
+          <span>热门音频 <em>11 首</em></span>
+        </div>
+
+        <div class="song-list">
+          <div class="song">
+            <div class="song-idx" data-n="01">01</div>
+            <div class="song-main">
+              <div class="song-title">你的爱不离不弃</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="02">02</div>
+            <div class="song-main">
+              <div class="song-title">如鹰展翅上腾</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="03">03</div>
+            <div class="song-main">
+              <div class="song-title">一粒麦子</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="04">04</div>
+            <div class="song-main">
+              <div class="song-title">恩典的记号</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="05">05</div>
+            <div class="song-main">
+              <div class="song-title">只愿得着你</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="06">06</div>
+            <div class="song-main">
+              <div class="song-title">活出爱</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="07">07</div>
+            <div class="song-main">
+              <div class="song-title">抬起我的头</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="08">08</div>
+            <div class="song-main">
+              <div class="song-title">陪我走过春夏秋冬</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="09">09</div>
+            <div class="song-main">
+              <div class="song-title">十字架的传达者</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="10">10</div>
+            <div class="song-main">
+              <div class="song-title">亲眼看见你</div>
+            </div>
+          </div>
+          <div class="song">
+            <div class="song-idx" data-n="11">11</div>
+            <div class="song-main">
+              <div class="song-title">我愿为你去</div>
+            </div>
+          </div>
+        </div>
+
         <div class="hd-sub">
           <span>随机推荐 <em id="homeSub"></em></span>
           <button class="btn-refresh" id="btnRefresh">换一批</button>

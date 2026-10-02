@@ -854,6 +854,7 @@
       { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
       { name: '视频', icon: '📽️', url: '/app/videos.html' },
       { name: '文件库', icon: '🗄️', url: '/app/file.html' },
+      { name: '文档', icon: '📄', url: '/app/documents.html' },
       { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
       { name: '笔记', icon: '📒', url: '/app/note.html' },
       { name: '题库', icon: '📚', url: '/app/tiku.html' },
@@ -868,6 +869,7 @@
       { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)', noMax: true, noResize: true },
       { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
       { name: '全员', icon: '👥', url: '/app/members.html' },
+      { name: '广场', icon: '🎪', url: '/app/expo.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
       // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_music/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
