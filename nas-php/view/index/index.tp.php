@@ -25,6 +25,7 @@
     :root {
       --taskbar-h: 48px;
       --accent: #2174ff;
+      --win-max-top-border: 1px solid rgba(200, 200, 200,.1);
     }
 
     * {
@@ -134,7 +135,10 @@
          就粘成一片。border-box 下这 1px 从内容高里扣,layer 量 e.height()
          算出来的 iframe 高度跟着少 1px,不会溢出去。 */
       border: 0;
-      border-top: 1px solid rgba(255, 255, 255, .15);
+      /* 这一条要的是暗的分隔,不是白的描边:顶上压着任务栏,画成白色亮线
+         看着像窗口没贴到边、露了道缝,深色才是"上下两层叠着"。
+         整条 border 抽到 --win-max-top-border,粗细和颜色在一个地方改 */
+      border-top: var(--win-max-top-border);
     }
 
     /* 最大化时不给拉伸:拉伸改的是 inline 宽高,而那正是还原时要回填的值 */
@@ -537,7 +541,7 @@
       z-index: 20000001;
       gap: 2px;
       padding: 2px;
-      border: 1px solid rgba(255, 255, 255, .16);
+      border: var(--win-max-top-border);
       /* 底下那条不要,圆角也只留上面两个:下面就是最大化窗口的顶边,底边和
          下面两个圆角留着的话,这块就成了浮在任务栏里的一枚药丸,而不是自上
          往下"开口"的一块 */
