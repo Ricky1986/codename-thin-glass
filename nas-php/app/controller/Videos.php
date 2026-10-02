@@ -20,18 +20,34 @@ class Videos extends BaseController
    */
   private function likesFile(): string
   {
-    return dirname(__DIR__, 2) . '/public/json/video-likes.json';
+    return $this->jsonFile('video-likes');
+  }
+
+  /*
+   * 连播开关存在 public/json/video-auto-next.json，形如：
+   *   { "1": true }
+   * 外层 key 是 user_id，值是这个人开没开连播。
+   *
+   * 和喜欢一样按登录用户存：换台设备登同一个账号，开关还是那个状态。
+   * 文件里只留「开着」的人，关掉的直接删掉这条，不攒一堆 false。
+   */
+  private function autoNextFile(): string
+  {
+    return $this->jsonFile('video-auto-next');
+  }
+
+  private function jsonFile(string $name): string
+  {
+    return dirname(__DIR__, 2) . '/public/json/' . $name . '.json';
   }
 
   /**
-   * 读整个喜欢文件。
+   * 读 public/json 下的一个文件。
    * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据处理，不抛异常：
    * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
    */
-  private function readLikes(): array
+  private function readJson(string $file): array
   {
-    $file = $this->likesFile();
-
     if (!is_file($file)) return [];
 
     $data = json_decode((string) file_get_contents($file), true);
@@ -39,15 +55,15 @@ class Videos extends BaseController
     return is_array($data) ? $data : [];
   }
 
-  private function writeLikes(array $likes): void
+  private function writeJson(string $file, array $data): void
   {
-    $dir = dirname($this->likesFile());
+    $dir = dirname($file);
     if (!is_dir($dir)) mkdir($dir, 0755, true);
 
-    // LOCK_EX：两个请求同时点喜欢时，避免后写的把先写的整个覆盖掉
+    // LOCK_EX：两个请求同时写时，避免后写的把先写的整个覆盖掉
     file_put_contents(
-      $this->likesFile(),
-      json_encode($likes, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+      $file,
+      json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
       LOCK_EX
     );
   }
@@ -65,7 +81,7 @@ class Videos extends BaseController
     $userId = get_current_user_id();
 
     $result = [];
-    foreach ($this->readLikes() as $videoId => $users) {
+    foreach ($this->readJson($this->likesFile()) as $videoId => $users) {
       if (!is_array($users) || !$users) continue;
 
       $result[(string) $videoId] = [
@@ -94,7 +110,7 @@ class Videos extends BaseController
     }
     $id = (string) (int) $id;
 
-    $likes = $this->readLikes();
+    $likes = $this->readJson($this->likesFile());
 
     if (!isset($likes[$id]) || !is_array($likes[$id])) {
       $likes[$id] = [];
@@ -113,9 +129,46 @@ class Videos extends BaseController
     // 取消到没人点了，就把这个视频整条删掉，免得文件里积一堆空对象
     if ($count === 0) unset($likes[$id]);
 
-    $this->writeLikes($likes);
+    $this->writeJson($this->likesFile(), $likes);
 
     die_json(200, 'success', ['id' => (int) $id, 'liked' => $liked, 'count' => $count]);
+  }
+
+  /**
+   * 连播开关。
+   * GET  /videos/autonext           读，返回 { value: true|false }
+   * POST /videos/autonext           写，Body: { value: 1|0 }
+   *
+   * 读写合一个 action，靠请求方法区分：这俩操作的就是同一份数据，
+   * 拆成两个 URL 反而要在两边各写一遍文件名和读文件的代码。
+   */
+  function autonext()
+  {
+    $userId = get_current_user_id();
+    $file = $this->autoNextFile();
+    $settings = $this->readJson($file);
+
+    if (!request()->isPost()) {
+      //没记过的人就是没开
+      die_json(200, 'success', ['value' => !empty($settings[$userId])]);
+    }
+
+    $value = input('param.value');
+    if ($value === null) {
+      return die_json(400, '缺少 value 参数');
+    }
+
+    $value = (bool) $value;
+
+    if ($value) {
+      $settings[$userId] = true;
+    } else {
+      unset($settings[$userId]);
+    }
+
+    $this->writeJson($file, $settings);
+
+    die_json(200, 'success', ['value' => $value]);
   }
 
   function list()

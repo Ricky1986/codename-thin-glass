@@ -276,7 +276,7 @@
 
     <!-- 连播开关: 钉在左栏底部。
          必须放在 .nav-control 外面 —— 那个容器有 transform, 会变成 fixed 的定位基准 -->
-    <div class="auto-next" v-show="!showGrid && infoVisible" :class="{active:autoNext}" @click="autoNext=!autoNext">
+    <div class="auto-next" v-show="!showGrid && infoVisible" :class="{active:autoNext}" @click="toggleAutoNext">
       <span>连播</span>
       <span class="switch"></span>
     </div>
@@ -462,6 +462,7 @@
     },
     mounted() {
       this.getList()
+      this.getAutoNext()
     },
     methods: {
       // 日期格式处理
@@ -703,6 +704,36 @@
                 app.playCurrent()
               })
             }
+          }
+        })
+      },
+
+      // 取连播开关，存在后端 public/json/video-auto-next.json
+      getAutoNext() {
+        $.ajax({
+          url: '/videos/autonext',
+          type: 'GET',
+          headers: this.tokenHeaders(),
+          success: function (res) {
+            if (res.code !== 200) return
+
+            app.autoNext = !!res.data.value
+          }
+        })
+      },
+
+      // 点连播：切换交给后端做，返回什么就显示什么，前端不自己算
+      toggleAutoNext() {
+        $.ajax({
+          url: '/videos/autonext',
+          type: 'POST',
+          data: { value: this.autoNext ? 0 : 1 },
+          headers: this.tokenHeaders(),
+          success: function (res) {
+            if (res.code === 401) return (window.location.href = '/login')
+            if (res.code !== 200) return layui.layer.msg(res.msg)
+
+            app.autoNext = !!res.data.value
           }
         })
       },
