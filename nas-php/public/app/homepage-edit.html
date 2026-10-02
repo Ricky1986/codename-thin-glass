@@ -764,7 +764,7 @@
           <label class="field"><span>城市</span><input type="text" id="f-res-city" placeholder="北京"></label>
           <label class="field"><span>入住年份</span><input type="text" id="f-res-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
           <!-- 勾了「至今」，搬离年份那一栏由 syncResEndNow() 收起来 -->
-          <label class="field"><span>搬离年份<label class="now"><input type="checkbox" id="f-res-end-now">至今仍在</label></span>
+          <label class="field"><span><span id="f-res-end-lbl">搬离年份</span><label class="now now-end"><input type="checkbox" id="f-res-end-now">至今仍在</label></span>
             <input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004">
           </label>
         </div>
@@ -1477,10 +1477,15 @@
         return resLivingHere(item) ? new Date().getFullYear() : item.end_year;
       }
 
-      // 勾上「至今」，搬离年份就不作数了，整个收起来。值是留着不清的，
+      var resEndLabel = document.getElementById('f-res-end-lbl');
+
+      // 勾上「至今」，搬离年份就不作数了，整个收起来，「搬离年份」这四个字也一起收，
+      // 只剩一个勾选框在标题行右边。值是留着不清的，
       // 取消勾选时原样回来，不用重填（跟工作经历那边的结束时间一个做法）
       function syncResEndNow() {
-        resInputs.endYear.hidden = resInputs.endNow.checked;
+        var on = resInputs.endNow.checked;
+        resEndLabel.hidden = on;
+        resInputs.endYear.hidden = on;
       }
 
       resInputs.endNow.addEventListener('change', syncResEndNow);
