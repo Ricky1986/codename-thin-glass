@@ -369,13 +369,15 @@
        配色按桌面这套来:比任务栏(.72 的黑)亮一档的淡白底、1px 淡白描边、
        窗口那档的 10px 圆角。 */
     #tb-search {
-      /* 绝对定位到任务栏正中。任务栏是 left:0/right:0 的定位祖先,且没有边框,
-         所以它的 padding box 原点就是任务栏左上角,left:50% 即整条任务栏的水平中心。
-         右边那组按钮宽窄不一,靠 flex 排不出真正的居中,只能脱离文档流自己定位。 */
+      /* 贴在任务栏右侧。任务栏是 left:0/right:0 的定位祖先且没有边框,所以它的
+         padding box 原点就在屏幕边缘,right:200px 即离屏幕右边 200px。
+         这个距离是给 #tb-winctl 让位的:那排控制按钮从 right:12px 往左铺开约
+         172px(4 个 40px 的方块 + 间隙 + 内边距 + 描边),200px 正好在它左边
+         留出 16px,窗口最大化时两者不会叠在一起。 */
       position: absolute;
-      left: 50%;
+      right: 200px;
       top: 50%;
-      transform: translate(-50%, -50%);
+      transform: translateY(-50%);
       /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
       z-index: 1;
       width: 480px;
