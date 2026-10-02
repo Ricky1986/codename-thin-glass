@@ -362,6 +362,21 @@
       background: var(--accent);
     }
 
+    /* ===== 壁纸按钮 =====
+       钉在任务栏最右缘:它是流的最后一个子项,#taskbar 的 padding box 原点就在
+       屏幕边缘,所以它的右边缘正好停在任务栏那 12px 内边距上。
+       窗口最大化时和搜索框一起往左让 200px,给 #tb-winctl 那排控制按钮腾地方 ——
+       它比搜索框更靠右,不一起让的话会被那排按钮直接压住。
+       用 margin-right 顶出去:它占的正是"最后一个 flex 项右边"这个位置
+       (#tb-center 是 flex:1,少掉的空间从它身上扣)。 */
+    #tb-wallpaper {
+      transition: margin-right .18s;
+    }
+
+    #tb-wallpaper.push-left {
+      margin-right: 200px;
+    }
+
     /* ===== 任务栏搜索框 =====
        标记是从前台顶栏搬过来的(那边靠抖音的 client-entry 样式表撑),这里不引
        整张表 —— 它的全局 reset 会把任务栏和窗口样式冲掉 —— 外观全部自己写。
@@ -369,10 +384,12 @@
        配色按桌面这套来:比任务栏(.72 的黑)亮一档的淡白底、1px 淡白描边、
        窗口那档的 10px 圆角。 */
     #tb-search {
-      /* 贴着任务栏最右边。任务栏是 left:0/right:0 的定位祖先且没有边框,所以它的
-         padding box 原点就在屏幕边缘,right:12px 正好对上任务栏自己的右内边距。 */
+      /* 让开最右那个 40px 的壁纸按钮:它右边缘停在 12px、左边缘到 52px,
+         这里再加 6px 间隙,搜索框右边缘就压在按钮左边。
+         (任务栏是 left:0/right:0 的定位祖先且没有边框,它的 padding box 原点
+         就在屏幕边缘,所以这些数直接对着屏幕右缘量。) */
       position: absolute;
-      right: 12px;
+      right: 58px;
       top: 50%;
       transform: translateY(-50%);
       /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
@@ -390,10 +407,10 @@
     }
 
     /* 有最大化窗口时,任务栏最右边会浮出 #tb-winctl 那排控制按钮(从 right:12px
-       往左铺开约 172px),搜索框往左让 200px,避免压在它上面。
+       往左铺开约 172px),壁纸按钮和搜索框各往左让 200px,避免压在它上面。
        显隐由 syncTaskbar 切 .push-left,和 #tb-winctl 的 .open 同一个条件。 */
     #tb-search.push-left {
-      right: 212px;
+      right: 258px;
     }
 
     /* 悬停整块亮一档。原来那套是两层结构:悬停时外层底色和描边全撤掉、改由内层
@@ -793,9 +810,10 @@
     <div id="taskbar">
       <!-- 站名由 JS 调 /desktop/loadInstanceName 取（见文件末尾），标签先留空 -->
       <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text" id="brand-text"></span></button>
-      <!-- 桌面操作(原右键菜单) -->
-      <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
+      <!-- 桌面操作(原右键菜单)。放在流的末尾,钉在任务栏最右缘;
+           搜索框是绝对定位的,给它让出了一个按钮位(见 #tb-search 那条) -->
+      <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
       <div id="tb-search" class="QSoEc32i r93Su0FH">
         <div class="zJtEQV6E sCTX2ddh fiCBehRA MHsbLvCs">
@@ -881,6 +899,7 @@
     var taskBtns = {}; // url -> 任务栏按钮
     var winCtl = $('tb-winctl'); // 任务栏最右侧那排"最大化窗口"控制按钮
     var searchBox = $('tb-search'); // 任务栏搜索框,那排按钮露出来时给它让位
+    var wallpaperBtn = $('tb-wallpaper'); // 最右那个壁纸按钮,同理(它更靠右,先被压住)
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -1330,7 +1349,8 @@
       });
       var maxed = topMaxedWin();
       winCtl.classList.toggle('open', !!maxed);
-      // 搜索框跟着让位,不然会被那排按钮压住
+      // 壁纸按钮和搜索框跟着让位,不然会被那排按钮压住
+      wallpaperBtn.classList.toggle('push-left', !!maxed);
       searchBox.classList.toggle('push-left', !!maxed);
       // 顶上那条蓝 bar 只在"最大化窗口就是当前窗口"时亮:被小窗口盖住的那个
       // 最大化窗口只是还开着,不代表在最前面,不该跟着亮
