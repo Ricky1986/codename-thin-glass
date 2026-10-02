@@ -281,14 +281,20 @@
       <span class="switch"></span>
     </div>
 
-    <div class="video-box" v-show="!showGrid" @wheel="handleWheel($event)">
+    <!-- 两份播放器: 全部视频 / 我喜欢的。同一时刻只显示一份, 另一份用 v-show 藏着。
+         藏起来而不是删掉是关键: 「全部视频」那批 <video> 要一直活在 DOM 里,
+         切回「全部视频」才能接着原来的进度播, 而不是从头开始 -->
+    <template v-for="player in players">
+    <div class="video-box" :class="'box-' + player.key" :key="player.key" v-show="player.visible"
+      @wheel="handleWheel($event)">
       <div class="video-list"
-        :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + currentIndex +'), 0px)'">
+        :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + player.index +'), 0px)'">
 
-        <template v-for="(video, k) in playingList">
+        <template v-for="(video, k) in player.list">
 
           <!-- 视频框 -->
-          <div v-if="k >= currentIndex - bufferBefore && k <= currentIndex + bufferAfter" :key="'v' + k" class="x-up">
+          <div v-if="k >= player.index - bufferBefore && k <= player.index + bufferAfter"
+            :key="player.key + k" class="x-up">
 
             <div class="bg"
               :style="`background-image: url('${video.uri}?spm=a2c4e.11153940.blogcont573781.6.c1032027sQ46VG&x-oss-process=video/snapshot,t_50000,m_fast')`">
@@ -348,13 +354,13 @@
           <!-- /视频框 -->
 
           <!-- 占位符 -->
-          <div v-else class="placeholder" :key="'p' + k"></div>
+          <div v-else class="placeholder" :key="player.key + 'p' + k"></div>
 
         </template>
 
-
       </div>
     </div>
+    </template>
 
     <!-- 我喜欢的: 卡片列表 -->
     <div class="liked-box" v-show="showGrid">
@@ -425,7 +431,8 @@
   const app = new Vue({
     el: '#app',
     data: {
-      currentIndex: 0,
+      allIndex: 0, //「全部视频」播到第几个
+      likedIndex: 0, //「我喜欢的」播到第几个; 两份列表的下标不通用, 各记各的
       stopMoving: true,
       list: [], //全部视频
       view: 'all', //当前视图: all=全部视频播放器, liked=我喜欢的卡片列表, likedPlayer=我喜欢的播放器
@@ -458,6 +465,39 @@
       //直接从同一份 list 里过滤, 不再单独存一份, 否则取消喜欢之后两边的状态迟早对不上
       likedList() {
         return this.list.filter(video => video.liked)
+      },
+
+      //当前播放到第几个。两份列表的下标不通用, 所以按视图决定读哪一份、写回哪一份 ——
+      //切标签时另一份的下标原封不动, 回来还在原来那个视频上
+      currentIndex: {
+        get() {
+          return this.view === 'likedPlayer' ? this.likedIndex : this.allIndex
+        },
+        set(index) {
+          if (this.view === 'likedPlayer') this.likedIndex = index
+          else this.allIndex = index
+        },
+      },
+
+      //播放器模板: 显示哪一份、播到第几个、列表是谁
+      players() {
+        var all = {
+          key: 'all',
+          list: this.list,
+          index: this.allIndex,
+          visible: this.view === 'all',
+        }
+
+        //在「全部视频」时不渲染喜欢的播放器, 页面上少一批视频元素;
+        //「我喜欢的」的两个视图里它都得在 —— 包括卡片列表那一步, 退回列表不该丢播放进度
+        if (this.view === 'all') return [all]
+
+        return [all, {
+          key: 'liked',
+          list: this.likedList,
+          index: this.likedIndex,
+          visible: this.view === 'likedPlayer',
+        }]
       },
     },
     mounted() {
@@ -604,23 +644,29 @@
         this.view = target
 
         if (target === 'liked') {
-          //退回列表: 播放器整个被藏起来, 不暂停的话视频会在后台接着出声
+          //退回列表: 播放器只是被藏起来, 不暂停的话视频会在后台接着出声
           this.pauseAll()
           return
         }
 
-        //从喜欢的那份换回全部, 下标不通用, 从头开始
-        this.currentIndex = 0
-
+        //换回「全部视频」: 那份 <video> 一直没被销毁, 下标也不动,
+        //所以这一句 play() 就是接着上次的位置继续, 不用重新加载
         this.$nextTick(() => {
           this.playCurrent()
         })
       },
 
+      //两份播放器都停。藏起来的那份不暂停的话, 会在后台接着出声
       pauseAll() {
-        if (!this.$refs.videos) return
+        this.$el.querySelectorAll('.video-box video').forEach(videoEl => videoEl.pause())
+      },
 
-        this.$refs.videos.forEach(videoEl => videoEl.pause())
+      //正在显示的那份播放器里的 <video>。
+      //喜欢的视频是全部视频的子集, 同一个 id 两份里都有, 整页取会把藏着那份也一起播了
+      activeVideos() {
+        var box = this.$el.querySelector('.box-' + (this.view === 'likedPlayer' ? 'liked' : 'all'))
+
+        return box ? Array.prototype.slice.call(box.querySelectorAll('video')) : []
       },
 
       move(action) {
@@ -744,10 +790,10 @@
 
         let currentFileId = this.playingList[this.currentIndex].id + ''
 
-        // if (!this.list.length || this.currentIndex >= this.list.length) return;
-        if (!this.$refs.videos || this.$refs.videos.length === 0) return;
+        var videos = this.activeVideos()
+        if (!videos.length) return;
 
-        this.$refs.videos.forEach((videoEl, i) => {
+        videos.forEach(videoEl => {
           if (currentFileId === videoEl.dataset.id) {
             videoEl.play();
           } else {
