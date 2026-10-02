@@ -35,7 +35,11 @@ class Music extends BaseController
 
   /**
    * GET /music/likes
-   * 当前登录用户喜欢的歌，按点喜欢的时间倒序（刚点的在最前）。
+   * 某个人喜欢的歌，按点喜欢的时间倒序（刚点的在最前）。
+   *
+   * URL 上带 user_id 就是那个人的（展示页 /app/homepage.html?user_id=2 用这条），
+   * 没带就退回当前登录用户 —— 和 Profile::readUserId() 一个规矩。
+   * h5_audio 那页不带参数，拿到的还是自己的。
    *
    * 和视频的喜欢同一张表 vb_user_file_rel：一行 = 一个用户对一个文件的关系。
    * 表里 mp4 / mp3 都有，所以取的时候要按扩展名筛一道，
@@ -46,7 +50,12 @@ class Music extends BaseController
    */
   function likes()
   {
-    $userId = get_current_user_id();
+    // get_current_user_id() 顺手把没登录挡在 401，所以放前面先调：
+    // 认人不通过时，连「这个 user_id 存不存在」都不该告诉调用方
+    $currentId = get_current_user_id();
+
+    $userId = (int) input('param.user_id', 0);
+    if ($userId <= 0) $userId = $currentId;
 
     $rows = Db::name('vb_user_file_rel')
       ->field('file_id')

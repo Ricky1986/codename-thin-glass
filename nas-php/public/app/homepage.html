@@ -380,11 +380,57 @@
       margin-top: 2px;
     }
 
+    /* ---------- 喜欢的音频 ---------- */
+    .song-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .song-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    /* 行之间来条细线，跟工作经历那边一个路子 */
+    .song-row + .song-row {
+      border-top: 1px solid var(--line);
+      padding-top: 6px;
+      margin-top: 6px;
+    }
+
+    /* 序号定宽右对齐，两位三位都对齐 */
+    .song-idx {
+      flex: none;
+      width: 20px;
+      text-align: right;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    /* 歌名占掉剩下的宽度，长了截断，别把歌手挤没 */
+    .song-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--ink);
+    }
+
+    .song-sub {
+      flex: none;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
     /* ---------- 喜欢的视频 ---------- */
     .video-grid {
       display: grid;
-      /* 这一栏铺几张：调小 -> 每行变多、缩略图变小 */
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      /* 固定一行 2 个，不跟着卡片宽度自适应 */
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
 
@@ -560,8 +606,8 @@
             </div>
 
             <div class="card panel">
-              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频<span class="caret"></span></div>
-              <div class="card-bd"></div>
+              <div class="card-hd" role="button" tabindex="0" aria-expanded="true">喜欢的音频 <em id="liked-songs-count"></em><span class="caret"></span></div>
+              <div class="card-bd" id="liked-songs"></div>
             </div>
 
             <div class="card panel">
@@ -878,6 +924,47 @@
         })
         .catch(function() {
           box.textContent = '教育经历加载失败';
+        });
+    })();
+
+    // 喜欢的音频：读 /music/likes 渲染，跟 h5_audio 的「喜欢」同一个接口同一个形状
+    // （整首歌、按点喜欢的时间倒序）
+    (function() {
+      var box = document.getElementById('liked-songs');
+      if (!box) return;
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function row(song, i) {
+        // 「歌手 · 专辑」；没填专辑的就只剩歌手（后端兜过底，artist 不会是空的）
+        var sub = song.artist + (song.album ? ' · ' + song.album : '');
+
+        return '<li class="song-row">' +
+          '<span class="song-idx">' + (i + 1) + '</span>' +
+          '<span class="song-title">' + esc(song.title) + '</span>' +
+          '<span class="song-sub">' + esc(sub) + '</span>' +
+          '</li>';
+      }
+
+      getList('/music/likes')
+        .then(function(data) {
+          var list = data.list || [];
+
+          // 一首都没有时留句话，别让卡片空着像是没加载出来
+          if (!list.length) {
+            box.textContent = '还没有喜欢的音频';
+            return;
+          }
+
+          document.getElementById('liked-songs-count').textContent = list.length;
+          box.innerHTML = '<ul class="song-list">' + list.map(row).join('') + '</ul>';
+        })
+        .catch(function() {
+          box.textContent = '喜欢的音频加载失败';
         });
     })();
 
