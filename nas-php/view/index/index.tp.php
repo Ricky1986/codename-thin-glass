@@ -968,6 +968,19 @@
       // 同源校验：别的窗口/页面也能往这个窗口 postMessage，不加判断等于认了外来数据
       if (e.origin !== location.origin) return;
       if (e.data && e.data.type === 'instance-name') setInstanceName(e.data.value);
+      // 窗口里请求"再开一个窗口"（如全员页里点某人的「打开主页」）。iframe 自己开不了
+      // 桌面这套窗口，只能让这里代开。
+      // url 只收站内绝对路径：这段数据的来源是窗口里的页面，虽然已过同源校验，
+      // 但放行 javascript: / http:// 这类写法等于把这个入口交出去。
+      if (e.data && e.data.type === 'open-app') {
+        var req = e.data;
+        if (typeof req.url !== 'string' || req.url.charAt(0) !== '/') return;
+        openApp({
+          name: typeof req.name === 'string' && req.name ? req.name : '窗口',
+          icon: typeof req.icon === 'string' && req.icon ? req.icon : '🪟',
+          url: req.url
+        });
+      }
     });
 
     // ===== 提示与确认(基于 layer) =====

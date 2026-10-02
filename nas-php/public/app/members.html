@@ -408,8 +408,7 @@
       <span class="k">ID</span>
       <span class="v">{{ cardUser.id }}</span>
     </div>
-    <!-- 还没接功能 -->
-    <button class="card-btn" type="button">打开主页</button>
+    <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
   </div>
 
 
@@ -501,6 +500,21 @@
         // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
         displayName(user) {
           return user.alias_name || user.name || ''
+        },
+
+        // 打开这个人的主页。本页是桌面里的一个 iframe 窗口，自己开不了桌面那套
+        // 窗口，只能把这件事交给父级（index/index.tp.php），那边有现成的 openApp()。
+        // 父级收到后按 url 去重，重复点同一个人只是把那个窗口叫到前面来。
+        openHomepage() {
+          var user = this.cardUser
+          if (!user) return
+
+          window.parent.postMessage({
+            type: 'open-app',
+            url: '/app/homepage.html?user_id=' + encodeURIComponent(user.id),
+            icon: '👤',
+            name: (this.displayName(user) || '用户') + '的主页',
+          }, location.origin)
         },
 
         // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
