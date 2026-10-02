@@ -104,13 +104,18 @@
 
     .liked-grid{
       display:grid;
-      grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));
-      gap:14px;
+      /* 改这个下限就是在改卡片大小: 调大 -> 卡片变大、每行变少 */
+      grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));
+      gap:18px;
     }
 
-    /* 这一版点了不播，所以不给 hover 反馈，免得看着像能点 */
+    /* 点卡片进播放器，所以给 hover 反馈 */
     .liked-card{
-      cursor:default;
+      cursor:pointer;
+    }
+
+    .liked-card:hover .liked-thumb{
+      transform:scale(1.03);
     }
 
     .liked-thumb{
@@ -120,6 +125,7 @@
       background-position:center;
       background-color:rgba(255,255,255,.09);
       border-radius:12px;
+      transition:transform .15s;
     }
 
     .liked-title{
@@ -246,7 +252,7 @@
     <!-- 我喜欢的: 卡片列表 -->
     <div class="liked-box" v-show="activeTab === 'liked'">
       <div class="liked-grid">
-        <div class="liked-card" v-for="video in likedList" :key="video.id">
+        <div class="liked-card" v-for="video in likedList" :key="video.id" @click="playFromList(video)">
           <div class="liked-thumb"
             :style="`background-image: url('${video.uri}?x-oss-process=video/snapshot,t_50000,m_fast')`"></div>
           <div class="liked-title">{{ video.title }}</div>
@@ -351,6 +357,22 @@
               app.playCurrent()
             })
           }
+        })
+      },
+
+      //点卡片: 回播放器, 定位到这条并播放
+      //跳的是 list 里的下标, 所以接着往下滑是「全部视频」, 不是只在喜欢的里面滑
+      playFromList(video) {
+        var index = this.list.indexOf(video)
+        if (index < 0) return
+
+        this.activeTab = 'all'
+        this.currentIndex = index
+
+        //播放器一直是 v-show 藏着的, DOM 还在; 但缓冲窗口要等 currentIndex 更新后
+        //才把这条渲染出来, 所以得等 nextTick 再播
+        this.$nextTick(() => {
+          this.playCurrent()
         })
       },
 
