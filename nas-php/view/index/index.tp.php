@@ -303,12 +303,26 @@
       white-space: nowrap;
     }
 
+    /* 图标这一格。bar 挂在这上面而不是整个按钮上 —— 按钮现在有名字了,
+       挂在按钮上会跑到"图标+名字"的居中位置,不是图标头上。
+       这一格撑满 40px 的按钮高(里面的 emoji 自己居中),所以下面 bar 的
+       top: 3px 还是从按钮顶边算起,和加名字之前一样。
+       水平方向不给 left/right,绝对定位的静态位置就由 justify-content 定,
+       于是 bar 永远是图标这一格的正中,宽度怎么改都不用跟着调。 */
+    .tb-app .tb-icon {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+
     .tb-app:hover {
       background: rgba(255, 255, 255, .12);
     }
 
     /* 打开着就有一条 bar:在跑但没在最前面的显示灰色(短),最前面那条是主题蓝(长) */
-    .tb-app::after {
+    .tb-app .tb-icon::after {
       content: '';
       position: absolute;
       top: 3px;
@@ -318,7 +332,7 @@
       background: rgba(255, 255, 255, .35);
     }
 
-    .tb-app.active::after {
+    .tb-app.active .tb-icon::after {
       width: 16px;
       background: var(--accent);
     }
@@ -1254,7 +1268,7 @@
       btn.className = 'tb-app';
       btn.dataset.url = app.url;
       // 图标 + 应用名。名字原来只挂在 title 上,要悬停才看得见
-      btn.innerHTML = '<span>' + app.icon + '</span><span class="tb-name">' + app.name + '</span>';
+      btn.innerHTML = '<span class="tb-icon">' + app.icon + '</span><span class="tb-name">' + app.name + '</span>';
       btn.addEventListener('click', function() {
         var w = wins[app.url];
         if (!w) { removeTaskBtn(app.url); return; }
