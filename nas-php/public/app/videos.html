@@ -191,6 +191,48 @@
       word-break:break-all;
     }
 
+    /* 播放列表弹窗里的一行。复用 .info-panel 那套壳, 只是内容不同 */
+    .playlist-item{
+      display:flex;
+      gap:10px;
+      padding:8px 10px;
+      border-radius:8px;
+      font-size:13px;
+      line-height:1.4;
+      color:rgba(255,255,255,.75);
+      cursor:pointer;
+    }
+
+    .playlist-item:hover{
+      background:rgba(255,255,255,.06);
+      color:#fff;
+    }
+
+    /* 正在播的那条 */
+    .playlist-item.active{
+      background:rgba(255,255,255,.08);
+      color:#fff;
+    }
+
+    .playlist-idx{
+      flex:none;
+      min-width:26px;
+      text-align:right;
+      color:rgba(255,255,255,.3);
+    }
+
+    .playlist-item.active .playlist-idx{
+      color:#fe2c55;
+    }
+
+    /* 标题一行到底, 长短不一不把行撑高 */
+    .playlist-title{
+      flex:1;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
     /* 「我喜欢的」是一张卡片列表，和「全部视频」那套上下滑的播放器完全分开 */
     .liked-box{
       height:calc(100vh - var(--video-margin-bottom));
@@ -269,6 +311,7 @@
 
     <!-- 左部翻页按钮 -->
     <div class="nav-control" v-show="infoVisible">
+      <i class="fas fa-list color-opacity" v-show="!showGrid" @click="openList"></i>
       <i class="fas fa-chevron-up color-opacity" v-show="!showGrid" @click="handleNav('prev')"></i>
       <i class="fas fa-chevron-down color-opacity" v-show="!showGrid" @click="handleNav('next')"></i>
     </div>
@@ -420,6 +463,22 @@
         </div>
       </div>
     </div>
+
+    <!-- 播放列表: 正在播的那份列表(全部视频 / 我喜欢的) -->
+    <div class="info-mask" v-if="listVisible" @click.self="listVisible = false">
+      <div class="info-panel">
+        <div class="info-head">
+          <span class="info-title">播放列表({{ playingList.length }})</span>
+          <i class="fas fa-times" @click="listVisible = false"></i>
+        </div>
+
+        <div class="playlist-item" v-for="(video, k) in playingList" :key="video.id"
+          :class="{active: k === currentIndex}" @click="playAt(k)">
+          <span class="playlist-idx">{{ k + 1 }}</span>
+          <span class="playlist-title">{{ video.title }}</span>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
@@ -437,6 +496,7 @@
       list: [], //全部视频
       view: 'all', //当前视图: all=全部视频播放器, liked=我喜欢的卡片列表, likedPlayer=我喜欢的播放器
       infoVideo: null, //正在弹信息框的那个视频, null=没弹
+      listVisible: false, //播放列表弹窗开着没
       favorite: false,
       infoVisible: true,
       fit: false,
@@ -580,6 +640,30 @@
 
         //播放器一直是 v-show 藏着的, DOM 还在; 但缓冲窗口要等 currentIndex 更新后
         //才把这条渲染出来, 所以得等 nextTick 再播
+        this.$nextTick(() => {
+          this.playCurrent()
+        })
+      },
+
+      //开播放列表弹窗。打开后把正在播的那条滚到中间, 否则长列表打开总是停在第一条
+      openList() {
+        this.listVisible = true
+
+        this.$nextTick(() => {
+          var active = this.$el.querySelector('.playlist-item.active')
+          if (active) active.scrollIntoView({ block: 'center' })
+        })
+      },
+
+      //点列表里的一条: 跳过去播, 顺手关掉弹窗
+      playAt(index) {
+        this.listVisible = false
+
+        if (index === this.currentIndex) return
+
+        this.currentIndex = index
+
+        //跳得远的话, 那条要等缓冲窗口跟着 currentIndex 挪过去才渲染出来, 所以等 nextTick
         this.$nextTick(() => {
           this.playCurrent()
         })
