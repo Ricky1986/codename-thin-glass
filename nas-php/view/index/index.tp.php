@@ -499,21 +499,35 @@
        窗口最大化时铺满整屏,鼠标常在屏幕下半部分,不用再跑回窗口右上角点。
        显隐由 syncTaskbar 切 .open —— 只在有最大化窗口时出现(见 topMaxedWin)。
        4 个按钮装在一层底 + 一圈描边里,读起来是一整个"标签",而不是 4 个散在
-       任务栏右端的孤立按钮。 */
+       任务栏右端的孤立按钮。
+
+       这块自己不挂在任务栏里,直接 fixed 到屏幕上 —— 节点也一并从 #taskbar
+       里搬了出来(见 body 里的标记)。原因是 #taskbar 有 backdrop-filter,那
+       东西会让任务栏成为 fixed 后代的包含块,留在里面 fixed 出来的是"相对任
+       务栏定位"而不是相对视口。落点还是原来那个:右端留 12px(任务栏的
+       padding),下沿压在任务栏下沿上,接住最大化窗口那条顶边。 */
     #tb-winctl {
       display: none;
+      position: fixed;
+      right: 12px;
+      /* 这里 100% 是视口高,下沿停在 y = --taskbar-h 那一线上,再往下 1px ——
+         压住最大化窗口那条 1px 顶边,不让它在块子底下露出一道。不写 top 是
+         因为高度由内容撑出来,没必要知道它究竟多高 */
+      bottom: calc(100% - var(--taskbar-h) - 1px);
+      /* 它占的正是任务栏那一条,得压在任务栏之上才看得见(任务栏 2e7) */
+      z-index: 20000001;
       gap: 2px;
       padding: 2px;
-      /* 任务栏是 align-items:center,这里单独改成贴底:下面没有边框也没有圆角,
-         落到任务栏下沿才接得上最大化窗口那条顶边,居中会差出 1~2px 一道缝 */
-      align-self: flex-end;
       border: 1px solid rgba(255, 255, 255, .16);
       /* 底下那条不要,圆角也只留上面两个:下面就是最大化窗口的顶边,底边和
          下面两个圆角留着的话,这块就成了浮在任务栏里的一枚药丸,而不是自上
          往下"开口"的一块 */
       border-bottom: 0;
       border-radius: 10px 10px 0 0;
-      background: rgba(255, 255, 255, .08);
+      /* 实色:原来是 rgba(255,255,255,.08) 压在任务栏那层半透明玻璃上,
+         后面的任务栏和壁纸会透出来。取的就是那层的合成结果,看着跟以前
+         差不多;想更亮/更暗直接改这一个值 */
+      background: #2c2e3c;
     }
 
     #tb-winctl.open {
@@ -757,8 +771,6 @@
       <!-- 桌面操作(原右键菜单) -->
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
-      <!-- 最大化窗口的控制按钮,按钮由 JS 建(见文件末尾),平时是收起来的 -->
-      <div id="tb-winctl"></div>
       <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
       <div id="tb-search" class="QSoEc32i r93Su0FH">
         <div class="zJtEQV6E sCTX2ddh fiCBehRA MHsbLvCs">
@@ -773,6 +785,11 @@
         </div>
       </div>
     </div>
+
+    <!-- 最大化窗口的控制按钮,按钮由 JS 建(见文件末尾),平时是收起来的。
+         故意不放在任务栏里:它 fixed 到屏幕上(见上面 #tb-winctl 那条),
+         而任务栏的 backdrop-filter 会成为 fixed 后代的包含块。 -->
+    <div id="tb-winctl"></div>
 
     <!-- 开始菜单 -->
     <div id="start-menu"></div>
