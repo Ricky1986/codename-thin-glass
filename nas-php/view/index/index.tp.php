@@ -129,11 +129,29 @@
       width: 100% !important;
       height: calc(100% - var(--taskbar-h)) !important;
       border-radius: 0;
-      border: 0; /* 铺满时不需要窗口边框,否则四周会留一条 1px 亮边 */
+      /* 左右和下边不要边框(铺满时那会各留一条 1px 亮边,而且贴着屏幕边),
+         但顶上这条留着 —— 最大化后窗口紧贴任务栏下沿,少了它内容区和任务栏
+         就粘成一片。border-box 下这 1px 从内容高里扣,layer 量 e.height()
+         算出来的 iframe 高度跟着少 1px,不会溢出去。 */
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, .15);
     }
 
     /* 最大化时不给拉伸:拉伸改的是 inline 宽高,而那正是还原时要回填的值 */
     .layui-layer.app-layer.is-max .layui-layer-resize {
+      display: none;
+    }
+
+    /* 最大化时把标题栏整块收掉:标题、那 4 个按钮(刷新/最小化/最大化/关闭)全都
+       用不上了 —— 按钮任务栏右侧已经有一份,而最大化后尺寸被上面那几条 !important
+       钉死、本来也拖不动,留着只是白占 40px。
+       两条选择器都要:setwin 不是 title 的子元素,它是 layer 容器的兄弟节点
+       (layer.js 生成的标记里排在 content 后面),靠 position:absolute 定位到
+       标题栏位置上浮着 —— 只藏着 title 的话,那几个按钮还留在原地。
+       不用补 JS 去调 iframe 高度:layer.style 是按 title.outerHeight() 算的,
+       display:none 时它量到 0,iframe 自己就铺满了(见 resyncSize 的调用点)。 */
+    .layui-layer.app-layer.is-max .layui-layer-title,
+    .layui-layer.app-layer.is-max .layui-layer-setwin {
       display: none;
     }
 
@@ -477,7 +495,38 @@
     }
 
     /* 任务栏右侧原先是"最大化窗口的图标+标题+控制按钮",窗口改由 layer 管之后
-       标题栏和按钮都跟着窗口走,这块整段删掉了 */
+       标题和按钮都跟着窗口走,标题栏那块整段删掉了。这里只把控制按钮请回来:
+       窗口最大化时铺满整屏,鼠标常在屏幕下半部分,不用再跑回窗口右上角点。
+       显隐由 syncTaskbar 切 .open —— 只在有最大化窗口时出现(见 topMaxedWin)。
+       4 个按钮装在一层底 + 一圈描边里,读起来是一整个"标签",而不是 4 个散在
+       任务栏右端的孤立按钮。 */
+    #tb-winctl {
+      display: none;
+      gap: 2px;
+      padding: 2px;
+      /* 任务栏是 align-items:center,这里单独改成贴底:下面没有边框也没有圆角,
+         落到任务栏下沿才接得上最大化窗口那条顶边,居中会差出 1~2px 一道缝 */
+      align-self: flex-end;
+      border: 1px solid rgba(255, 255, 255, .16);
+      /* 底下那条不要,圆角也只留上面两个:下面就是最大化窗口的顶边,底边和
+         下面两个圆角留着的话,这块就成了浮在任务栏里的一枚药丸,而不是自上
+         往下"开口"的一块 */
+      border-bottom: 0;
+      border-radius: 10px 10px 0 0;
+      background: rgba(255, 255, 255, .08);
+    }
+
+    #tb-winctl.open {
+      display: flex;
+    }
+
+    /* 复用 .tb-btn 的 40×40 方块,只收字号、换套带符号的字体 */
+    #tb-winctl .tb-ctl {
+      font-size: 16px;
+      /* 这几个是普通符号不是 emoji,.tb-btn 那套字体里不一定齐,交给 Symbol 字体
+         (和窗口里那个 .app-refresh 的 ↻ 同一个理由) */
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
 
     /* ===== 开始菜单 ===== */
     #start-menu {
@@ -708,6 +757,8 @@
       <!-- 桌面操作(原右键菜单) -->
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <div id="tb-center"></div>
+      <!-- 最大化窗口的控制按钮,按钮由 JS 建(见文件末尾),平时是收起来的 -->
+      <div id="tb-winctl"></div>
       <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
       <div id="tb-search" class="QSoEc32i r93Su0FH">
         <div class="zJtEQV6E sCTX2ddh fiCBehRA MHsbLvCs">
@@ -786,6 +837,7 @@
     var wins = {}; // url -> { app, index, layero, geo, maxed, minimized }
     var winOrder = []; // 窗口 url,末尾 = 最前
     var taskBtns = {}; // url -> 任务栏按钮
+    var winCtl = $('tb-winctl'); // 任务栏最右侧那排"最大化窗口"控制按钮
 
     // ===== 桌面图标 =====
     APPS.forEach(function(app) {
@@ -1159,6 +1211,8 @@
 
       // 容器高度刚变,iframe 高度要当场跟上,否则会露出一条窗口底色
       resyncSize(w);
+      // 任务栏右侧那排控制按钮只在这个窗口最大化时露出来,这里得跟着切
+      syncTaskbar();
     }
 
     // 重算一次 iframe 的高度:layer.style 对 type 2 会按容器当前的实际高度
@@ -1187,16 +1241,37 @@
       syncTaskbar();
     }
 
-    // 任务栏高亮 = 最前面那个没被收起来的窗口
-    function syncTaskbar() {
-      var top = null;
+    // 最前面那个没被收起来的窗口的 url。一个都没开、或者全收进任务栏了就是 null。
+    // "当前窗口"就指它 —— 任务栏高亮和右侧那排控制按钮都按它算
+    function topWin() {
       for (var i = winOrder.length - 1; i >= 0; i--) {
         var w = wins[winOrder[i]];
-        if (w && !w.minimized) { top = winOrder[i]; break; }
+        if (w && !w.minimized) return winOrder[i];
       }
+      return null;
+    }
+
+    // 所有"看得见的、最大化的"窗口里层最上的那个。任务栏右侧那排按钮按它走 ——
+    // 它不是上面那个"当前窗口":最大化窗口 A 被小窗口 B 盖住时,这里的答案是 A,
+    // 而"当前窗口"是 B。A 现在没有标题栏,不这么找就彻底关不掉它了。
+    // 最小化的不算:它压根不在屏幕上,谈不上"层在最上",控制了也只能去操作一个
+    // 看不见的窗口(关闭/还原一个隐藏窗口显然是错的)。
+    function topMaxedWin() {
+      for (var i = winOrder.length - 1; i >= 0; i--) {
+        var w = wins[winOrder[i]];
+        if (w && !w.minimized && w.maxed) return winOrder[i];
+      }
+      return null;
+    }
+
+    // 任务栏高亮 = 当前窗口;右侧那排控制按钮 = 最上面那个最大化窗口,
+    // 两者各按各的算(见 topMaxedWin 的注释)
+    function syncTaskbar() {
+      var top = topWin();
       Object.keys(taskBtns).forEach(function(u) {
         taskBtns[u].classList.toggle('active', u === top);
       });
+      winCtl.classList.toggle('open', !!topMaxedWin());
     }
 
     // ===== 开始菜单 =====
@@ -1268,6 +1343,30 @@
       if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
         toggleStartMenu(false);
       }
+    });
+
+    // ===== 任务栏:最大化窗口的控制按钮 =====
+    // 每个按钮都现取一次 topMaxedWin(),不能用建按钮时记下的 url —— 那东西在
+    // 窗口一切换就过期了,而这块按钮的显示逻辑本身就是跟着它走的
+    function addWinCtl(glyph, title, act) {
+      var btn = document.createElement('button');
+      btn.className = 'tb-btn tb-ctl';
+      btn.title = title;
+      btn.textContent = glyph;
+      btn.addEventListener('click', function() {
+        var url = topMaxedWin();
+        if (url) act(url);
+      });
+      winCtl.appendChild(btn);
+    }
+
+    addWinCtl('↻', '刷新', refreshWin);
+    addWinCtl('−', '最小化', minimizeWin);
+    addWinCtl('❐', '恢复', toggleMaxWin);
+    addWinCtl('✕', '关闭', function(url) {
+      // 和窗口右上角那个 ✕ 走同一条路:layer.close 触发 config.end,
+      // 清理由 destroyWin 负责
+      layer.close(wins[url].index);
     });
 
     // ===== 任务栏:窗口切换按钮(只显示已打开的窗口) =====
