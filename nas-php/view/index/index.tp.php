@@ -871,11 +871,11 @@
       { name: '全员', icon: '👥', url: '/app/members.html' },
       { name: '广场', icon: '🎪', url: '/app/expo.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
-      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_music/)。
+      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_audio/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
       // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
-      { name: '音乐', icon: '🎵', url: '/h5_music/index.html', width: 'min(480px, 72%)', height: '90%' }
+      { name: '音频', icon: '🎵', url: '/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%' }
     ];
 
     var WALLPAPERS = [

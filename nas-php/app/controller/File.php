@@ -36,9 +36,20 @@ class File extends BaseController
     $type    = input('param.type', '');
     $keyword = trim(input('param.keyword', ''));
 
+    $sort = input('param.sort', '');
+
     $query = Db::name('vb_file')
-      ->field('id, title, length, uri, is_public, create_at')
-      ->order('id desc');
+      ->field('id, title, length, uri, is_public, create_at');
+
+    // 排序只认这两个值，别的一律回到默认的 id 倒序（白名单，顺带兜住注入）。
+    // 每种都拿 id 兜底：length 相同的行很多（有不少 0 字节的），不带兜底翻页时顺序会飘
+    if ($sort === 'size_asc') {
+      $query->order('length asc, id desc');
+    } elseif ($sort === 'size_desc') {
+      $query->order('length desc, id desc');
+    } else {
+      $query->order('id desc');
+    }
 
     // 页面上显示的文件名是 title + 后缀，所以搜 title 就等于搜文件名
     if ($keyword !== '') {

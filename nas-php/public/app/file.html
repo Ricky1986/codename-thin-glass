@@ -267,6 +267,26 @@
       border-bottom: 1px solid var(--border);
     }
 
+    /* 可排序的表头：点一下换一种排法，箭头提示当前是哪种 */
+    .tbl thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tbl thead th.sortable:hover {
+      color: var(--text);
+    }
+
+    .sort-arrow {
+      margin-left: 4px;
+      color: var(--faint);
+    }
+
+    /* 排序生效时箭头跟着主色走，一眼能看出这列正排着 */
+    .sort-arrow.on {
+      color: var(--accent);
+    }
+
     .tbl tbody td {
       padding: 11px 14px;
       font-size: 13px;
@@ -460,7 +480,8 @@
                 <th>ID</th>
                 <th>文件名</th>
                 <th>类型</th>
-                <th>大小</th>
+                <th class="sortable" @click="setSort">大小<span class="sort-arrow"
+                    :class="{'on': sort !== ''}">{{sort_arrow}}</span></th>
                 <th>上传时间</th>
               </tr>
             </thead>
@@ -556,6 +577,8 @@
       type: '',
       //搜索框里的文件名关键字，回车或点「搜索」才发出去
       keyword: '',
+      //按大小排序：空串=默认(id 倒序)，另外两种是从大到小 / 从小到大
+      sort: '',
     },
     mounted() {
       console.log('222')
@@ -565,6 +588,11 @@
       //计算总共有多少页。至少 1 页：搜不到东西时 total=0，不兜住的话页码条上会冒出个「0」
       max_page: function () {
         return Math.max(1, parseInt((this.total - 1) / this.per_page + 1));
+      },
+
+      //大小列头上的箭头：没排序时是淡淡的双箭头，排着时是实心方向箭头
+      sort_arrow: function () {
+        return this.sort === 'size_desc' ? '▼' : this.sort === 'size_asc' ? '▲' : '⇅'
       },
 
       /**中间有哪些数字 */
@@ -642,6 +670,12 @@
         this.getList(1)
       },
 
+      /**点大小表头：默认 → 从大到小 → 从小到大 → 默认，转一圈还回得去 */
+      setSort() {
+        this.sort = this.sort === '' ? 'size_desc' : this.sort === 'size_desc' ? 'size_asc' : ''
+        this.getList(1)
+      },
+
       getList(page) {
         let that = this
 
@@ -651,7 +685,7 @@
         console.log('开始调用接口')
         let startTime = Date.now()
 
-        $.get('/file/list', { page, type: this.type, keyword: this.keyword }, function (res) {
+        $.get('/file/list', { page, type: this.type, keyword: this.keyword, sort: this.sort }, function (res) {
           console.log(res)
           if (res.code === 200) {
             console.log('succ')
