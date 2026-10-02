@@ -115,6 +115,73 @@
       background:rgba(0,0,0,.75);
     }
 
+    /* 视频信息弹窗 */
+    .info-mask{
+      position:fixed;
+      inset:0;
+      z-index:10;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:rgba(0,0,0,.6);
+    }
+
+    .info-panel{
+      width:min(560px, calc(100vw - 80px));
+      max-height:80vh;
+      overflow-y:auto;
+      padding:20px 24px 24px;
+      border-radius:16px;
+      background:#17181c;
+      border:1px solid rgba(255,255,255,.08);
+      color:#fff;
+    }
+
+    .info-head{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:12px;
+    }
+
+    .info-head .info-title{
+      font-size:16px;
+      font-weight:600;
+      line-height:1.4;
+    }
+
+    .info-head i{
+      flex:none;
+      font-size:16px;
+      color:rgba(255,255,255,.4);
+      cursor:pointer;
+    }
+
+    .info-head i:hover{
+      color:#fff;
+    }
+
+    .info-row{
+      display:flex;
+      gap:16px;
+      padding:7px 0;
+      font-size:13px;
+      border-top:1px solid rgba(255,255,255,.06);
+    }
+
+    .info-key{
+      flex:none;
+      width:64px;
+      color:rgba(255,255,255,.35);
+    }
+
+    .info-val{
+      flex:1;
+      color:rgba(255,255,255,.85);
+      word-break:break-all;
+    }
+
     /* 「我喜欢的」是一张卡片列表，和「全部视频」那套上下滑的播放器完全分开 */
     .liked-box{
       height:calc(100vh - var(--video-margin-bottom));
@@ -251,7 +318,8 @@
                 </div>
 
 
-                <i class="layui-icon layui-icon-about color-opacity" style="margin-top:15px;" @click="fit=!fit"></i>
+                <i class="layui-icon layui-icon-about color-opacity" style="margin-top:15px;"
+                  @click="infoVideo = video"></i>
 
 
                 <i class="color-opacity" :class="fit?'fas fa-square-full':'far fa-square'"
@@ -292,6 +360,48 @@
         </div>
       </div>
     </div>
+    <!-- 视频信息 -->
+    <div class="info-mask" v-if="infoVideo" @click.self="infoVideo = null">
+      <div class="info-panel">
+        <div class="info-head">
+          <span class="info-title">文件信息</span>
+          <i class="fas fa-times" @click="infoVideo = null"></i>
+        </div>
+
+        <div class="info-row">
+          <span class="info-key">标题</span>
+          <span class="info-val">{{ infoVideo.title }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">作者</span>
+          <span class="info-val">{{ infoVideo.metadata.author || '—' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">事件时间</span>
+          <span class="info-val">{{ infoVideo.metadata.event_time ? date('Y-m-d', infoVideo.metadata.event_time) : '—' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">上传时间</span>
+          <span class="info-val">{{ infoVideo.metadata.create_at ? date('Y-m-d H:i:s', infoVideo.metadata.create_at) : '—' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">大小</span>
+          <span class="info-val">{{ infoVideo.length ? (infoVideo.length / 1048576).toFixed(1) + ' MB' : '—' }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">点赞</span>
+          <span class="info-val">{{ infoVideo.like_count }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">ID</span>
+          <span class="info-val">{{ infoVideo.id }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">地址</span>
+          <span class="info-val">{{ infoVideo.uri }}</span>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
@@ -307,6 +417,7 @@
       stopMoving: true,
       list: [], //全部视频
       view: 'all', //当前视图: all=全部视频播放器, liked=我喜欢的卡片列表, likedPlayer=我喜欢的播放器
+      infoVideo: null, //正在弹信息框的那个视频, null=没弹
       favorite: false,
       infoVisible: true,
       fit: false,
