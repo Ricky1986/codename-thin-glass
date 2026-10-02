@@ -41,7 +41,7 @@ class Music extends BaseController
    * 没带就退回当前登录用户 —— 和 Profile::readUserId() 一个规矩。
    * h5_audio 那页不带参数，拿到的还是自己的。
    *
-   * 和视频的喜欢同一张表 vb_user_file_rel：一行 = 一个用户对一个文件的关系。
+   * 和视频的喜欢同一张表 vb_file_user_rel：一行 = 一个用户对一个文件的关系。
    * 表里 mp4 / mp3 都有，所以取的时候要按扩展名筛一道，
    * 不然视频页点的喜欢会当作歌混进这个列表。
    *
@@ -57,7 +57,7 @@ class Music extends BaseController
     $userId = (int) input('param.user_id', 0);
     if ($userId <= 0) $userId = $currentId;
 
-    $rows = Db::name('vb_user_file_rel')
+    $rows = Db::name('vb_file_user_rel')
       ->field('file_id')
       ->where('user_id', $userId)
       ->where('is_liked', 1)
@@ -78,7 +78,7 @@ class Music extends BaseController
 
     $songs = $this->songsOf($files);
 
-    // 按 vb_user_file_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
+    // 按 vb_file_user_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
     // 文件已经删了的行（$songs 里没有）跳过
     $list = [];
     foreach ($rows as $row) {
@@ -108,7 +108,7 @@ class Music extends BaseController
     }
     $id = (int) $id;
 
-    $rel = Db::name('vb_user_file_rel')
+    $rel = Db::name('vb_file_user_rel')
       ->where('user_id', $userId)
       ->where('file_id', $id)
       ->find();
@@ -117,13 +117,13 @@ class Music extends BaseController
     $now = time();
 
     if ($rel) {
-      Db::name('vb_user_file_rel')->where('id', $rel['id'])->update([
+      Db::name('vb_file_user_rel')->where('id', $rel['id'])->update([
         'is_liked' => $liked ? 1 : 0,
         // 取消喜欢就没有「喜欢时间」了，置空；留着个旧时间会让人以为这会儿刚点的
         'liked_updated_time' => $liked ? $now : null,
       ]);
     } else {
-      Db::name('vb_user_file_rel')->insert([
+      Db::name('vb_file_user_rel')->insert([
         'user_id' => $userId,
         'file_id' => $id,
         'is_liked' => 1,

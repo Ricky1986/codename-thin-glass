@@ -64,7 +64,7 @@ class Videos extends BaseController
    * liked 是「当前登录用户点没点过」，所以要带 token。
    * liked_time 是当前用户点这条的时间（别人点的不算），页面按它倒序排「我喜欢的」。
    *
-   * 数据在 vb_user_file_rel：一行 = 一个用户对一个文件的关系，
+   * 数据在 vb_file_user_rel：一行 = 一个用户对一个文件的关系，
    * user_id / file_id / is_liked(0|1) / liked_updated_time(点喜欢时的秒级时间戳)。
    * 原来是 public/json/video-likes.json，里面的记录已按同样的语义导进表。
    *
@@ -75,7 +75,7 @@ class Videos extends BaseController
   {
     $userId = get_current_user_id();
 
-    $rows = Db::name('vb_user_file_rel')
+    $rows = Db::name('vb_file_user_rel')
       ->where('is_liked', 1)
       ->field('file_id, user_id, liked_updated_time')
       ->select()
@@ -111,7 +111,7 @@ class Videos extends BaseController
    * 一次给全量；这里只给这个人点过的那几条，而且直接给整条视频 —— 主页那张卡片
    * 要缩略图、标题、作者，光给 id 前端还得再拉一遍全部视频。
    *
-   * vb_user_file_rel 里 mp3 和 mp4 混着放，所以得按 uri 再收一道，
+   * vb_file_user_rel 里 mp3 和 mp4 混着放，所以得按 uri 再收一道，
    * 不然喜欢的歌会跑到「喜欢的视频」里来。
    */
   function liked()
@@ -121,7 +121,7 @@ class Videos extends BaseController
     $userId = (int) input('param.user_id', 0);
     if ($userId <= 0) $userId = $currentId;
 
-    $ids = Db::name('vb_user_file_rel')
+    $ids = Db::name('vb_file_user_rel')
       ->where('user_id', $userId)
       ->where('is_liked', 1)
       ->order('liked_updated_time', 'desc')
@@ -145,7 +145,7 @@ class Videos extends BaseController
       ->column('value', 'file_id');
 
     // 点赞数不另存一份，就数 is_liked=1 的行（别人点的也算），一次 GROUP BY 取回来
-    $countRows = Db::name('vb_user_file_rel')
+    $countRows = Db::name('vb_file_user_rel')
       ->field(['file_id', Db::raw('count(*) as cnt')])
       ->where('file_id', 'in', $ids)
       ->where('is_liked', 1)
@@ -169,7 +169,7 @@ class Videos extends BaseController
       ];
     }
 
-    // 按 vb_user_file_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
+    // 按 vb_file_user_rel 的顺序（点喜欢的时间）排，不是 vb_file 查出来的顺序；
     // 文件已经删了的行（$videosById 里没有）跳过
     $list = [];
     foreach ($ids as $id) {
@@ -198,7 +198,7 @@ class Videos extends BaseController
 
     // 一个人对一个文件只有一行。这行可能已经存在但 is_liked=0（取消过又没删），
     // 复用它而不是插新行 —— 那样攒着同一对 user_id/file_id 的多行，谁也不知道该信哪行。
-    $rel = Db::name('vb_user_file_rel')
+    $rel = Db::name('vb_file_user_rel')
       ->where('user_id', $userId)
       ->where('file_id', $id)
       ->find();
@@ -207,13 +207,13 @@ class Videos extends BaseController
     $now = time();
 
     if ($rel) {
-      Db::name('vb_user_file_rel')->where('id', $rel['id'])->update([
+      Db::name('vb_file_user_rel')->where('id', $rel['id'])->update([
         'is_liked' => $liked ? 1 : 0,
         // 取消喜欢就没有「喜欢时间」了，置空；留着个旧时间会让人以为这会儿刚点的
         'liked_updated_time' => $liked ? $now : null,
       ]);
     } else {
-      Db::name('vb_user_file_rel')->insert([
+      Db::name('vb_file_user_rel')->insert([
         'user_id' => $userId,
         'file_id' => $id,
         'is_liked' => 1,
@@ -221,7 +221,7 @@ class Videos extends BaseController
       ]);
     }
 
-    $count = Db::name('vb_user_file_rel')
+    $count = Db::name('vb_file_user_rel')
       ->where('file_id', $id)
       ->where('is_liked', 1)
       ->count();
