@@ -62,6 +62,7 @@ class Videos extends BaseController
    *
    * 只列出至少被点过一次的视频；没出现在结果里的就是 count=0、liked=false。
    * liked 是「当前登录用户点没点过」，所以要带 token。
+   * liked_time 是当前用户点这条的时间（别人点的不算），页面按它倒序排「我喜欢的」。
    *
    * 数据在 vb_user_file_rel：一行 = 一个用户对一个文件的关系，
    * user_id / file_id / is_liked(0|1) / liked_updated_time(点喜欢时的秒级时间戳)。
@@ -76,7 +77,7 @@ class Videos extends BaseController
 
     $rows = Db::name('vb_user_file_rel')
       ->where('is_liked', 1)
-      ->field('file_id, user_id')
+      ->field('file_id, user_id, liked_updated_time')
       ->select()
       ->toArray();
 
@@ -85,12 +86,14 @@ class Videos extends BaseController
       $videoId = (string) $row['file_id'];
 
       if (!isset($result[$videoId])) {
-        $result[$videoId] = ['count' => 0, 'liked' => false];
+        // liked_time 只有当前用户自己那条才有意义，别人什么时候点的与我无关
+        $result[$videoId] = ['count' => 0, 'liked' => false, 'liked_time' => 0];
       }
 
       $result[$videoId]['count']++;
       if ((int) $row['user_id'] === $userId) {
         $result[$videoId]['liked'] = true;
+        $result[$videoId]['liked_time'] = (int) $row['liked_updated_time'];
       }
     }
 
@@ -122,19 +125,20 @@ class Videos extends BaseController
       ->find();
 
     $liked = !($rel && $rel['is_liked']);
+    $now = time();
 
     if ($rel) {
       Db::name('vb_user_file_rel')->where('id', $rel['id'])->update([
         'is_liked' => $liked ? 1 : 0,
         // 取消喜欢就没有「喜欢时间」了，置空；留着个旧时间会让人以为这会儿刚点的
-        'liked_updated_time' => $liked ? time() : null,
+        'liked_updated_time' => $liked ? $now : null,
       ]);
     } else {
       Db::name('vb_user_file_rel')->insert([
         'user_id' => $userId,
         'file_id' => $id,
         'is_liked' => 1,
-        'liked_updated_time' => time(),
+        'liked_updated_time' => $now,
       ]);
     }
 
@@ -143,7 +147,13 @@ class Videos extends BaseController
       ->where('is_liked', 1)
       ->count();
 
-    die_json(200, 'success', ['id' => $id, 'liked' => $liked, 'count' => $count]);
+    // liked_time 跟着一起回，前端拿它排「我喜欢的」的顺序：刚点的这条得排在最前
+    die_json(200, 'success', [
+      'id' => $id,
+      'liked' => $liked,
+      'count' => $count,
+      'liked_time' => $liked ? $now : 0,
+    ]);
   }
 
   /**
