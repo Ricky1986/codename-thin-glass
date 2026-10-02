@@ -859,7 +859,9 @@
       // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,
       // 内容全挤在中间一条竖线上,这里收窄到跟二维码本身差不多宽。
       // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
-      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)' },
+      // noMax / noResize:页面内容跟窗口一样宽是固定死的,放大和拉伸都只是把
+      // 二维码周围的留白拉长,所以既不给最大化按钮,也不给右下角的拉伸点。
+      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)', noMax: true, noResize: true },
       { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
       // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_music/)。
@@ -1053,6 +1055,9 @@
         // layer 的数组顺序是 [上, 左],和 CSS 的 top/left 同序
         offset: [TASKBAR_H + 20 + off, 60 + off],
         maxmin: true, // 不给就根本不渲染最小化/最大化按钮
+        // resize 是 layer 建容器时决定要不要放那个右下角拉伸点的开关,
+        // 关掉是唯一能真正禁掉拉伸的途径(光藏起 .layui-layer-resize 只是看不见)
+        resize: !app.noResize,
         shade: 0, // 默认 0.3,每开一个窗口就多盖一层全屏遮罩
         skin: 'app-layer',
         success: function(layero, idx) { initWin(app, layero, idx); },
@@ -1086,8 +1091,14 @@
       // 宽高被它改成 100%/0,w.geo 之后再记就把这组错值当成"最大化前"存下来了。
       // 按钮在 layer 建容器时就在 DOM 里,这里摘掉它那下、换成自己的。
       var maxBtn = $jq('#layui-layer' + index + ' .layui-layer-max')[0];
-      $jq(maxBtn).off('click');
-      maxBtn.addEventListener('click', function() { toggleMaxWin(url); });
+      if (app.noMax) {
+        // 直接摘掉:留着的话外观上就是个点不动的按钮,toggleMaxWin 里那两处
+        // find('.layui-layer-max') 也会白找一场(空集合,不报错)
+        $jq(maxBtn).remove();
+      } else {
+        $jq(maxBtn).off('click');
+        maxBtn.addEventListener('click', function() { toggleMaxWin(url); });
+      }
 
       winOrder.push(url);
       addTaskBtn(app); // 先加按钮,raiseWin 里的高亮才点得着它
