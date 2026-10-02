@@ -13,11 +13,20 @@
       cursor: pointer;
     }
 
+    /* 钉在左栏底部, 左右边界和顶部那两个标签一致 */
     .auto-next{
+      position:fixed;
+      left:0;
+      bottom:0;
+      width:var(--nav-width);
+      padding-bottom:20px;
+      padding-right:20px;
+      z-index:3;
       display:flex;
+      justify-content:flex-end;
       align-items:center;
       gap:8px;
-      font-size:12px;
+      font-size:14px;
       line-height:1.4;
       color:rgba(255,255,255,.3);
       cursor:pointer;
@@ -262,12 +271,15 @@
     <div class="nav-control" v-show="infoVisible">
       <i class="fas fa-chevron-up color-opacity" v-show="!showGrid" @click="handleNav('prev')"></i>
       <i class="fas fa-chevron-down color-opacity" v-show="!showGrid" @click="handleNav('next')"></i>
-      <div class="auto-next" v-show="!showGrid" :class="{active:autoNext}" @click="autoNext=!autoNext">
-        <span>连播</span>
-        <span class="switch"></span>
-      </div>
     </div>
     <!-- /左部翻页按钮 -->
+
+    <!-- 连播开关: 钉在左栏底部。
+         必须放在 .nav-control 外面 —— 那个容器有 transform, 会变成 fixed 的定位基准 -->
+    <div class="auto-next" v-show="!showGrid && infoVisible" :class="{active:autoNext}" @click="autoNext=!autoNext">
+      <span>连播</span>
+      <span class="switch"></span>
+    </div>
 
     <div class="video-box" v-show="!showGrid" @wheel="handleWheel($event)">
       <div class="video-list"
@@ -543,11 +555,33 @@
         //等待时不可用
         if (this.stopMoving) return
 
+        var last = this.playingList.length - 1
+
         if (event.deltaY > 0) {
+          //已经在最后一个了, 还继续往下滑就提示一下
+          if (this.playingList.length && this.currentIndex >= last) {
+            return this.tipAtEdge('这是最后一个视频')
+          }
+
           this.move('next')
         } else {
+          //已经在第一个了, 还继续往上滑同理
+          if (this.playingList.length && this.currentIndex <= 0) {
+            return this.tipAtEdge('这是第一个视频')
+          }
+
           this.move('prev')
         }
+      },
+
+      //滑到头了: 提示一句, 并借用切视频的冷却, 否则一次滑动会连着弹好几个
+      tipAtEdge(msg) {
+        layui.layer.msg(msg)
+
+        this.stopMoving = true
+        setTimeout(() => {
+          this.stopMoving = false
+        }, this.delayTime)
       },
 
       //点击左侧上下按钮翻页
