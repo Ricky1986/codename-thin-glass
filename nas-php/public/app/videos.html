@@ -12,6 +12,52 @@
     video{
       cursor: pointer;
     }
+
+    .auto-next{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      font-size:12px;
+      line-height:1.4;
+      color:rgba(255,255,255,.3);
+      cursor:pointer;
+      user-select:none;
+    }
+
+    .auto-next:hover,
+    .auto-next.active{
+      color:#fff;
+    }
+
+    /* 拨动开关 */
+    .auto-next .switch{
+      position:relative;
+      width:34px;
+      height:18px;
+      border-radius:9px;
+      background:rgba(255,255,255,.25);
+      transition:background .2s;
+    }
+
+    .auto-next .switch::after{
+      content:'';
+      position:absolute;
+      top:2px;
+      left:2px;
+      width:14px;
+      height:14px;
+      border-radius:50%;
+      background:#fff;
+      transition:transform .2s, background .2s;
+    }
+
+    .auto-next.active .switch{
+      background:#1677ff;
+    }
+
+    .auto-next.active .switch::after{
+      transform:translateX(16px);
+    }
   </style>
 </head>
 
@@ -23,6 +69,10 @@
     <div class="nav-control" v-show="infoVisible">
       <i class="fas fa-chevron-up color-opacity" @click="handleNav('prev')"></i>
       <i class="fas fa-chevron-down color-opacity" @click="handleNav('next')"></i>
+      <div class="auto-next" :class="{active:autoNext}" @click="autoNext=!autoNext">
+        <span>连播</span>
+        <span class="switch"></span>
+      </div>
     </div>
     <!-- /左部翻页按钮 -->
 
@@ -39,8 +89,8 @@
               :style="`background-image: url('${video.uri}?spm=a2c4e.11153940.blogcont573781.6.c1032027sQ46VG&x-oss-process=video/snapshot,t_50000,m_fast')`">
             </div>
 
-            <video ref="videos" class="x" :data-id="video.id" :src="video.uri" controls loop preload="auto"
-              style="z-index:2" :class="fit?'video-fit':''"></video>
+            <video ref="videos" class="x" :data-id="video.id" :src="video.uri" controls :loop="!autoNext"
+              preload="auto" style="z-index:2" :class="fit?'video-fit':''" @ended="handleEnded"></video>
 
             <!-- 底部信息 -->
             <div class="info" v-show="infoVisible">
@@ -119,6 +169,7 @@
       favorite: false,
       infoVisible: true,
       fit: false,
+      autoNext: false, //连播: 播完自动播放下一个
       delayTime: 1000, //视频切换后等待时间
       bufferBefore: 3, //往前刷视频, 保留的渲染数量; 此数量以前的视频, 将重新渲染, 播放位置将归0
       bufferAfter: 6, //往后刷视频, 提前渲染的数量; 过大影响浏览器性能, 过小影响视频加载速度
@@ -226,6 +277,13 @@
         setTimeout(() => {
           this.stopMoving = false
         }, this.delayTime);
+      },
+
+      //播放结束, 连播时切到下一个
+      handleEnded() {
+        if (!this.autoNext) return
+
+        this.move('next')
       },
 
       playCurrent() {
