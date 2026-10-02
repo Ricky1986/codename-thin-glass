@@ -1060,6 +1060,16 @@
         minimized: false
       };
 
+      // 最大化按钮当场接管,不能等到 initWin:那是 layer 的 success,type 2 挂在
+      // iframe 的 load 上,页面没加载完就不会跑。此间按钮上只剩 layer 自己那下
+      // (见 toggleMaxWin 的注释),点下去走的是 layer.full —— 它不认识 .is-max、
+      // 不会把 w.maxed 置上,窗口铺满了而任务栏那排控制按钮不出现;更糟的是 inline
+      // 宽高被它改成 100%/0,w.geo 之后再记就把这组错值当成"最大化前"存下来了。
+      // 按钮在 layer 建容器时就在 DOM 里,这里摘掉它那下、换成自己的。
+      var maxBtn = $jq('#layui-layer' + index + ' .layui-layer-max')[0];
+      $jq(maxBtn).off('click');
+      maxBtn.addEventListener('click', function() { toggleMaxWin(url); });
+
       winOrder.push(url);
       addTaskBtn(app); // 先加按钮,raiseWin 里的高亮才点得着它
       raiseWin(url);
@@ -1111,11 +1121,7 @@
         minimizeWin(url);
       });
 
-      // 最大化:摘掉 layer 自己那下,换成 toggleMaxWin(它走 layer.full,见那里的
-      // 注释)。它那个 handler 绑的是同一份 jQuery,off 得掉。
-      var maxBtn = el.querySelector('.layui-layer-max');
-      $jq(maxBtn).off('click');
-      maxBtn.addEventListener('click', function() { toggleMaxWin(url); });
+      // 最大化按钮的接管在 openApp 里就做掉了,不在这里 —— 见那段注释
 
       // iframe 里的点击同样要置顶。首次加载早于 success(补挂一次),
       // 之后每次 load 都是新的 window 对象,得重新挂
