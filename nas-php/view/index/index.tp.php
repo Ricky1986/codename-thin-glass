@@ -534,6 +534,29 @@
       display: flex;
     }
 
+    /* 最大化窗口同时就是当前窗口时,顶上压一条主题蓝 —— 跟任务栏窗口按钮那条
+       激活蓝 bar 是一个意思,表示"这块控制的就是最前面那个窗口"。
+       用 ::before 盖上去,不是改 border-top:上面那条 1px 白描边是"非当前"状态
+       要用的,改成 3px 蓝会把 40px 的按钮往下挤 2px。
+       顶边下移 3px:绝对定位的偏移从 padding box 量起,0 就是贴着上边框内侧,
+       这里再往下让 3px。不能给负的 —— 那会盖掉 1px 的上边框,块子顶上那圈
+       描边就断了。3px 正好是块子 padding(2px)再往按钮上压 1px,按钮里那点
+       顶边本来也是空的,不挡东西。
+       左右各缩掉一点,两头留白,让它是块子顶上居中的一条,不是把顶边整条
+       描蓝。想再短/再长就调这两个百分比,给 0 就是顶边通铺。
+       圆角跟 .tb-app .tb-icon::after 那条蓝 bar 一样取 2px —— 高度同样只有
+       3px,浏览器会把 2px 压成 1.5px,四个角一起圆。 */
+    #tb-winctl.is-current::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 5%;
+      right: 5%;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
     /* 复用 .tb-btn 的 40×40 方块,只收字号、换套带符号的字体 */
     #tb-winctl .tb-ctl {
       font-size: 16px;
@@ -1288,7 +1311,11 @@
       Object.keys(taskBtns).forEach(function(u) {
         taskBtns[u].classList.toggle('active', u === top);
       });
-      winCtl.classList.toggle('open', !!topMaxedWin());
+      var maxed = topMaxedWin();
+      winCtl.classList.toggle('open', !!maxed);
+      // 顶上那条蓝 bar 只在"最大化窗口就是当前窗口"时亮:被小窗口盖住的那个
+      // 最大化窗口只是还开着,不代表在最前面,不该跟着亮
+      winCtl.classList.toggle('is-current', !!maxed && maxed === top);
     }
 
     // ===== 开始菜单 =====
