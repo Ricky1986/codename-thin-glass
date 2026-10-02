@@ -171,20 +171,20 @@
 
     <!-- 左部翻页按钮 -->
     <div class="nav-control" v-show="infoVisible">
-      <i class="fas fa-chevron-up color-opacity" v-show="activeTab !== 'liked'" @click="handleNav('prev')"></i>
-      <i class="fas fa-chevron-down color-opacity" v-show="activeTab !== 'liked'" @click="handleNav('next')"></i>
-      <div class="auto-next" v-show="activeTab !== 'liked'" :class="{active:autoNext}" @click="autoNext=!autoNext">
+      <i class="fas fa-chevron-up color-opacity" v-show="!showGrid" @click="handleNav('prev')"></i>
+      <i class="fas fa-chevron-down color-opacity" v-show="!showGrid" @click="handleNav('next')"></i>
+      <div class="auto-next" v-show="!showGrid" :class="{active:autoNext}" @click="autoNext=!autoNext">
         <span>连播</span>
         <span class="switch"></span>
       </div>
     </div>
     <!-- /左部翻页按钮 -->
 
-    <div class="video-box" v-show="activeTab !== 'liked'" @wheel="handleWheel($event)">
+    <div class="video-box" v-show="!showGrid" @wheel="handleWheel($event)">
       <div class="video-list"
         :style="'transform:translate3d(0px, calc((var(--video-margin-bottom) - 100vh) * ' + currentIndex +'), 0px)'">
 
-        <template v-for="(video, k) in list">
+        <template v-for="(video, k) in playingList">
 
           <!-- 视频框 -->
           <div v-if="k >= currentIndex - bufferBefore && k <= currentIndex + bufferAfter" :key="'v' + k" class="x-up">
@@ -250,7 +250,7 @@
     </div>
 
     <!-- 我喜欢的: 卡片列表 -->
-    <div class="liked-box" v-show="activeTab === 'liked'">
+    <div class="liked-box" v-show="showGrid">
       <div class="liked-grid">
         <div class="liked-card" v-for="video in likedList" :key="video.id" @click="playFromList(video)">
           <div class="liked-thumb"
@@ -279,7 +279,7 @@
       currentIndex: 0,
       stopMoving: true,
       list: [], //全部视频
-      activeTab: 'all', //当前标签: all=全部视频, liked=我喜欢的
+      view: 'all', //当前视图: all=全部视频播放器, liked=我喜欢的卡片列表, likedPlayer=我喜欢的播放器
       favorite: false,
       infoVisible: true,
       fit: false,
@@ -289,6 +289,21 @@
       bufferAfter: 6, //往后刷视频, 提前渲染的数量; 过大影响浏览器性能, 过小影响视频加载速度
     },
     computed: {
+      //哪个标签高亮: 「我喜欢的」下的列表和播放器都算在同一个标签里
+      activeTab() {
+        return this.view === 'all' ? 'all' : 'liked'
+      },
+
+      //只有「我喜欢的」还没进播放器时才铺网格, 其余两种情况都是播放器
+      showGrid() {
+        return this.view === 'liked'
+      },
+
+      //播放器里正在放哪一份列表
+      playingList() {
+        return this.view === 'all' ? this.list : this.likedList
+      },
+
       //「我喜欢的」卡片列表
       //直接从同一份 list 里过滤, 不再单独存一份, 否则取消喜欢之后两边的状态迟早对不上
       likedList() {
@@ -360,13 +375,12 @@
         })
       },
 
-      //点卡片: 回播放器, 定位到这条并播放
-      //跳的是 list 里的下标, 所以接着往下滑是「全部视频」, 不是只在喜欢的里面滑
+      //点卡片: 在本标签里进播放器, 播放器放的就是 likedList
       playFromList(video) {
-        var index = this.list.indexOf(video)
+        var index = this.likedList.indexOf(video)
         if (index < 0) return
 
-        this.activeTab = 'all'
+        this.view = 'likedPlayer'
         this.currentIndex = index
 
         //播放器一直是 v-show 藏着的, DOM 还在; 但缓冲窗口要等 currentIndex 更新后
@@ -408,17 +422,23 @@
 
       //切换标签
       switchTab(tab) {
-        if (this.activeTab === tab) return
+        var target = tab === 'all' ? 'all' : 'liked'
 
-        this.activeTab = tab
+        //已经在这个标签的目标状态了
+        if (this.view === target) return
 
-        if (tab === 'liked') {
-          //列表模式下播放器整个被藏起来, 不暂停的话视频会在后台接着出声
+        //「我喜欢的」播放器里再点一次标签, 就退回卡片列表
+        this.view = target
+
+        if (target === 'liked') {
+          //退回列表: 播放器整个被藏起来, 不暂停的话视频会在后台接着出声
           this.pauseAll()
           return
         }
 
-        //回到全部视频, 接着刚才那条播
+        //从喜欢的那份换回全部, 下标不通用, 从头开始
+        this.currentIndex = 0
+
         this.$nextTick(() => {
           this.playCurrent()
         })
@@ -435,7 +455,7 @@
         let gotoIndex = action === 'next' ? this.currentIndex + 1 : this.currentIndex - 1
 
         //不允许index越界
-        if (gotoIndex < 0 || gotoIndex >= this.list.length) return
+        if (gotoIndex < 0 || gotoIndex >= this.playingList.length) return
 
         //操作index
         this.currentIndex = gotoIndex
@@ -498,15 +518,28 @@
 
             video.like_count = res.data.count
             video.liked = res.data.liked
+
+            //在「我喜欢的」播放器里取消喜欢, 这条会当场从播放列表里消失,
+            //当前播放的元素会被换成别人的 src 停住; 下标也要回夹(取消的可能是最后一条),
+            //然后重播当前这一条
+            if (app.view === 'likedPlayer') {
+              app.$nextTick(function () {
+                if (app.currentIndex >= app.playingList.length) {
+                  app.currentIndex = Math.max(0, app.playingList.length - 1)
+                }
+
+                app.playCurrent()
+              })
+            }
           }
         })
       },
 
       playCurrent() {
         //空列表时下面取 .id 会炸: 「我喜欢的」一个都没有就是这种情况
-        if (!this.list.length) return
+        if (!this.playingList.length) return
 
-        let currentFileId = this.list[this.currentIndex].id + ''
+        let currentFileId = this.playingList[this.currentIndex].id + ''
 
         // if (!this.list.length || this.currentIndex >= this.list.length) return;
         if (!this.$refs.videos || this.$refs.videos.length === 0) return;
