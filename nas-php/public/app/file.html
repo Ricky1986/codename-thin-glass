@@ -86,6 +86,35 @@
 
     /* ---- 顶部筛选 ---- */
 
+    /* 搜索框和筛选按钮同高，右对齐在标题栏里 */
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search {
+      width: 180px;
+      height: 24px;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      outline: none;
+      transition: border-color .15s ease;
+    }
+
+    .search::placeholder {
+      color: var(--faint);
+    }
+
+    .search:focus {
+      border-color: rgba(91, 141, 239, .5);
+    }
+
     .filters {
       display: flex;
       gap: 6px;
@@ -410,10 +439,16 @@
       <header class="head">
         <h1 class="title">文件管理</h1>
 
-        <!-- 单选：点中的那个只看该类，再点一下取消回到全部 -->
-        <div class="filters">
-          <button v-for="(name,k) in types" :key="k" class="filter"
-            :class="{'on': type === k}" @click="setType(k)">{{name}}</button>
+        <div class="tools">
+          <!-- 回车或点「搜索」都回到第 1 页重查；和类型筛选是叠加关系 -->
+          <input v-model="keyword" @keyup.enter="getList(1)" class="search" placeholder="搜索文件名">
+          <button class="filter" @click="getList(1)">搜索</button>
+
+          <!-- 单选：点中的那个只看该类，再点一下取消回到全部 -->
+          <div class="filters">
+            <button v-for="(name,k) in types" :key="k" class="filter"
+              :class="{'on': type === k}" @click="setType(k)">{{name}}</button>
+          </div>
         </div>
       </header>
 
@@ -508,8 +543,10 @@
       loading: true,
       //首次加载是否已完成, 控制分页条何时出现
       loaded: false,
-      //筛选按钮：key 传给接口，value 是按钮上的字。顺序就是显示顺序
+      //筛选按钮：key 传给接口，value 是按钮上的字。顺序就是显示顺序。
+      //空串那个是「全部类型」：等价于不传 type，排在最前面
       types: {
+        '': '全部类型',
         image: '图片',
         pdf: 'PDF',
         audio: '音频',
@@ -517,15 +554,17 @@
       },
       //当前选中的筛选，空串=全部
       type: '',
+      //搜索框里的文件名关键字，回车或点「搜索」才发出去
+      keyword: '',
     },
     mounted() {
       console.log('222')
       this.getList()
     },
     computed: {
-      //计算总共有多少页
+      //计算总共有多少页。至少 1 页：搜不到东西时 total=0，不兜住的话页码条上会冒出个「0」
       max_page: function () {
-        return parseInt((this.total - 1) / this.per_page + 1);
+        return Math.max(1, parseInt((this.total - 1) / this.per_page + 1));
       },
 
       /**中间有哪些数字 */
@@ -612,7 +651,7 @@
         console.log('开始调用接口')
         let startTime = Date.now()
 
-        $.get('/file/list', { page, type: this.type }, function (res) {
+        $.get('/file/list', { page, type: this.type, keyword: this.keyword }, function (res) {
           console.log(res)
           if (res.code === 200) {
             console.log('succ')

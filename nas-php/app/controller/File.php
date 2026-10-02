@@ -33,11 +33,18 @@ class File extends BaseController
 
   function list()
   {
-    $type = input('param.type', '');
+    $type    = input('param.type', '');
+    $keyword = trim(input('param.keyword', ''));
 
     $query = Db::name('vb_file')
       ->field('id, title, length, uri, is_public, create_at')
       ->order('id desc');
+
+    // 页面上显示的文件名是 title + 后缀，所以搜 title 就等于搜文件名
+    if ($keyword !== '') {
+      // 转义一下，免得用户输个 % 或 _ 就当通配符使（MySQL 的 like 认反斜杠）
+      $query->where('title', 'like', '%' . addcslashes($keyword, '%_\\') . '%');
+    }
 
     if (isset(self::TYPES[$type])) {
       $query->where(function ($q) use ($type) {
@@ -49,8 +56,9 @@ class File extends BaseController
 
     // 第二个参数是 int 时，paginate 把它当已知总数，那次 count(*) 就不跑了
     // （见 think-orm 的 BaseQuery::paginate）。缓存没有才退回让 paginate 自己数。
-    // 带筛选时也走 count：缓存里那个是全站总数，不是这一类的。
-    $total = isset(self::TYPES[$type]) ? null : $this->readTotal();
+    // 带筛选或搜索时也走 count：缓存里那个是全站总数，不是这次条件里的。
+    $filtered = $keyword !== '' || isset(self::TYPES[$type]);
+    $total    = $filtered ? null : $this->readTotal();
 
     $data = $total === null
       ? $query->paginate(self::PER_PAGE)->toArray()
