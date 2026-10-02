@@ -422,7 +422,7 @@
     }
 
     /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
-       显不显示由下面那段 JS 开关 hidden，不是常驻的 */
+       显示与否由下面那段 JS 开关 visibility：不显示时留着等高的一块空位 */
     .hint {
       margin: 6px 0 0;
       color: var(--ink-3);
@@ -577,6 +577,15 @@
             <div class="card-hd" id="liked-hd">喜欢</div>
             <div class="card-bd">
               <div class="setting">
+                <span>「喜欢」的内容的公开范围</span>
+                <select id="f-liked-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="liked-scope-hint">将在您的主页显示您"喜欢"过的音频和视频</p>
+
+              <div class="setting">
                 <span>「听过的音频」的公开范围</span>
                 <!-- 五条公开范围的 select 都带 value：下面那段 JS 按值判。
                      别的下拉（性别、学历）没人读值，照旧拿文字当值 -->
@@ -586,15 +595,6 @@
                 </select>
               </div>
               <p class="hint" id="audio-scope-hint">将在您的主页显示"近7日常听"和"历史最爱听"</p>
-
-              <div class="setting">
-                <span>「喜欢」的内容的公开范围</span>
-                <select id="f-liked-scope">
-                  <option value="instance">本实例:可类云</option>
-                  <option value="private">不公开</option>
-                </select>
-              </div>
-              <p class="hint" id="liked-scope-hint">将在您的主页显示您"喜欢"过的音频和视频</p>
             </div>
           </div>
         </section>
@@ -1645,7 +1645,8 @@
           var hint = document.getElementById(pair[1]);
 
           function sync() {
-            hint.hidden = sel.value !== 'instance';
+            // 不公开时把这行留成等高的空位，不用 hidden：一收起来下面那条设置会往上跳
+            hint.style.visibility = sel.value === 'instance' ? '' : 'hidden';
           }
 
           sel.addEventListener('change', sync);

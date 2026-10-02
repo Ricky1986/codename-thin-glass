@@ -305,7 +305,7 @@
 
     <!-- 左部标签: 钉在左上角 -->
     <div class="tabs" v-show="infoVisible">
-      <div class="tab" :class="{active: activeTab === 'all'}" @click="switchTab('all')">全部视频({{ list.length }})</div>
+      <div class="tab" :class="{active: activeTab === 'all'}" @click="switchTab('all')">全部({{ list.length }})</div>
       <div class="tab" :class="{active: activeTab === 'liked'}" @click="switchTab('liked')">我喜欢的({{ likedList.length }})</div>
     </div>
 
