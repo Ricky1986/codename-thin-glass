@@ -18,18 +18,13 @@ use think\facade\Db;
  * 所以这边只有数据，没有 view()。
  *
  * 读写都认人：没登录就 401，页面拿到 401 直接跳登录页，内容一个字都不给。
- * 但改的都是 PROFILE_USER_ID 那一行 —— 这份简历就属于那个用户，
- * 登录只是「允许看 / 允许改」的闸，不是「看谁的」。
+ *
+ * 读谁的：URL 上带 user_id 就是那个人（展示页 /app/homepage.html?user_id=2 用这条），
+ * 不带就退回当前登录用户。写的一律是当前登录用户 —— 编辑器只改自己的那份，
+ * 免得一个登录用户靠 URL 上的 user_id 把别人的简历改掉。
  */
 class Profile extends BaseController
 {
-  /**
-   * 这份简历是哪个用户的。
-   *
-   * 展示页公开、URL 里没带 user_id，编辑器也只改这一份，所以读写都钉在这一个 id 上。
-   */
-  private const PROFILE_USER_ID = 1;
-
   /**
    * GET /profile/jobs
    * 工作经历数组。展示页和编辑器都读它，要登录。
@@ -67,17 +62,32 @@ class Profile extends BaseController
    */
   private function loadList(string $name)
   {
-    // 未登录 / token 无效会在这里 die_json(401) 终止，内容一个字都不返回。
-    // 拿到的 user_id 不用：这份简历固定是 PROFILE_USER_ID 那个用户的
-    get_current_user_id();
+    // 未登录 / token 无效会在这里 die_json(401) 终止，内容一个字都不返回
+    $userId = $this->readUserId();
 
     $raw = Db::name('vb_user_profile')
-      ->where('user_id', self::PROFILE_USER_ID)
+      ->where('user_id', $userId)
       ->value($name);
 
     $list = json_decode((string) $raw, true);
 
     return die_json(data: is_array($list) ? $list : []);
+  }
+
+  /**
+   * 这次读谁的简历。
+   *
+   * URL 上带了 user_id 就是那个人，没带（编辑器、不带参数的展示页）就退回当前登录用户。
+   * get_current_user_id() 顺手把没登录挡在 401，所以放前面先调：认人不通过时
+   * 连「这个 id 存不存在」都不该告诉调用方。
+   */
+  private function readUserId(): int
+  {
+    $currentId = get_current_user_id();
+
+    $userId = (int) input('param.user_id', 0);
+
+    return $userId > 0 ? $userId : $currentId;
   }
 
   /**
@@ -127,8 +137,8 @@ class Profile extends BaseController
     }
 
     // 未登录 / token 无效会在这里 die_json(401) 终止，跟别的写接口一个规矩。
-    // 拿到的 user_id 不用：这份简历固定是 PROFILE_USER_ID 那个用户的
-    get_current_user_id();
+    // 写的一律是当前登录用户：URL 上带了 user_id 也不认，编辑器只能改自己的那份
+    $userId = get_current_user_id();
 
     $list = $check(input('param.' . $name, ''));
 
@@ -139,7 +149,7 @@ class Profile extends BaseController
       return die_json(code: 500, msg: $label . '序列化失败');
     }
 
-    $this->saveField($name, $json);
+    $this->saveField($name, $json, $userId);
 
     // 「共 N 段」只算还在的：软删的那些照样留在库里，不能算进去
     $alive = 0;
@@ -160,20 +170,21 @@ class Profile extends BaseController
    * MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开，照那个插会插出重复行
    * （user_id 上没有唯一索引，拦不住）。
    *
-   * @param string $name vb_user_profile 上的列名
-   * @param string $json 整份数组的紧凑 JSON
+   * @param string $name   vb_user_profile 上的列名
+   * @param string $json   整份数组的紧凑 JSON
+   * @param int    $userId  写谁的那一行（当前登录用户）
    */
-  private function saveField(string $name, string $json): void
+  private function saveField(string $name, string $json, int $userId): void
   {
     $id = Db::name('vb_user_profile')
-      ->where('user_id', self::PROFILE_USER_ID)
+      ->where('user_id', $userId)
       ->value('id');
 
     if ($id) {
       Db::name('vb_user_profile')->where('id', $id)->update([$name => $json]);
     } else {
       Db::name('vb_user_profile')->insert([
-        'user_id' => self::PROFILE_USER_ID,
+        'user_id' => $userId,
         $name     => $json,
       ]);
     }

@@ -424,14 +424,15 @@
 
   <div class="wrap">
 
-    <!-- 资料头 -->
+    <!-- 资料头。名字 / 分布式ID 由 /users/info 按 user_id 填进来；
+         头像、头衔、标签、签名是写死的，所有用户看到的都一样 -->
     <section class="panel profile">
-      <div class="dist-id">分布式ID: 9428658@qq.com</div>
+      <div class="dist-id" id="dist-id"></div>
 
       <img class="avatar" src="/static/ricky.jpg" alt="张里琦" width="96" height="96">
 
       <div class="profile-main">
-        <div class="name">张里琦</div>
+        <div class="name" id="name"></div>
         <div class="headline">
           可类云 业务拓展专员
         </div>
@@ -670,31 +671,80 @@
       collapsible('fav-audio-hd');
     })();
 
+    // 这页看谁的：/app/homepage.html?user_id=2 看的是 2 号。
+    // 没带就一个参数都不加，后端按 token 认人，退回当前登录用户
+    var userId = new URLSearchParams(location.search).get('user_id') || '';
+
+    function withUser(url) {
+      if (!userId) return url;
+      return url + (url.indexOf('?') < 0 ? '?' : '&') + 'user_id=' + encodeURIComponent(userId);
+    }
+
     /**
-     * 读一份列表。三个读接口都要登录，所以带 token；401 直接跳登录页。
+     * 读一份数据。这几个读接口都要登录，所以带 token；401 直接跳登录页。
      *
      * 跟 homepage-edit.html 一个路子。注意 die_json 的 401 / 失败都是 HTTP 200
      * 的业务码，fetch 不会 reject，只能从 json.code 里判。
      */
-    function getList(url) {
+    function getJson(url) {
       var token = localStorage.getItem('access_token');
 
       return fetch(url, {
           headers: token ? { 'Authorization': 'Bearer ' + token } : {}
         })
         .then(function(res) {
-          return res.json();
+          // 服务端炸了回的是 HTML 调试页，解析会抛。抛的是 SyntaxError，
+          // 那句英文不该拿去给用户看，统一换成「加载失败」
+          return res.json().catch(function() {
+            throw new Error('加载失败');
+          });
         })
         .then(function(r) {
           if (r.code === 401) {
             window.location.href = '/login';
             return [];   // 页面正在跳走，别让下面那些渲染再报一次错
           }
-          // 服务端炸了回的是 HTML 调试页，解析会抛，所以失败一律按「加载失败」处理
+          // 业务码是 HTTP 200，fetch 不会 reject，只能自己判
           if (r.code !== 200) throw new Error(r.msg);
           return r.data;
         });
     }
+
+    // 页面上的读接口都按 URL 上那个 user_id 取数据
+    function getList(url) {
+      return getJson(withUser(url));
+    }
+
+    // 资料头：读 /users/info 填名字和分布式ID。
+    // 头像、头衔、标签、签名都写死在 HTML 里，不分用户，这里不管
+    (function() {
+      var nameBox = document.getElementById('name');
+      var distBox = document.getElementById('dist-id');
+
+      getList('/users/info')
+        .then(function(user) {
+          // 展示名跟 members.html 一个规矩：alias_name 是在用的那个，没设过才退回 name
+          nameBox.textContent = user.alias_name || user.name || '';
+          distBox.textContent = user.dist_id ? '分布式ID: ' + user.dist_id : '';
+        })
+        .catch(function(err) {
+          // 用户不存在 / 加载失败：名字那行换成提示，别留一片空白让人以为是加载中
+          nameBox.textContent = err.message || '加载失败';
+        });
+
+      // 编辑器只给自己用：看的是别人的主页就把它藏了。
+      // 前端只存了 token、没存自己的 id，所以不带参数再问一次 /users/info，
+      // 回来那个就是当前登录用户。没带 user_id 时这页看的就是自己，不用问
+      if (!userId) return;
+
+      getJson('/users/info').then(function(me) {
+        if (String(me.id) !== userId) {
+          document.querySelector('.editor-link').style.display = 'none';
+        }
+      }).catch(function() {
+        // 认不出自己是谁就先留着：编辑器反正只改自己的简历，多显示一个链接不出事
+      });
+    })();
 
     // 主要工作经历：读 /profile/jobs 渲染
     (function() {

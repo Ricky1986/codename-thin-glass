@@ -36,4 +36,36 @@ class Users extends BaseController
 
     die_json(200, 'success', $users);
   }
+
+  /**
+   * GET /users/info
+   * 单个用户的展示信息，供 public/app/homepage.html 渲染头部。
+   *
+   * URL 上带 user_id 就是那个人（/app/homepage.html?user_id=2），
+   * 不带就是当前登录用户。
+   *
+   * 跟 members() 一个规矩，白名单取列：mobile 是手机号、sms_password 是验证码，
+   * 不是该发到浏览器里的东西。dist_id 倒是要发 —— 页面上那行「分布式ID」就是它。
+   */
+  function info()
+  {
+    $currentId = get_current_user_id();
+
+    $userId = (int) input('param.user_id', 0);
+    if ($userId <= 0) {
+      $userId = $currentId;
+    }
+
+    $user = Db::name('vb_user')
+      ->field('id,alias_name,name,dist_id')
+      ->where('id', $userId)
+      ->find();
+
+    // 查不到就直说。展示页把 msg 原样写到名字那行，比留一片空白强
+    if (!$user) {
+      die_json(code: 404, msg: '用户不存在');
+    }
+
+    die_json(200, 'success', $user);
+  }
 }
