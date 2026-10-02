@@ -363,14 +363,11 @@
     }
 
     /* ===== 任务栏搜索框 =====
-       从 index.tp.php 顶栏搬过来。那边靠抖音的 client-entry 样式表撑样式,
-       这里只把 .QSoEc32i / .zJtEQV6E / .e87TTjIw / .st2xnJtZ / .WZCQdK95 /
-       .JMEzcqbO / .btn-title 里实际生效的规则抽出来内联,不引整张抖音样式表,
-       免得它的全局 reset 把任务栏和窗口样式冲掉。
-       取值统一按暗色分支(:root[dark])——那个页面是 <html dark="true">,桌面页
-       同样是深色,两边看起来才一致。抖音那套 var(--color-*) 变量在 index.tp.php
-       里也没定义,只靠变量的声明在那边本就是失效回退的,所以这里直接按回退后的
-       结果写死(比如输入框背景是透明的,不是 #e4e4e6)。 */
+       标记是从前台顶栏搬过来的(那边靠抖音的 client-entry 样式表撑),这里不引
+       整张表 —— 它的全局 reset 会把任务栏和窗口样式冲掉 —— 外观全部自己写。
+       class 名沿用抖音那套混淆过的:标记和控制台顶栏是同一份,改名字那边就对不上。
+       配色按桌面这套来:比任务栏(.72 的黑)亮一档的淡白底、1px 淡白描边、
+       窗口那档的 10px 圆角。 */
     #tb-search {
       /* 绝对定位到任务栏正中。任务栏是 left:0/right:0 的定位祖先,且没有边框,
          所以它的 padding box 原点就是任务栏左上角,left:50% 即整条任务栏的水平中心。
@@ -384,35 +381,44 @@
       width: 480px;
       /* 上限跟着放宽,否则窄屏上 30vw 会把这个宽度卡回去 */
       max-width: 46vw;
-      /* 外层淡白色药丸 */
+      /* 36 而不是撑满 40:上下各留 6px,在这条 48px 的任务栏里不顶天立地 */
+      height: 36px;
+      background: rgba(255, 255, 255, .10);
       border: 1px solid rgba(255, 255, 255, .16);
-      background: rgba(255, 255, 255, .15);
-      border-radius: 12px;
+      border-radius: 10px;
+      transition: background .18s, border-color .18s, box-shadow .18s;
     }
 
-    /* 悬停:外层底色和描边收掉,改由内层画白框 */
+    /* 悬停整块亮一档。原来那套是两层结构:悬停时外层底色和描边全撤掉、改由内层
+       补一圈 2px 白框,整块会突然换副样子;这里只提亮,不动结构 */
     #tb-search:hover {
-      background: 0 0;
-      border: 0 solid transparent;
+      background: rgba(255, 255, 255, .16);
+      border-color: rgba(255, 255, 255, .28);
     }
 
+    /* 聚焦:描边换成主题蓝,外面再罩一圈淡淡的光。:focus-within 挂最外层就够了,
+       里面能聚焦的只有那个 input,不用管它嵌了几层。
+       写在 :hover 后面 —— 两者特异性一样,靠源码顺序压住悬停态 */
+    #tb-search:focus-within {
+      background: rgba(255, 255, 255, .16);
+      border-color: var(--accent);
+      /* --accent 的淡版。rgba() 里塞不进 var(),这里写死同一个色号,只是带透明度 */
+      box-shadow: 0 0 0 3px rgba(33, 116, 255, .3);
+    }
+
+    /* 这一层只是"输入区 + 分隔线 + 按钮"的一行 flex,外观全在外层 */
     #tb-search .zJtEQV6E {
       width: 100%;
-      height: 40px;
+      height: 100%;
       display: flex;
       align-items: center;
-      background: 0 0;
-      border: 1px solid transparent;
-      border-radius: 12px;
-    }
-
-    #tb-search .zJtEQV6E:hover {
-      border: 2px solid rgba(255, 255, 255, .9);
     }
 
     #tb-search .e87TTjIw {
       height: 100%;
       flex: 1;
+      /* flex 子项默认 min-width:auto,input 的固有宽度会把这一层顶破 */
+      min-width: 0;
       display: flex;
       align-items: center;
       position: relative;
@@ -421,76 +427,66 @@
     }
 
     #tb-search .st2xnJtZ {
-      width: 0;
-      flex-grow: 1;
+      width: 100%;
       height: 100%;
       margin: 0;
       padding: 0 12px;
       border: none;
       outline: none;
       background: 0 0;
-      color: rgba(255, 255, 255, .75);
-      font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
-      font-size: 16px;
-      font-weight: 500;
-      line-height: 22px;
+      color: #fff;
+      /* 跟任务栏上的应用名(.tb-name)同档 —— 原来照搬的 16px 在这条 48px
+         高的栏里太大,把输入框撑得比旁边的按钮还抢眼 */
+      font-size: 13px;
       z-index: 100;
     }
 
     #tb-search .st2xnJtZ::placeholder {
-      color: rgba(255, 255, 255, .34);
+      color: rgba(255, 255, 255, .38);
       opacity: 1;
     }
 
-    /* 输入框和搜索按钮之间的竖线,悬停时隐藏 */
+    /* 输入框和搜索按钮之间的竖线。原来悬停时会整条消失,没道理,这里一直留着 */
     #tb-search .WZCQdK95 {
       flex: none;
       width: 1px;
       height: 16px;
-      border-left: 1px solid rgba(255, 255, 255, .16);
-      position: relative;
-      right: -4px;
+      background: rgba(255, 255, 255, .16);
     }
 
-    #tb-search .zJtEQV6E:hover .WZCQdK95 {
-      display: none;
-    }
-
+    /* 搜索按钮:不顶满高,四周留出边距,看着是一枚压在框里的按钮,而不是框的一角。
+       悬停填主题蓝 —— 和"当前窗口"那条高亮同一个色 */
     #tb-search .JMEzcqbO {
-      width: 80px;
-      height: 100%;
       flex: none;
       display: flex;
       justify-content: center;
       align-items: center;
+      gap: 4px;
+      height: 26px;
+      margin: 0 5px;
+      padding: 0 12px;
       border: none;
-      border-top-right-radius: 12px;
-      border-bottom-right-radius: 12px;
+      border-radius: 7px;
       background: 0 0;
+      color: #fff;
       cursor: pointer;
-      position: relative;
-      z-index: 50;
+      transition: background .18s;
     }
 
-    /* 悬停:按钮变白底并右移 2px(原样式如此,用来补边框 1px→2px 的位移) */
     #tb-search .JMEzcqbO:hover {
-      background-color: #fff;
-      right: -2px;
-      transition: background .3s;
+      background: var(--accent);
+    }
+
+    /* 放大镜。原来是标签上的 inline font-size:18px,挪出来和文字一起调 */
+    #tb-search .btn-icon {
+      font-size: 14px;
+      line-height: 1;
     }
 
     #tb-search .btn-title {
-      margin-left: 3px;
-      color: #fff;
-      font-family: PingFang SC, DFPKingGothicGB-Medium, sans-serif;
-      font-size: 16px;
-      font-weight: 500;
-      line-height: 24px;
+      font-size: 13px;
+      line-height: 1;
       user-select: none;
-    }
-
-    #tb-search .JMEzcqbO:hover .btn-title {
-      color: rgba(22, 24, 35, .75);
     }
 
     /* 任务栏右侧原先是"最大化窗口的图标+标题+控制按钮",窗口改由 layer 管之后
@@ -801,7 +797,7 @@
           </div>
           <div class="WZCQdK95"></div>
           <button class="JMEzcqbO Sg1meWK5" type="button">
-            <span style="font-size:18px">🔍️</span>
+            <span class="btn-icon">🔍️</span>
             <span class="btn-title">搜索</span>
           </button>
         </div>
