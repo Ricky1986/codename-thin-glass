@@ -11,19 +11,6 @@ use think\facade\Db;
 class Videos extends BaseController
 {
   /*
-   * 喜欢数据存在 public/json/video-likes.json，形如：
-   *   { "134022": { "1": 1759392000, "7": 1759392100 } }
-   * 外层 key 是视频 id，内层 key 是 user_id，值是点喜欢的时间。
-   *
-   * 计数不另存一份，就是内层 key 的个数 —— 存两份迟早会对不上，
-   * 而且「谁点过」本来就是计数的来源，多存一个数字没有任何信息量。
-   */
-  private function likesFile(): string
-  {
-    return $this->jsonFile('video-likes');
-  }
-
-  /*
    * 连播开关存在 public/json/video-auto-next.json，形如：
    *   { "1": true }
    * 外层 key 是 user_id，值是这个人开没开连播。
@@ -75,19 +62,36 @@ class Videos extends BaseController
    *
    * 只列出至少被点过一次的视频；没出现在结果里的就是 count=0、liked=false。
    * liked 是「当前登录用户点没点过」，所以要带 token。
+   *
+   * 数据在 vb_user_file_rel：一行 = 一个用户对一个文件的关系，
+   * user_id / file_id / is_liked(0|1) / liked_updated_time(点喜欢时的秒级时间戳)。
+   * 原来是 public/json/video-likes.json，里面的记录已按同样的语义导进表。
+   *
+   * 计数不另存一份，就数 is_liked=1 的行 —— 存两份迟早会对不上，
+   * 而且「谁点过」本来就是计数的来源，多存一个数字没有任何信息量。
    */
   function likes()
   {
     $userId = get_current_user_id();
 
-    $result = [];
-    foreach ($this->readJson($this->likesFile()) as $videoId => $users) {
-      if (!is_array($users) || !$users) continue;
+    $rows = Db::name('vb_user_file_rel')
+      ->where('is_liked', 1)
+      ->field('file_id, user_id')
+      ->select()
+      ->toArray();
 
-      $result[(string) $videoId] = [
-        'count' => count($users),
-        'liked' => isset($users[$userId]),
-      ];
+    $result = [];
+    foreach ($rows as $row) {
+      $videoId = (string) $row['file_id'];
+
+      if (!isset($result[$videoId])) {
+        $result[$videoId] = ['count' => 0, 'liked' => false];
+      }
+
+      $result[$videoId]['count']++;
+      if ((int) $row['user_id'] === $userId) {
+        $result[$videoId]['liked'] = true;
+      }
     }
 
     die_json(200, 'success', $result);
@@ -108,30 +112,38 @@ class Videos extends BaseController
     if (!is_numeric($id)) {
       return die_json(400, '缺少 id 参数');
     }
-    $id = (string) (int) $id;
+    $id = (int) $id;
 
-    $likes = $this->readJson($this->likesFile());
+    // 一个人对一个文件只有一行。这行可能已经存在但 is_liked=0（取消过又没删），
+    // 复用它而不是插新行 —— 那样攒着同一对 user_id/file_id 的多行，谁也不知道该信哪行。
+    $rel = Db::name('vb_user_file_rel')
+      ->where('user_id', $userId)
+      ->where('file_id', $id)
+      ->find();
 
-    if (!isset($likes[$id]) || !is_array($likes[$id])) {
-      $likes[$id] = [];
-    }
+    $liked = !($rel && $rel['is_liked']);
 
-    if (isset($likes[$id][$userId])) {
-      unset($likes[$id][$userId]);
-      $liked = false;
+    if ($rel) {
+      Db::name('vb_user_file_rel')->where('id', $rel['id'])->update([
+        'is_liked' => $liked ? 1 : 0,
+        // 取消喜欢就没有「喜欢时间」了，置空；留着个旧时间会让人以为这会儿刚点的
+        'liked_updated_time' => $liked ? time() : null,
+      ]);
     } else {
-      $likes[$id][$userId] = time();
-      $liked = true;
+      Db::name('vb_user_file_rel')->insert([
+        'user_id' => $userId,
+        'file_id' => $id,
+        'is_liked' => 1,
+        'liked_updated_time' => time(),
+      ]);
     }
 
-    $count = count($likes[$id]);
+    $count = Db::name('vb_user_file_rel')
+      ->where('file_id', $id)
+      ->where('is_liked', 1)
+      ->count();
 
-    // 取消到没人点了，就把这个视频整条删掉，免得文件里积一堆空对象
-    if ($count === 0) unset($likes[$id]);
-
-    $this->writeJson($this->likesFile(), $likes);
-
-    die_json(200, 'success', ['id' => (int) $id, 'liked' => $liked, 'count' => $count]);
+    die_json(200, 'success', ['id' => $id, 'liked' => $liked, 'count' => $count]);
   }
 
   /**
