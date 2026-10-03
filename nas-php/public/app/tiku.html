@@ -289,6 +289,18 @@
       color: var(--accent);
     }
 
+    /* 置灰的那条（这道题本来就没标记时的「清除标记」）。:disabled 自己带一条特异性，
+       压在 .qb-tagmenu-act 的 accent 上面，所以这条排它前面也照样赢 */
+    .qb-tagmenu-item:disabled {
+      color: var(--faint);
+      cursor: default;
+    }
+
+    /* 灰了就别再给 hover 的底色，不然看着还像能点 */
+    .qb-tagmenu-item:disabled:hover {
+      background: transparent;
+    }
+
     /* ===== 顶栏下面这一块：左边侧栏(#area_3)，右边内容区(#area_4) ===== */
 
     /* margin-top 是跟顶栏拉开的距离（body 的上 padding 让给顶栏了）。
@@ -1177,11 +1189,11 @@
         filterModuleIds: [],
 
         // 顶上 tag 筛选器选中的那个，跟上面那个模块勾选是两个独立的筛子（取数时是「与」）：
+        //   空串 = 「无标记」那一项，也是开页默认 —— 新题进来先没标记，一打开就该看到它们
         //   null = 「全部」，不按标记筛
-        //   空串 = 「无标记」那一项
         //   其余 = 那个 tag 的名字
         // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
-        filterTag: null,
+        filterTag: '',
         // 用过的所有 tag（不含空），顶上那排筛选按钮和「标记」下拉都按它建。
         // 跟模块勾选无关，是全量
         tags: [],
@@ -1547,7 +1559,10 @@
         // 壳一藏下拉也跟着看不见了，但 tagMenu.hidden 还是 false —— 下次再点「标记」
         // 会当成「正开着」先收一下，看着像点了没反应，所以顺手收干净
         tagPick.hidden = !current
+        // 菜单开着时翻题：里面「清除标记」灰不灰看的是当前这道题，跟着重画一遍。
+        // 不重画的话，从有标记的题翻到没标记的题，那一条还是亮的
         if (!current) closeTagMenu()
+        else if (!tagMenu.hidden) renderTagMenu()
         emptyBox.hidden = !!current
         card.hidden = !current
         pager.hidden = !state.list.length
@@ -1643,6 +1658,7 @@
           state.tags = data || []
 
           // 正筛着的那个 tag 没了（刚把最后一题的这个标记改掉就是这情况）：退回「全部」。
+          // 那个 && 顺带把空串（「未标记」，永远都在）挡在外面，别改成别的写法
           // 这里只管把筛子收回来，重取列表交给调用方接着做 —— 在这儿再发一个 getList
           // 的话两个请求撞一起，后回来的那个可能还带着过期的筛子
           if (state.filterTag && state.tags.indexOf(state.filterTag) < 0) {
@@ -1991,20 +2007,27 @@
           openTag()
         }))
 
+        // 这道题现在的标记（没标记的题是 null，跟 renderMain 里一个取法）。
+        // 只用来决定「清除标记」灰不灰，菜单每次展开都重画，所以取的就是当下这道
+        var cur = state.list[state.index]
+        var curTag = (cur && cur.tag) || ''
+
         // 清除 = 把 tag 写空（后端存 NULL），跟弹窗里留空确定是一回事，
-        // 只是常用的那一下不用再开弹窗
+        // 只是常用的那一下不用再开弹窗。本来就没标记时灰掉：点它跟不点是同一个结果
         tagMenu.appendChild(tagMenuItem('清除标记', true, function() {
           closeTagMenu()
           applyTag('')
-        }))
+        }, !curTag))
       }
 
-      function tagMenuItem(text, isAct, onClick) {
+      function tagMenuItem(text, isAct, onClick, disabled) {
         var btn = document.createElement('button')
         btn.type = 'button'
         btn.className = 'qb-tagmenu-item' + (isAct ? ' qb-tagmenu-act' : '')
         // 标记是用户自己敲的，用 textContent，别拼进 HTML
         btn.textContent = text
+        // 灰掉的那条浏览器自己会拦住 click，不用在回调里再判一次
+        btn.disabled = !!disabled
         btn.addEventListener('click', onClick)
         return btn
       }
