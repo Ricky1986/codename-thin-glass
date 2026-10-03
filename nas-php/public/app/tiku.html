@@ -398,12 +398,102 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
+    /* 工具栏左边那一组（标记按钮 + 该题的标记），贴最左。工具栏本身是靠右排的
+       （justify-content: flex-end），这条 auto 把剩下两个按钮全顶到右边去。
+       挂在这一层、不是挂在里面那两件上：它俩都会 hidden，一藏就没人顶了，
+       剩下的按钮会跟着弹回去 */
+    .qb-tagleft {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: auto;
+    }
+
+    /* 当前这道题的标记，摆在「标记」按钮右边。跟上面那排筛选按钮长得像（本来就是一回事），
+       但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
+    .qb-taglabel {
+      max-width: 240px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--accent);
+      border: 1px solid rgba(91, 141, 239, .35);
+      border-radius: 999px;
+      background: rgba(91, 141, 239, .12);
+      cursor: default;
+      /* 标记能写到 100 个字，不封顶的话它自己撑出屏幕、把右边两个按钮也顶没了 */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .qb-toolbar {
       display: flex;
       align-items: center;
       justify-content: flex-end;
       gap: 10px;
       margin-bottom: 12px;
+    }
+
+    /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
+       挂在这个 relative 上才正好在按钮底下。挂到工具栏上不行 —— 工具栏是整行，
+       菜单会跑到右边那个「新建题目」下面去 */
+    .qb-tagpick {
+      position: relative;
+    }
+
+    /* 用一个浮层而不是 <select>：里面除了现成的标记，最后还要混一条「自定义…」，
+       那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线） */
+    .qb-tagmenu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      /* 盖在题卡上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
+      z-index: 900;
+      min-width: 100%;
+      max-width: 260px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+    }
+
+    .qb-tagmenu-item {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      color: var(--text);
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      /* 标记是用户自己敲的，可能很长，一条撑宽了菜单会横出工具栏 */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background .15s ease, color .15s ease;
+    }
+
+    .qb-tagmenu-item:hover {
+      background: var(--panel-hover);
+    }
+
+    /* 上面是「选项」（现成的标记，点一条贴上去），下面是「动作」，两码事，拉开一条线。
+       做成单独一条元素、而不是给动作那组的第一项加 border-top：那样以后多一条动作，
+       还得决定谁带线、顺序一动还得跟着挪 */
+    .qb-tagmenu-sep {
+      margin: 5px 0 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* 动作那几条：字用 accent —— 跟左栏「选择全部」那些动作一个说法 */
+    .qb-tagmenu-act {
+      color: var(--accent);
     }
 
     /* ===== 底部翻页条 ===== */
@@ -755,10 +845,26 @@
       <div id="tagBar" class="qb-tagbar" hidden></div>
 
       <div class="qb-toolbar">
-        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
+        <!-- 左边这一组：改标记的按钮，外加这道题现在的标记，摆在这一行的最左
+             （样式里那条 margin-right: auto 顶的），「编辑」「新建题目」照旧靠右。
+             单独套一层是为了那条 auto —— 挂在内层元素上的话，它一 hidden 就没人顶了，
+             「标记」会跟着弹回右边 -->
+        <div class="qb-tagleft">
+          <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建。
+               标记是挂在某一道题上的，没有题就没得挂，所以跟下面那个牌子一起藏。
+               藏的是外面这层壳、不是按钮本身：按钮藏了但壳还在的话，那儿会白留
+               一条 10px 的缝 -->
+          <div id="tagPick" class="qb-tagpick" hidden>
+            <button id="tagBtn" class="qb-btn qb-btn-ghost">标记</button>
+            <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
+                 最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
+            <div id="tagMenu" class="qb-tagmenu" hidden></div>
+          </div>
+          <!-- 这道题现在的标记。摆在按钮右边，不是左边：没标记时它不显示，
+               放左边的话「标记」会跟着左右跳 -->
+          <span id="tagLabel" class="qb-taglabel" hidden></span>
+        </div>
         <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
-        <!-- 同上：标记是挂在某一道题上的，没有题就没得挂 -->
-        <button id="tagBtn" class="qb-btn qb-btn-ghost" hidden>自定义</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
 
@@ -861,7 +967,10 @@
       var sideAddCancel = document.getElementById('sideAddCancel')
 
       var editBtn = document.getElementById('editBtn')
+      var tagLabel = document.getElementById('tagLabel')
+      var tagPick = document.getElementById('tagPick')
       var tagBtn = document.getElementById('tagBtn')
+      var tagMenu = document.getElementById('tagMenu')
       var createBtn = document.getElementById('createBtn')
       var tagBar = document.getElementById('tagBar')
       var emptyBox = document.getElementById('emptyBox')
@@ -914,7 +1023,8 @@
         //   其余 = 那个 tag 的名字
         // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
         filterTag: null,
-        // 用过的所有 tag（不含空），顶上那排按钮按它建。跟模块勾选无关，是全量
+        // 用过的所有 tag（不含空），顶上那排筛选按钮和「标记」下拉都按它建。
+        // 跟模块勾选无关，是全量
         tags: [],
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
         // 由 /tiku/modules 单独给
@@ -1259,8 +1369,19 @@
       function renderMain() {
         var current = state.list[state.index] || null
 
+        // 这道题的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
+        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
+        tagLabel.hidden = !current || !current.tag
+        tagLabel.textContent = current.tag || ''
+        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
+        tagLabel.title = current.tag || ''
+
         editBtn.hidden = !current
-        tagBtn.hidden = !current
+        // 藏的是外面那层壳（连同里面的按钮和下拉），理由见 HTML 里的注释。
+        // 壳一藏下拉也跟着看不见了，但 tagMenu.hidden 还是 false —— 下次再点「标记」
+        // 会当成「正开着」先收一下，看着像点了没反应，所以顺手收干净
+        tagPick.hidden = !current
+        if (!current) closeTagMenu()
         emptyBox.hidden = !!current
         card.hidden = !current
         pager.hidden = !state.list.length
@@ -1348,8 +1469,8 @@
         })
       }
 
-      // 用过的所有标记，给顶上那排按钮建按钮用。跟模块清单一样是「页面元数据」，
-      // 改了题目的标记之后要重取一次（新标记要多一个按钮，用没了的得下去）。
+      // 用过的所有标记，给顶上那排筛选按钮和「标记」下拉建按钮用。跟模块清单一样是
+      // 「页面元数据」，改了题目的标记之后要重取一次（新标记要多一个按钮，用没了的得下去）。
       // 返回这条请求链：调用方要接着重取列表，串着走，别并发
       function getTags() {
         return req('GET', '/tiku/tags', null, '标记加载失败', function(data) {
@@ -1677,9 +1798,61 @@
         })
       }
 
-      // ===== 自定义标记 =====
+      // ===== 标记 =====
 
-      // 标记是挂在某一道题上的，没有当前这道就没什么可标的
+      // 「标记」按钮底下那个下拉。上面列已经用过的标记（state.tags），点一条就贴到
+      // 当前这道题上；最下面一条「自定义…」开输入弹窗 —— 没敲过的新标记只能在那儿写。
+      // 每次展开都现建：state.tags 会变（刚敲了个新的、老的用没了），留着旧的还得再管
+      // 什么时候重画一遍
+      function renderTagMenu() {
+        tagMenu.innerHTML = ''
+
+        // 一条标记都没用过时上面是空的，菜单里就只剩「自定义…」那一行
+        state.tags.forEach(function(t) {
+          tagMenu.appendChild(tagMenuItem(t, false, function() {
+            closeTagMenu()
+            applyTag(t)
+          }))
+        })
+
+        // 底下那两条是「动作」不是「选项」（现成的标记），拉开一条线
+        var sep = document.createElement('div')
+        sep.className = 'qb-tagmenu-sep'
+        tagMenu.appendChild(sep)
+
+        tagMenu.appendChild(tagMenuItem('自定义…', true, function() {
+          closeTagMenu()
+          openTag()
+        }))
+
+        // 清除 = 把 tag 写空（后端存 NULL），跟弹窗里留空确定是一回事，
+        // 只是常用的那一下不用再开弹窗
+        tagMenu.appendChild(tagMenuItem('清除标记', true, function() {
+          closeTagMenu()
+          applyTag('')
+        }))
+      }
+
+      function tagMenuItem(text, isAct, onClick) {
+        var btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'qb-tagmenu-item' + (isAct ? ' qb-tagmenu-act' : '')
+        // 标记是用户自己敲的，用 textContent，别拼进 HTML
+        btn.textContent = text
+        btn.addEventListener('click', onClick)
+        return btn
+      }
+
+      function openTagMenu() {
+        renderTagMenu()
+        tagMenu.hidden = false
+      }
+
+      function closeTagMenu() {
+        tagMenu.hidden = true
+      }
+
+      // 弹窗，敲新标记 / 改 / 清空都用它。标记是挂在某一道题上的，没有当前这道就没得标
       function openTag() {
         var current = state.list[state.index] || null
         if (!current) return
@@ -1695,18 +1868,23 @@
         tagMask.hidden = true
       }
 
-      function saveTag() {
+      // 把标记写到当前这道题上。下拉里点一条现成的、弹窗里敲一个，都走这儿。
+      // onSaved 是存上之后额外要做的（弹窗那边顺手把自己关掉）
+      function applyTag(tag, onSaved) {
         var current = state.list[state.index] || null
         if (!current) return
 
-        req('POST', '/tiku/tag', { id: current.id, tag: tagInput.value.trim() }, '标记保存失败', function(data) {
-          // 列表里这道题的 tag 跟着改：不然翻走再翻回来，再点「自定义」时输入框
+        req('POST', '/tiku/tag', { id: current.id, tag: tag }, '标记保存失败', function(data) {
+          // 列表里这道题的 tag 跟着改：不然翻走再翻回来，再点「标记」时输入框
           // 还是进来之前那个旧的，看着像没存上
           current.tag = data.tag
-          closeTag()
+          // 立刻重画一下，让「编辑」左边那个标记牌子跟 toast 一起变；
+          // 下面重取列表回来还会再画一次（那张卡的内容本来就没变）
+          renderMain()
+          if (onSaved) onSaved()
           toast(data.tag ? '已保存标记' : '已去掉标记')
 
-          // 顶上那排按钮跟着动：新标记要多一个按钮，用没了的得下去。
+          // 下拉和顶上那排筛选按钮跟着动：新标记要多一条，用没了的得下去。
           // 然后重取列表 —— 正按某个标记筛着的时候把这道题改成别的标记，
           // 它就够不上这个筛子了，留在列表里看着像筛错了。
           // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）
@@ -1714,6 +1892,11 @@
             getList()
           })
         })
+      }
+
+      // 弹窗里那个「确定」：值从输入框拿，剩下跟下拉里点一条现成的一样
+      function saveTag() {
+        applyTag(tagInput.value.trim(), closeTag)
       }
 
       // ===== 事件 =====
@@ -1742,12 +1925,33 @@
       cancelBtn.addEventListener('click', closeCreate)
       saveBtn.addEventListener('click', save)
 
-      tagBtn.addEventListener('click', openTag)
+      // 「标记」是开合底下那个下拉，不直接弹窗了 —— 弹窗挪到下拉最后那条「自定义…」上
+      tagBtn.addEventListener('click', function() {
+        if (tagMenu.hidden) {
+          openTagMenu()
+        } else {
+          closeTagMenu()
+        }
+      })
+
+      // 点页面别处把下拉收起来。点按钮自己不算「别处」（那个交给上面的开合）：
+      // 按钮在 tagPick 里头，这里直接放过 —— 否则刚点开就被这一下收掉了
+      document.addEventListener('click', function(e) {
+        if (!tagMenu.hidden && !tagPick.contains(e.target)) closeTagMenu()
+      })
+
       tagCloseBtn.addEventListener('click', closeTag)
       tagCancelBtn.addEventListener('click', closeTag)
       tagSaveBtn.addEventListener('click', saveTag)
 
       document.addEventListener('keydown', function(e) {
+        // 「标记」那个下拉开着时，Esc 先收它。跟下面的弹窗不会撞：弹窗是从下拉
+        // 最后一条点开的，开之前已经把下拉收掉了
+        if (!tagMenu.hidden && e.key === 'Escape') {
+          closeTagMenu()
+          return
+        }
+
         // 标记那个弹窗开着时，键盘先归它：Escape 关掉、回车确定。
         // 里面就一个单行输入框，不用像题目弹窗那样加 Ctrl —— 那边不加的话，
         // 答案里想打回车换行就提交了
