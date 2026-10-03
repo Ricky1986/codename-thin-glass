@@ -410,16 +410,15 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 卡片外面那一条：这道题现在的标记 +「标记」按钮，紧跟卡片下方，靠右。
-       它不框在卡片里 —— 卡片里是这道题的内容，标记是给它挂的记号，是两样东西；
-       而且卡片高度随题目长短变，放在里面翻页时会上下跳。
-       间距靠卡片自己那条 margin-bottom，这儿不加；底下那个翻页条是 margin-top: auto，
-       剩下的空间都归它，所以这条永远贴着卡片 */
+    /* 卡片里钉在右下角那一条：这道题现在的标记 +「标记」按钮。
+       它是 .qb-item 竖排 flex 的最后一项，所以正文那块滚到哪儿它都在原处 */
     .qb-tagrow {
       display: flex;
       align-items: center;
       justify-content: flex-end;
       gap: 10px;
+      /* 跟上面滚动的正文之间留一条缝 */
+      margin-top: 10px;
     }
 
     /* 当前这道题的标记，摆在「标记」按钮左边。跟上面那排筛选按钮长得像（本来就是一回事），
@@ -598,20 +597,31 @@
     /* ===== 题目卡片（每页一张） ===== */
 
     /* 高度不写死，用 flex:1 吃掉这一列剩下的地方 —— 这就是「由窗口大小决定」：
-       上面工具栏、tag 筛选器、下面标记那一条和翻页条，高度都是定的，剩下的全归卡片，
+       上面工具栏、tag 筛选器、下面翻页条，高度都是定的，剩下的全归卡片，
        窗口拉高卡片就跟着长。这样翻页时卡片不会一会儿高一会儿低（题目长短不一样），
        眼睛不用每题重新找位置。
-       题目长了就在卡片里滚，不把它撑高：overflow 除了自己滚，还让这个 flex 项的最小
-       尺寸变成 0 —— 否则「内容多高就至少多高」会把 flex:1 顶掉，卡片又变回内容高度 */
+       卡片本身是竖排的 flex：里面分两块，上面正文那块自己滚（见 .qb-item-body），
+       下面标记那条钉死在右下角，正文再长也不推它 */
     .qb-item {
       flex: 1;
       /* 下限：窗口矮到不够分时别缩成一条缝，那时候宁可整页滚一点 */
       min-height: 180px;
+      display: flex;
+      flex-direction: column;
       padding: 14px;
       margin-bottom: 12px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--panel-2);
+    }
+
+    /* 卡片里会滚的那一块：题目 / 答案 /「看答案」。滚动条收在这一块里，
+       不伸到卡片边上，也不会把下面钉着的那条顶走。
+       min-height: 0 是必须的 —— flex 项默认「内容多高就至少多高」，不写它这块缩不下来，
+       长答案就直接把卡片撑破，下面那条也保不住 */
+    .qb-item-body {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
     }
 
@@ -889,35 +899,35 @@
       <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
 
       <div id="card" class="qb-item" hidden>
-        <!-- 徽章和题目在同一行：两个 span 之间不能有空白 —— .qb-question 是 pre-wrap，
-             源码里的缩进换行会原样渲染成题目开头的一串空白 -->
-        <div class="qb-question"><span id="qBadge" class="qb-badge"></span><span id="qText"></span></div>
+        <!-- 会滚的那一块：题目 / 答案 /「看答案」。长答案在这块里滚，
+             不把下面标记那条顶出卡片 -->
+        <div class="qb-item-body">
+          <!-- 徽章和题目在同一行：两个 span 之间不能有空白 —— .qb-question 是 pre-wrap，
+               源码里的缩进换行会原样渲染成题目开头的一串空白 -->
+          <div class="qb-question"><span id="qBadge" class="qb-badge"></span><span id="qText"></span></div>
 
-        <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
-        <div id="aText" class="qb-answer" hidden></div>
+          <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
+          <div id="aText" class="qb-answer" hidden></div>
 
-        <div class="qb-reveal">
-          <button id="revealBtn" class="qb-btn qb-btn-ghost">看答案</button>
+          <div class="qb-reveal">
+            <button id="revealBtn" class="qb-btn qb-btn-ghost">看答案</button>
+          </div>
         </div>
-      </div>
 
-      <!-- 这道题的标记，卡片外面、紧跟着卡片下面，靠右。
-           放卡片外面是因为它不跟着卡片滚/换行 —— 卡片里是「这道题的内容」，
-           标记是给它挂的记号，是两样东西。没跟着卡片一起被框起来也更好点：
-           卡片高度随题目长短变，标记固定在卡片外这一条上，翻页时不会上下跳。
-           间距就靠卡片自己那条 margin-bottom，这儿不再加 -->
-      <div class="qb-tagrow">
-        <!-- 这道题现在的标记，摆在这一条的最左。没标记时不显示，右边那个「标记」
-             会跟着往右挪一下（这一条是靠右排的）—— 知道就行 -->
-        <span id="tagLabel" class="qb-taglabel" hidden></span>
-        <!-- 一道题都没有时不显示：标记是挂在某一道题上的，没有题就没得挂。
-             藏的是外面这层壳、不是按钮本身：壳是 flex + gap，按钮藏了但壳还在的话，
-             那儿会白留一条 10px 的缝 -->
-        <div id="tagPick" class="qb-tagpick" hidden>
-          <button id="tagBtn" class="qb-btn qb-btn-ghost">标记</button>
-          <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
-               最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
-          <div id="tagMenu" class="qb-tagmenu" hidden></div>
+        <!-- 这道题的标记，钉在卡片右下角 -->
+        <div class="qb-tagrow">
+          <!-- 这道题现在的标记，摆在这一条的最左。没标记时不显示，右边那个「标记」
+               会跟着往右挪一下（这一条是靠右排的）—— 知道就行 -->
+          <span id="tagLabel" class="qb-taglabel" hidden></span>
+          <!-- 一道题都没有时不显示：标记是挂在某一道题上的，没有题就没得挂。
+               藏的是外面这层壳、不是按钮本身：壳是 flex + gap，按钮藏了但壳还在的话，
+               那儿会白留一条 10px 的缝 -->
+          <div id="tagPick" class="qb-tagpick" hidden>
+            <button id="tagBtn" class="qb-btn qb-btn-ghost">标记</button>
+            <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
+                 最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
+            <div id="tagMenu" class="qb-tagmenu" hidden></div>
+          </div>
         </div>
       </div>
 
