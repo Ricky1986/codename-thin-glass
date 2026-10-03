@@ -159,6 +159,31 @@
       display: none;
     }
 
+    /* 最大化时标题栏整格透掉,桌面从那一格透上来。
+       得透两层,少一层都看不见效果:
+         1) 容器在标题那一格的底色 —— 窗口那层 #1c1e28 是画在整个容器上的,
+            只透下面那条标题自身的话,露出来的还是同一个 #1c1e28,等于没动;
+         2) 标题自己那层 6% 的白底(下面那条),它是给"窗口浮在桌面上"用的,
+            留在这儿会在这格上再糊一层淡白,也不是全透。
+       这一格正好整个藏在任务栏后面(位置见上面 is-max 那条),透掉之后任务栏
+       后面就是壁纸而不是一块窗口底色 —— 否则任务栏上下是两截:顶上 8px 透着
+       壁纸,往下 40px 压着一块深色。
+       渐变的 40px 从窗口边框的外沿量起(background-origin: border-box)。默认
+       是从边框内侧量,整条会往下错 1px,于是标题栏最底下那一行成了透的,在
+       任务栏下沿底下露出一条 1px 的亮线。这条渐变里的 #1c1e28 要跟 .app-layer
+       的 background 保持一致。 */
+    .layui-layer.app-layer.is-max {
+      background: linear-gradient(to bottom, transparent 0 40px, #1c1e28 40px);
+      background-origin: border-box;
+    }
+
+    /* 标题那条自己的白底。选择器和上面那条基础规则差一个 .is-max(0,4,0 对
+       0,3,0),压得住它。40px 的高度照旧留着 —— 它不参与外观,是 layer 从
+       iframe 高度里扣的那一格。 */
+    .layui-layer.app-layer.is-max .layui-layer-title {
+      background: transparent;
+    }
+
     /* 标题栏:压到 40px */
     .layui-layer.app-layer .layui-layer-title {
       height: 40px;
