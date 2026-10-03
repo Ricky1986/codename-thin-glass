@@ -822,6 +822,7 @@
         // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
         // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
         // 里面出现 0 = 勾了「默认」（没归模块的题）
+        // 勾中的这几个存在后端（public/json/tiku-filter.json），下次打开还是它们
         modules: [],
         filterModuleIds: [],
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
@@ -859,6 +860,9 @@
        * 401 跳登录，code 非 200 弹后端给的 msg，剩下的交给 onOk(data)。
        * 所以 onOk 里只管成功之后干什么，不用再抄一遍这套判断。
        * failText 是拿不到后端 msg 时（HTTP 出错、响应不是 JSON）的兜底话术。
+       *
+       * onOk 可以不传：存一下就走、不看返回值的调用（比如左栏勾选），
+       * 不必为了凑参数写个空函数。
        */
       function req(method, url, data, failText, onOk) {
         var opts = { method: method, headers: {} }
@@ -894,7 +898,7 @@
             if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')')
             if (r.json.code === 401) return (window.location.href = '/login')
             if (r.json.code !== 200) return toast(r.json.msg)
-            onOk(r.json.data)
+            if (onOk) onOk(r.json.data)
           })
           .catch(function() {
             // 断网、请求被掐断之类，没有状态码可报
@@ -1182,6 +1186,25 @@
 
       // ===== 取数 =====
 
+      // 上次在左栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
+      // 后端存在 public/json/tiku-filter.json。
+      // 得先把它拿回来再取别的：题目是按勾选筛的（getList），先取就白筛一次
+      function getPicked() {
+        req('GET', '/tiku/filter', null, '勾选状态加载失败', function(data) {
+          state.filterModuleIds = (data && data.module_id) || []
+        }).then(function() {
+          // 成败都往下走：读不到就当一个都没勾（跟以前一样），页面照常能打开
+          getModules()
+          getList()
+        })
+      }
+
+      // 勾选一变就存回去。存失败只弹条提示，不拦着后续操作：
+      // 这一次没存上顶多下次打开重勾一遍，为此不让人继续筛题不值当
+      function savePicked() {
+        req('POST', '/tiku/filter', { module_id: state.filterModuleIds.join(',') }, '勾选状态没保存上')
+      }
+
       function getModules() {
         req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
           state.modules = data.modules || []
@@ -1219,10 +1242,11 @@
       }
 
       // 勾选变了就回第一题重新取数：翻页范围和计数都跟着新列表走，
-      // 因为 list 本身就是筛过的
+      // 因为 list 本身就是筛过的。顺手存一份到后端，下次打开还是这个勾法
       function reloadPicked() {
         state.index = 0
         state.showAnswer = false
+        savePicked()
         renderModules()
         renderMain()
         getList()
@@ -1370,6 +1394,8 @@
             state.filterModuleIds.splice(i, 1)
             state.index = 0
             state.showAnswer = false
+            // 勾选少了这一项，存的那份也得跟着少
+            savePicked()
           }
 
           // 模块清单和题目列表都得重取：左栏少一行，按它筛的入口也没了。
@@ -1460,6 +1486,8 @@
           if (state.filterModuleIds.indexOf(moduleId) < 0) {
             state.filterModuleIds = [moduleId]
             jumped = true
+            // 存到别的模块去了，勾选也跟着换，这份得存
+            savePicked()
             renderModules()
           }
 
@@ -1546,10 +1574,9 @@
         }
       })
 
-      // 两个请求互不依赖，一起发，别串着等
-      getModules()
-      getList()
-      renderMain()
+      // 先去取勾选，再由它带着取模块清单和题目（见 getPicked），那两个请求不再在这儿发。
+      // 也不在这儿先 renderMain 画一遍空状态：勾过模块的人会先看到一闪「先在左边勾选模块」
+      getPicked()
     })()
   </script>
 </body>

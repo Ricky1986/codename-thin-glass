@@ -301,4 +301,89 @@ class Tiku extends BaseController
 
     return die_json();
   }
+
+  /**
+   * 左栏勾了哪几个模块，存在 public/json/tiku-filter.json，形如：
+   *   { "1": [0, 3] }
+   * 外层 key 是 user_id，值是勾中的模块 id（0 = 左栏那个「默认」）。
+   *
+   * 跟视频页的连播开关（/videos/autonext）一个路子，按登录用户存：
+   * 换台设备登同一个账号，上次勾的还是勾着的。
+   *
+   * 这是纯页面偏好，不属于题库数据：没有它页面照样能开，勾一遍就回来了，
+   * 所以不进库、不建表 —— 坏了重新勾一次的成本，比给它配一张表低得多。
+   */
+  private function pickedFile(): string
+  {
+    return dirname(__DIR__, 2) . '/public/json/tiku-filter.json';
+  }
+
+  /** 文件不存在 / 内容坏了 / 解出来不是数组，一律当「没勾过」，不抛异常 */
+  private function readPicked(int $userId): array
+  {
+    $file = $this->pickedFile();
+    if (!is_file($file)) return [];
+
+    $data = json_decode((string) file_get_contents($file), true);
+    $ids = is_array($data) ? ($data[$userId] ?? []) : [];
+
+    return is_array($ids) ? array_values(array_map('intval', $ids)) : [];
+  }
+
+  /**
+   * 写回整个文件：里面是所有人的勾选，改自己那一条得先把别人的一起读出来。
+   * LOCK_EX 是防两个请求同时写时，后写的把先写的整个覆盖掉。
+   */
+  private function writePicked(int $userId, array $ids): void
+  {
+    $file = $this->pickedFile();
+
+    $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+    if (!is_array($data)) $data = [];
+
+    // 一个都没勾的人不留这一条：没有这条和空数组是同一个意思，不攒一堆 []
+    if ($ids) {
+      $data[$userId] = $ids;
+    } else {
+      unset($data[$userId]);
+    }
+
+    // 外层转成对象再编码：php 的空数组会被 json_encode 成 []，
+    // 文件形状就从 {} 变成 [] 了，读的人（和以后的自己）会以为存坏了
+    file_put_contents(
+      $file,
+      json_encode((object) $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+      LOCK_EX
+    );
+  }
+
+  /**
+   * GET  /tiku/filter          这个用户上次勾了哪几个模块
+   * POST /tiku/filter          写，Body: { module_id: "0,3" }
+   *
+   * 读写合一个 action，靠请求方法区分（跟 /videos/autonext 一个走法）：
+   * 两件事操作的是同一份数据，拆成两个 URL 就得在两边各写一遍文件名和读文件那几行。
+   *
+   * module_id 的格式跟 /tiku/list 完全一样，逗号分隔的一串，空串 = 一个都没勾
+   * （同样是 "0" 表示勾了「默认」那一栏）。页面勾选一变就存这串、拿这串去筛，
+   * 两边口径必须一致，不然存下来的和筛出来的不是一回事。
+   */
+  public function filter()
+  {
+    $userId = get_current_user_id();
+
+    if (!request()->isPost()) {
+      return die_json(data: ['module_id' => $this->readPicked($userId)]);
+    }
+
+    $raw = trim((string) input('param.module_id', ''));
+
+    // 去重：同一个模块勾两遍说不过去，存进去还会让前端那些比长度的判断（比如
+    // 「选择全部」点两下要不要重取）对不上。不排序 —— 勾选本身没有顺序的意思
+    $ids = $raw === '' ? [] : array_values(array_unique(array_map('intval', explode(',', $raw))));
+
+    $this->writePicked($userId, $ids);
+
+    return die_json(data: ['module_id' => $ids]);
+  }
 }
