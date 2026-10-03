@@ -965,7 +965,7 @@
     <div id="area_1" class="qb-toprow-left">题库</div>
 
     <div id="area_2" class="qb-toprow-right">
-      <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
+      <!-- tag 筛选器，单选：未标记 / 每个用过的 tag / 全部。
            一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
            按钮是 JS 按 state.tags 现建的 -->
       <div id="tagBar" class="qb-tagbar" hidden></div>
@@ -1489,22 +1489,23 @@
         }
       }
 
-      // 顶上那排 tag 筛选器。固定两个按钮在前（「全部」「无标记」），后面才是用过的 tag
+      // 顶上那排 tag 筛选器。两头是固定两项：「未标记」在头，「全部」在尾，
+      // 中间才是用过的 tag —— 用得最多的那两个正好落在两端，不用在一排 tag 里找
       function renderTagBar() {
         tagBar.innerHTML = ''
 
-        // 一个 tag 都没标过时整排不显示：这时候「全部」和「无标记」是一回事，
+        // 一个 tag 都没标过时整排不显示：这时候「全部」和「未标记」是一回事，
         // 摆一排按钮只是占地方，还把这页顶得往下缩
         tagBar.hidden = !state.tags.length
         if (tagBar.hidden) return
 
-        tagBar.appendChild(tagChip('全部', null))
         // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
         // 靠的就是它
         tagBar.appendChild(tagChip('未标记', ''))
         state.tags.forEach(function(t) {
           tagBar.appendChild(tagChip(t, t))
         })
+        tagBar.appendChild(tagChip('全部', null))
       }
 
       function tagChip(text, value) {
