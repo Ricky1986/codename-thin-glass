@@ -354,7 +354,7 @@
       align-items: center;
       gap: 8px;
       width: 100%;
-      /* 竖着给得比横着多：一行高一点更好点，尤其触屏。顶上那排动作按钮共用这一条，
+      /* 竖着给得比横着多：一行高一点更好点，尤其触屏。底下那排动作按钮共用这一条，
          所以「全选」「清空」跟模块行一样高，一条栏看着是齐的 */
       padding: 13px 10px;
       margin-bottom: 6px;
@@ -463,11 +463,11 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 顶上「全选」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
+    /* 面板最下「全选」「清空」并排一条，跟模块行一样占满整栏、上面留一样的缝 */
     .module-card-acts {
       display: flex;
       gap: 6px;
-      margin-bottom: 6px;
+      margin-top: 6px;
     }
 
     /* 这两个是动作不是筛选项，所以共用 .module-card-item 的框，但抹掉 button 自带的底色和
@@ -477,7 +477,7 @@
       flex: 1;
       min-width: 0;
       justify-content: center;
-      /* 缝由 .module-card-acts 的 margin-bottom 出，自己别再带一条，不然这一条会高出来 */
+      /* 缝由 .module-card-acts 的 margin-top 出，自己别再带一条，不然这一条会高出来 */
       margin-bottom: 0;
       font-family: inherit;
       color: var(--accent);
@@ -568,6 +568,11 @@
       .module-card-add {
         width: auto;
         flex: none;
+        margin-top: 0;
+      }
+
+      /* 同上：横排的间距全交给 .module-card 的 gap */
+      .module-card-acts {
         margin-top: 0;
       }
 
@@ -975,7 +980,7 @@
 
   <div id="app">
     <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
-         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点顶上那个「全选」——
+         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点面板最下那个「全选」——
          所以「全部」也是一种勾选，不是一个不勾。
          勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
          模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
@@ -1273,13 +1278,13 @@
         return '默认'
       }
 
-      // 左栏顶上那两个动作：「选择全部」= 每一行都勾上，「清空」= 一个都不勾。
+      // 左栏最下面那两个动作：「选择全部」= 每一行都勾上，「清空」= 一个都不勾。
       // 它们不是可勾的筛选项，是两个按钮，共用 .module-card-item 那个圆角框的外壳
       function sideActions() {
         var wrap = document.createElement('div')
         wrap.className = 'module-card-acts'
         wrap.appendChild(sideActBtn('全选', '勾选下面所有模块', pickAllModules))
-        wrap.appendChild(sideActBtn('清空', '取消勾选所有模块', clearPicked))
+        wrap.appendChild(sideActBtn('清空选择', '取消勾选所有模块', clearPicked))
         return wrap
       }
 
@@ -1415,12 +1420,11 @@
       function renderModules() {
         // 整栏重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
-        // 顶上那排动作也得一起清（它是个容器，身上没有 .module-card-item）
+        // 底下那排动作也得一起清（它是个容器，身上没有 .module-card-item）
         var old = side.querySelectorAll('.module-card-item, .module-card-acts, .module-card-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
         var rows = [
-          sideActions(),
           // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
           // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）
           sideRow({
@@ -1471,6 +1475,10 @@
 
         for (var j = 0; j < rows.length; j++) side.insertBefore(rows[j], sideEmpty)
 
+        // 「全选」「清空」钉在面板最下（appendChild 就是卡片最后一个孩子，
+        // 排在「＋ 新建模块」和它那个表单后面）。它是这一栏的收尾动作，跟着模块行排在上面会挡路
+        side.appendChild(sideActions())
+
         sideEmpty.hidden = state.modules.length > 0
 
         // 插进文档才 focus 得上（光建出来还没挂上去的元素拿不到焦点）。
@@ -1493,7 +1501,7 @@
         tagBar.appendChild(tagChip('全部', null))
         // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
         // 靠的就是它
-        tagBar.appendChild(tagChip('无标记', ''))
+        tagBar.appendChild(tagChip('未标记', ''))
         state.tags.forEach(function(t) {
           tagBar.appendChild(tagChip(t, t))
         })
