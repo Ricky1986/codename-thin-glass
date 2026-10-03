@@ -87,7 +87,7 @@
       gap: 20px;
     }
 
-    .qb-side {
+    .module-card {
       flex: none;
       /* 不跟着 #app 一起拉高：模块就几个，撑到整屏高就是一个空框子。
          max-height 顶着容器高度，模块多了还是在栏里滚，不会把页面顶长 */
@@ -101,7 +101,7 @@
       overflow-y: auto;
     }
 
-    .qb-side-title {
+    .module-card-title {
       padding: 0 10px;
       margin-bottom: 8px;
       font-size: 12px;
@@ -115,7 +115,7 @@
        每个模块是一个自己的圆角框，行间留缝，不然上下两条边贴一起看不出是几个框。
        position:relative 是给下面那个藏起来的方框当锚点：不锚在自己这一行上的话，
        键盘 Tab 到它时浏览器要把它滚进视野，页面会跳到顶上 */
-    .qb-side-item {
+    .module-card-item {
       position: relative;
       display: flex;
       align-items: center;
@@ -135,7 +135,7 @@
 
     /* 模块名可能很长，撑破 240px 的栏就把整页挤歪了。min-width:0 是让 flex 子项肯收窄，
        否则 ellipsis 不会生效 */
-    .qb-side-name {
+    .module-card-name {
       min-width: 0;
       white-space: nowrap;
       overflow: hidden;
@@ -143,7 +143,7 @@
     }
 
     /* (5) 紧跟在模块名后面。flex:none 是必须的：名字被 ellipsis 截掉时别把它也一起挤没 */
-    .qb-side-count {
+    .module-card-count {
       flex: none;
       font-size: 12px;
       color: var(--faint);
@@ -154,14 +154,14 @@
     /* 行尾那两个按钮推到卡片最右：名字和题数留在左边，中间那段空档由这条 margin 吃掉。
        只给第一个（:first-of-type）—— 两个都给的话空档会摊在它俩中间，✎ 和 ✕ 就分家了。
        名字长到挤满时没有空档，这条 auto 就是 0，不影响截断 */
-    .qb-side-item button:first-of-type {
+    .module-card-item button:first-of-type {
       margin-left: auto;
     }
 
     /* 改名的 ✎。压暗常驻，不在 hover 时才冒出来：窄屏下左栏是一排可滑的按钮，
        触屏没有 hover，藏起来就没人知道这行能点。宽度固定，不然长名字 hover 时
        会因为腾地方而重排一下 */
-    .qb-side-edit {
+    .module-card-edit {
       flex: none;
       width: 20px;
       height: 20px;
@@ -178,18 +178,18 @@
       transition: opacity .15s ease, color .15s ease, background .15s ease;
     }
 
-    .qb-side-item:hover .qb-side-edit {
+    .module-card-item:hover .module-card-edit {
       opacity: 1;
     }
 
-    .qb-side-edit:hover {
+    .module-card-edit:hover {
       color: var(--text);
       background: rgba(255, 255, 255, .1);
     }
 
     /* 删除（只有空模块才有这个 ✕）。跟 ✎ 共用上面的底子，hover 换成告警色。
-       得排在 .qb-side-edit:hover 后面：两条特异性一样，靠先后决出胜负 */
-    .qb-side-del:hover {
+       得排在 .module-card-edit:hover 后面：两条特异性一样，靠先后决出胜负 */
+    .module-card-del:hover {
       color: var(--danger);
       background: rgba(255, 138, 128, .12);
     }
@@ -217,67 +217,67 @@
       opacity: .9;
     }
 
-    .qb-side-item:hover {
+    .module-card-item:hover {
       color: var(--text);
       background: var(--panel-hover);
     }
 
     /* 选中：底色比 hover 那档更实，边上再补一圈同色的，整张卡看着是亮的。
        排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在亮卡上不该变灰 */
-    .qb-side-item.active {
+    .module-card-item.active {
       color: #dce8ff;
       background: rgba(91, 141, 239, .3);
       border-color: rgba(91, 141, 239, .55);
     }
 
     /* 顶上「选择全部」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
-    .qb-side-acts {
+    .module-card-acts {
       display: flex;
       gap: 6px;
       margin-bottom: 6px;
     }
 
-    /* 这两个是动作不是筛选项，所以共用 .qb-side-item 的框，但抹掉 button 自带的底色和
+    /* 这两个是动作不是筛选项，所以共用 .module-card-item 的框，但抹掉 button 自带的底色和
        字体（不改的话会是系统按钮的灰底 + Arial）。字用 accent：跟下面那些「勾/不勾」的
        行区分开，一眼看出是能点的 */
-    .qb-side-act {
+    .module-card-act {
       flex: 1;
       min-width: 0;
       justify-content: center;
-      /* 缝由 .qb-side-acts 的 margin-bottom 出，自己别再带一条，不然这一条会高出来 */
+      /* 缝由 .module-card-acts 的 margin-bottom 出，自己别再带一条，不然这一条会高出来 */
       margin-bottom: 0;
       font-family: inherit;
       color: var(--accent);
       background: transparent;
     }
 
-    .qb-side-empty {
+    .module-card-empty {
       padding: 6px 10px;
       font-size: 13px;
       color: var(--faint);
     }
 
     /* 左栏底部那条「＋ 新建模块」，跟上面模块行一样占满整栏 */
-    .qb-side-add {
+    .module-card-add {
       width: 100%;
       margin-top: 8px;
     }
 
     /* 左栏里的行内表单：输入框一行、确定/取消一行 —— 240px 宽横着放不下三样。
        新建模块、模块改名、删模块确认共用这一套 */
-    .qb-side-form-input {
+    .module-card-form-input {
       width: 100%;
     }
 
     /* 删模块那行没有输入框，换一句问话顶在上面。模块名可能很长，得让它断行 */
-    .qb-side-form-tip {
+    .module-card-form-tip {
       font-size: 12px;
       line-height: 1.5;
       color: var(--muted);
       word-break: break-word;
     }
 
-    .qb-side-form-btns {
+    .module-card-form-btns {
       display: flex;
       gap: 6px;
       margin-top: 6px;
@@ -285,7 +285,7 @@
 
     /* 只有左栏底部那个新建表单要跟上面的「＋ 新建模块」隔开；
        改名的表单是顶替掉某一行，得跟上下别的行贴齐 */
-    .qb-side-add-form {
+    .module-card-add-form {
       margin-top: 8px;
     }
 
@@ -319,7 +319,7 @@
         gap: 12px;
       }
 
-      .qb-side {
+      .module-card {
         display: flex;
         gap: 6px;
         width: auto;
@@ -331,46 +331,46 @@
         overflow-y: hidden;
       }
 
-      .qb-side-title {
+      .module-card-title {
         display: none;
       }
 
-      .qb-side-item {
+      .module-card-item {
         width: auto;
         flex: none;
-        /* 横排时行距由 .qb-side 的 gap 管。留着这条 margin 的话只有模块行矮 6px，
+        /* 横排时行距由 .module-card 的 gap 管。留着这条 margin 的话只有模块行矮 6px，
            旁边的「＋ 新建模块」跟它就不一样高了 */
         margin-bottom: 0;
       }
 
       /* 建模块这两块也得躺平混进这一排。留 width:100% 的话它会占满整条，
          把别的项挤成一团 —— 这里的 100% 是整条带子的宽，不是竖栏那 240px。
-         间距交给 .qb-side 的 gap，自己那点 margin-top 要清掉 */
-      .qb-side-add {
+         间距交给 .module-card 的 gap，自己那点 margin-top 要清掉 */
+      .module-card-add {
         width: auto;
         flex: none;
         margin-top: 0;
       }
 
-      .qb-side-add-form,
-      .qb-side-form {
+      .module-card-add-form,
+      .module-card-form {
         display: flex;
         gap: 6px;
         flex: none;
         margin-top: 0;
       }
 
-      .qb-side-form-input {
+      .module-card-form-input {
         width: 130px;
         flex: none;
       }
 
       /* 横排下这行问话跟输入框一样躺平：让它被压窄的话会折成好几行，把这排顶高 */
-      .qb-side-form-tip {
+      .module-card-form-tip {
         flex: none;
       }
 
-      .qb-side-form-btns {
+      .module-card-form-btns {
         margin-top: 0;
       }
     }
@@ -903,24 +903,24 @@
          勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
          模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
          所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
-    <aside class="qb-side">
-      <div class="qb-side-title">模块</div>
+    <div class="module-card">
+      <div class="module-card-title">模块</div>
 
-      <div id="sideEmpty" class="qb-side-empty" hidden>还没有模块</div>
+      <div id="sideEmpty" class="module-card-empty" hidden>还没有模块</div>
 
       <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
            建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
-      <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm qb-side-add">＋ 新建模块</button>
+      <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
 
       <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
-      <div id="sideAddForm" class="qb-side-add-form" hidden>
-        <input id="sideName" class="qb-input qb-side-form-input" placeholder="模块名">
-        <div class="qb-side-form-btns">
+      <div id="sideAddForm" class="module-card-add-form" hidden>
+        <input id="sideName" class="qb-input module-card-form-input" placeholder="模块名">
+        <div class="module-card-form-btns">
           <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
           <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
         </div>
       </div>
-    </aside>
+    </div>
 
     <main class="qb-main">
       <!-- 顶上这一行：左边 tag 筛选器，右边那两个按钮。合一行是为了省一条高度 ——
@@ -1048,7 +1048,7 @@
       'use strict'
 
       // ===== 页面上的固定元素 =====
-      var side = document.querySelector('.qb-side')
+      var side = document.querySelector('.module-card')
       var sideEmpty = document.getElementById('sideEmpty')
       var sideAddBtn = document.getElementById('sideAddBtn')
       var sideAddForm = document.getElementById('sideAddForm')
@@ -1210,10 +1210,10 @@
       }
 
       // 左栏顶上那两个动作：「选择全部」= 每一行都勾上，「清空」= 一个都不勾。
-      // 它们不是可勾的筛选项，是两个按钮，共用 .qb-side-item 那个圆角框的外壳
+      // 它们不是可勾的筛选项，是两个按钮，共用 .module-card-item 那个圆角框的外壳
       function sideActions() {
         var wrap = document.createElement('div')
-        wrap.className = 'qb-side-acts'
+        wrap.className = 'module-card-acts'
         wrap.appendChild(sideActBtn('全选', '勾选下面所有模块', pickAllModules))
         wrap.appendChild(sideActBtn('清空', '取消勾选所有模块', clearPicked))
         return wrap
@@ -1222,7 +1222,7 @@
       function sideActBtn(text, title, onClick) {
         var btn = document.createElement('button')
         btn.type = 'button'
-        btn.className = 'qb-side-item qb-side-act'
+        btn.className = 'module-card-item module-card-act'
         btn.title = title
         btn.textContent = text
         btn.addEventListener('click', onClick)
@@ -1232,7 +1232,7 @@
       // 左栏一行 = 方框 + 名字 (+ 题数)
       function sideRow(opt) {
         var row = document.createElement('label')
-        row.className = 'qb-side-item' + (opt.active ? ' active' : '')
+        row.className = 'module-card-item' + (opt.active ? ' active' : '')
         row.title = opt.title
 
         var box = document.createElement('input')
@@ -1243,13 +1243,13 @@
         row.appendChild(box)
 
         var name = document.createElement('span')
-        name.className = 'qb-side-name'
+        name.className = 'module-card-name'
         name.textContent = opt.name
         row.appendChild(name)
 
         if (opt.count !== undefined) {
           var count = document.createElement('span')
-          count.className = 'qb-side-count'
+          count.className = 'module-card-count'
           count.textContent = '(' + opt.count + ')'
           row.appendChild(count)
         }
@@ -1257,10 +1257,10 @@
         // 行尾这两个按钮只有真模块有（「默认」不是能改能删的东西）。
         // 它们在 label 里，但 button 属于 interactive content，点它不会连带把方框也勾上
         if (opt.onEdit) {
-          row.appendChild(rowBtn('qb-side-edit', '重命名', '✎', opt.onEdit))
+          row.appendChild(rowBtn('module-card-edit', '重命名', '✎', opt.onEdit))
         }
         if (opt.onDelete) {
-          row.appendChild(rowBtn('qb-side-edit qb-side-del', '删除', '✕', opt.onDelete))
+          row.appendChild(rowBtn('module-card-edit module-card-del', '删除', '✕', opt.onDelete))
         }
 
         return row
@@ -1280,10 +1280,10 @@
       // 改名那一行：把整行换成一个输入框 + 确定/取消，样式跟左栏底部的新建表单共用
       function moduleEditRow(m) {
         var form = document.createElement('div')
-        form.className = 'qb-side-form'
+        form.className = 'module-card-form'
 
         var input = document.createElement('input')
-        input.className = 'qb-input qb-side-form-input'
+        input.className = 'qb-input module-card-form-input'
         input.placeholder = '模块名'
         input.value = m.name
         input.addEventListener('keydown', function(e) {
@@ -1295,7 +1295,7 @@
         })
 
         var btns = document.createElement('div')
-        btns.className = 'qb-side-form-btns'
+        btns.className = 'module-card-form-btns'
 
         var ok = document.createElement('button')
         ok.className = 'qb-btn qb-btn-sm'
@@ -1320,15 +1320,15 @@
       // 所以点了 ✕ 不是直接删，而是把这一行换成这句问话
       function moduleDeleteRow(m) {
         var form = document.createElement('div')
-        form.className = 'qb-side-form'
+        form.className = 'module-card-form'
 
         var tip = document.createElement('div')
-        tip.className = 'qb-side-form-tip'
+        tip.className = 'module-card-form-tip'
         tip.textContent = '删除模块「' + m.name + '」？'
         form.appendChild(tip)
 
         var btns = document.createElement('div')
-        btns.className = 'qb-side-form-btns'
+        btns.className = 'module-card-form-btns'
 
         var ok = document.createElement('button')
         ok.className = 'qb-btn qb-btn-sm'
@@ -1351,8 +1351,8 @@
       function renderModules() {
         // 整栏重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
-        // 顶上那排动作也得一起清（它是个容器，身上没有 .qb-side-item）
-        var old = side.querySelectorAll('.qb-side-item, .qb-side-acts, .qb-side-form')
+        // 顶上那排动作也得一起清（它是个容器，身上没有 .module-card-item）
+        var old = side.querySelectorAll('.module-card-item, .module-card-acts, .module-card-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
         var rows = [
@@ -1376,7 +1376,7 @@
         state.modules.forEach(function(m) {
           if (m.id === state.editingModuleId) {
             var form = moduleEditRow(m)
-            editInput = form.querySelector('.qb-side-form-input')
+            editInput = form.querySelector('.module-card-form-input')
             rows.push(form)
             return
           }
