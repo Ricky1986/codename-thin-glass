@@ -90,33 +90,38 @@
 
     /* ===== 顶栏 ===== */
 
-    /* 一条通铺到窗口两边（那圈负 margin 是抵消 body 的左右 padding），
-       底下那条线就是 tiku.html 里那条通栏横线。
+    /* 一条通铺到窗口两边（那圈负 margin 是抵消 body 的左右 padding）。
        排成一行是为了让里面那两块并排站：块级元素直接摞着就上下叠了 */
     .qb-toprow {
       display: flex;
       align-items: stretch;
       margin: 0 -20px;
       padding: 20px;
-      border-bottom: 1px solid var(--accent);
     }
 
-    /* 顶栏最左那块，空着只占位。宽度取侧栏 240px + 栏间距 20px，
-       这样右边 #area_2 里的 tag 筛选器，左边正好跟下面内容区的卡片左边对齐
-       （只取 240 的话会差一条缝的距离） */
+    /* 顶栏最左那块，空着只占位。固定 260px，跟下面侧栏(#area_3)一样宽 ——
+       所以右边 #area_2 的左边跟侧栏的右边缘齐平。
+       那圈负 margin 是把它从顶栏的 padding 里拽出来贴到屏幕上：
+       左边抵掉顶栏的 padding-left，顶栏自己又抵掉了 body 的 padding-left，所以左边缘 = 屏幕最左；
+       上下两个 -20px 让它填满顶栏整条高度，上边缘就是屏幕最上 */
     .qb-toprow-left {
       flex: none;
       width: 260px;
+      margin: -20px 0 -20px -20px;
     }
 
     /* 顶栏右边那一块：左边 tag 筛选器，右边「编辑」「新建题目」。
-       这一排原来在 tiku.html 里就是整个顶栏，现在挪进这一格，里面的排法照旧 */
+       这一排原来在 tiku.html 里就是整个顶栏，现在挪进这一格，里面的排法照旧。
+       那圈负 margin 跟 #area_1 是对称的：右边抵掉顶栏的 padding-right（顶栏自己又抵掉了
+       body 的 padding-right），右边缘 = 屏幕最右；上下的 -20px 让它填满顶栏整条高度 ——
+       两个都是顶栏的拉伸项，撑完一样高 */
     .qb-toprow-right {
       flex: 1;
       min-width: 0;
       display: flex;
       align-items: center;
       gap: 10px;
+      margin: -20px -20px -20px 0;
     }
 
     /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
@@ -264,7 +269,7 @@
 
     /* ===== 顶栏下面这一块：左边侧栏(#area_3)，右边内容区(#area_4) ===== */
 
-    /* margin-top 是跟顶栏那条线拉开的距离（body 的上 padding 让给顶栏了）。
+    /* margin-top 是跟顶栏拉开的距离（body 的上 padding 让给顶栏了）。
        横排是默认的 flex-direction，别写成 column —— 那样两块就上下叠了 */
     #app {
       display: flex;
@@ -273,11 +278,32 @@
       margin-top: 20px;
     }
 
-    /* 左栏这一格：宽 240px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
-       它自己不带任何样式（边框、底色都是 .module-card 的），只是个槽位 */
+    /* 四块各给一块底色，先把各占哪一片地方看清楚 —— 不是配色方案，看清楚了就删掉这几条 */
+    #area_1 {
+      background: red;
+    }
+
+    #area_2 {
+      background: green;
+    }
+
+    #area_3 {
+      background: yellow;
+    }
+
+    #area_4 {
+      background: blue;
+    }
+
+    /* 左栏这一格：固定 260px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
+       它自己不带任何样式（边框、底色都是 .module-card 的），只是个槽位。
+       那两条负 margin 是把它从 body/#app 的内缩里拽出来：
+       左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
+       上边抵掉 #app 的 margin-top，上边缘正好压在 <header> 的下边缘上，中间不留缝 */
     .qb-side {
       flex: none;
-      width: 240px;
+      width: 260px;
+      margin: -20px 0 0 -20px;
     }
 
     /* 模块筛选卡片。宽度由上面那一格定死，这里不写 width。
@@ -554,28 +580,18 @@
 
     /* ===== 内容区（#area_4） ===== */
 
-    /* 侧栏右边剩下的全是它：上面题目卡片、下面翻页条 */
+    /* 侧栏右边剩下的全是它：上面题目卡片、下面翻页条。
+       三条负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
+       左边抵掉 #app 的 gap，贴住 #area_3 的右边缘，中间不留缝；
+       右边抵掉 body 的 padding-right，贴到屏幕最右。
+       底边没动，还停在 body 的下 padding 上面 */
     .qb-main {
       position: relative;
       display: flex;
       flex-direction: column;
       flex: 1;
       min-width: 0;
-    }
-
-    /* 卡片左边那条竖线，从顶栏那条通栏横线一直到窗口底。
-       挂在右边这一列上而不是卡片上：卡片只有它自己那么高，这列是整列高，线才拉得满。
-       这列的左边就是卡片的左边，所以 left 取负值 = 落在卡片框外，取栏间距的一半
-       正好在缝中间；top -20 是补 #app 的 margin-top，顶到顶栏那条线；
-       bottom -20 是补 body 的下 padding，顶到窗口底 */
-    .qb-main::before {
-      content: '';
-      position: absolute;
-      left: -10px;
-      top: -20px;
-      bottom: -20px;
-      width: 1px;
-      background: var(--accent);
+      margin: -20px -20px 0 -20px;
     }
 
     /* ===== 底部翻页条 ===== */
