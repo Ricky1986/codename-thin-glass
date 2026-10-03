@@ -122,21 +122,23 @@
       overflow: hidden;
     }
 
-    /* 最大化:让出顶部任务栏,任务栏始终可见。尺寸由这几条 !important 定,
-       inline 的宽高原地留着不动 —— 最大化前的值就是还原时要写回去的值。 */
+    /* 最大化:尺寸由这几条 !important 定,inline 的宽高原地留着不动 ——
+       最大化前的值就是还原时要写回去的值。
+       顶上比任务栏下沿再高 40px(正好一个标题栏),让标题栏压住任务栏那一条;
+       顶上去多少高度就补回多少,下沿照旧停在视口底。 */
     .layui-layer.app-layer.is-max {
-      top: var(--taskbar-h) !important;
+      top: calc(var(--taskbar-h) - 40px) !important;
       left: 0 !important;
       width: 100% !important;
-      height: calc(100% - var(--taskbar-h)) !important;
+      height: calc(100% - var(--taskbar-h) + 40px) !important;
       border-radius: 0;
       /* 左右和下边不要边框(铺满时那会各留一条 1px 亮边,而且贴着屏幕边),
-         但顶上这条留着 —— 最大化后窗口紧贴任务栏下沿,少了它内容区和任务栏
-         就粘成一片。border-box 下这 1px 从内容高里扣,layer 量 e.height()
-         算出来的 iframe 高度跟着少 1px,不会溢出去。 */
+         但顶上这条留着 —— 少了它标题栏和桌面就粘成一片。border-box 下这 1px
+         从内容高里扣,layer 量 e.height() 算出来的 iframe 高度跟着少 1px,
+         不会溢出去。 */
       border: 0;
-      /* 这一条要的是暗的分隔,不是白的描边:顶上压着任务栏,画成白色亮线
-         看着像窗口没贴到边、露了道缝,深色才是"上下两层叠着"。
+      /* 这一条要的是暗的分隔,不是白的描边:画成白色亮线看着像窗口没贴到边、
+         露了道缝,深色才是"上下两层叠着"。
          整条 border 抽到 --win-max-top-border,粗细和颜色在一个地方改 */
       border-top: var(--win-max-top-border);
     }
@@ -1273,9 +1275,10 @@
       el.style.animation = 'none';
       el.style.transformOrigin = '50% 50%';
       el.style.transition = 'transform ' + FLY_MS + 'ms ease-in, opacity ' + FLY_MS + 'ms ease-in';
-      // 窗口本来压在任务栏底下(z-index 是 1000+ 那档,任务栏 2e7),不抬起来的话
-      // 最后一段路是在任务栏背后糊掉的,看不到"落进按钮"那一下
-      el.style.zIndex = 20000001;
+      // 抬到其它窗口之上,飞行那段才不会被别的窗口盖住。上限压在任务栏那档
+      // (2e7)以下 —— 任务栏要永远盖过任何窗口,飞行中的窗口也不例外,所以
+      // 飞向任务栏按钮的最后一段是在任务栏背后走的
+      el.style.zIndex = WIN_Z + 1000;
       el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + to.width / from.width + ')';
       el.style.opacity = '0';
 
