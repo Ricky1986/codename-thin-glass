@@ -4,12 +4,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>题库</title>
-  <!-- 这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
+  <title>题库框架</title>
+  <!-- 这是 tiku.html 的壳：功能一样，只是按「顶栏两块 + 侧栏 + 内容区」四格摆。
+       四格各装什么：
+         #area_1  「题库」两个字。宽 260px，跟下面的侧栏一样
+         #area_2  tag 筛选器 +「编辑」「新建题目」
+         #area_3  .module-card（模块筛选那一栏）
+         #area_4  题目卡片 + 上一题/下一题
+       这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
        CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
        浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
   <style>
-    /* 配色跟笔记页(public/app/note.html)是同一套 token，两个页面切换时不该像换了个应用 */
+    /* 配色跟笔记页(public/app/note.html)、tiku.html 是同一套 token，页面切换时不该像换了个应用 */
     :root {
       color-scheme: dark;
       --bg: #0d1017;
@@ -41,13 +47,14 @@
       height: 100%;
     }
 
-    /* 撑满视口：右边那一列得有确定的高度，才能把剩下的分给题目卡片（见 .qb-item） */
+    /* 竖排：顶栏一条，剩下的全归下面那块。
+       上边不留 padding —— 顶栏要自己贴到窗口顶上 */
     body {
       display: flex;
       flex-direction: column;
       min-height: 100%;
       margin: 0;
-      padding: 20px;
+      padding: 0 20px 20px;
       font-family: var(--font);
       font-size: 14px;
       color: var(--text);
@@ -80,20 +87,245 @@
       background: transparent;
     }
 
-    /* 左边模块栏，右边题目 */
+    /* ===== 顶栏 ===== */
+
+    /* 一条通铺到窗口两边（那圈负 margin 是抵消 body 的左右 padding）。
+       排成一行是为了让里面那两块并排站：块级元素直接摞着就上下叠了 */
+    .qb-toprow {
+      display: flex;
+      align-items: stretch;
+      margin: 0 -20px;
+      padding: 20px;
+    }
+
+    /* 顶栏最左那块，放「题库」两个字，顺带占位。固定 260px，跟下面侧栏(#area_3)一样宽 ——
+       所以右边 #area_2 的左边跟侧栏的右边缘齐平。
+       那圈负 margin 是把它从顶栏的 padding 里拽出来贴到屏幕上：
+       左边抵掉顶栏的 padding-left，顶栏自己又抵掉了 body 的 padding-left，所以左边缘 = 屏幕最左；
+       上下两个 -20px 让它填满顶栏整条高度，上边缘就是屏幕最上 */
+    .qb-toprow-left {
+      flex: none;
+      width: 260px;
+      /* 「题库」离这一格左上角的距离（四块一块儿给的 20px） */
+      padding: 20px;
+      /* 「题库」用大字、加粗，横竖都居中（这一格跟右边那排按钮一样高，居中了就跟着对齐）。
+         字体不另写，跟着 body 那套 --font 走 */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      /* 就两个字，拉开一点。数值随意调 */
+      letter-spacing: 2px;
+      /* 右边缘一条竖线，跟 #area_3 那条、顶栏那条横线同一个灰。
+         宽度是 border-box 的，这 1px 从 260px 里吃 */
+      border-right: 1px solid var(--border-strong);
+      /* 两块顶栏各画半条，加起来就是通栏的那条横线。
+         两块一样高、下边缘又齐平，所以中间接得上，看不出是两段 */
+      border-bottom: 1px solid var(--border-strong);
+      margin: -20px 0 -20px -20px;
+    }
+
+    /* 顶栏右边那一块：左边 tag 筛选器，右边「编辑」「新建题目」。
+       这一排原来在 tiku.html 里就是整个顶栏，现在挪进这一格，里面的排法照旧。
+       那圈负 margin 跟 #area_1 是对称的：右边抵掉顶栏的 padding-right（顶栏自己又抵掉了
+       body 的 padding-right），右边缘 = 屏幕最右；上下的 -20px 让它填满顶栏整条高度 ——
+       两个都是顶栏的拉伸项，撑完一样高 */
+    .qb-toprow-right {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      /* 这圈 padding 是给 tag 筛选器和那排按钮留的边距 —— 外框贴着屏幕角和 <header> 下沿，
+         里面的东西靠它退回来，不然按钮会直接顶在屏幕边上 */
+      padding: 20px;
+      /* 接上 #area_1 那半条，画到屏幕最右 */
+      border-bottom: 1px solid var(--border-strong);
+      margin: -20px -20px -20px 0;
+    }
+
+    /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
+       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，不然这一行
+       撑宽了会把右边两个按钮挤歪。
+       flex:1 是把它从「一行排到底那么宽」压回可用宽度，多余的在它内部换行；
+       不写的话它会按所有按钮一行排完的宽度去要地方，右边那两个就没了 */
+    .qb-tagbar {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .qb-tag {
+      height: 28px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      transition: color .15s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .qb-tag:hover {
+      color: var(--text);
+      background: var(--panel-hover);
+    }
+
+    /* 选中的那个：跟左栏勾中的模块行同一档（accent 的淡底 + 一圈同色描边）。
+       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
+    .qb-tag.active {
+      color: #dce8ff;
+      background: rgba(91, 141, 239, .3);
+      border-color: rgba(91, 141, 239, .55);
+    }
+
+    /* 卡片里钉在右下角那一条：这道题现在的标记 +「标记」按钮。
+       它是 .qb-item 竖排 flex 的最后一项，所以正文那块滚到哪儿它都在原处 */
+    .qb-tagrow {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      /* 跟上面滚动的正文之间留一条缝 */
+      margin-top: 10px;
+    }
+
+    /* 当前这道题的标记，摆在「标记」按钮左边。跟上面那排筛选按钮长得像（本来就是一回事），
+       但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
+    .qb-taglabel {
+      max-width: 240px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--accent);
+      border: 1px solid rgba(91, 141, 239, .35);
+      border-radius: 999px;
+      background: rgba(91, 141, 239, .12);
+      cursor: default;
+      /* 标记能写到 100 个字，不封顶的话它自己撑出屏幕、把右边两个按钮也顶没了 */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 右边那两个按钮。间距和贴边都交给外面那层（.qb-toprow-right 的 gap + .qb-tagbar 的
+       flex:1），这里只管自己这一小排。
+       那条 margin-left: auto 是给「一个 tag 都没标过」的时候留的：那时 tagBar 整个
+       hidden，前面没有 flex:1 顶着了，没这一条两个按钮会贴到左边去 */
+    .qb-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
+       挂在这个 relative 上方向才对。得是按钮自己这一圈，不能挂到上面那排
+       （.qb-tagrow）上 —— 那排整行宽，菜单会按整行去定位 */
+    .qb-tagpick {
+      position: relative;
+    }
+
+    /* 用一个浮层而不是 <select>：里面除了现成的标记，最后还要混一条「自定义…」，
+       那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线）。
+       所以得自己找个方向：这一条紧贴卡片下沿，往下开正好盖住翻页条，
+       往上翻是盖住卡片底部 —— 卡片是内容、翻页是操作，盖内容。右边缘跟按钮对齐
+       （不是左对齐）：菜单比按钮宽，左对齐会往右边探出去 */
+    .qb-tagmenu {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      right: 0;
+      /* 盖在题卡和翻页条上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
+      z-index: 900;
+      min-width: 100%;
+      max-width: 260px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+    }
+
+    .qb-tagmenu-item {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      color: var(--text);
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      /* 标记是用户自己敲的，可能很长，一条撑宽了菜单会横出工具栏 */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background .15s ease, color .15s ease;
+    }
+
+    .qb-tagmenu-item:hover {
+      background: var(--panel-hover);
+    }
+
+    /* 上面是「选项」（现成的标记，点一条贴上去），下面是「动作」，两码事，拉开一条线。
+       做成单独一条元素、而不是给动作那组的第一项加 border-top：那样以后多一条动作，
+       还得决定谁带线、顺序一动还得跟着挪 */
+    .qb-tagmenu-sep {
+      margin: 5px 0 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* 动作那几条：字用 accent —— 跟左栏「选择全部」那些动作一个说法 */
+    .qb-tagmenu-act {
+      color: var(--accent);
+    }
+
+    /* ===== 顶栏下面这一块：左边侧栏(#area_3)，右边内容区(#area_4) ===== */
+
+    /* margin-top 是跟顶栏拉开的距离（body 的上 padding 让给顶栏了）。
+       横排是默认的 flex-direction，别写成 column —— 那样两块就上下叠了 */
     #app {
       display: flex;
       flex: 1;
       gap: 20px;
+      margin-top: 20px;
     }
 
-    .module-card {
+    /* 四块自己不带底色（跟 tiku.html 一样）：露出来的是 body 那层渐变，
+       有底色的是塞在里面的组件 —— 侧栏是 .module-card 的 var(--panel)，
+       题卡是 .qb-item 的 var(--panel-2) */
+
+    /* 左栏这一格：固定 260px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
+       它自己不带任何样式（边框、底色都是 .module-card 的），只是个槽位。
+       那几条负 margin 是把它从 body/#app 的内缩里拽出来：
+       左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
+       上边抵掉 #app 的 margin-top，上边缘正好压在 <header> 的下边缘上，中间不留缝；
+       下边抵掉 body 的 padding-bottom，底边缘 = 屏幕最下 —— 高度还是拉伸的，
+       这一条只是让它的外框从 #app 的底线再往下探 20px */
+    .qb-side {
       flex: none;
-      /* 不跟着 #app 一起拉高：模块就几个，撑到整屏高就是一个空框子。
-         max-height 顶着容器高度，模块多了还是在栏里滚，不会把页面顶长 */
-      align-self: flex-start;
+      width: 260px;
+      /* 里面是 .module-card，这圈 padding 就是卡片离这一格四边的距离 */
+      padding: 20px;
+      /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
+         这 1px 从 260px 里吃，不会把右边推开 */
+      border-right: 1px solid var(--border-strong);
+      margin: -20px 0 -20px -20px;
+    }
+
+    /* 模块筛选卡片。宽度由上面那一格定死，这里不写 width。
+       max-height 顶着这一格的高度：模块多了在卡片里滚，不跟着 #app 一起拉高 ——
+       模块就几个，撑到整屏高就是个空框子 */
+    .module-card {
       max-height: 100%;
-      width: 240px;
       padding: 12px 8px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -122,7 +354,7 @@
       gap: 8px;
       width: 100%;
       /* 竖着给得比横着多：一行高一点更好点，尤其触屏。顶上那排动作按钮共用这一条，
-         所以「选择全部」「清空」跟模块行一样高，一条栏看着是齐的 */
+         所以「全选」「清空」跟模块行一样高，一条栏看着是齐的 */
       padding: 13px 10px;
       margin-bottom: 6px;
       font-size: 14px;
@@ -230,7 +462,7 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 顶上「选择全部」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
+    /* 顶上「全选」「清空」并排一条，跟模块行一样占满整栏、底下留一样的缝 */
     .module-card-acts {
       display: flex;
       gap: 6px;
@@ -289,29 +521,6 @@
       margin-top: 8px;
     }
 
-    /* 右侧：顶栏 + 卡片 + 翻页，翻页还是靠 margin-top:auto 压到底 */
-    .qb-main {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-width: 0;
-    }
-
-    /* 题目卡片左边那条竖线，从页面顶一直到页面底。
-       挂在右边这一列上而不是卡片上：卡片只有它自己那么高，这列是整页高，线才拉得满。
-       这列的左边就是卡片的左边，所以 left 取负值 = 落在卡片框外；
-       top/bottom 各多探出 20px 是补 body 那圈 padding，正好顶到页面上下两条边 */
-    .qb-main::before {
-      content: '';
-      position: absolute;
-      left: -10px;
-      top: -20px;
-      bottom: -20px;
-      width: 1px;
-      background: var(--accent);
-    }
-
     /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 240px 会把题目挤没 */
     @media (max-width: 640px) {
       #app {
@@ -319,14 +528,23 @@
         gap: 12px;
       }
 
+      /* 窄屏下左栏横到上面去了，顶栏那块占位的空档也就没必要留着 */
+      .qb-toprow-left {
+        display: none;
+      }
+
+      /* 横过来之后这一格得撑满整行，不能再钉着 240px */
+      .qb-side {
+        width: auto;
+      }
+
       .module-card {
         display: flex;
         gap: 6px;
         width: auto;
         padding: 8px;
-        /* 横过来之后必须撑满整行：上面那条 align-self: flex-start 是给竖栏用的，
-           留着的话这一条会缩成内容宽，长模块名直接把整页顶出横向滚动条 */
-        align-self: stretch;
+        /* 横排的高度由内容定，别再跟着那一格算百分比 */
+        max-height: none;
         overflow-x: auto;
         overflow-y: hidden;
       }
@@ -375,185 +593,23 @@
       }
     }
 
-    /* ===== 顶栏 ===== */
+    /* ===== 内容区（#area_4） ===== */
 
-    /* 顶上这一行：左边 tag 筛选器，右边「编辑」「新建题目」。
-       两个都在这一行里排版，所以这一层的间距（margin-bottom）就是整块和卡片之间的间距。
-       padding-bottom 是给下面那条横线留的地方，别让线贴着按钮的底边 */
-    .qb-toprow {
+    /* 侧栏右边剩下的全是它：上面题目卡片、下面翻页条。
+       四边的负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
+       左边抵掉 #app 的 gap，贴住 #area_3 的右边缘，中间不留缝；
+       右边抵掉 body 的 padding-right，贴到屏幕最右；
+       下边抵掉 body 的 padding-bottom，贴到屏幕最下 */
+    .qb-main {
       position: relative;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding-bottom: 12px;
-      margin-bottom: 12px;
-    }
-
-    /* 这一行下面那条横线，跟左边那条竖线同粗同色，从窗口最左一直拉到最右。
-       所以它不能画在这一行的边框上 —— 那只有卡片这一列宽。得从列里探出去：
-       左边探过模块栏 240px + 栏间距 20px + body 的 20px padding 才够到窗口左边，
-       右边探过 body 的 20px 就够到右边。
-       探出去那截压在左栏上面，pointer-events:none 让点击照常落到左栏的模块上 */
-    .qb-toprow::after {
-      content: '';
-      position: absolute;
-      left: -280px;
-      right: -20px;
-      bottom: 0;
-      height: 1px;
-      background: var(--accent);
-      pointer-events: none;
-    }
-
-    /* 窄屏时左栏横到上面去了，不在这一行左边，探出去的距离只剩 body 的 padding。
-       这条得写在上面那条后面：选择器一模一样，靠源码顺序压过它 */
-    @media (max-width: 640px) {
-      .qb-toprow::after {
-        left: -20px;
-      }
-    }
-
-    /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
-       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，不然这一行
-       撑宽了会把右边两个按钮挤歪。
-       flex:1 是把它从「一行排到底那么宽」压回可用宽度，多余的在它内部换行；
-       不写的话它会按所有按钮一行排完的宽度去要地方，右边那两个就没了 */
-    .qb-tagbar {
+      flex-direction: column;
       flex: 1;
       min-width: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .qb-tag {
-      height: 28px;
-      padding: 0 12px;
-      font-family: inherit;
-      font-size: 13px;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: transparent;
-      cursor: pointer;
-      transition: color .15s ease, background .15s ease, border-color .15s ease;
-    }
-
-    .qb-tag:hover {
-      color: var(--text);
-      background: var(--panel-hover);
-    }
-
-    /* 选中的那个：跟左栏勾中的模块行同一档（accent 的淡底 + 一圈同色描边）。
-       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
-    .qb-tag.active {
-      color: #dce8ff;
-      background: rgba(91, 141, 239, .3);
-      border-color: rgba(91, 141, 239, .55);
-    }
-
-    /* 卡片里钉在右下角那一条：这道题现在的标记 +「标记」按钮。
-       它是 .qb-item 竖排 flex 的最后一项，所以正文那块滚到哪儿它都在原处 */
-    .qb-tagrow {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-      /* 跟上面滚动的正文之间留一条缝 */
-      margin-top: 10px;
-    }
-
-    /* 当前这道题的标记，摆在「标记」按钮左边。跟上面那排筛选按钮长得像（本来就是一回事），
-       但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
-    .qb-taglabel {
-      max-width: 240px;
-      padding: 3px 10px;
-      font-size: 12px;
-      color: var(--accent);
-      border: 1px solid rgba(91, 141, 239, .35);
-      border-radius: 999px;
-      background: rgba(91, 141, 239, .12);
-      cursor: default;
-      /* 标记能写到 100 个字，不封顶的话它自己撑出屏幕、把右边两个按钮也顶没了 */
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* 右边那两个按钮。间距和贴边都交给外面那层（.qb-toprow 的 gap + .qb-tagbar 的
-       flex:1），这里只管自己这一小排。
-       那条 margin-left: auto 是给「一个 tag 都没标过」的时候留的：那时 tagBar 整个
-       hidden，前面没有 flex:1 顶着了，没这一条两个按钮会贴到左边去 */
-    .qb-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-left: auto;
-    }
-
-    /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
-       挂在这个 relative 上方向才对。得是按钮自己这一圈，不能挂到上面那排
-       （.qb-tagrow）上 —— 那排整行宽，菜单会按整行去定位 */
-    .qb-tagpick {
-      position: relative;
-    }
-
-    /* 用一个浮层而不是 <select>：里面除了现成的标记，最后还要混一条「自定义…」，
-       那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线）。
-       所以得自己找个方向：这一条紧贴卡片下沿，往下开正好盖住翻页条，
-       往上翻是盖住卡片底部 —— 卡片是内容、翻页是操作，盖内容。右边缘跟按钮对齐
-       （不是左对齐）：菜单比按钮宽，左对齐会往右边探出去 */
-    .qb-tagmenu {
-      position: absolute;
-      bottom: calc(100% + 6px);
-      right: 0;
-      /* 盖在题卡和翻页条上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
-      z-index: 900;
-      min-width: 100%;
-      max-width: 260px;
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 4px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--panel);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
-    }
-
-    .qb-tagmenu-item {
-      display: block;
-      width: 100%;
-      padding: 8px 10px;
-      font-family: inherit;
-      font-size: 13px;
-      text-align: left;
-      color: var(--text);
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      cursor: pointer;
-      /* 标记是用户自己敲的，可能很长，一条撑宽了菜单会横出工具栏 */
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      transition: background .15s ease, color .15s ease;
-    }
-
-    .qb-tagmenu-item:hover {
-      background: var(--panel-hover);
-    }
-
-    /* 上面是「选项」（现成的标记，点一条贴上去），下面是「动作」，两码事，拉开一条线。
-       做成单独一条元素、而不是给动作那组的第一项加 border-top：那样以后多一条动作，
-       还得决定谁带线、顺序一动还得跟着挪 */
-    .qb-tagmenu-sep {
-      margin: 5px 0 4px;
-      border-top: 1px solid var(--border);
-    }
-
-    /* 动作那几条：字用 accent —— 跟左栏「选择全部」那些动作一个说法 */
-    .qb-tagmenu-act {
-      color: var(--accent);
+      /* 卡片和翻页条离这一格四边的距离。外框贴着 <header>、侧栏和屏幕右边，
+         靠这圈 padding 把内容摆回原来的位置 */
+      padding: 20px;
+      margin: -20px;
     }
 
     /* ===== 底部翻页条 ===== */
@@ -568,7 +624,7 @@
       padding-top: 20px;
     }
 
-    /* 翻页按钮比“新建题目”大一圈：这道页面上它才是主要操作 */
+    /* 翻页按钮比"新建题目"大一圈：这道页面上它才是主要操作 */
     .qb-pager .qb-btn {
       height: 46px;
       padding: 0 30px;
@@ -694,7 +750,7 @@
       color: var(--muted);
     }
 
-    /* “看答案”跟在题目下面：看完题目眼睛就在那，不用再往下找。
+    /* "看答案"跟在题目下面：看完题目眼睛就在那，不用再往下找。
        靠右贴着卡片边：左边留给正文，这按钮不该跟题目抢视线
        尺寸比底部的翻页按钮小一档，免得跟主操作抢 */
     .qb-reveal {
@@ -867,7 +923,7 @@
       width: 100%;
     }
 
-    /* 小号按钮：给左栏“＋ 新建模块”“确定/取消”这种行内操作用，
+    /* 小号按钮：给左栏"＋ 新建模块""确定/取消"这种行内操作用，
        用默认尺寸会把那一行撑得比上面两个 textarea 还重 */
     .qb-btn-sm {
       height: 30px;
@@ -896,48 +952,55 @@
 </head>
 
 <body>
+  <!-- 顶栏：#area_1 空着只占位，#area_2 里是 tag 筛选器 +「编辑」「新建题目」。
+       合一行是为了省一条高度 —— 卡片是按窗口分配剩下的高度（见 .qb-item），
+       上面少占一条它就多一条 -->
+  <header class="qb-toprow">
+    <div id="area_1" class="qb-toprow-left">题库</div>
+
+    <div id="area_2" class="qb-toprow-right">
+      <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
+           一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
+           按钮是 JS 按 state.tags 现建的 -->
+      <div id="tagBar" class="qb-tagbar" hidden></div>
+
+      <div class="qb-toolbar">
+        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
+        <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
+        <button id="createBtn" class="qb-btn">新建题目</button>
+      </div>
+    </div>
+  </header>
+
   <div id="app">
     <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
-         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点顶上那个「选择全部」——
+         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点顶上那个「全选」——
          所以「全部」也是一种勾选，不是一个不勾。
          勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
          模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
          所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
-    <div class="module-card">
-      <div class="module-card-title">模块</div>
+    <div id="area_3" class="qb-side">
+      <div class="module-card">
+        <div class="module-card-title">模块</div>
 
-      <div id="sideEmpty" class="module-card-empty" hidden>还没有模块</div>
+        <div id="sideEmpty" class="module-card-empty" hidden>还没有模块</div>
 
-      <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
-           建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
-      <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
+        <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
+             建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
+        <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
 
-      <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
-      <div id="sideAddForm" class="module-card-add-form" hidden>
-        <input id="sideName" class="qb-input module-card-form-input" placeholder="模块名">
-        <div class="module-card-form-btns">
-          <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
-          <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
+        <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
+        <div id="sideAddForm" class="module-card-add-form" hidden>
+          <input id="sideName" class="qb-input module-card-form-input" placeholder="模块名">
+          <div class="module-card-form-btns">
+            <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
+            <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <main class="qb-main">
-      <!-- 顶上这一行：左边 tag 筛选器，右边那两个按钮。合一行是为了省一条高度 ——
-           卡片现在是按窗口分配剩下的高度（见 .qb-item），上面少占一条它就多一条 -->
-      <div class="qb-toprow">
-        <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
-             一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
-             按钮是 JS 按 state.tags 现建的 -->
-        <div id="tagBar" class="qb-tagbar" hidden></div>
-
-        <div class="qb-toolbar">
-          <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
-          <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
-          <button id="createBtn" class="qb-btn">新建题目</button>
-        </div>
-      </div>
-
+    <main id="area_4" class="qb-main">
       <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
 
       <div id="card" class="qb-item" hidden>
@@ -948,7 +1011,7 @@
                源码里的缩进换行会原样渲染成题目开头的一串空白 -->
           <div class="qb-question"><span id="qBadge" class="qb-badge"></span><span id="qText"></span></div>
 
-          <!-- 答案默认遮着，先自己想。翻开后按钮变成“收起答案”，想重来一遍不用翻走再翻回来 -->
+          <!-- 答案默认遮着，先自己想。翻开后按钮变成"收起答案"，想重来一遍不用翻走再翻回来 -->
           <div id="aText" class="qb-answer" hidden></div>
 
           <div class="qb-reveal">
@@ -980,68 +1043,68 @@
         <button id="nextBtn" class="qb-btn qb-btn-ghost">下一题</button>
       </div>
     </main>
-
-    <!-- 新建/编辑共用一个弹窗：字段就那三样，多一个弹窗只会多一份要跟着改的东西。
-         点遮罩不关，手滑一下就丢掉输入不值当，只能按取消或 ✕ -->
-    <div id="mask" class="qb-mask" hidden>
-      <div id="dialog" class="qb-dialog" role="dialog" aria-modal="true" aria-label="新建题目">
-        <div class="qb-dialog-head">
-          <span id="dialogTitle">新建题目</span>
-          <button id="closeBtn" class="qb-close" title="关闭">✕</button>
-        </div>
-
-        <div class="qb-dialog-body">
-          <div class="qb-field">
-            <label>题目</label>
-            <textarea id="qInput" class="qb-textarea" placeholder="题目"></textarea>
-          </div>
-          <div class="qb-field">
-            <label>答案</label>
-            <textarea id="aInput" class="qb-textarea" placeholder="答案"></textarea>
-          </div>
-
-          <!-- 这里只挑现成的模块，建模块的入口只在左栏那一个 -->
-          <div class="qb-field">
-            <label>模块</label>
-            <select id="moduleSelect" class="qb-select qb-select-block"></select>
-          </div>
-        </div>
-
-        <div class="qb-dialog-foot">
-          <span class="qb-tip">Ctrl + Enter 保存</span>
-          <button id="cancelBtn" class="qb-btn qb-btn-ghost">取消</button>
-          <button id="saveBtn" class="qb-btn">保存</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 「自定义」标记。不并进上面那个弹窗：那边三个字段都是题目的正文，这个只是
-         给这道题挂一句自己看的记号，塞进去只会让人以为标记也是题目的一部分。
-         跟上面一样点遮罩不关 -->
-    <div id="tagMask" class="qb-mask" hidden>
-      <div class="qb-dialog qb-dialog-sm" role="dialog" aria-modal="true" aria-label="自定义标记">
-        <div class="qb-dialog-head">
-          <span>自定义标记</span>
-          <button id="tagCloseBtn" class="qb-close" title="关闭">✕</button>
-        </div>
-
-        <div class="qb-dialog-body">
-          <div class="qb-field">
-            <label>标记</label>
-            <input id="tagInput" class="qb-input qb-select-block" placeholder="给这道题写个记号">
-          </div>
-        </div>
-
-        <div class="qb-dialog-foot">
-          <span class="qb-tip">留空就去掉标记</span>
-          <button id="tagCancelBtn" class="qb-btn qb-btn-ghost">取消</button>
-          <button id="tagSaveBtn" class="qb-btn">确定</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="toast" class="qb-toast" hidden></div>
   </div>
+
+  <!-- 新建/编辑共用一个弹窗：字段就那三样，多一个弹窗只会多一份要跟着改的东西。
+       点遮罩不关，手滑一下就丢掉输入不值当，只能按取消或 ✕ -->
+  <div id="mask" class="qb-mask" hidden>
+    <div id="dialog" class="qb-dialog" role="dialog" aria-modal="true" aria-label="新建题目">
+      <div class="qb-dialog-head">
+        <span id="dialogTitle">新建题目</span>
+        <button id="closeBtn" class="qb-close" title="关闭">✕</button>
+      </div>
+
+      <div class="qb-dialog-body">
+        <div class="qb-field">
+          <label>题目</label>
+          <textarea id="qInput" class="qb-textarea" placeholder="题目"></textarea>
+        </div>
+        <div class="qb-field">
+          <label>答案</label>
+          <textarea id="aInput" class="qb-textarea" placeholder="答案"></textarea>
+        </div>
+
+        <!-- 这里只挑现成的模块，建模块的入口只在左栏那一个 -->
+        <div class="qb-field">
+          <label>模块</label>
+          <select id="moduleSelect" class="qb-select qb-select-block"></select>
+        </div>
+      </div>
+
+      <div class="qb-dialog-foot">
+        <span class="qb-tip">Ctrl + Enter 保存</span>
+        <button id="cancelBtn" class="qb-btn qb-btn-ghost">取消</button>
+        <button id="saveBtn" class="qb-btn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 「自定义」标记。不并进上面那个弹窗：那边三个字段都是题目的正文，这个只是
+       给这道题挂一句自己看的记号，塞进去只会让人以为标记也是题目的一部分。
+       跟上面一样点遮罩不关 -->
+  <div id="tagMask" class="qb-mask" hidden>
+    <div class="qb-dialog qb-dialog-sm" role="dialog" aria-modal="true" aria-label="自定义标记">
+      <div class="qb-dialog-head">
+        <span>自定义标记</span>
+        <button id="tagCloseBtn" class="qb-close" title="关闭">✕</button>
+      </div>
+
+      <div class="qb-dialog-body">
+        <div class="qb-field">
+          <label>标记</label>
+          <input id="tagInput" class="qb-input qb-select-block" placeholder="给这道题写个记号">
+        </div>
+      </div>
+
+      <div class="qb-dialog-foot">
+        <span class="qb-tip">留空就去掉标记</span>
+        <button id="tagCancelBtn" class="qb-btn qb-btn-ghost">取消</button>
+        <button id="tagSaveBtn" class="qb-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="qb-toast" hidden></div>
 
   <script>
     (function() {
