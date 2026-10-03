@@ -146,14 +146,13 @@
       display: none;
     }
 
-    /* 最大化时把标题栏整块收掉:标题、那 4 个按钮(刷新/最小化/最大化/关闭)全都
-       用不上了 —— 按钮任务栏右侧已经有一份,而最大化后尺寸被上面那几条 !important
-       钉死、本来也拖不动,留着只是白占 40px。
-       两条选择器都要:setwin 不是 title 的子元素,它是 layer 容器的兄弟节点
-       (layer.js 生成的标记里排在 content 后面),靠 position:absolute 定位到
-       标题栏位置上浮着 —— 只藏着 title 的话,那几个按钮还留在原地。
-       这块让出来的高度由 resyncSize 补给 iframe(见那里的说明)。 */
-    .layui-layer.app-layer.is-max .layui-layer-title,
+    /* 最大化时标题栏留着(标题就是那一行),只收掉上面那 4 个按钮
+       (刷新/最小化/最大化/关闭)—— 任务栏右侧已经有一份,而最大化后尺寸被上面
+       那几条 !important 钉死、本来也拖不动,留着是重复的。
+       收 setwin 而不是 title:setwin 不是 title 的子元素,它是 layer 容器的兄弟
+       节点(layer.js 生成的标记里排在 content 后面),靠 position:absolute 定位到
+       标题栏位置上浮着。
+       标题栏占的 40px 照旧由 layer 从 iframe 高度里扣,不用另外补。 */
     .layui-layer.app-layer.is-max .layui-layer-setwin {
       display: none;
     }
@@ -1354,14 +1353,6 @@
     // 不会碰到容器的 inline 宽高(最大化还原要靠它原样回填)
     function resyncSize(w) {
       layer.style(w.index, {});
-      // 最大化时标题栏整块收掉了(见上面 .is-max .layui-layer-title 那条),
-      // 但 layer 算 iframe 高度还是按标题栏占着 40px 扣的,底下会空一条,
-      // 这里在它算出来的值上加回来。还原时 w.maxed 已经是 false,layer 的值
-      // 就是对的,不会带上这 40px。
-      if (w.maxed) {
-        var frame = w.layero.find('iframe')[0];
-        if (frame) frame.style.height = (parseFloat(frame.style.height) || 0) + 40 + 'px';
-      }
     }
 
     function refreshWin(url) {
