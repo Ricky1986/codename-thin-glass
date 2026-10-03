@@ -398,18 +398,19 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 工具栏左边那一组（标记按钮 + 该题的标记），贴最左。工具栏本身是靠右排的
-       （justify-content: flex-end），这条 auto 把剩下两个按钮全顶到右边去。
-       挂在这一层、不是挂在里面那两件上：它俩都会 hidden，一藏就没人顶了，
-       剩下的按钮会跟着弹回去 */
-    .qb-tagleft {
+    /* 卡片外面那一条：这道题现在的标记 +「标记」按钮，紧跟卡片下方，靠右。
+       它不框在卡片里 —— 卡片里是这道题的内容，标记是给它挂的记号，是两样东西；
+       而且卡片高度随题目长短变，放在里面翻页时会上下跳。
+       间距靠卡片自己那条 margin-bottom，这儿不加；底下那个翻页条是 margin-top: auto，
+       剩下的空间都归它，所以这条永远贴着卡片 */
+    .qb-tagrow {
       display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: 10px;
-      margin-right: auto;
     }
 
-    /* 当前这道题的标记，摆在「标记」按钮右边。跟上面那排筛选按钮长得像（本来就是一回事），
+    /* 当前这道题的标记，摆在「标记」按钮左边。跟上面那排筛选按钮长得像（本来就是一回事），
        但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
     .qb-taglabel {
       max-width: 240px;
@@ -435,19 +436,22 @@
     }
 
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
-       挂在这个 relative 上才正好在按钮底下。挂到工具栏上不行 —— 工具栏是整行，
-       菜单会跑到右边那个「新建题目」下面去 */
+       挂在这个 relative 上方向才对。得是按钮自己这一圈，不能挂到上面那排
+       （.qb-tagrow）上 —— 那排整行宽，菜单会按整行去定位 */
     .qb-tagpick {
       position: relative;
     }
 
     /* 用一个浮层而不是 <select>：里面除了现成的标记，最后还要混一条「自定义…」，
-       那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线） */
+       那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线）。
+       所以得自己找个方向：这一条紧贴卡片下沿，往下开正好盖住翻页条，
+       往上翻是盖住卡片底部 —— 卡片是内容、翻页是操作，盖内容。右边缘跟按钮对齐
+       （不是左对齐）：菜单比按钮宽，左对齐会往右边探出去 */
     .qb-tagmenu {
       position: absolute;
-      top: calc(100% + 6px);
-      left: 0;
-      /* 盖在题卡上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
+      bottom: calc(100% + 6px);
+      right: 0;
+      /* 盖在题卡和翻页条上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
       z-index: 900;
       min-width: 100%;
       max-width: 260px;
@@ -612,10 +616,12 @@
       color: var(--muted);
     }
 
-    /* “看答案”跟在题目下面：看完题目眼睛就在那，不用再往下找
+    /* “看答案”跟在题目下面：看完题目眼睛就在那，不用再往下找。
+       靠右贴着卡片边：左边留给正文，这按钮不该跟题目抢视线
        尺寸比底部的翻页按钮小一档，免得跟主操作抢 */
     .qb-reveal {
       margin-top: 14px;
+      text-align: right;
     }
 
     .qb-reveal .qb-btn {
@@ -845,25 +851,7 @@
       <div id="tagBar" class="qb-tagbar" hidden></div>
 
       <div class="qb-toolbar">
-        <!-- 左边这一组：改标记的按钮，外加这道题现在的标记，摆在这一行的最左
-             （样式里那条 margin-right: auto 顶的），「编辑」「新建题目」照旧靠右。
-             单独套一层是为了那条 auto —— 挂在内层元素上的话，它一 hidden 就没人顶了，
-             「标记」会跟着弹回右边 -->
-        <div class="qb-tagleft">
-          <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建。
-               标记是挂在某一道题上的，没有题就没得挂，所以跟下面那个牌子一起藏。
-               藏的是外面这层壳、不是按钮本身：按钮藏了但壳还在的话，那儿会白留
-               一条 10px 的缝 -->
-          <div id="tagPick" class="qb-tagpick" hidden>
-            <button id="tagBtn" class="qb-btn qb-btn-ghost">标记</button>
-            <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
-                 最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
-            <div id="tagMenu" class="qb-tagmenu" hidden></div>
-          </div>
-          <!-- 这道题现在的标记。摆在按钮右边，不是左边：没标记时它不显示，
-               放左边的话「标记」会跟着左右跳 -->
-          <span id="tagLabel" class="qb-taglabel" hidden></span>
-        </div>
+        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
         <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
@@ -880,6 +868,26 @@
 
         <div class="qb-reveal">
           <button id="revealBtn" class="qb-btn qb-btn-ghost">看答案</button>
+        </div>
+      </div>
+
+      <!-- 这道题的标记，卡片外面、紧跟着卡片下面，靠右。
+           放卡片外面是因为它不跟着卡片滚/换行 —— 卡片里是「这道题的内容」，
+           标记是给它挂的记号，是两样东西。没跟着卡片一起被框起来也更好点：
+           卡片高度随题目长短变，标记固定在卡片外这一条上，翻页时不会上下跳。
+           间距就靠卡片自己那条 margin-bottom，这儿不再加 -->
+      <div class="qb-tagrow">
+        <!-- 这道题现在的标记，摆在这一条的最左。没标记时不显示，右边那个「标记」
+             会跟着往右挪一下（这一条是靠右排的）—— 知道就行 -->
+        <span id="tagLabel" class="qb-taglabel" hidden></span>
+        <!-- 一道题都没有时不显示：标记是挂在某一道题上的，没有题就没得挂。
+             藏的是外面这层壳、不是按钮本身：壳是 flex + gap，按钮藏了但壳还在的话，
+             那儿会白留一条 10px 的缝 -->
+        <div id="tagPick" class="qb-tagpick" hidden>
+          <button id="tagBtn" class="qb-btn qb-btn-ghost">标记</button>
+          <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
+               最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
+          <div id="tagMenu" class="qb-tagmenu" hidden></div>
         </div>
       </div>
 
