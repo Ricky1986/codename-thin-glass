@@ -361,6 +361,43 @@
     }
 
     /* ===== 顶栏 ===== */
+
+    /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
+       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，
+       不然这一行撑宽了会把右边整列挤歪 */
+    .qb-tagbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .qb-tag {
+      height: 28px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      transition: color .15s ease, background .15s ease, border-color .15s ease;
+    }
+
+    .qb-tag:hover {
+      color: var(--text);
+      background: var(--panel-hover);
+    }
+
+    /* 选中的那个：跟左栏勾中的模块行同一档（accent 的淡底 + 一圈同色描边）。
+       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
+    .qb-tag.active {
+      color: #dce8ff;
+      background: rgba(91, 141, 239, .3);
+      border-color: rgba(91, 141, 239, .55);
+    }
+
     .qb-toolbar {
       display: flex;
       align-items: center;
@@ -539,6 +576,11 @@
       font-weight: 600;
     }
 
+    /* 「自定义标记」那个弹窗：里面就一个单行输入框，680px 会空出一大片 */
+    .qb-dialog-sm {
+      width: 380px;
+    }
+
     .qb-dialog-head span {
       flex: 1;
     }
@@ -646,7 +688,7 @@
       background: var(--panel-2);
     }
 
-    /* 弹窗里的模块下拉占满一整行 */
+    /* 弹窗里占满一整行的控件：模块下拉、自定义标记那个输入框 */
     .qb-select-block {
       width: 100%;
     }
@@ -707,9 +749,16 @@
     </aside>
 
     <main class="qb-main">
+      <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
+           一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
+           按钮是 JS 按 state.tags 现建的 -->
+      <div id="tagBar" class="qb-tagbar" hidden></div>
+
       <div class="qb-toolbar">
         <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
         <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
+        <!-- 同上：标记是挂在某一道题上的，没有题就没得挂 -->
+        <button id="tagBtn" class="qb-btn qb-btn-ghost" hidden>自定义</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
 
@@ -770,6 +819,31 @@
       </div>
     </div>
 
+    <!-- 「自定义」标记。不并进上面那个弹窗：那边三个字段都是题目的正文，这个只是
+         给这道题挂一句自己看的记号，塞进去只会让人以为标记也是题目的一部分。
+         跟上面一样点遮罩不关 -->
+    <div id="tagMask" class="qb-mask" hidden>
+      <div class="qb-dialog qb-dialog-sm" role="dialog" aria-modal="true" aria-label="自定义标记">
+        <div class="qb-dialog-head">
+          <span>自定义标记</span>
+          <button id="tagCloseBtn" class="qb-close" title="关闭">✕</button>
+        </div>
+
+        <div class="qb-dialog-body">
+          <div class="qb-field">
+            <label>标记</label>
+            <input id="tagInput" class="qb-input qb-select-block" placeholder="给这道题写个记号">
+          </div>
+        </div>
+
+        <div class="qb-dialog-foot">
+          <span class="qb-tip">留空就去掉标记</span>
+          <button id="tagCancelBtn" class="qb-btn qb-btn-ghost">取消</button>
+          <button id="tagSaveBtn" class="qb-btn">确定</button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="qb-toast" hidden></div>
   </div>
 
@@ -787,7 +861,9 @@
       var sideAddCancel = document.getElementById('sideAddCancel')
 
       var editBtn = document.getElementById('editBtn')
+      var tagBtn = document.getElementById('tagBtn')
       var createBtn = document.getElementById('createBtn')
+      var tagBar = document.getElementById('tagBar')
       var emptyBox = document.getElementById('emptyBox')
       var card = document.getElementById('card')
       var qBadge = document.getElementById('qBadge')
@@ -809,6 +885,12 @@
       var cancelBtn = document.getElementById('cancelBtn')
       var saveBtn = document.getElementById('saveBtn')
 
+      var tagMask = document.getElementById('tagMask')
+      var tagInput = document.getElementById('tagInput')
+      var tagCloseBtn = document.getElementById('tagCloseBtn')
+      var tagCancelBtn = document.getElementById('tagCancelBtn')
+      var tagSaveBtn = document.getElementById('tagSaveBtn')
+
       var toastEl = document.getElementById('toast')
 
       // ===== 状态 =====
@@ -825,6 +907,15 @@
         // 勾中的这几个存在后端（public/json/tiku-filter.json），下次打开还是它们
         modules: [],
         filterModuleIds: [],
+
+        // 顶上 tag 筛选器选中的那个，跟上面那个模块勾选是两个独立的筛子（取数时是「与」）：
+        //   null = 「全部」，不按标记筛
+        //   空串 = 「无标记」那一项
+        //   其余 = 那个 tag 的名字
+        // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
+        filterTag: null,
+        // 用过的所有 tag（不含空），顶上那排按钮按它建。跟模块勾选无关，是全量
+        tags: [],
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
         // 由 /tiku/modules 单独给
         uncategorized: 0,
@@ -1126,11 +1217,50 @@
         }
       }
 
+      // 顶上那排 tag 筛选器。固定两个按钮在前（「全部」「无标记」），后面才是用过的 tag
+      function renderTagBar() {
+        tagBar.innerHTML = ''
+
+        // 一个 tag 都没标过时整排不显示：这时候「全部」和「无标记」是一回事，
+        // 摆一排按钮只是占地方，还把这页顶得往下缩
+        tagBar.hidden = !state.tags.length
+        if (tagBar.hidden) return
+
+        tagBar.appendChild(tagChip('全部', null))
+        // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
+        // 靠的就是它
+        tagBar.appendChild(tagChip('无标记', ''))
+        state.tags.forEach(function(t) {
+          tagBar.appendChild(tagChip(t, t))
+        })
+      }
+
+      function tagChip(text, value) {
+        var btn = document.createElement('button')
+        btn.type = 'button'
+        // 亮不亮只看选中没选中
+        btn.className = 'qb-tag' + (state.filterTag === value ? ' active' : '')
+        btn.textContent = text
+        btn.addEventListener('click', function() {
+          pickTag(value)
+        })
+        return btn
+      }
+
+      // 单选：点了谁就是谁。再点一下已经选中的那个不重来一遍
+      //（跟左栏「选择全部」点两下不重取一个道理）
+      function pickTag(value) {
+        if (state.filterTag === value) return
+        state.filterTag = value
+        reloadList()
+      }
+
       // 题目卡片和翻页条。current = list[index]，没有就是「暂无题目」
       function renderMain() {
         var current = state.list[state.index] || null
 
         editBtn.hidden = !current
+        tagBtn.hidden = !current
         emptyBox.hidden = !!current
         card.hidden = !current
         pager.hidden = !state.list.length
@@ -1195,6 +1325,8 @@
         }).then(function() {
           // 成败都往下走：读不到就当一个都没勾（跟以前一样），页面照常能打开
           getModules()
+          // 顶上那排 tag 得等它回来才知道有没有、有哪几个
+          getTags()
           getList()
         })
       }
@@ -1216,6 +1348,24 @@
         })
       }
 
+      // 用过的所有标记，给顶上那排按钮建按钮用。跟模块清单一样是「页面元数据」，
+      // 改了题目的标记之后要重取一次（新标记要多一个按钮，用没了的得下去）。
+      // 返回这条请求链：调用方要接着重取列表，串着走，别并发
+      function getTags() {
+        return req('GET', '/tiku/tags', null, '标记加载失败', function(data) {
+          state.tags = data || []
+
+          // 正筛着的那个 tag 没了（刚把最后一题的这个标记改掉就是这情况）：退回「全部」。
+          // 这里只管把筛子收回来，重取列表交给调用方接着做 —— 在这儿再发一个 getList
+          // 的话两个请求撞一起，后回来的那个可能还带着过期的筛子
+          if (state.filterTag && state.tags.indexOf(state.filterTag) < 0) {
+            state.filterTag = null
+          }
+
+          renderTagBar()
+        })
+      }
+
       function getList() {
         // 一个模块都没勾 = 没有题可看，直接空着，不发请求。
         // 这一条拦在这儿而不是后端：后端那个「module_id 传空 = 不筛」是接口层面的约定
@@ -1230,6 +1380,12 @@
         // 后端收逗号分隔的一串
         var qs = 'module_id=' + encodeURIComponent(state.filterModuleIds.join(','))
 
+        // 标记那个筛子：选了「全部」就不带。没标记那一项得单给一个参数 ——
+        // 在这儿 tag= 空串已经是「不筛」了，一个值扛不了两种意思
+        if (state.filterTag !== null) {
+          qs += state.filterTag === '' ? '&tag_none=1' : '&tag=' + encodeURIComponent(state.filterTag)
+        }
+
         req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
           state.list = data || []
 
@@ -1241,15 +1397,22 @@
         })
       }
 
-      // 勾选变了就回第一题重新取数：翻页范围和计数都跟着新列表走，
-      // 因为 list 本身就是筛过的。顺手存一份到后端，下次打开还是这个勾法
-      function reloadPicked() {
+      // 筛选条件变了（左栏模块勾选、顶上 tag）都走这里：回第一题重新取数，
+      // 翻页范围和计数都跟着新列表走，因为 list 本身就是筛过的
+      function reloadList() {
         state.index = 0
         state.showAnswer = false
-        savePicked()
+        renderTagBar()
         renderModules()
         renderMain()
         getList()
+      }
+
+      // 模块勾选变了：除了重取，还得顺手存一份到后端，下次打开还是这个勾法。
+      // 顶上那个 tag 不存 —— 它只是这会儿想看的范围，不是个该记住的偏好
+      function reloadPicked() {
+        savePicked()
+        reloadList()
       }
 
       // 勾/取消一个模块
@@ -1514,6 +1677,45 @@
         })
       }
 
+      // ===== 自定义标记 =====
+
+      // 标记是挂在某一道题上的，没有当前这道就没什么可标的
+      function openTag() {
+        var current = state.list[state.index] || null
+        if (!current) return
+
+        // tag 列允许 NULL，没标记的题就是 null，输入框里显示空串
+        tagInput.value = current.tag || ''
+        tagMask.hidden = false
+        // 元素刚露出来才 focus 得上（hidden 着的拿不到焦点）
+        tagInput.focus()
+      }
+
+      function closeTag() {
+        tagMask.hidden = true
+      }
+
+      function saveTag() {
+        var current = state.list[state.index] || null
+        if (!current) return
+
+        req('POST', '/tiku/tag', { id: current.id, tag: tagInput.value.trim() }, '标记保存失败', function(data) {
+          // 列表里这道题的 tag 跟着改：不然翻走再翻回来，再点「自定义」时输入框
+          // 还是进来之前那个旧的，看着像没存上
+          current.tag = data.tag
+          closeTag()
+          toast(data.tag ? '已保存标记' : '已去掉标记')
+
+          // 顶上那排按钮跟着动：新标记要多一个按钮，用没了的得下去。
+          // 然后重取列表 —— 正按某个标记筛着的时候把这道题改成别的标记，
+          // 它就够不上这个筛子了，留在列表里看着像筛错了。
+          // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）
+          getTags().then(function() {
+            getList()
+          })
+        })
+      }
+
       // ===== 事件 =====
 
       sideAddBtn.addEventListener('click', openSideAdd)
@@ -1540,7 +1742,24 @@
       cancelBtn.addEventListener('click', closeCreate)
       saveBtn.addEventListener('click', save)
 
+      tagBtn.addEventListener('click', openTag)
+      tagCloseBtn.addEventListener('click', closeTag)
+      tagCancelBtn.addEventListener('click', closeTag)
+      tagSaveBtn.addEventListener('click', saveTag)
+
       document.addEventListener('keydown', function(e) {
+        // 标记那个弹窗开着时，键盘先归它：Escape 关掉、回车确定。
+        // 里面就一个单行输入框，不用像题目弹窗那样加 Ctrl —— 那边不加的话，
+        // 答案里想打回车换行就提交了
+        if (!tagMask.hidden) {
+          if (e.key === 'Escape') closeTag()
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            saveTag()
+          }
+          return
+        }
+
         // 弹窗没开时，左右方向键翻题。弹窗开着就不抢，否则在 textarea 里按方向键会跳页
         if (mask.hidden) {
           // 左栏那两行输入框开着时同理：方向键得留给输入框里的光标，Esc 先收这一行

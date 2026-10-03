@@ -19,6 +19,9 @@ class Tiku extends BaseController
    *
    * module_id 支持多个，逗号分隔（左栏勾几个就筛几个）；传空串 = 全部模块。
    *
+   * 标记：tag 传具体值 = 只看这个标记的，tag_none=1 = 只看没标记的，两个都不传 = 不筛。
+   * 跟 module_id 是「与」的关系，两边都传就都得满足。
+   *
    * 0 是合法值，对应左栏那个「默认」：加模块字段之前建的老数据都在 module_id=0。
    * 所以不能拿 0 当「全部」用，不筛只有「传空」这一种走法。
    */
@@ -32,6 +35,15 @@ class Tiku extends BaseController
     // "3,7"、"0"、"" 都能吃。空串跟 "0" 是两回事，别混
     if ($raw !== '') {
       $query->whereIn('module_id', array_map('intval', explode(',', $raw)));
+    }
+
+    // 「没标记」单给一个参数，不用空串表示：空串在这个接口上已经是「不筛」了，
+    // 两种意思共用一个值，读代码时容易看岔
+    $tag = trim((string) input('param.tag', ''));
+    if ((string) input('param.tag_none', '') !== '') {
+      $query->whereNull('tag');
+    } elseif ($tag !== '') {
+      $query->where('tag', $tag);
     }
 
     $data = $query->order('id', 'desc')->select()->toArray();
@@ -80,6 +92,30 @@ class Tiku extends BaseController
       'modules' => $data,
       'uncategorized' => intval($counts[0] ?? 0),
     ]);
+  }
+
+  /**
+   * GET /tiku/tags
+   * 当前用户用过的所有标记，给页面上那排 tag 筛选器建按钮用。
+   *
+   * 只给名字，不给题数：筛选器上没人关心每个标记底下有几道题，多算一遍白算。
+   *
+   * 不管模块勾选，拿的是全量 —— 筛选器要是跟着模块勾选变，勾一下少几个按钮、
+   * 正筛着的那个还可能直接消失，那就不像个筛选器了。
+   */
+  public function tags()
+  {
+    $userId = get_current_user_id();
+
+    // 没标记的题存的是 NULL 不是空串（见下面 tag()），所以 whereNotNull 就够了
+    $data = Db::name('vb_tiku')
+      ->where('user_id', $userId)
+      ->whereNotNull('tag')
+      ->distinct(true)
+      ->order('tag', 'asc')
+      ->column('tag');
+
+    return die_json(data: $data);
   }
 
   /**
@@ -300,6 +336,53 @@ class Tiku extends BaseController
       ]);
 
     return die_json();
+  }
+
+  /**
+   * POST /tiku/tag
+   * Body: { id, tag }
+   *
+   * 给一道题挂一句自己看的标记（"易错""面试常问"之类）。没有枚举，想写什么写什么，
+   * 只落在 tag 这一列上，不影响题目、答案和模块。
+   *
+   * 传空 = 去掉标记，存 NULL 而不是空串：列本来就是 NULL 默认，多一种「空」的写法，
+   * 以后想查「哪些题有标记」就得 IS NOT NULL 和 <> '' 两头都防。
+   */
+  public function tag()
+  {
+    // 只认 POST，这道得自己拦：url_route_must 是 false，注册成 Route::post 也拦不住
+    // 方法不对的请求（实测过，它落到自动路由上照样把 action 跑起来），而 GET 进来
+    // tag 参数是空的 —— 那就是一次普通点击把标记清掉了
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '只支持 POST');
+    }
+
+    $userId = get_current_user_id();
+    $id = intval(input('param.id'));
+    $tag = trim((string) input('param.tag'));
+
+    // 跟 update 一样带 user_id 查：只按 id 写、不校验归属的话，构造个 id 就能改别人的题
+    $exists = Db::name('vb_tiku')->where('id', $id)->where('user_id', $userId)->find();
+    if (!$exists) {
+      return die_json(code: 400, msg: '题目不存在');
+    }
+
+    // 列宽 varchar(100)，按字符数算，超了让 MySQL 截断不如直接拦住
+    if (mb_strlen($tag) > 100) {
+      return die_json(code: 400, msg: '标记最多 100 个字');
+    }
+
+    $tag = $tag === '' ? null : $tag;
+
+    Db::name('vb_tiku')
+      ->where('id', $id)
+      ->where('user_id', $userId)
+      ->update([
+        'tag' => $tag,
+        'updated_time' => intval(microtime(1) * 1000),
+      ]);
+
+    return die_json(data: ['id' => $id, 'tag' => $tag]);
   }
 
   /**
