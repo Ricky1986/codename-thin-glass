@@ -7,8 +7,7 @@
   <title>题库框架</title>
   <!-- 这是 tiku.html 的壳：功能一样，只是按「顶栏两块 + 侧栏 + 内容区」四格摆。
        四格各装什么：
-         #area_1  空着，只占位（宽 = 侧栏 240px + 栏间距 20px），让 #area_2 的左边
-                  跟下面内容区对齐
+         #area_1  「题库」两个字。宽 260px，跟下面的侧栏一样
          #area_2  tag 筛选器 +「编辑」「新建题目」
          #area_3  .module-card（模块筛选那一栏）
          #area_4  题目卡片 + 上一题/下一题
@@ -99,7 +98,7 @@
       padding: 20px;
     }
 
-    /* 顶栏最左那块，空着只占位。固定 260px，跟下面侧栏(#area_3)一样宽 ——
+    /* 顶栏最左那块，放「题库」两个字，顺带占位。固定 260px，跟下面侧栏(#area_3)一样宽 ——
        所以右边 #area_2 的左边跟侧栏的右边缘齐平。
        那圈负 margin 是把它从顶栏的 padding 里拽出来贴到屏幕上：
        左边抵掉顶栏的 padding-left，顶栏自己又抵掉了 body 的 padding-left，所以左边缘 = 屏幕最左；
@@ -107,8 +106,22 @@
     .qb-toprow-left {
       flex: none;
       width: 260px;
-      /* 里面是空的，这圈 padding 看不出效果，四块一块儿给上，以后塞东西进来就有边距了 */
+      /* 「题库」离这一格左上角的距离（四块一块儿给的 20px） */
       padding: 20px;
+      /* 「题库」用大字，横竖都居中（这一格跟右边那排按钮一样高，居中了就跟着对齐）。
+         只放大不改字重，要更粗再加 font-weight */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      /* 就两个字，拉开一点。数值随意调 */
+      letter-spacing: 2px;
+      /* 右边缘一条竖线，跟 #area_3 那条、顶栏那条横线同一个灰。
+         宽度是 border-box 的，这 1px 从 260px 里吃 */
+      border-right: 1px solid var(--border-strong);
+      /* 两块顶栏各画半条，加起来就是通栏的那条横线。
+         两块一样高、下边缘又齐平，所以中间接得上，看不出是两段 */
+      border-bottom: 1px solid var(--border-strong);
       margin: -20px 0 -20px -20px;
     }
 
@@ -126,6 +139,8 @@
       /* 这圈 padding 是给 tag 筛选器和那排按钮留的边距 —— 外框贴着屏幕角和 <header> 下沿，
          里面的东西靠它退回来，不然按钮会直接顶在屏幕边上 */
       padding: 20px;
+      /* 接上 #area_1 那半条，画到屏幕最右 */
+      border-bottom: 1px solid var(--border-strong);
       margin: -20px -20px -20px 0;
     }
 
@@ -299,6 +314,9 @@
       width: 260px;
       /* 里面是 .module-card，这圈 padding 就是卡片离这一格四边的距离 */
       padding: 20px;
+      /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
+         这 1px 从 260px 里吃，不会把右边推开 */
+      border-right: 1px solid var(--border-strong);
       margin: -20px 0 -20px -20px;
     }
 
@@ -937,7 +955,7 @@
        合一行是为了省一条高度 —— 卡片是按窗口分配剩下的高度（见 .qb-item），
        上面少占一条它就多一条 -->
   <header class="qb-toprow">
-    <div id="area_1" class="qb-toprow-left"></div>
+    <div id="area_1" class="qb-toprow-left">题库</div>
 
     <div id="area_2" class="qb-toprow-right">
       <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
