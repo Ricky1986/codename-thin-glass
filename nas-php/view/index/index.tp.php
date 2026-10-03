@@ -859,7 +859,10 @@
       { name: '文档', icon: '📄', url: '/app/documents.html' },
       { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
       { name: '笔记', icon: '📒', url: '/app/note.html' },
-      { name: '题库', icon: '📚', url: '/app/tiku.html' },
+      // 题库是"260px 侧栏 + 内容区"的框架,默认那点高度把四块压得太扁,
+      // 宽度又白送出去一圈。这里拉高、收窄,四块才有正经的版面。
+      // 宽度取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
+      { name: '题库', icon: '📚', url: '/app/tiku.html', width: 'min(1080px, 72%)', height: '92%' },
       { name: '知识库', icon: '📖', url: '/app/wiki.html' },
       { name: '可类云SE', icon: '🆑', url: '/app/se.html' },
       { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
