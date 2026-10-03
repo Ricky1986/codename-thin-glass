@@ -291,10 +291,25 @@
 
     /* 右侧：顶栏 + 卡片 + 翻页，翻页还是靠 margin-top:auto 压到底 */
     .qb-main {
+      position: relative;
       display: flex;
       flex-direction: column;
       flex: 1;
       min-width: 0;
+    }
+
+    /* 题目卡片左边那条竖线，从页面顶一直到页面底。
+       挂在右边这一列上而不是卡片上：卡片只有它自己那么高，这列是整页高，线才拉得满。
+       这列的左边就是卡片的左边，所以 left 取负值 = 落在卡片框外；
+       top/bottom 各多探出 20px 是补 body 那圈 padding，正好顶到页面上下两条边 */
+    .qb-main::before {
+      content: '';
+      position: absolute;
+      left: -10px;
+      top: -20px;
+      bottom: -20px;
+      width: 1px;
+      background: var(--accent);
     }
 
     /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 240px 会把题目挤没 */
@@ -363,12 +378,39 @@
     /* ===== 顶栏 ===== */
 
     /* 顶上这一行：左边 tag 筛选器，右边「编辑」「新建题目」。
-       两个都在这一行里排版，所以这一层的间距（margin-bottom）就是整块和卡片之间的间距 */
+       两个都在这一行里排版，所以这一层的间距（margin-bottom）就是整块和卡片之间的间距。
+       padding-bottom 是给下面那条横线留的地方，别让线贴着按钮的底边 */
     .qb-toprow {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
+      padding-bottom: 12px;
       margin-bottom: 12px;
+    }
+
+    /* 这一行下面那条横线，跟左边那条竖线同粗同色，从窗口最左一直拉到最右。
+       所以它不能画在这一行的边框上 —— 那只有卡片这一列宽。得从列里探出去：
+       左边探过模块栏 240px + 栏间距 20px + body 的 20px padding 才够到窗口左边，
+       右边探过 body 的 20px 就够到右边。
+       探出去那截压在左栏上面，pointer-events:none 让点击照常落到左栏的模块上 */
+    .qb-toprow::after {
+      content: '';
+      position: absolute;
+      left: -280px;
+      right: -20px;
+      bottom: 0;
+      height: 1px;
+      background: var(--accent);
+      pointer-events: none;
+    }
+
+    /* 窄屏时左栏横到上面去了，不在这一行左边，探出去的距离只剩 body 的 padding。
+       这条得写在上面那条后面：选择器一模一样，靠源码顺序压过它 */
+    @media (max-width: 640px) {
+      .qb-toprow::after {
+        left: -20px;
+      }
     }
 
     /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
@@ -1172,7 +1214,7 @@
       function sideActions() {
         var wrap = document.createElement('div')
         wrap.className = 'qb-side-acts'
-        wrap.appendChild(sideActBtn('选择全部', '勾选下面所有模块', pickAllModules))
+        wrap.appendChild(sideActBtn('全选', '勾选下面所有模块', pickAllModules))
         wrap.appendChild(sideActBtn('清空', '取消勾选所有模块', clearPicked))
         return wrap
       }
