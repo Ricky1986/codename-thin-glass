@@ -1418,11 +1418,14 @@
         var current = state.list[state.index] || null
 
         // 这道题的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
-        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
-        tagLabel.hidden = !current || !current.tag
-        tagLabel.textContent = current.tag || ''
+        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思。
+        // current 自己也会是 null：列表空着、或者模块清单先回来（见 getModules），
+        // 这函数在没题的时候照样跑，直接取 current.tag 会把整个 renderMain 抛掉
+        var tag = (current && current.tag) || ''
+        tagLabel.hidden = !tag
+        tagLabel.textContent = tag
         // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
-        tagLabel.title = current.tag || ''
+        tagLabel.title = tag
 
         editBtn.hidden = !current
         // 藏的是外面那层壳（连同里面的按钮和下拉），理由见 HTML 里的注释。
