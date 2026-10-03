@@ -362,14 +362,26 @@
 
     /* ===== 顶栏 ===== */
 
+    /* 顶上这一行：左边 tag 筛选器，右边「编辑」「新建题目」。
+       两个都在这一行里排版，所以这一层的间距（margin-bottom）就是整块和卡片之间的间距 */
+    .qb-toprow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
     /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
-       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，
-       不然这一行撑宽了会把右边整列挤歪 */
+       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，不然这一行
+       撑宽了会把右边两个按钮挤歪。
+       flex:1 是把它从「一行排到底那么宽」压回可用宽度，多余的在它内部换行；
+       不写的话它会按所有按钮一行排完的宽度去要地方，右边那两个就没了 */
     .qb-tagbar {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 12px;
     }
 
     .qb-tag {
@@ -427,12 +439,15 @@
       text-overflow: ellipsis;
     }
 
+    /* 右边那两个按钮。间距和贴边都交给外面那层（.qb-toprow 的 gap + .qb-tagbar 的
+       flex:1），这里只管自己这一小排。
+       那条 margin-left: auto 是给「一个 tag 都没标过」的时候留的：那时 tagBar 整个
+       hidden，前面没有 flex:1 顶着了，没这一条两个按钮会贴到左边去 */
     .qb-toolbar {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-left: auto;
     }
 
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
@@ -856,15 +871,19 @@
     </aside>
 
     <main class="qb-main">
-      <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
-           一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
-           按钮是 JS 按 state.tags 现建的 -->
-      <div id="tagBar" class="qb-tagbar" hidden></div>
+      <!-- 顶上这一行：左边 tag 筛选器，右边那两个按钮。合一行是为了省一条高度 ——
+           卡片现在是按窗口分配剩下的高度（见 .qb-item），上面少占一条它就多一条 -->
+      <div class="qb-toprow">
+        <!-- tag 筛选器，单选：全部 / 无标记 / 每个用过的 tag。
+             一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
+             按钮是 JS 按 state.tags 现建的 -->
+        <div id="tagBar" class="qb-tagbar" hidden></div>
 
-      <div class="qb-toolbar">
-        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
-        <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
-        <button id="createBtn" class="qb-btn">新建题目</button>
+        <div class="qb-toolbar">
+          <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
+          <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
+          <button id="createBtn" class="qb-btn">新建题目</button>
+        </div>
       </div>
 
       <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
