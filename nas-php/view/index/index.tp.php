@@ -272,6 +272,7 @@
       width: auto;
       padding: 0 12px;
       gap: 7px;
+      margin-right: 6px;
     }
 
     #btn-start .brand-text {
