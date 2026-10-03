@@ -107,6 +107,8 @@
     .qb-toprow-left {
       flex: none;
       width: 260px;
+      /* 里面是空的，这圈 padding 看不出效果，四块一块儿给上，以后塞东西进来就有边距了 */
+      padding: 20px;
       margin: -20px 0 -20px -20px;
     }
 
@@ -121,6 +123,9 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      /* 这圈 padding 是给 tag 筛选器和那排按钮留的边距 —— 外框贴着屏幕角和 <header> 下沿，
+         里面的东西靠它退回来，不然按钮会直接顶在屏幕边上 */
+      padding: 20px;
       margin: -20px -20px -20px 0;
     }
 
@@ -278,32 +283,23 @@
       margin-top: 20px;
     }
 
-    /* 四块各给一块底色，先把各占哪一片地方看清楚 —— 不是配色方案，看清楚了就删掉这几条 */
-    #area_1 {
-      background: red;
-    }
-
-    #area_2 {
-      background: green;
-    }
-
-    #area_3 {
-      background: yellow;
-    }
-
-    #area_4 {
-      background: blue;
-    }
+    /* 四块自己不带底色（跟 tiku.html 一样）：露出来的是 body 那层渐变，
+       有底色的是塞在里面的组件 —— 侧栏是 .module-card 的 var(--panel)，
+       题卡是 .qb-item 的 var(--panel-2) */
 
     /* 左栏这一格：固定 260px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
        它自己不带任何样式（边框、底色都是 .module-card 的），只是个槽位。
-       那两条负 margin 是把它从 body/#app 的内缩里拽出来：
+       那几条负 margin 是把它从 body/#app 的内缩里拽出来：
        左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
-       上边抵掉 #app 的 margin-top，上边缘正好压在 <header> 的下边缘上，中间不留缝 */
+       上边抵掉 #app 的 margin-top，上边缘正好压在 <header> 的下边缘上，中间不留缝；
+       下边抵掉 body 的 padding-bottom，底边缘 = 屏幕最下 —— 高度还是拉伸的，
+       这一条只是让它的外框从 #app 的底线再往下探 20px */
     .qb-side {
       flex: none;
       width: 260px;
-      margin: -20px 0 0 -20px;
+      /* 里面是 .module-card，这圈 padding 就是卡片离这一格四边的距离 */
+      padding: 20px;
+      margin: -20px 0 -20px -20px;
     }
 
     /* 模块筛选卡片。宽度由上面那一格定死，这里不写 width。
@@ -581,17 +577,20 @@
     /* ===== 内容区（#area_4） ===== */
 
     /* 侧栏右边剩下的全是它：上面题目卡片、下面翻页条。
-       三条负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
+       四边的负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
        左边抵掉 #app 的 gap，贴住 #area_3 的右边缘，中间不留缝；
-       右边抵掉 body 的 padding-right，贴到屏幕最右。
-       底边没动，还停在 body 的下 padding 上面 */
+       右边抵掉 body 的 padding-right，贴到屏幕最右；
+       下边抵掉 body 的 padding-bottom，贴到屏幕最下 */
     .qb-main {
       position: relative;
       display: flex;
       flex-direction: column;
       flex: 1;
       min-width: 0;
-      margin: -20px -20px 0 -20px;
+      /* 卡片和翻页条离这一格四边的距离。外框贴着 <header>、侧栏和屏幕右边，
+         靠这圈 padding 把内容摆回原来的位置 */
+      padding: 20px;
+      margin: -20px;
     }
 
     /* ===== 底部翻页条 ===== */
