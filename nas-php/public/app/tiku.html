@@ -41,7 +41,7 @@
       height: 100%;
     }
 
-    /* 撑满视口，好让下面的翻页条能被 margin-top:auto 推到页面底部（见 .qb-pager） */
+    /* 撑满视口：右边那一列得有确定的高度，才能把剩下的分给题目卡片（见 .qb-item） */
     body {
       display: flex;
       flex-direction: column;
@@ -506,7 +506,8 @@
       align-items: center;
       justify-content: center;
       gap: 16px;
-      /* 题目短时把翻页条压到页面底部，长了就自然跟在卡片后面往下走 */
+      /* 剩下的高度平时都被上面的卡片吃掉了（它 flex:1），这条 auto 只在没卡片时
+         才起作用 —— 比如一道题都没有、或者左栏一个模块都没勾，把翻页条压到底 */
       margin-top: auto;
       padding-top: 20px;
     }
@@ -580,13 +581,23 @@
     }
 
     /* ===== 题目卡片（每页一张） ===== */
+
+    /* 高度不写死，用 flex:1 吃掉这一列剩下的地方 —— 这就是「由窗口大小决定」：
+       上面工具栏、tag 筛选器、下面标记那一条和翻页条，高度都是定的，剩下的全归卡片，
+       窗口拉高卡片就跟着长。这样翻页时卡片不会一会儿高一会儿低（题目长短不一样），
+       眼睛不用每题重新找位置。
+       题目长了就在卡片里滚，不把它撑高：overflow 除了自己滚，还让这个 flex 项的最小
+       尺寸变成 0 —— 否则「内容多高就至少多高」会把 flex:1 顶掉，卡片又变回内容高度 */
     .qb-item {
+      flex: 1;
+      /* 下限：窗口矮到不够分时别缩成一条缝，那时候宁可整页滚一点 */
       min-height: 180px;
       padding: 14px;
       margin-bottom: 12px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--panel-2);
+      overflow-y: auto;
     }
 
     /* 这题属于哪个模块，顶在题目同一行的前面。底色跟左栏勾中的那一行同一档
