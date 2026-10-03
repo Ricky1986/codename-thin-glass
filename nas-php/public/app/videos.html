@@ -566,6 +566,8 @@
     mounted() {
       this.getList()
       this.getAutoNext()
+
+      document.addEventListener('keydown', this.handleKeydown)
     },
     methods: {
       // 日期格式处理
@@ -681,26 +683,33 @@
       handleWheel(event) {
         event.preventDefault()
 
+        this.step(event.deltaY > 0 ? 1 : -1)
+      },
+
+      //方向键翻页: 向下 = 下一个, 向上 = 上一个。和滚轮走同一条路
+      handleKeydown(event) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+
+        //弹窗开着时方向键留给弹窗自己(滚播放列表)
+        if (this.listVisible || this.infoVideo) return
+
+        this.step(event.key === 'ArrowDown' ? 1 : -1)
+      },
+
+      //翻一个视频: direction 1=下一个, -1=上一个
+      step(direction) {
         //等待时不可用
         if (this.stopMoving) return
 
+        var isNext = direction > 0
         var last = this.playingList.length - 1
 
-        if (event.deltaY > 0) {
-          //已经在最后一个了, 还继续往下滑就提示一下
-          if (this.playingList.length && this.currentIndex >= last) {
-            return this.tipAtEdge('这是最后一个视频')
-          }
-
-          this.move('next')
-        } else {
-          //已经在第一个了, 还继续往上滑同理
-          if (this.playingList.length && this.currentIndex <= 0) {
-            return this.tipAtEdge('这是第一个视频')
-          }
-
-          this.move('prev')
+        //已经在最后一个了, 还继续往下翻就提示一下; 在第一个了还往上翻同理
+        if (this.playingList.length && (isNext ? this.currentIndex >= last : this.currentIndex <= 0)) {
+          return this.tipAtEdge(isNext ? '这是最后一个视频' : '这是第一个视频')
         }
+
+        this.move(isNext ? 'next' : 'prev')
       },
 
       //滑到头了: 提示一句, 并借用切视频的冷却, 否则一次滑动会连着弹好几个
