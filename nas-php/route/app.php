@@ -29,6 +29,10 @@ Route::post('desktop/saveSites', 'Desktop/saveSites');
 Route::get('manage/load', 'Manage/load');
 Route::post('manage/save', 'Manage/save');
 
+// 同样是单词，自动路由也认，显式写出来是为了和 manage 保持一致
+Route::get('mount/load', 'Mount/load');
+Route::post('mount/save', 'Mount/save');
+
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
 

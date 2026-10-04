@@ -526,6 +526,64 @@
       display: none;
     }
 
+    /* 挂载数到上限时「添加磁盘」会置灰，得看得出来点不动 */
+    .btn-ghost:disabled {
+      color: var(--faint);
+      cursor: not-allowed;
+    }
+
+    .btn-ghost:disabled:hover {
+      text-decoration: none;
+    }
+
+    /* ===== 挂载磁盘 ===== */
+    /* 一行一块磁盘：名称 + 路径 + 状态 + 删除。输入框在行里比表单里矮一档 */
+    .mount {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mount .ctl {
+      height: 32px;
+    }
+
+    .mount-name {
+      flex: 0 0 120px;
+    }
+
+    .mount-path {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .mount-state {
+      /* 状态整句不折行，挤的是路径那一栏 */
+      flex: none;
+      font-size: 12px;
+      white-space: nowrap;
+      color: var(--faint);
+    }
+
+    /* 目录不存在：这不是错，但得让人一眼看见还没真挂上 */
+    .mount-state.bad {
+      color: var(--danger);
+    }
+
+    /* 窄屏一行塞不下四项，路径换到第二行独占，状态和删除跟着留在他那行 */
+    @media (max-width: 640px) {
+      .mount {
+        flex-wrap: wrap;
+      }
+
+      .mount-path {
+        flex: 1 1 100%;
+        order: 3;
+      }
+    }
+
     .notice {
       font-size: 12px;
       color: var(--muted);
@@ -544,6 +602,7 @@
     <!-- 默认停在这一页：active 同时标在按钮和 #panel-manage 上，
          两处必须一起改，否则会出现按钮和面板对不上的状态 -->
     <button class="tab active" type="button" data-tab="manage">实例和网络</button>
+    <button class="tab" type="button" data-tab="mount">挂载磁盘</button>
     <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
          和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
     <button class="tab" type="button" data-tab="home">设备与安全</button>
@@ -647,6 +706,35 @@
       </div>
     </div>
 
+    <div class="panel" id="panel-mount">
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head">挂载磁盘</div>
+          <div class="card-body list">
+
+            <!-- 内容由 JS 动态生成（挂载点行），这里只留容器 -->
+            <div class="rows" id="mount-rows"></div>
+
+            <div class="hint">
+              路径相对站点根目录写：<code>/drive</code> 就是 <code>public/drive</code>，
+              只能是 public 里的子目录。保存时会去建这个目录，建不出来这次保存就整个失败。
+            </div>
+
+            <div class="bar">
+              <button class="btn-primary" type="button" id="mount-save" disabled>保存</button>
+              <button class="btn-ghost" type="button" id="mount-add">添加磁盘</button>
+              <!-- 读取失败时才出现，理由同实例管理那张卡 -->
+              <button class="btn-ghost" type="button" id="mount-retry" hidden>重试</button>
+              <span class="notice" id="mount-notice">Ctrl + S 可保存</span>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+
   </div>
 
   <script>
@@ -687,6 +775,7 @@
       // 用 typeof 判断是因为带 hash 直达时这块 <script> 会先跑完，
       // 那时下面那块 <script> 还没解析，manageTabShown 还不存在
       if (name === 'manage' && typeof manageTabShown === 'function') manageTabShown();
+      if (name === 'mount' && typeof mountTabShown === 'function') mountTabShown();
     }
 
     for (var i = 0; i < tabs.length; i++) {
@@ -1006,6 +1095,276 @@
       // 2) 带 #manage 直达 —— selectTab 确实跑了，但那会儿这个钩子还没定义，
       //    钩子那次是空转的
       if (isActive()) window.manageTabShown()
+    })()
+  </script>
+
+  <!-- 挂载磁盘。同样独立成一块，和上面两块互不影响 -->
+  <script>
+    (function () {
+      var IDLE_TEXT = 'Ctrl + S 可保存'
+      // 与控制器 Mount 里的两个常量保持一致
+      var MAX_MOUNTS = 10
+      var NAME_MAX = 20
+      var PATH_MAX = 120
+
+      var panel = document.getElementById('panel-mount')
+      var rows = document.getElementById('mount-rows')
+      var elSave = document.getElementById('mount-save')
+      var elAdd = document.getElementById('mount-add')
+      var elRetry = document.getElementById('mount-retry')
+      var elNotice = document.getElementById('mount-notice')
+
+      // 每项 { name, path, status }，status 是上一次服务端读文件系统的结果，
+      // 新加的行还没有，用 null 表示「未挂载」
+      var list = []
+      // 已落库的形态，用来判断有没有真的改动
+      var snapshot = '[]'
+      // 取数成功过没有。saveAble 必须拿它当闸门，理由同实例管理
+      var ready = false
+      var loading = false
+      var saving = false
+      var noticeTimer = null
+
+      function notice(msg, bad) {
+        elNotice.textContent = msg
+        elNotice.classList.toggle('bad', !!bad)
+        clearTimeout(noticeTimer)
+        if (bad) return
+        noticeTimer = setTimeout(function () {
+          if (elNotice.textContent === msg) {
+            elNotice.textContent = IDLE_TEXT
+            elNotice.classList.remove('bad')
+          }
+        }, 3000)
+      }
+
+      // 名称和路径都按 trim 后的值算：多打一个空格不该点亮保存按钮
+      function payload() {
+        return list.map(function (m) {
+          return { name: (m.name || '').trim(), path: (m.path || '').trim() }
+        })
+      }
+
+      function signature() {
+        return JSON.stringify(payload())
+      }
+
+      function refreshSaveAble() {
+        elAdd.disabled = list.length >= MAX_MOUNTS
+        // ready 这道闸门不能省：load 没成功时 list 是空的，用户随便加一块磁盘
+        // 就能点保存，等于把服务端上的配置覆盖成他自己敲的这一条
+        elSave.disabled = !ready || saving || loading || signature() === snapshot
+      }
+
+      function isActive() {
+        return panel.classList.contains('active')
+      }
+
+      function sizeText(bytes) {
+        var units = ['B', 'KB', 'MB', 'GB', 'TB']
+        var i = 0
+        var n = bytes
+        while (n >= 1024 && i < units.length - 1) {
+          n /= 1024
+          i++
+        }
+        // 整数不拖小数点，小数留一位：0 B / 3.4 MB
+        return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i]
+      }
+
+      function stateText(m) {
+        if (!m.status) return '未挂载'
+        if (!m.status.exists) return '目录不存在，保存时自动创建'
+        return '已挂载 · ' + m.status.files + ' 个文件 · ' + sizeText(m.status.bytes)
+      }
+
+      function renderRow(m, i) {
+        var row = document.createElement('div')
+        row.className = 'mount'
+
+        var name = document.createElement('input')
+        name.className = 'ctl mount-name'
+        name.maxLength = NAME_MAX
+        name.placeholder = '磁盘名称'
+        name.value = m.name
+        // 输入只改数据不重画：重画会把正在打字的这个输入框换掉，光标就丢了
+        name.addEventListener('input', function () {
+          m.name = name.value
+          refreshSaveAble()
+        })
+
+        var path = document.createElement('input')
+        path.className = 'ctl mount-path'
+        path.maxLength = PATH_MAX
+        path.placeholder = '/drive'
+        path.value = m.path
+        path.addEventListener('input', function () {
+          m.path = path.value
+          refreshSaveAble()
+        })
+
+        var state = document.createElement('span')
+        state.className = 'mount-state' + (m.status && !m.status.exists ? ' bad' : '')
+        state.textContent = stateText(m)
+
+        var del = document.createElement('button')
+        del.type = 'button'
+        del.className = 'btn-ghost'
+        del.textContent = '删除'
+        del.addEventListener('click', function () {
+          // 行是每次重画重建的，闭包里的 i 不会在删除之后被复用
+          list.splice(i, 1)
+          render()
+          refreshSaveAble()
+        })
+
+        row.appendChild(name)
+        row.appendChild(path)
+        row.appendChild(state)
+        row.appendChild(del)
+
+        return row
+      }
+
+      function render() {
+        rows.textContent = ''
+
+        if (!list.length) {
+          var empty = document.createElement('p')
+          empty.className = 'empty'
+          empty.textContent = '还没有挂载任何磁盘'
+          rows.appendChild(empty)
+          return
+        }
+
+        for (var i = 0; i < list.length; i++) {
+          rows.appendChild(renderRow(list[i], i))
+        }
+      }
+
+      // 统一带登录 token，与 public/app/note.html 的做法一致（从 localStorage 取）
+      function api(url, options) {
+        var opt = options || {}
+        var headers = {}
+        var token = localStorage.getItem('access_token')
+        if (token) headers['Authorization'] = 'Bearer ' + token
+        if (opt.body) headers['Content-Type'] = 'application/x-www-form-urlencoded'
+        opt.headers = headers
+        return fetch(url, opt)
+      }
+
+      // die_json 的 401 走的是 HTTP 200，fetch 不会 reject，业务码只能自己判
+      function readJson(res) {
+        return res.json().catch(function () { return null })
+      }
+
+      function fail(msg) {
+        notice(msg + '，请点「重试」', true)
+        elRetry.hidden = false
+      }
+
+      // 服务端回来的就是带 status 的那份，直接用，不在前端重算
+      function adopt(data) {
+        list = (data.list || []).map(function (m) {
+          return { name: m.name || '', path: m.path || '', status: m.status || null }
+        })
+        snapshot = signature()
+        render()
+      }
+
+      function load() {
+        if (loading || ready) return
+
+        loading = true
+        elRetry.hidden = true
+        refreshSaveAble()
+
+        api('/mount/load').then(readJson).then(function (res) {
+          if (!res) { fail('读取失败'); return }
+          if (res.code === 200) {
+            adopt(res.data || {})
+            ready = true
+            notice(IDLE_TEXT)
+            return
+          }
+          if (res.code === 401) {
+            notice(res.msg || '登录已过期，请重新登录后再试', true)
+            return
+          }
+          fail(res.msg || '读取失败')
+        }).catch(function () {
+          fail('读取失败')
+        }).then(function () {
+          loading = false
+          refreshSaveAble()
+        })
+      }
+
+      function save() {
+        // 直接拿按钮状态当唯一判据，理由同实例管理的 save()
+        if (elSave.disabled) return
+
+        saving = true
+        refreshSaveAble()
+        elSave.textContent = '保存中...'
+
+        api('/mount/save', {
+          method: 'POST',
+          // 列表整体当一个字段发：form-urlencoded 表达嵌套数组会变成 mounts[0][name]
+          // 那一套，后端还得再拼回来，不如直接发 JSON 字符串
+          body: new URLSearchParams({ mounts: JSON.stringify(payload()) }),
+        }).then(readJson).then(function (res) {
+          if (!res) { notice('网络错误，保存失败', true); return }
+          if (res.code === 200) {
+            // 用服务端归一化后的值覆盖：路径会被补 / 并去掉多余段，
+            // 不同步的话输入框里还是原样，按钮会一直卡在「有改动」
+            adopt(res.data || {})
+            notice('已保存')
+            return
+          }
+          notice(res.code === 401 ? '登录已过期，请重新登录后再试' : (res.msg || '保存失败'), true)
+        }).catch(function () {
+          notice('网络错误，保存失败', true)
+        }).then(function () {
+          saving = false
+          elSave.textContent = '保存'
+          refreshSaveAble()
+        })
+      }
+
+      // ===== 事件 =====
+      elSave.addEventListener('click', save)
+      elRetry.addEventListener('click', load)
+
+      elAdd.addEventListener('click', function () {
+        if (list.length >= MAX_MOUNTS) return
+        list.push({ name: '新磁盘', path: '', status: null })
+        render()
+        refreshSaveAble()
+        // 选中预填的名字，直接打就能替换掉
+        var inputs = rows.querySelectorAll('.mount-name')
+        var last = inputs[inputs.length - 1]
+        if (last) { last.focus(); last.select() }
+      })
+
+      document.addEventListener('keydown', function (e) {
+        // 只在挂载这页响应，别在别的页抢走 Ctrl+S
+        if (!isActive()) return
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+          e.preventDefault()
+          save()
+        }
+      })
+
+      // 懒加载 + 重试，同实例管理那张卡
+      window.mountTabShown = function () {
+        if (ready || loading) return
+        load()
+      }
+
+      // 补一次首屏加载：无 hash 进页面时上面那块 <script> 走的是 HTML 上写死的
+      // active，压根没调 selectTab；带 #mount 直达时钩子又还没定义
+      if (isActive()) window.mountTabShown()
     })()
   </script>
 

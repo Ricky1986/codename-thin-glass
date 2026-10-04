@@ -4,3 +4,6 @@ node_modules/
 
 nas-php/public/json/git-updates.json
 nas-php/public/json/repos.json
+
+nas-php/public/drive/*
+!nas-php/public/drive/.gitkeep
