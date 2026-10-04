@@ -238,6 +238,21 @@
       color: var(--danger);
     }
 
+    /* 值右边还挂按钮的行（账号系统）。包一层是因为 .kv 的 space-between
+       只认两个子元素，多一个按钮会把它顶到中间去 */
+    .kv-act {
+      flex: none;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .kv-act>b {
+      font-weight: 500;
+      text-align: right;
+      color: var(--text);
+    }
+
     .divider {
       height: 1px;
       margin: 9px 0;
@@ -685,6 +700,77 @@
     .notice.bad {
       color: var(--danger);
     }
+
+    /* ===== 弹窗（账号系统的注册方式） ===== */
+    .mask {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6, 8, 12, .6);
+    }
+
+    /* 要显式写：UA 的 [hidden] 是 display:none，但本类有 display:flex 会把它压掉，
+       不写这条弹窗一进页面就挂在上面 */
+    .mask[hidden] {
+      display: none;
+    }
+
+    .dialog {
+      width: 100%;
+      max-width: 340px;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
+    }
+
+    .dialog-head {
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dialog-body {
+      padding: 6px 14px;
+    }
+
+    /* 选项整行可点，不用非得戳中那个小圆点 */
+    .opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 2px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .opt input {
+      flex: none;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    /* 保存失败的提示留在弹窗里，卡片上不另开一行 */
+    .dialog-msg {
+      min-height: 17px;
+      padding: 0 14px;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    .dialog-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+    }
   </style>
 </head>
 
@@ -725,6 +811,15 @@
 
             <div class="divider"></div>
 
+            <!-- 这一行是设备与安全面板里唯一能改的，值由 JS 从 /account/load 填，
+                 这里写的是后端给的同一个默认值，接口没回来前也不至于空着 -->
+            <div class="kv">
+              <span>账号系统</span>
+              <span class="kv-act">
+                <b id="account-mode">开放注册</b>
+                <button class="btn-ghost" type="button" id="account-edit">修改</button>
+              </span>
+            </div>
             <div class="kv"><span>形态</span><b>混合私有云</b></div>
             <div class="kv"><span>安全等级</span><b>普通</b></div>
           </div>
@@ -873,6 +968,25 @@
 
   </div>
 
+  <!-- 账号系统的注册方式。放在 .panels 外面：它是整页的浮层，
+       不是哪个面板的内容 -->
+  <div class="mask" id="account-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="account-title">
+      <div class="dialog-head" id="account-title">注册方式</div>
+      <div class="dialog-body">
+        <label class="opt"><input type="radio" name="account-mode" value="开放注册"><span>开放注册</span></label>
+        <label class="opt"><input type="radio" name="account-mode" value="邀请制"><span>邀请制</span></label>
+        <label class="opt"><input type="radio" name="account-mode" value="禁止新注册"><span>禁止新注册</span></label>
+      </div>
+      <!-- 保存失败 / 登录过期的提示留在这儿，卡片上不另开一行 -->
+      <div class="dialog-msg" id="account-msg"></div>
+      <div class="dialog-foot">
+        <button class="btn-ghost" type="button" id="account-cancel">取消</button>
+        <button class="btn-primary" type="button" id="account-ok">保存</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // 本实例地址：原来是 Device::index() 注入的 request()->domain()，页面转静态后改在这里取。
     // location.origin 同样是 scheme://host[:port]，换 IP、换端口、走域名访问都不用改代码。
@@ -912,6 +1026,7 @@
       // 那时下面那块 <script> 还没解析，manageTabShown 还不存在
       if (name === 'manage' && typeof manageTabShown === 'function') manageTabShown();
       if (name === 'mount' && typeof mountTabShown === 'function') mountTabShown();
+      if (name === 'home' && typeof homeTabShown === 'function') homeTabShown();
       if (name === 'env' && typeof envTabShown === 'function') envTabShown();
       if (name === 'database' && typeof databaseTabShown === 'function') databaseTabShown();
     }
@@ -1592,6 +1707,152 @@
       // 补一次首屏加载：无 hash 进页面时上面那块 <script> 走的是 HTML 上写死的
       // active，压根没调 selectTab；带 #mount 直达时钩子又还没定义
       if (isActive()) window.mountTabShown()
+    })()
+  </script>
+
+  <!-- 账号系统。设备与安全面板上唯一可改的一项，值存在 vb_option.account_mode -->
+  <script>
+    (function () {
+      // 与控制器 Account::MODES 保持同一套取值
+      var MODES = ['开放注册', '邀请制', '禁止新注册']
+
+      var panel = document.getElementById('panel-home')
+      var elMode = document.getElementById('account-mode')
+      var elEdit = document.getElementById('account-edit')
+      var elCancel = document.getElementById('account-cancel')
+      var elOk = document.getElementById('account-ok')
+      var elMsg = document.getElementById('account-msg')
+      var mask = document.getElementById('account-mask')
+      var radios = mask.querySelectorAll('input[name="account-mode"]')
+
+      var ready = false
+      var loading = false
+      var saving = false
+
+      // 统一带登录 token，与上面几块的做法一致（从 localStorage 取）
+      function api(url, options) {
+        var opt = options || {}
+        var headers = {}
+        var token = localStorage.getItem('access_token')
+        if (token) headers['Authorization'] = 'Bearer ' + token
+        if (opt.body) headers['Content-Type'] = 'application/x-www-form-urlencoded'
+        opt.headers = headers
+        return fetch(url, opt)
+      }
+
+      // die_json 的 401 走的是 HTTP 200，fetch 不会 reject，业务码只能自己判
+      function readJson(res) {
+        return res.json().catch(function () { return null })
+      }
+
+      function mode() {
+        var m = elMode.textContent
+        return MODES.indexOf(m) >= 0 ? m : ''
+      }
+
+      function pick(m) {
+        for (var i = 0; i < radios.length; i++) {
+          radios[i].checked = radios[i].value === m
+        }
+      }
+
+      function picked() {
+        for (var i = 0; i < radios.length; i++) {
+          if (radios[i].checked) return radios[i].value
+        }
+        return ''
+      }
+
+      function open() {
+        pick(mode())
+        elMsg.textContent = ''
+        mask.hidden = false
+      }
+
+      function close() {
+        mask.hidden = true
+      }
+
+      function save() {
+        if (saving) return
+
+        var m = picked()
+        if (!m) { elMsg.textContent = '请选择一种注册方式'; return }
+
+        saving = true
+        elOk.disabled = true
+        elOk.textContent = '保存中...'
+        elMsg.textContent = ''
+
+        api('/account/save', {
+          method: 'POST',
+          // 发 form-urlencoded 而不是 JSON body，理由同实例管理
+          body: new URLSearchParams({ mode: m }),
+        }).then(readJson).then(function (res) {
+          if (!res) { elMsg.textContent = '网络错误，保存失败'; return }
+          if (res.code === 200) {
+            elMode.textContent = (res.data || {}).mode || m
+            close()
+            return
+          }
+          elMsg.textContent = res.code === 401 ? '登录已过期，请重新登录后再试' : (res.msg || '保存失败')
+        }).catch(function () {
+          elMsg.textContent = '网络错误，保存失败'
+        }).then(function () {
+          saving = false
+          elOk.disabled = false
+          elOk.textContent = '保存'
+        })
+      }
+
+      // 读不到就显示占位符，别让写死的默认值冒充现状 —— 用户可能早就改成别的了
+      function load() {
+        if (ready || loading) return
+
+        loading = true
+
+        api('/account/load').then(readJson).then(function (res) {
+          if (!res) { elMode.textContent = '—'; return }
+          if (res.code === 200) {
+            elMode.textContent = (res.data || {}).mode || MODES[0]
+            ready = true
+            return
+          }
+          // 401 和别的读取失败在这里没必要分开提示：这张卡上没有提示行，
+          // 而点「修改」再保存照样会重新报一次
+          elMode.textContent = '—'
+        }).catch(function () {
+          elMode.textContent = '—'
+        }).then(function () {
+          loading = false
+        })
+      }
+
+      // ===== 事件 =====
+      elEdit.addEventListener('click', open)
+      elCancel.addEventListener('click', close)
+      elOk.addEventListener('click', save)
+
+      // 点遮罩空白处关掉，点弹窗内部不关
+      mask.addEventListener('click', function (e) {
+        if (e.target === mask) close()
+      })
+
+      document.addEventListener('keydown', function (e) {
+        if (mask.hidden) return
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          close()
+        }
+      })
+
+      // 懒加载 + 重试：失败后 ready 仍是 false，切走再切回来自动重试一次
+      window.homeTabShown = function () {
+        if (ready || loading) return
+        load()
+      }
+
+      if (panel.classList.contains('active')) window.homeTabShown()
     })()
   </script>
 

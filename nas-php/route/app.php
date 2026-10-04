@@ -33,6 +33,10 @@ Route::post('manage/save', 'Manage/save');
 Route::get('mount/load', 'Mount/load');
 Route::post('mount/save', 'Mount/save');
 
+// 账号系统的注册方式
+Route::get('account/load', 'Account/load');
+Route::post('account/save', 'Account/save');
+
 // PaaS 环境 / 数据库面板，都是只读
 Route::get('env/load', 'Env/load');
 Route::get('database/load', 'Database/load');
