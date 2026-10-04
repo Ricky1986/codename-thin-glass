@@ -82,7 +82,8 @@ class Account extends BaseController
         // 值没变就不记日志：这条日志的措辞是「修改为」，重复提交同一个值
         // 会往日志里灌一条什么都没改的记录
         if ($before !== $mode) {
-            system_log($userId, '账号系统', $mode);
+            // 标签跟着页面上那行字走，别让日志里出现一个界面上找不到的名字
+            system_log($userId, '用户注册方式', $mode);
         }
 
         return die_json(msg: '已保存', data: ['mode' => $mode]);

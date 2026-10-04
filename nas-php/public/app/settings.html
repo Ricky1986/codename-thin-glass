@@ -842,26 +842,29 @@
 
             <div class="divider"></div>
 
-            <!-- 这一行是设备与安全面板里唯一能改的，值由 JS 从 /account/load 填，
-                 这里写的是后端给的同一个默认值，接口没回来前也不至于空着 -->
-            <div class="kv">
-              <span>账号系统</span>
-              <span class="kv-act">
-                <b id="account-mode">开放注册</b>
-                <button class="btn-ghost" type="button" id="account-edit">修改</button>
-              </span>
-            </div>
             <div class="kv"><span>形态</span><b id="instance-form">公有云(MCN)</b></div>
             <div class="kv"><span>安全等级</span><b>普通</b></div>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-head">使用信息</div>
+          <div class="card-head">用户信息</div>
           <div class="card-body">
+            <!-- 这张卡里唯一能改的一行，值由 JS 从 /account/load 填，
+                 这里写的是后端给的同一个默认值，接口没回来前也不至于空着 -->
+            <div class="kv">
+              <span>用户注册方式</span>
+              <span class="kv-act">
+                <b id="account-mode">开放注册</b>
+                <button class="btn-ghost" type="button" id="account-edit">修改</button>
+              </span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="kv"><span>用户数</span><b>22</b></div>
             <div class="kv"><span>用户文件数</span><b>22222</b></div>
             <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
-            <div class="kv"><span>用户数</span><b>22</b></div>
           </div>
         </div>
 
