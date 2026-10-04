@@ -601,6 +601,18 @@
       font-size: 13px;
     }
 
+    /* 磁盘类型。挨着名字放，不跟下面那行信息抢地方 —— 那行窄了会截断，
+       而这里一直看得见。底色用 --bg：磁贴本身是 --panel-2，正好比它深一档 */
+    .disk-type {
+      flex: none;
+      padding: 1px 6px;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+
     .disk-path {
       display: block;
       width: 100%;
@@ -1386,6 +1398,15 @@
         head.appendChild(makeInput('disk-input disk-name', '磁盘名称', NAME_MAX, m.name, function (v) {
           m.name = v
         }))
+
+        // 类型由服务端给，前端不自己判。新加的那块还没保存，没有类型，就不显示
+        if (m.type) {
+          var type = document.createElement('span')
+          type.className = 'disk-type'
+          type.textContent = m.type
+          head.appendChild(type)
+        }
+
         head.appendChild(del)
 
         body.appendChild(head)
@@ -1472,7 +1493,7 @@
       // 服务端回来的就是带 status 的那份，直接用，不在前端重算
       function adopt(data) {
         list = (data.list || []).map(function (m) {
-          return { name: m.name || '', path: m.path || '', status: m.status || null }
+          return { name: m.name || '', path: m.path || '', type: m.type || '', status: m.status || null }
         })
         snapshot = signature()
         render()
@@ -1544,7 +1565,7 @@
 
       elAdd.addEventListener('click', function () {
         if (list.length >= MAX_MOUNTS) return
-        list.push({ name: '新磁盘', path: '', status: null })
+        list.push({ name: '新磁盘', path: '', type: '', status: null })
         render()
         refreshSaveAble()
         // 选中预填的名字，直接打就能替换掉

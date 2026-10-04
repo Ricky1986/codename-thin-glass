@@ -35,6 +35,13 @@ class Mount extends BaseController
     ];
 
     /**
+     * 磁盘类型。挂在 public 目录下的盘就是本机盘 —— 而挂载点只可能是 public 的
+     * 子目录（normalizePath 挡掉了 .. 和绝对路径），所以现在只有这一种。
+     * 将来要接外部盘（网络盘之类）时，类型在这里分流。
+     */
+    private const TYPE_LOCAL = '本机盘';
+
+    /**
      * GET /mount/load
      * 读挂载点列表，顺带把每块磁盘的真实状态（目录在不在、多少文件、占多少）带回去
      */
@@ -177,7 +184,7 @@ class Mount extends BaseController
     }
 
     /**
-     * 逐块去文件系统里看一眼真实状态。只回 name/path 和统计值，不回服务器上的
+     * 逐块去文件系统里看一眼真实状态。只回 name/path/type 和统计值，不回服务器上的
      * 绝对路径 —— 面板是登录后能看的，没必要把部署目录也抖出来
      */
     private function withStatus(array $list): array
@@ -187,6 +194,8 @@ class Mount extends BaseController
             $out[] = [
                 'name' => $m['name'],
                 'path' => $m['path'],
+                // 类型只看挂载点，不问磁盘上的实际情况，目录还没挂上也知道该显示什么
+                'type' => self::TYPE_LOCAL,
                 'status' => $this->scan($this->publicPath() . $m['path']),
             ];
         }
