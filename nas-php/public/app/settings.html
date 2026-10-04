@@ -233,6 +233,11 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* 连不上数据库这种要标红的值 */
+    .kv>b.bad {
+      color: var(--danger);
+    }
+
     .divider {
       height: 1px;
       margin: 9px 0;
@@ -677,11 +682,14 @@
     <!-- 默认停在这一页：active 同时标在按钮和 #panel-manage 上，
          两处必须一起改，否则会出现按钮和面板对不上的状态 -->
     <button class="tab active" type="button" data-tab="manage">实例和网络</button>
-    <button class="tab" type="button" data-tab="mount">挂载磁盘</button>
+    <!-- 同「设备」那条：只是标签文字叫「存储」，data-tab 仍是 mount，
+         它还是 #mount 这个 hash 和 panel-mount 这个 id 的来源 -->
+    <button class="tab" type="button" data-tab="mount">存储</button>
     <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
          和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
     <button class="tab" type="button" data-tab="home">设备与安全</button>
     <button class="tab" type="button" data-tab="env">PaaS环境</button>
+    <button class="tab" type="button" data-tab="database">数据库</button>
   </div>
 
   <div class="panels">
@@ -834,6 +842,23 @@
       </div>
     </div>
 
+    <div class="panel" id="panel-database">
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head">数据库</div>
+          <!-- 内容由 JS 动态生成（kv 行），这里只留容器。密码不在这份数据里 -->
+          <div class="card-body" id="database-box"></div>
+        </div>
+
+      </div>
+
+      <div class="bar">
+        <button class="btn-ghost" type="button" id="database-retry" hidden>重试</button>
+        <span class="notice" id="database-notice"></span>
+      </div>
+    </div>
+
   </div>
 
   <script>
@@ -876,6 +901,7 @@
       if (name === 'manage' && typeof manageTabShown === 'function') manageTabShown();
       if (name === 'mount' && typeof mountTabShown === 'function') mountTabShown();
       if (name === 'env' && typeof envTabShown === 'function') envTabShown();
+      if (name === 'database' && typeof databaseTabShown === 'function') databaseTabShown();
     }
 
     for (var i = 0; i < tabs.length; i++) {
@@ -1548,11 +1574,12 @@
     })()
   </script>
 
-  <!-- PaaS环境。只读，所以没有保存那一套，只留失败时的重试 -->
+  <!-- PaaS环境 和 数据库。两块都是只读信息面板，形状一样，共用下面这一个 build()，
+       免得把加载/占位/重试那套抄两遍 -->
   <script>
     (function () {
       // 键名对应接口返回的字段，值是面板上那行标签。顺序就是显示顺序
-      var RUNTIME = [
+      var ENV_RUNTIME = [
         ['os', '操作系统'],
         ['server', 'Web 服务器'],
         ['php', 'PHP 版本'],
@@ -1563,25 +1590,25 @@
         ['time', '服务器时间'],
       ]
 
-      var LIMITS = [
+      var ENV_LIMITS = [
         ['memory_limit', '内存上限'],
         ['upload_max', '单文件上传上限'],
         ['post_max', '表单提交上限'],
         ['max_execution', '最大执行时间'],
       ]
 
-      var panel = document.getElementById('panel-env')
-      var runtimeBox = document.getElementById('env-runtime')
-      var limitsBox = document.getElementById('env-limits')
-      var elRetry = document.getElementById('env-retry')
-      var elNotice = document.getElementById('env-notice')
-
-      var ready = false
-      var loading = false
-
-      function isActive() {
-        return panel.classList.contains('active')
-      }
+      // 密码不在这里 —— 接口压根不回
+      var DB_FIELDS = [
+        ['status', '连接状态'],
+        ['type', '类型'],
+        ['version', '版本'],
+        ['host', '地址'],
+        ['port', '端口'],
+        ['name', '数据库名'],
+        ['user', '用户名'],
+        ['charset', '字符集'],
+        ['prefix', '表前缀'],
+      ]
 
       // data 为 null 时全部显示占位符：首屏和读取失败时面板都还是排好的样子，
       // 不会先塌成一片空白再撑开
@@ -1589,6 +1616,9 @@
         box.textContent = ''
 
         for (var i = 0; i < fields.length; i++) {
+          var key = fields[i][0]
+          var v = data ? data[key] : ''
+
           var row = document.createElement('div')
           row.className = 'kv'
 
@@ -1596,8 +1626,9 @@
           label.textContent = fields[i][1]
 
           var value = document.createElement('b')
-          var v = data ? data[fields[i][0]] : ''
           value.textContent = (v === undefined || v === null || v === '') ? '—' : v
+          // 连不上时这一行要标红
+          if (key === 'status' && v && v !== '正常') value.className = 'bad'
 
           row.appendChild(label)
           row.appendChild(value)
@@ -1605,67 +1636,85 @@
         }
       }
 
-      function render(data) {
-        fill(runtimeBox, RUNTIME, data)
-        fill(limitsBox, LIMITS, data)
-      }
+      // tab / hook 是标签名和 selectTab 叫的那个函数名，url 是接口，
+      // boxes 是 [容器 id, 字段表] 的列表（一个面板可能不止一张卡）
+      function build(tab, hook, url, boxes) {
+        var panel = document.getElementById('panel-' + tab)
+        var elRetry = document.getElementById(tab + '-retry')
+        var elNotice = document.getElementById(tab + '-notice')
 
-      function api(url) {
-        var headers = {}
-        var token = localStorage.getItem('access_token')
-        if (token) headers['Authorization'] = 'Bearer ' + token
-        return fetch(url, { headers: headers })
-      }
+        var ready = false
+        var loading = false
 
-      function fail(msg) {
-        elNotice.textContent = msg + '，请点「重试」'
-        elNotice.classList.add('bad')
-        elRetry.hidden = false
-      }
-
-      function load() {
-        if (loading || ready) return
-
-        loading = true
-        elRetry.hidden = true
-        elNotice.classList.remove('bad')
-        elNotice.textContent = ''
-
-        api('/env/load').then(function (res) {
-          // 401 走的是 HTTP 200，业务码只能自己判
-          return res.json().catch(function () { return null })
-        }).then(function (res) {
-          if (!res) { fail('读取失败'); return }
-          if (res.code === 200) {
-            render(res.data || {})
-            ready = true
-            return
+        function render(data) {
+          for (var i = 0; i < boxes.length; i++) {
+            fill(document.getElementById(boxes[i][0]), boxes[i][1], data)
           }
-          if (res.code === 401) {
-            elNotice.textContent = res.msg || '登录已过期，请重新登录后再试'
-            elNotice.classList.add('bad')
-            return
-          }
-          fail(res.msg || '读取失败')
-        }).catch(function () {
-          fail('读取失败')
-        }).then(function () {
-          loading = false
-        })
+        }
+
+        function fail(msg) {
+          elNotice.textContent = msg + '，请点「重试」'
+          elNotice.classList.add('bad')
+          elRetry.hidden = false
+        }
+
+        function load() {
+          if (loading || ready) return
+
+          loading = true
+          elRetry.hidden = true
+          elNotice.classList.remove('bad')
+          elNotice.textContent = ''
+
+          var headers = {}
+          var token = localStorage.getItem('access_token')
+          if (token) headers['Authorization'] = 'Bearer ' + token
+
+          fetch(url, { headers: headers }).then(function (res) {
+            // 401 走的是 HTTP 200，业务码只能自己判
+            return res.json().catch(function () { return null })
+          }).then(function (res) {
+            if (!res) { fail('读取失败'); return }
+            if (res.code === 200) {
+              render(res.data || {})
+              ready = true
+              return
+            }
+            if (res.code === 401) {
+              elNotice.textContent = res.msg || '登录已过期，请重新登录后再试'
+              elNotice.classList.add('bad')
+              return
+            }
+            fail(res.msg || '读取失败')
+          }).catch(function () {
+            fail('读取失败')
+          }).then(function () {
+            loading = false
+          })
+        }
+
+        elRetry.addEventListener('click', load)
+
+        // 先把骨架摆出来，等接口回来再填值
+        render(null)
+
+        // 懒加载 + 重试，和另外几个面板一样
+        window[hook] = function () {
+          if (ready || loading) return
+          load()
+        }
+
+        if (panel.classList.contains('active')) window[hook]()
       }
 
-      elRetry.addEventListener('click', load)
+      build('env', 'envTabShown', '/env/load', [
+        ['env-runtime', ENV_RUNTIME],
+        ['env-limits', ENV_LIMITS],
+      ])
 
-      // 懒加载 + 重试，和另外两个面板一样
-      window.envTabShown = function () {
-        if (ready || loading) return
-        load()
-      }
-
-      // 先把骨架摆出来，等接口回来再填值
-      render(null)
-
-      if (isActive()) window.envTabShown()
+      build('database', 'databaseTabShown', '/database/load', [
+        ['database-box', DB_FIELDS],
+      ])
     })()
   </script>
 

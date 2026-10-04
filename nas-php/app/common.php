@@ -51,6 +51,51 @@ function option_value(string $key): string
 }
 
 
+/**
+ * 数据库的类型名、版本号和连接是否通。Env 和 Database 两个面板都要用，放这儿共用。
+ *
+ * 驱动名从连接配置读而不是写死，改了 .env 这里跟着变。必须走 connect()：
+ * 直接调 Db::getConfig() 在连接建起来之前读到的是空数组，会一路落到默认值上，等于写死。
+ *
+ * 这里不抛异常：调用方都是在拼一个展示字段，取不到就显示取不到，
+ * 不该让一个字段把整页带崩。
+ *
+ * @return array{driver:string,type:string,version:string,ok:bool,label:string}
+ */
+function db_info(): array
+{
+    try {
+        $driver = strtolower((string) Db::connect()->getConfig('type'));
+    } catch (\Throwable) {
+        $driver = '';
+    }
+
+    if ($driver === '') {
+        return ['driver' => '', 'type' => '未知', 'version' => '', 'ok' => false, 'label' => '未知'];
+    }
+
+    // 只有 MySQL 会显示成 MySQL，别的库照原名
+    $type = $driver === 'mysql' ? 'MySQL' : $driver;
+
+    // version() 是 MySQL 的语法，换别的库这条不该发，只探一下通不通
+    try {
+        $row = Db::query($driver === 'mysql' ? 'select version() as v' : 'select 1');
+    } catch (\Throwable) {
+        return ['driver' => $driver, 'type' => $type, 'version' => '', 'ok' => false, 'label' => $type . '（连接异常）'];
+    }
+
+    $version = $driver === 'mysql' ? (string) ($row[0]['v'] ?? '') : '';
+
+    return [
+        'driver'  => $driver,
+        'type'    => $type,
+        'version' => $version,
+        'ok'      => true,
+        'label'   => trim($type . ' ' . $version),
+    ];
+}
+
+
 function safe($func, $maxTryTime = 10)
 {
   $tryTime = 0;
