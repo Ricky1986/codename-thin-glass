@@ -820,7 +820,7 @@
                 <button class="btn-ghost" type="button" id="account-edit">修改</button>
               </span>
             </div>
-            <div class="kv"><span>形态</span><b>混合私有云</b></div>
+            <div class="kv"><span>形态</span><b id="instance-form">公有云(MCN)</b></div>
             <div class="kv"><span>安全等级</span><b>普通</b></div>
           </div>
         </div>
@@ -1716,8 +1716,15 @@
       // 与控制器 Account::MODES 保持同一套取值
       var MODES = ['开放注册', '邀请制', '禁止新注册']
 
+      // 形态是账号系统的从属项：开放注册的实例按公有云(MCN)交付，其余都是混合私有云。
+      // 只有开放注册这一种对应关系，没有第二张表
+      var OPEN = '开放注册'
+      var FORM_OPEN = '公有云(MCN)'
+      var FORM_PRIVATE = '混合私有云'
+
       var panel = document.getElementById('panel-home')
       var elMode = document.getElementById('account-mode')
+      var elForm = document.getElementById('instance-form')
       var elEdit = document.getElementById('account-edit')
       var elCancel = document.getElementById('account-cancel')
       var elOk = document.getElementById('account-ok')
@@ -1748,6 +1755,14 @@
       function mode() {
         var m = elMode.textContent
         return MODES.indexOf(m) >= 0 ? m : ''
+      }
+
+      // 值和形态永远一起写，免得两处各改一半对不上。
+      // m 为空（还没读到）时两边都给占位符：形态是从账号系统推出来的，
+      // 推不出账号系统就不该硬报一个形态
+      function renderMode(m) {
+        elMode.textContent = m || '—'
+        elForm.textContent = m ? (m === OPEN ? FORM_OPEN : FORM_PRIVATE) : '—'
       }
 
       function pick(m) {
@@ -1791,7 +1806,7 @@
         }).then(readJson).then(function (res) {
           if (!res) { elMsg.textContent = '网络错误，保存失败'; return }
           if (res.code === 200) {
-            elMode.textContent = (res.data || {}).mode || m
+            renderMode((res.data || {}).mode || m)
             close()
             return
           }
@@ -1812,17 +1827,17 @@
         loading = true
 
         api('/account/load').then(readJson).then(function (res) {
-          if (!res) { elMode.textContent = '—'; return }
+          if (!res) { renderMode(''); return }
           if (res.code === 200) {
-            elMode.textContent = (res.data || {}).mode || MODES[0]
+            renderMode((res.data || {}).mode || MODES[0])
             ready = true
             return
           }
           // 401 和别的读取失败在这里没必要分开提示：这张卡上没有提示行，
           // 而点「修改」再保存照样会重新报一次
-          elMode.textContent = '—'
+          renderMode('')
         }).catch(function () {
-          elMode.textContent = '—'
+          renderMode('')
         }).then(function () {
           loading = false
         })

@@ -42,7 +42,7 @@ class Account extends BaseController
         }
 
         // 未登录 / token 无效会在这里 die_json(401) 终止
-        get_current_user_id();
+        $userId = get_current_user_id();
 
         $mode = input('param.mode');
 
@@ -59,6 +59,10 @@ class Account extends BaseController
             return die_json(code: 400, msg: '不支持的注册方式');
         }
 
+        // 比对的是「页面上显示的那个值」，不是库里原始的值：没配过时 currentMode()
+        // 给的是默认的开放注册，用户看到什么就按什么算，他点了同一个值不算改动
+        $before = $this->currentMode();
+
         try {
             $exists = Db::name('vb_option')->where('key', self::OPTION_KEY)->find();
 
@@ -73,6 +77,12 @@ class Account extends BaseController
             trace('account/save failed: ' . $e->getMessage(), 'error');
             // 不回传 getMessage()，可能带表名/字段名
             return die_json(code: 500, msg: '保存失败，请稍后重试');
+        }
+
+        // 值没变就不记日志：这条日志的措辞是「修改为」，重复提交同一个值
+        // 会往日志里灌一条什么都没改的记录
+        if ($before !== $mode) {
+            system_log($userId, '账号系统', $mode);
         }
 
         return die_json(msg: '已保存', data: ['mode' => $mode]);

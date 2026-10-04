@@ -96,6 +96,40 @@ function db_info(): array
 }
 
 
+/**
+ * 往 vb_system_log 记一条「用户X将“某设置”修改为Y」。
+ *
+ * 日志里的用户名 = alias_name，没设过才退回 name，同 Users::members 的展示名规则；
+ * 都取不到就用 #id 顶上，免得写成「用户将…」，等于没记是谁。
+ *
+ * 失败只 trace 不抛：调用方都是在校验通过、设置已经写完之后才来记日志的。
+ * 为了日志回个 500，用户看到的是「保存失败」而其实已经保存成功，重试那次
+ * 又因为值没变不会补记，反倒更乱。
+ */
+function system_log(int $userId, string $label, string $value): void
+{
+    try {
+        $row = Db::name('vb_user')
+            ->where('id', $userId)
+            ->field('alias_name,name')
+            ->find();
+
+        $name = $row ? trim((string) ($row['alias_name'] ?: $row['name'])) : '';
+        if ($name === '') {
+            $name = '#' . $userId;
+        }
+
+        Db::name('vb_system_log')->insert([
+            'user_id'     => $userId,
+            'content'     => '用户' . $name . '将“' . $label . '”修改为' . $value,
+            'create_time' => time(),
+        ]);
+    } catch (\Throwable $e) {
+        trace('system_log failed: ' . $e->getMessage(), 'error');
+    }
+}
+
+
 function safe($func, $maxTryTime = 10)
 {
   $tryTime = 0;

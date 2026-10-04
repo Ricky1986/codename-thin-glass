@@ -43,7 +43,7 @@ class Manage extends BaseController
         }
 
         // 未登录 / token 无效会在这里 die_json(401) 终止
-        get_current_user_id();
+        $userId = get_current_user_id();
 
         $raw = [
             'instance_name' => input('param.instance_name'),
@@ -72,6 +72,9 @@ class Manage extends BaseController
             return die_json(code: 400, msg: $e->getMessage());
         }
 
+        // 记日志要拿改之前的值来比，必须在写库前读
+        $beforeName = option_value('instance_name');
+
         try {
             foreach ($save as $k => $v) {
                 $exists = Db::name('vb_option')->where('key', $k)->find();
@@ -89,6 +92,11 @@ class Manage extends BaseController
             trace('manage/save failed: ' . $e->getMessage(), 'error');
             // 不回传 getMessage()，可能带表名/字段名
             return die_json(code: 500, msg: '保存失败，请稍后重试');
+        }
+
+        // 名字没变就不记日志（比如只改了图标、或者原样提交），理由同 Account::save
+        if ($beforeName !== $save['instance_name']) {
+            system_log($userId, '实例名称', $save['instance_name']);
         }
 
         // 回写归一化后的值，前端用它覆盖输入框
