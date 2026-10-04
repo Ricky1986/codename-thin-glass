@@ -681,6 +681,7 @@
     <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
          和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
     <button class="tab" type="button" data-tab="home">设备与安全</button>
+    <button class="tab" type="button" data-tab="env">PaaS环境</button>
   </div>
 
   <div class="panels">
@@ -810,6 +811,29 @@
       </div>
     </div>
 
+    <div class="panel" id="panel-env">
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head">运行环境</div>
+          <!-- 内容由 JS 动态生成（kv 行），这里只留容器 -->
+          <div class="card-body" id="env-runtime"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">运行限制</div>
+          <div class="card-body" id="env-limits"></div>
+        </div>
+
+      </div>
+
+      <!-- 只读，没有保存，这行只放失败提示和重试 -->
+      <div class="bar">
+        <button class="btn-ghost" type="button" id="env-retry" hidden>重试</button>
+        <span class="notice" id="env-notice"></span>
+      </div>
+    </div>
+
   </div>
 
   <script>
@@ -851,6 +875,7 @@
       // 那时下面那块 <script> 还没解析，manageTabShown 还不存在
       if (name === 'manage' && typeof manageTabShown === 'function') manageTabShown();
       if (name === 'mount' && typeof mountTabShown === 'function') mountTabShown();
+      if (name === 'env' && typeof envTabShown === 'function') envTabShown();
     }
 
     for (var i = 0; i < tabs.length; i++) {
@@ -1520,6 +1545,127 @@
       // 补一次首屏加载：无 hash 进页面时上面那块 <script> 走的是 HTML 上写死的
       // active，压根没调 selectTab；带 #mount 直达时钩子又还没定义
       if (isActive()) window.mountTabShown()
+    })()
+  </script>
+
+  <!-- PaaS环境。只读，所以没有保存那一套，只留失败时的重试 -->
+  <script>
+    (function () {
+      // 键名对应接口返回的字段，值是面板上那行标签。顺序就是显示顺序
+      var RUNTIME = [
+        ['os', '操作系统'],
+        ['server', 'Web 服务器'],
+        ['php', 'PHP 版本'],
+        ['sapi', '运行方式'],
+        ['framework', '应用框架'],
+        ['database', '数据库'],
+        ['timezone', '时区'],
+        ['time', '服务器时间'],
+      ]
+
+      var LIMITS = [
+        ['memory_limit', '内存上限'],
+        ['upload_max', '单文件上传上限'],
+        ['post_max', '表单提交上限'],
+        ['max_execution', '最大执行时间'],
+      ]
+
+      var panel = document.getElementById('panel-env')
+      var runtimeBox = document.getElementById('env-runtime')
+      var limitsBox = document.getElementById('env-limits')
+      var elRetry = document.getElementById('env-retry')
+      var elNotice = document.getElementById('env-notice')
+
+      var ready = false
+      var loading = false
+
+      function isActive() {
+        return panel.classList.contains('active')
+      }
+
+      // data 为 null 时全部显示占位符：首屏和读取失败时面板都还是排好的样子，
+      // 不会先塌成一片空白再撑开
+      function fill(box, fields, data) {
+        box.textContent = ''
+
+        for (var i = 0; i < fields.length; i++) {
+          var row = document.createElement('div')
+          row.className = 'kv'
+
+          var label = document.createElement('span')
+          label.textContent = fields[i][1]
+
+          var value = document.createElement('b')
+          var v = data ? data[fields[i][0]] : ''
+          value.textContent = (v === undefined || v === null || v === '') ? '—' : v
+
+          row.appendChild(label)
+          row.appendChild(value)
+          box.appendChild(row)
+        }
+      }
+
+      function render(data) {
+        fill(runtimeBox, RUNTIME, data)
+        fill(limitsBox, LIMITS, data)
+      }
+
+      function api(url) {
+        var headers = {}
+        var token = localStorage.getItem('access_token')
+        if (token) headers['Authorization'] = 'Bearer ' + token
+        return fetch(url, { headers: headers })
+      }
+
+      function fail(msg) {
+        elNotice.textContent = msg + '，请点「重试」'
+        elNotice.classList.add('bad')
+        elRetry.hidden = false
+      }
+
+      function load() {
+        if (loading || ready) return
+
+        loading = true
+        elRetry.hidden = true
+        elNotice.classList.remove('bad')
+        elNotice.textContent = ''
+
+        api('/env/load').then(function (res) {
+          // 401 走的是 HTTP 200，业务码只能自己判
+          return res.json().catch(function () { return null })
+        }).then(function (res) {
+          if (!res) { fail('读取失败'); return }
+          if (res.code === 200) {
+            render(res.data || {})
+            ready = true
+            return
+          }
+          if (res.code === 401) {
+            elNotice.textContent = res.msg || '登录已过期，请重新登录后再试'
+            elNotice.classList.add('bad')
+            return
+          }
+          fail(res.msg || '读取失败')
+        }).catch(function () {
+          fail('读取失败')
+        }).then(function () {
+          loading = false
+        })
+      }
+
+      elRetry.addEventListener('click', load)
+
+      // 懒加载 + 重试，和另外两个面板一样
+      window.envTabShown = function () {
+        if (ready || loading) return
+        load()
+      }
+
+      // 先把骨架摆出来，等接口回来再填值
+      render(null)
+
+      if (isActive()) window.envTabShown()
     })()
   </script>
 

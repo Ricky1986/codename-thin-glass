@@ -33,6 +33,9 @@ Route::post('manage/save', 'Manage/save');
 Route::get('mount/load', 'Mount/load');
 Route::post('mount/save', 'Mount/save');
 
+// PaaS 环境面板，只读
+Route::get('env/load', 'Env/load');
+
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
 
