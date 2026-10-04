@@ -194,11 +194,18 @@ class Mount extends BaseController
         return $out;
     }
 
-    /** 数一个目录里的文件数和总字节数。目录不在就 exists=false，其余两项是 0 */
+    /**
+     * 数一个目录里的文件数和总字节数，外加它落在哪块物理磁盘上、那块盘多大。
+     *
+     * 目录不在就 exists=false，文件数和占用是 0，容量照样给 —— 容量问的是物理盘，
+     * 少一层目录不影响它落在哪块盘上。
+     */
     private function scan(string $dir): array
     {
+        $cap = $this->capacityOf($dir);
+
         if (!is_dir($dir)) {
-            return ['exists' => false, 'files' => 0, 'bytes' => 0];
+            return ['exists' => false, 'files' => 0, 'bytes' => 0] + $cap;
         }
 
         $files = 0;
@@ -226,7 +233,37 @@ class Mount extends BaseController
             }
         }
 
-        return ['exists' => true, 'files' => $files, 'bytes' => $bytes];
+        return ['exists' => true, 'files' => $files, 'bytes' => $bytes] + $cap;
+    }
+
+    /**
+     * 这个目录所在物理磁盘的总容量和可用空间。
+     *
+     * disk_total_space() 认的是路径落在哪个卷上，给路径中间的一段也行，所以目录
+     * 还不存在时往上找第一个存在的祖先问，答案一样（子目录不会跨磁盘）。
+     *
+     * 取不到（路径不可读、盘符是断开映射的网络盘）时两项都是 null，前端显示「未知」——
+     * 给 0 的话看起来就像磁盘满了。
+     */
+    private function capacityOf(string $dir): array
+    {
+        $probe = $dir;
+        while ($probe !== '' && !is_dir($probe)) {
+            $parent = dirname($probe);
+            // 到根了（dirname('D:\') 还是 'D:\'），再往上没有意义
+            if ($parent === $probe) {
+                break;
+            }
+            $probe = $parent;
+        }
+
+        $total = @disk_total_space($probe);
+        $free  = @disk_free_space($probe);
+
+        return [
+            'total' => is_float($total) ? (int) $total : null,
+            'free'  => is_float($free) ? (int) $free : null,
+        ];
     }
 
     /** 磁盘名称：1-20 字符，规则同 Manage::normalizeName */

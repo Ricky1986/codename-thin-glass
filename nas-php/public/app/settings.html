@@ -179,36 +179,12 @@
       padding: 12px 14px;
     }
 
-    /* 列表行自带内边距，卡片主体收窄让 hover 块更宽 */
-    .card-body.list {
-      padding: 6px 8px;
-    }
-
     .empty {
       margin: 0;
       padding: 56px 0;
       font-size: 13px;
       text-align: center;
       color: var(--faint);
-    }
-
-    /* ===== 列表行 ===== */
-    .rows {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .rows>* {
-      padding: 7px 8px;
-      font-size: 13px;
-      color: var(--muted);
-      border-radius: 6px;
-      transition: background .18s ease, color .18s ease;
-    }
-
-    .rows>*:hover {
-      background: var(--panel-hover);
-      color: var(--text);
     }
 
     /* 活跃用户：名字靠左，时间靠右 */
@@ -537,51 +513,150 @@
     }
 
     /* ===== 挂载磁盘 ===== */
-    /* 一行一块磁盘：名称 + 路径 + 状态 + 删除。输入框在行里比表单里矮一档 */
-    .mount {
-      display: flex;
-      align-items: center;
+    /* 照 Win11「此电脑」的磁盘磁贴做：左边一个磁盘图标，右边名称、容量条、
+       「可用 x，共 y」。磁贴按面板宽度自动排成几列，和资源管理器一样 */
+    .disks {
+      display: grid;
+      /* 300 是「可用 x，共 y」加上右边文件数还排得下的宽度，再窄就得换行了。
+         设置窗口默认 760px 宽，这时面板只够一列，窗口拉大才会变成两三列 */
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 10px;
     }
 
-    .mount .ctl {
+    /* 空列表时这句话要占满整行，不然会被挤成半格宽 */
+    .disks .empty {
+      grid-column: 1 / -1;
+      padding: 40px 0;
+    }
+
+    .disk {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      transition: background .15s ease, border-color .15s ease;
+    }
+
+    .disk:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-strong);
+    }
+
+    .disk-icon {
+      flex: none;
+      width: 32px;
       height: 32px;
     }
 
-    .mount-name {
-      flex: 0 0 120px;
+    /* 不写的话内联 svg 会按替换元素的默认尺寸 300×150 撑开，把磁贴挤爆 */
+    .disk-icon svg {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
-    .mount-path {
-      flex: 1 1 auto;
+    .disk-body {
+      flex: 1;
       min-width: 0;
-      font-family: var(--mono);
-      font-size: 12px;
     }
 
-    .mount-state {
-      /* 状态整句不折行，挤的是路径那一栏 */
-      flex: none;
-      font-size: 12px;
-      white-space: nowrap;
+    .disk-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 名称和路径平时看着就是文字，指上去或聚焦才显出输入框 —— 那边本来就不能改名，
+       这边要能改，所以只在交互的时候露出控件的样子 */
+    .disk-input {
+      min-width: 0;
+      padding: 1px 4px;
+      font-family: inherit;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .disk-input:hover {
+      border-color: var(--border);
+    }
+
+    .disk-input:focus {
+      background: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .disk-name {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .disk-path {
+      display: block;
+      width: 100%;
+      margin-top: 1px;
+      font-family: var(--mono);
+      font-size: 11px;
       color: var(--faint);
     }
 
-    /* 目录不存在：这不是错，但得让人一眼看见还没真挂上 */
-    .mount-state.bad {
-      color: var(--danger);
+    .disk-path:focus {
+      color: var(--text);
     }
 
-    /* 窄屏一行塞不下四项，路径换到第二行独占，状态和删除跟着留在他那行 */
-    @media (max-width: 640px) {
-      .mount {
-        flex-wrap: wrap;
-      }
+    /* 容量条：Win11 那条 4px 细条，蓝色那段是已用 */
+    .disk-bar {
+      height: 4px;
+      margin-top: 7px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, .12);
+      border-radius: 2px;
+    }
 
-      .mount-path {
-        flex: 1 1 100%;
-        order: 3;
-      }
+    .disk-bar i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    /* 快满了转红，Win11 也这样 */
+    .disk-bar.full i {
+      background: var(--danger);
+    }
+
+    .disk-note {
+      display: flex;
+      /* 磁贴窄的时候右边那半句整句掉到第二行，不要截断成「1 个文…」 */
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0 8px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--faint);
+    }
+
+    /* 「可用 x，共 y」不许折行，要折折右边那半句 */
+    .disk-note>.cap {
+      flex: none;
+    }
+
+    .disk-note>.right {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 目录不存在：不是错，但得让人一眼看见还没真挂上 */
+    .disk-note .warn {
+      color: var(--danger);
     }
 
     .notice {
@@ -711,10 +786,10 @@
 
         <div class="card">
           <div class="card-head">挂载磁盘</div>
-          <div class="card-body list">
+          <div class="card-body">
 
-            <!-- 内容由 JS 动态生成（挂载点行），这里只留容器 -->
-            <div class="rows" id="mount-rows"></div>
+            <!-- 内容由 JS 动态生成（磁盘磁贴），这里只留容器 -->
+            <div class="disks" id="mount-disks"></div>
 
             <div class="hint">
               路径相对站点根目录写：<code>/drive</code> 就是 <code>public/drive</code>，
@@ -1108,7 +1183,7 @@
       var PATH_MAX = 120
 
       var panel = document.getElementById('panel-mount')
-      var rows = document.getElementById('mount-rows')
+      var disks = document.getElementById('mount-disks')
       var elSave = document.getElementById('mount-save')
       var elAdd = document.getElementById('mount-add')
       var elRetry = document.getElementById('mount-retry')
@@ -1172,73 +1247,153 @@
         return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i]
       }
 
-      function stateText(m) {
-        if (!m.status) return '未挂载'
-        if (!m.status.exists) return '目录不存在，保存时自动创建'
-        return '已挂载 · ' + m.status.files + ' 个文件 · ' + sizeText(m.status.bytes)
+      function diskIcon() {
+        // 照 Win11 那个磁盘图标画的：蓝灰机身 + 深色那条前面板 + 一颗指示灯
+        var ns = 'http://www.w3.org/2000/svg'
+        var svg = document.createElementNS(ns, 'svg')
+        svg.setAttribute('viewBox', '0 0 32 32')
+        svg.setAttribute('aria-hidden', 'true')
+
+        var body = document.createElementNS(ns, 'rect')
+        body.setAttribute('x', '3')
+        body.setAttribute('y', '6')
+        body.setAttribute('width', '26')
+        body.setAttribute('height', '20')
+        body.setAttribute('rx', '3.5')
+        body.setAttribute('fill', '#5b8def')
+
+        var face = document.createElementNS(ns, 'path')
+        face.setAttribute('d', 'M3 18h26v4.5A3.5 3.5 0 0 1 25.5 26h-19A3.5 3.5 0 0 1 3 22.5z')
+        face.setAttribute('fill', '#3d66b5')
+
+        var led = document.createElementNS(ns, 'circle')
+        led.setAttribute('cx', '24.6')
+        led.setAttribute('cy', '22')
+        led.setAttribute('r', '1.2')
+        led.setAttribute('fill', '#dbe7ff')
+
+        svg.appendChild(body)
+        svg.appendChild(face)
+        svg.appendChild(led)
+
+        return svg
       }
 
-      function renderRow(m, i) {
-        var row = document.createElement('div')
-        row.className = 'mount'
-
-        var name = document.createElement('input')
-        name.className = 'ctl mount-name'
-        name.maxLength = NAME_MAX
-        name.placeholder = '磁盘名称'
-        name.value = m.name
+      function makeInput(cls, placeholder, maxLength, value, onChange) {
+        var el = document.createElement('input')
+        el.className = cls
+        el.maxLength = maxLength
+        el.placeholder = placeholder
+        el.value = value
         // 输入只改数据不重画：重画会把正在打字的这个输入框换掉，光标就丢了
-        name.addEventListener('input', function () {
-          m.name = name.value
+        el.addEventListener('input', function () {
+          onChange(el.value)
           refreshSaveAble()
         })
+        return el
+      }
 
-        var path = document.createElement('input')
-        path.className = 'ctl mount-path'
-        path.maxLength = PATH_MAX
-        path.placeholder = '/drive'
-        path.value = m.path
-        path.addEventListener('input', function () {
-          m.path = path.value
-          refreshSaveAble()
-        })
+      /** 容量条的填充比例。拿不到容量就没有条，返回 null */
+      function usedPercent(s) {
+        if (typeof s.total !== 'number' || s.total <= 0) return null
+        var used = s.total - (typeof s.free === 'number' ? s.free : 0)
+        return Math.min(100, Math.max(0, used / s.total * 100))
+      }
 
-        var state = document.createElement('span')
-        state.className = 'mount-state' + (m.status && !m.status.exists ? ' bad' : '')
-        state.textContent = stateText(m)
+      /** 左边那半句，就是 Win11 磁贴上「可用 x，共 y」那句 */
+      function capText(s) {
+        if (typeof s.total !== 'number' || s.total <= 0) return '容量未知'
+        if (typeof s.free !== 'number') return '共 ' + sizeText(s.total)
+        return '可用 ' + sizeText(s.free) + '，共 ' + sizeText(s.total)
+      }
+
+      function renderDisk(m, i) {
+        var disk = document.createElement('div')
+        disk.className = 'disk'
+
+        var icon = document.createElement('div')
+        icon.className = 'disk-icon'
+        icon.appendChild(diskIcon())
+
+        var body = document.createElement('div')
+        body.className = 'disk-body'
+
+        var head = document.createElement('div')
+        head.className = 'disk-head'
 
         var del = document.createElement('button')
         del.type = 'button'
         del.className = 'btn-ghost'
         del.textContent = '删除'
         del.addEventListener('click', function () {
-          // 行是每次重画重建的，闭包里的 i 不会在删除之后被复用
+          // 磁贴是每次重画重建的，闭包里的 i 不会在删除之后被复用
           list.splice(i, 1)
           render()
           refreshSaveAble()
         })
 
-        row.appendChild(name)
-        row.appendChild(path)
-        row.appendChild(state)
-        row.appendChild(del)
+        head.appendChild(makeInput('disk-input disk-name', '磁盘名称', NAME_MAX, m.name, function (v) {
+          m.name = v
+        }))
+        head.appendChild(del)
 
-        return row
+        body.appendChild(head)
+        body.appendChild(makeInput('disk-input disk-path', '/drive', PATH_MAX, m.path, function (v) {
+          m.path = v
+        }))
+
+        var s = m.status
+        var pct = s ? usedPercent(s) : null
+
+        if (pct !== null) {
+          var bar = document.createElement('div')
+          bar.className = 'disk-bar' + (pct >= 90 ? ' full' : '')
+          var fill = document.createElement('i')
+          fill.style.width = pct.toFixed(1) + '%'
+          bar.appendChild(fill)
+          body.appendChild(bar)
+        }
+
+        var note = document.createElement('div')
+        note.className = 'disk-note'
+
+        var cap = document.createElement('span')
+        cap.className = 'cap'
+        cap.textContent = s ? capText(s) : '未挂载'
+
+        // 右边这半句是我们自己的信息，Win11 磁贴上没有：没挂上的时候换成红色提示
+        var right = document.createElement('span')
+        right.className = 'right'
+        if (s && !s.exists) {
+          right.className += ' warn'
+          right.textContent = '目录不存在，保存时自动创建'
+        } else if (s) {
+          right.textContent = s.files + ' 个文件 · ' + sizeText(s.bytes)
+        }
+
+        note.appendChild(cap)
+        note.appendChild(right)
+        body.appendChild(note)
+
+        disk.appendChild(icon)
+        disk.appendChild(body)
+
+        return disk
       }
 
       function render() {
-        rows.textContent = ''
+        disks.textContent = ''
 
         if (!list.length) {
           var empty = document.createElement('p')
           empty.className = 'empty'
           empty.textContent = '还没有挂载任何磁盘'
-          rows.appendChild(empty)
+          disks.appendChild(empty)
           return
         }
 
         for (var i = 0; i < list.length; i++) {
-          rows.appendChild(renderRow(list[i], i))
+          disks.appendChild(renderDisk(list[i], i))
         }
       }
 
@@ -1342,7 +1497,7 @@
         render()
         refreshSaveAble()
         // 选中预填的名字，直接打就能替换掉
-        var inputs = rows.querySelectorAll('.mount-name')
+        var inputs = disks.querySelectorAll('.disk-name')
         var last = inputs[inputs.length - 1]
         if (last) { last.focus(); last.select() }
       })
