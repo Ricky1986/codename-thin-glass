@@ -37,9 +37,10 @@ Route::post('mount/save', 'Mount/save');
 Route::get('account/load', 'Account/load');
 Route::post('account/save', 'Account/save');
 
-// PaaS 环境 / 数据库面板，都是只读
+// PaaS 环境 / 数据库 / 系统日志面板，都是只读
 Route::get('env/load', 'Env/load');
 Route::get('database/load', 'Database/load');
+Route::get('log/load', 'Log/load');
 
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');

@@ -691,6 +691,36 @@
       color: var(--danger);
     }
 
+    /* ===== 系统日志 ===== */
+    /* 每条一行：整句话占满，时间靠右不换行 */
+    .log-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      font-size: 13px;
+    }
+
+    .log-row + .log-row {
+      border-top: 1px solid var(--border);
+    }
+
+    /* 内容可能是很长的实例名，让它换行而不是被时间那一侧挤成省略号 */
+    .log-text {
+      min-width: 0;
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .log-time {
+      flex: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--faint);
+      font-variant-numeric: tabular-nums;
+    }
+
     .notice {
       font-size: 12px;
       color: var(--muted);
@@ -788,6 +818,7 @@
     <button class="tab" type="button" data-tab="home">设备与安全</button>
     <button class="tab" type="button" data-tab="env">PaaS环境</button>
     <button class="tab" type="button" data-tab="database">数据库</button>
+    <button class="tab" type="button" data-tab="log">系统日志</button>
   </div>
 
   <div class="panels">
@@ -966,6 +997,23 @@
       </div>
     </div>
 
+    <div class="panel" id="panel-log">
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head">系统日志</div>
+          <!-- 内容由 JS 动态生成（一条一行），这里只留容器 -->
+          <div class="card-body" id="log-box"></div>
+        </div>
+
+      </div>
+
+      <div class="bar">
+        <button class="btn-ghost" type="button" id="log-retry" hidden>重试</button>
+        <span class="notice" id="log-notice"></span>
+      </div>
+    </div>
+
   </div>
 
   <!-- 账号系统的注册方式。放在 .panels 外面：它是整页的浮层，
@@ -1029,6 +1077,7 @@
       if (name === 'home' && typeof homeTabShown === 'function') homeTabShown();
       if (name === 'env' && typeof envTabShown === 'function') envTabShown();
       if (name === 'database' && typeof databaseTabShown === 'function') databaseTabShown();
+      if (name === 'log' && typeof logTabShown === 'function') logTabShown();
     }
 
     for (var i = 0; i < tabs.length; i++) {
@@ -1871,8 +1920,8 @@
     })()
   </script>
 
-  <!-- PaaS环境 和 数据库。两块都是只读信息面板，形状一样，共用下面这一个 build()，
-       免得把加载/占位/重试那套抄两遍 -->
+  <!-- PaaS环境、数据库、系统日志。三块都是只读信息面板，加载/占位/重试那套
+       共用下面的 readonlyPanel()：前两块是键值行，走 build()，日志是流水，自己画 -->
   <script>
     (function () {
       // 键名对应接口返回的字段，值是面板上那行标签。顺序就是显示顺序
@@ -1933,21 +1982,16 @@
         }
       }
 
-      // tab / hook 是标签名和 selectTab 叫的那个函数名，url 是接口，
-      // boxes 是 [容器 id, 字段表] 的列表（一个面板可能不止一张卡）
-      function build(tab, hook, url, boxes) {
+      // 只读面板的公共骨架：懒加载、重试、底部那行通知都在这里，
+      // 面板自己的 render(data) 只管把数据画进容器。
+      // tab / hook 是标签名和 selectTab 叫的那个函数名，url 是接口
+      function readonlyPanel(tab, hook, url, render) {
         var panel = document.getElementById('panel-' + tab)
         var elRetry = document.getElementById(tab + '-retry')
         var elNotice = document.getElementById(tab + '-notice')
 
         var ready = false
         var loading = false
-
-        function render(data) {
-          for (var i = 0; i < boxes.length; i++) {
-            fill(document.getElementById(boxes[i][0]), boxes[i][1], data)
-          }
-        }
 
         function fail(msg) {
           elNotice.textContent = msg + '，请点「重试」'
@@ -2004,6 +2048,56 @@
         if (panel.classList.contains('active')) window[hook]()
       }
 
+      // tab / hook 是标签名和 selectTab 叫的那个函数名，url 是接口，
+      // boxes 是 [容器 id, 字段表] 的列表（一个面板可能不止一张卡）
+      function build(tab, hook, url, boxes) {
+        readonlyPanel(tab, hook, url, function (data) {
+          for (var i = 0; i < boxes.length; i++) {
+            fill(document.getElementById(boxes[i][0]), boxes[i][1], data)
+          }
+        })
+      }
+
+      // 系统日志是流水，不是键值对，得自己画：整句话在左，时间在右
+      function logRow(item) {
+        var row = document.createElement('div')
+        row.className = 'log-row'
+
+        var text = document.createElement('span')
+        text.className = 'log-text'
+        text.textContent = item.content
+
+        var time = document.createElement('span')
+        time.className = 'log-time'
+        time.textContent = item.time
+
+        row.appendChild(text)
+        row.appendChild(time)
+
+        return row
+      }
+
+      function renderLog(data) {
+        var box = document.getElementById('log-box')
+        box.textContent = ''
+
+        // data 为 null 是还没读到：先空着，别把「暂无」当成结论摆上去
+        if (!data) return
+
+        var list = data.list || []
+        if (!list.length) {
+          var empty = document.createElement('p')
+          empty.className = 'empty'
+          empty.textContent = '暂无系统日志'
+          box.appendChild(empty)
+          return
+        }
+
+        for (var i = 0; i < list.length; i++) {
+          box.appendChild(logRow(list[i]))
+        }
+      }
+
       build('env', 'envTabShown', '/env/load', [
         ['env-runtime', ENV_RUNTIME],
         ['env-limits', ENV_LIMITS],
@@ -2012,6 +2106,8 @@
       build('database', 'databaseTabShown', '/database/load', [
         ['database-box', DB_FIELDS],
       ])
+
+      readonlyPanel('log', 'logTabShown', '/log/load', renderLog)
     })()
   </script>
 
