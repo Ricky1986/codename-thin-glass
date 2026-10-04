@@ -710,6 +710,82 @@
       filter: none;
     }
 
+    /* ===== 拨动开关（顶上「显示所有答案」） ===== */
+
+    /* 整块是个 <label>：点字、点轨道都算点数，不用去打那个小圆点。
+       外面这层的字比按钮小一档 —— 它是个设置项，不该跟「编辑」「新建题目」抢轻重 */
+    .qb-switch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      /* 拨的时候别把「显示所有答案」这几个字选中 */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 真身藏起来，但功能一样不少：Tab 能到、空格能拨（跟左栏 .qb-check 一个道理）。
+       不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
+       开没开由下面轨道的样子说，这个方框不必露脸。
+       0×0 + absolute 是为了不占位，同时焦点还在它身上（轨道靠 :focus-visible 亮） */
+    .qb-switch-input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      margin: 0;
+      opacity: 0;
+    }
+
+    /* 轨道。圆角给满，两头就是半圆 */
+    .qb-switch-track {
+      position: relative;
+      flex: none;
+      width: 34px;
+      height: 18px;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .1);
+      transition: background .15s ease, border-color .15s ease;
+    }
+
+    /* 那个小圆点。关着时灰的、停在左边 */
+    .qb-switch-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--faint);
+      transition: transform .15s ease, background .15s ease;
+    }
+
+    /* 开着：轨道换成 accent，圆点推到右边并提亮。位移 16px = 轨道内宽 32 - 圆点 12 -
+       左右各留的 2px，正好贴到另一头，不会顶出边框 */
+    .qb-switch-input:checked~.qb-switch-track {
+      background: rgba(91, 141, 239, .55);
+      border-color: rgba(91, 141, 239, .55);
+    }
+
+    .qb-switch-input:checked~.qb-switch-track::after {
+      transform: translateX(16px);
+      background: #fff;
+    }
+
+    /* 开着时字也亮一档：暗色下光看那个小圆点，一瞥未必分得清左右 */
+    .qb-switch-input:checked~.qb-switch-text {
+      color: var(--text);
+    }
+
+    /* 键盘 Tab 过来时给轨道套一圈光：方框藏起来了，不给这圈的话 Tab 到哪儿看不出来。
+       用 :focus-visible 不是 :focus —— 鼠标点一下之后别在原地留个圈 */
+    .qb-switch-input:focus-visible~.qb-switch-track {
+      box-shadow: 0 0 0 2px rgba(91, 141, 239, .35);
+    }
+
     /* ===== 题目卡片（每页一张） ===== */
 
     /* 高度不写死，用 flex:1 吃掉这一列剩下的地方 —— 这就是「由窗口大小决定」：
@@ -983,6 +1059,14 @@
       <div id="tagBar" class="qb-tagbar" hidden></div>
 
       <div class="qb-toolbar">
+        <!-- 开关：开着时每题一进来答案就摊着（判断在 state.showAllAnswers）。
+             一道题都没有时也留着 —— 它管的是往后所有题的看法，不挂在某一道上。
+             真身是里面那个 checkbox，外面这层只是个可点的壳（见 .qb-switch） -->
+        <label class="qb-switch">
+          <input id="allAnswerCheck" type="checkbox" class="qb-switch-input">
+          <span class="qb-switch-track"></span>
+          <span class="qb-switch-text">显示所有答案</span>
+        </label>
         <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
         <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
@@ -1137,6 +1221,7 @@
       var sideAddOk = document.getElementById('sideAddOk')
       var sideAddCancel = document.getElementById('sideAddCancel')
 
+      var allAnswerCheck = document.getElementById('allAnswerCheck')
       var editBtn = document.getElementById('editBtn')
       var tagLabel = document.getElementById('tagLabel')
       var tagPick = document.getElementById('tagPick')
@@ -1178,8 +1263,12 @@
         list: [],
         // 当前翻到第几题（下标从 0 起）。一次只显示一道，靠它选。
         index: 0,
-        // 答案默认藏着
+        // 当前这道题的答案摊没摊开。翻题、重筛时会被拉回 showAllAnswers 那个默认
         showAnswer: false,
+        // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每题一进来就是摊开的，
+        // 单题那个「收起答案」照样能收（收完翻到下一题又按这个默认来）。
+        // 不存后端 —— 跟 tag 筛选一样，是这会儿想怎么看，不是个该记住的偏好
+        showAllAnswers: false,
 
         // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
         // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
@@ -1580,6 +1669,9 @@
 
         aText.hidden = !state.showAnswer
         revealBtn.textContent = state.showAnswer ? '收起答案' : '看答案'
+        // 开关的位置跟状态走。拨动时浏览器已经改过它了，这里主要是画别的路径进来的
+        // 情况（比如开着开关刷新页面），顺手对齐一下
+        allAnswerCheck.checked = state.showAllAnswers
 
         countText.textContent = (state.index + 1) + ' / ' + state.list.length
         prevBtn.disabled = state.index <= 0
@@ -1606,13 +1698,14 @@
         moduleSelect.value = String(state.formModuleId)
       }
 
-      // 换题就把答案收回去，否则翻到下一题答案直接摊在那，等于没遮。
+      // 换题就把答案收回默认那一档，否则翻到下一题答案直接摊在那，等于没遮 ——
+      // 默认是收着还是摊开，看顶上那个「显示所有答案」开关。
       // 所有改下标的地方都走这里（不是只在 prev/next 里写），刷新后夹下标、保存后跳第一题也一样。
-      // 值没变就不动 showAnswer：到头了还按方向键，题没换，答案不该消失
+      // 值没变就不动 showAnswer：到头了还按方向键，题没换，单题收起来的那一下不该白收
       function setIndex(i) {
         if (i === state.index) return
         state.index = i
-        state.showAnswer = false
+        state.showAnswer = state.showAllAnswers
         renderMain()
       }
 
@@ -1704,7 +1797,7 @@
       // 翻页范围和计数都跟着新列表走，因为 list 本身就是筛过的
       function reloadList() {
         state.index = 0
-        state.showAnswer = false
+        state.showAnswer = state.showAllAnswers
         renderTagBar()
         renderModules()
         renderMain()
@@ -1859,7 +1952,7 @@
           if (i >= 0) {
             state.filterModuleIds.splice(i, 1)
             state.index = 0
-            state.showAnswer = false
+            state.showAnswer = state.showAllAnswers
             // 勾选少了这一项，存的那份也得跟着少
             savePicked()
           }
@@ -1963,9 +2056,9 @@
             if (jumped) setIndex(0)
           } else {
             // 新题排在最前，翻回第一页让刚存的那道直接露出来。
-            // showAnswer 得手动清：本来就停在第 1 题的话 index 没变，setIndex 不会动它
+            // showAnswer 得手动摆一次：本来就停在第 1 题的话 index 没变，setIndex 不会动它
             setIndex(0)
-            state.showAnswer = false
+            state.showAnswer = state.showAllAnswers
             renderMain()
           }
 
@@ -2104,6 +2197,14 @@
       editBtn.addEventListener('click', openEdit)
       revealBtn.addEventListener('click', function() {
         state.showAnswer = !state.showAnswer
+        renderMain()
+      })
+
+      // 拨「显示所有答案」。当前这道也跟着翻：开了就摊开、关了就先收回去，
+      // 不然拨一下只对下一题生效，看着像没反应
+      allAnswerCheck.addEventListener('change', function() {
+        state.showAllAnswers = allAnswerCheck.checked
+        state.showAnswer = state.showAllAnswers
         renderMain()
       })
 
