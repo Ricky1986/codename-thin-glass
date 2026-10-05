@@ -7,9 +7,9 @@
   <title>题库框架</title>
   <!-- 按「顶栏两块 + 侧栏 + 内容区」四格摆：
          #area_1  空着占位。宽 260px，跟下面的侧栏一样
-         #area_2  空着
+         #area_2  「编辑」按钮
          #area_3  词条列表
-         #area_4  选中那条的正文
+         #area_4  选中那条的正文（点「编辑」时右边多出一块编辑区）
        这页不引任何库：列表、正文都是自己写的，script 标签一个都不带 src。
        CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
        浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
@@ -257,6 +257,17 @@
       .qb-side {
         width: auto;
       }
+
+      /* 正文和编辑区上下排：并排的话两边都剩不下多少宽度 */
+      .doc-row {
+        flex-direction: column;
+      }
+
+      /* 竖排之后编辑区的高度不再是从这一行拉伸来的，钉一个够写的高度给它 */
+      .editor {
+        width: auto;
+        min-height: 300px;
+      }
     }
 
     /* ===== 内容区（#area_4） ===== */
@@ -288,7 +299,16 @@
 
     /* ===== 词条正文（从 wiki-detail.html 搬过来） ===== */
 
-    /* flex:1 加 overflow 让它吃掉右栏剩下的高度、自己在里面滚：
+    /* 正文和编辑区并排的这一行，吃掉右栏剩下的高度。
+       min-height:0 得写在行上：下面两个子项要靠它才肯缩，不然里面一长整行就顶出去 */
+    .doc-row {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      gap: 20px;
+    }
+
+    /* flex:1 加 overflow 让它吃掉这一行剩下的宽度、自己在里面滚：
        正文再长也不把整页拉长，顶栏跟着滚上去 */
     .doc {
       flex: 1;
@@ -322,6 +342,109 @@
       word-break: break-word;
     }
 
+    /* ===== 编辑区（点顶栏「编辑」时在 #doc 右边出现） ===== */
+
+    /* 宽度钉死，剩下的全归 #doc。竖排：上面标题那条定高，下面正文框吃掉剩下的高度 */
+    .editor {
+      flex: none;
+      width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+    }
+
+    .editor-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* margin-right:auto 把后面那三个（提示和两个按钮）一起推到右边。
+       名字可能很长，min-width:0 让它肯收窄，不然 ellipsis 不生效、按钮会被挤出去 */
+    .editor-name {
+      min-width: 0;
+      margin-right: auto;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 保存失败时才有字。平时是空的，不占位置（也就那点 gap） */
+    .editor-msg {
+      flex: none;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    /* 正文框吃掉剩下的高度。min-height:0 是必须的：flex 子项默认不肯缩到内容以下，
+       不写的话写了长文它会把这一栏顶长，顶栏跟着滚上去 */
+    .editor-body {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.8;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--panel-2);
+      /* 框已经撑满整栏了，再让拖拽改大小只会把布局弄乱 */
+      resize: none;
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .editor-body::placeholder {
+      color: var(--faint);
+    }
+
+    .editor-body:focus {
+      outline: none;
+      border-color: rgba(91, 141, 239, .55);
+      background: var(--panel-hover);
+    }
+
+    /* ===== 按钮 ===== */
+    .qb-btn {
+      flex: none;
+      height: 34px;
+      padding: 0 18px;
+      font-family: inherit;
+      font-size: 13px;
+      color: #fff;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #5b8def, #7b6cf6);
+      cursor: pointer;
+      transition: box-shadow .15s ease, filter .15s ease, background .15s ease, color .15s ease, border-color .15s ease;
+    }
+
+    .qb-btn:hover {
+      box-shadow: 0 4px 14px rgba(91, 141, 239, .35);
+      filter: brightness(1.07);
+    }
+
+    /* 次要操作走描边：常驻的实心按钮在编辑区会跟「保存」抢注意力 */
+    .qb-btn-ghost {
+      color: var(--muted);
+      background: transparent;
+      border-color: var(--border-strong);
+    }
+
+    .qb-btn-ghost:hover {
+      color: var(--text);
+      background: var(--panel-hover);
+      box-shadow: none;
+      filter: none;
+    }
+
   </style>
 </head>
 
@@ -329,7 +452,10 @@
   <header class="qb-toprow">
     <div id="area_1" class="qb-toprow-left"></div>
 
-    <div id="area_2" class="qb-toprow-right"></div>
+    <div id="area_2" class="qb-toprow-right">
+      <!-- 没选中词条时不给：没东西可编辑（判断在 openDetail 里） -->
+      <button id="editBtn" class="qb-btn" hidden>编辑</button>
+    </div>
   </header>
 
   <div id="app">
@@ -342,14 +468,30 @@
     </div>
 
     <main id="area_4" class="qb-main">
-      <!-- 还没点词条时占位。点左栏一条就藏起来、换成下面那块正文 -->
+      <!-- 还没点词条时占位。点左栏一条就藏起来、换成下面那一行 -->
       <div id="docEmpty" class="qb-empty">从左边选一个词条</div>
 
-      <!-- 词条正文。名字和内容都是点列表时填进来的（见文件末尾）。
-           内容走 textContent：wiki 的正文是纯文本，不当 HTML 解析 -->
-      <div id="doc" class="doc" hidden>
-        <h1 id="docTitle" class="doc-title"></h1>
-        <div id="docBody" class="doc-body"></div>
+      <!-- 正文和编辑区并排：#doc 在左，点顶栏「编辑」时右边才多出 .editor -->
+      <div id="docRow" class="doc-row" hidden>
+        <!-- 词条正文。名字和内容都是点列表时填进来的（见文件末尾）。
+             内容走 textContent：wiki 的正文是纯文本，不当 HTML 解析 -->
+        <div id="doc" class="doc">
+          <h1 id="docTitle" class="doc-title"></h1>
+          <div id="docBody" class="doc-body"></div>
+        </div>
+
+        <!-- 编辑区。名字在这儿是只读的一行 —— 后端 save 是按名字找词条的，
+             在编辑框里把名字改掉等于另存成一条新的，原来那条还留在列表里 -->
+        <section id="editor" class="editor" hidden>
+          <div class="editor-head">
+            <span id="editorName" class="editor-name"></span>
+            <span id="editorMsg" class="editor-msg"></span>
+            <button id="editorCancel" class="qb-btn qb-btn-ghost">取消</button>
+            <button id="editorSave" class="qb-btn">保存</button>
+          </div>
+
+          <textarea id="editorBody" class="editor-body" placeholder="想到什么写什么，换行会原样保留"></textarea>
+        </section>
       </div>
     </main>
   </div>
@@ -361,10 +503,21 @@
       var listEl = document.getElementById('wikiList')
       var emptyEl = document.getElementById('wikiEmpty')
 
-      var docEl = document.getElementById('doc')
+      var editBtnEl = document.getElementById('editBtn')
+      var docRowEl = document.getElementById('docRow')
       var docTitleEl = document.getElementById('docTitle')
       var docBodyEl = document.getElementById('docBody')
       var docEmptyEl = document.getElementById('docEmpty')
+
+      var editorEl = document.getElementById('editor')
+      var editorNameEl = document.getElementById('editorName')
+      var editorMsgEl = document.getElementById('editorMsg')
+      var editorBodyEl = document.getElementById('editorBody')
+      var editorCancelEl = document.getElementById('editorCancel')
+      var editorSaveEl = document.getElementById('editorSave')
+
+      // 当前看的是哪一条。开编辑区、保存都要用它
+      var currentNamo = ''
 
       // 点条目不走那个链接：正文拉回右栏显示，不跳页。
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
@@ -376,6 +529,10 @@
         e.preventDefault()
         openDetail(a.dataset.namo)
       })
+
+      editBtnEl.addEventListener('click', openEditor)
+      editorCancelEl.addEventListener('click', closeEditor)
+      editorSaveEl.addEventListener('click', saveEditor)
 
       function openDetail(namo) {
 
@@ -389,11 +546,69 @@
             if (!data) return
 
             // 名字以库里的为准：链接里那个可能是编码过的写法
+            currentNamo = data.namo
+
             docTitleEl.textContent = data.namo
             docBodyEl.textContent = data.content
 
             docEmptyEl.hidden = true
-            docEl.hidden = false
+            docRowEl.hidden = false
+            editBtnEl.hidden = false
+
+            // 换了词条就把编辑区收掉：它编的是刚才那一条，留着会张冠李戴
+            closeEditor()
+          })
+      }
+
+      // 编辑区里的初值就是正看着的那份正文，改完保存才有得比。
+      // 名字不做成输入框：后端 save 是按名字找词条的，改掉名字等于另存一条新的
+      function openEditor() {
+
+        // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
+        if (!editorEl.hidden) return
+
+        editorNameEl.textContent = currentNamo
+        editorBodyEl.value = docBodyEl.textContent
+        editorMsgEl.textContent = ''
+
+        editorEl.hidden = false
+        editorBodyEl.focus()
+      }
+
+      function closeEditor() {
+        editorEl.hidden = true
+      }
+
+      function saveEditor() {
+
+        var body = new URLSearchParams()
+
+        body.set('namo', currentNamo)
+        body.set('content', editorBodyEl.value)
+
+        fetch('/wiki/save', {
+            method: 'POST',
+            body: body
+          })
+          .then(function(res) {
+            return res.json()
+          })
+          .then(function(res) {
+            // 除了 200 都是没存上。后端在「内容跟上一版一样」时回的是 400「没有变化」，
+            // 拿它的 msg 直接显示，比自己另编一句准
+            if (res.code !== 200) {
+              editorMsgEl.textContent = res.msg || '保存失败'
+              return
+            }
+
+            // 正文跟着改掉，省得再跑一趟接口。左边列表只显示名字，这次没动它
+            docBodyEl.textContent = editorBodyEl.value
+            closeEditor()
+          })
+          .catch(function() {
+            // 服务端炸了回的是 HTML 调试页，res.json() 会抛；网断了也落这儿。
+            // 编辑区不关，输入还在里面，重试一次就行 —— 关了那些字就没了
+            editorMsgEl.textContent = '保存失败'
           })
       }
 
