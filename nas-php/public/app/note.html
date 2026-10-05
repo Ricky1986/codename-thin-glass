@@ -550,7 +550,7 @@
 
           <button @click="save" class="layui-btn" :class="{'layui-btn-disabled':!saveAble}">保存</button>
 
-          <button @click="toggleHistory" class="layui-btn layui-btn-normal">显示历史版本</button>
+          <button @click="toggleHistory" class="layui-btn layui-btn-normal" :class="{'layui-btn-disabled': currentNoteId === -1}">显示历史版本</button>
         </div>
 
       </div>
@@ -733,6 +733,9 @@
         this.saveAble = false
         this.history = []
         this.historyPreview = null
+
+        // 一并收起面板：新建时按钮是置灰的，留着开的面板就没有关闭入口了
+        this.showHistory = false
       },
 
       //检测输入区域变化
@@ -922,6 +925,9 @@
 
       //展开/收起 textarea 右侧的历史版本面板
       toggleHistory() {
+        // 新建但还没保存的笔记没有 id，也就没有历史；按钮是置灰的，这里再挡一道
+        if (this.currentNoteId === -1) return
+
         this.showHistory = !this.showHistory
 
         if (this.showHistory) {

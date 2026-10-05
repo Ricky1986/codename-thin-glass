@@ -22,6 +22,15 @@ class Note extends BaseController
   {
     $userId = get_current_user_id();
 
+    $orderBy = 'edited_time';
+
+    $orderFieldTable = [
+      'created_time' => 'note',
+      'edited_time' => 'wikilog',
+    ];
+
+    $orderField = $orderFieldTable[$orderBy];
+
     $sql = <<<SQL
     SELECT
       note.id AS note_id,
@@ -46,7 +55,7 @@ class Note extends BaseController
     WHERE
       note.user_id = $userId
     ORDER BY
-      note.is_pinned DESC, note.created_time DESC;
+      note.is_pinned DESC,  $orderField.created_time DESC;
 SQL;
 
     $data = Db::query($sql);
