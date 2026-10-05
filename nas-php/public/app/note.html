@@ -226,6 +226,21 @@
       border: 1px solid rgba(255, 186, 92, .3);
     }
 
+    /* 加星的条目：黄色星标钉在卡片右上角，用绝对定位，不参与 bar 的 flex 排布 */
+    .item-star {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-size: 13px;
+      line-height: 1;
+      color: #ffc978;
+    }
+
+    /* 留给星标的位置：不加这段，「置顶」胶囊会顶到星星底下 */
+    .item.has-star .bar {
+      padding-right: 20px;
+    }
+
     .list-content {
       overflow: hidden;
     }
@@ -271,6 +286,12 @@
       font-size: 17px;
       font-weight: 600;
       color: var(--text);
+    }
+
+    /* 当前笔记加星时，编辑区上方那颗黄星；和标题同一个行盒，跟着一起省略号 */
+    .detail-star {
+      margin-right: 6px;
+      color: #ffc978;
     }
 
     .right-bar-right {
@@ -336,6 +357,64 @@
       box-shadow: none !important;
       filter: none !important;
       cursor: not-allowed;
+    }
+
+    /* ---- 「操作」下拉 ---- */
+    /* 包一层做定位锚点：菜单挂在按钮下方 */
+    .menu-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+
+    /* 铺满屏幕的透明层，只负责接住「点了别处」这一下，菜单本身 z-index 更高 */
+    .menu-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+    }
+
+    .menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 51;
+      min-width: 120px;
+      padding: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+    }
+
+    .menu-item {
+      display: block;
+      width: 100%;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      color: var(--text);
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color .15s ease, background .15s ease;
+    }
+
+    .menu-item:hover {
+      color: #b6ccff;
+      background: rgba(147, 179, 255, .12);
+    }
+
+    /* 菜单项禁用态。规则得写在 :hover 后面：两者特异性都是 (0,2,0)，靠源码顺序分胜负 */
+    .menu-item-disabled {
+      color: #5c6579;
+      cursor: not-allowed;
+    }
+
+    .menu-item-disabled:hover {
+      color: #5c6579;
+      background: transparent;
     }
 
     /* 编辑区一行：textarea 占满，历史版本面板展开时挤在它右侧 */
@@ -503,7 +582,9 @@
         <!-- 用 v-show 而非 v-if：折叠只是隐藏，展开时不必重新渲染整组 -->
         <div v-show="showPinned">
           <!-- item 开始 -->
-          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId, 'has-star': Number(item.is_starred) === 1}">
+            <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
+
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
@@ -521,7 +602,9 @@
 
       <!-- 其余笔记 -->
       <!-- item 开始 -->
-      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId, 'has-star': Number(item.is_starred) === 1}">
+        <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
+
         <div class="bar">
           <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
         </div>
@@ -538,19 +621,35 @@
     <div>
       <div class="right-bar">
 
-        <span class="detail-first-line">{{ previewLineOne(currentContent) }}</span>
+        <span class="detail-first-line"><span v-if="currentIsStarred" class="detail-star">★</span>{{ previewLineOne(currentContent) }}</span>
 
         <div class="right-bar-right">
 
           <button @click="create" class="layui-btn layui-btn-danger">新建</button>
 
-          <button v-if="!currentIsPinned" @click="pin" class="layui-btn layui-btn-normal">置顶</button>
+          <span class="menu-wrap">
+            <button @click="toggleActions" class="layui-btn layui-btn-normal" :class="{'layui-btn-disabled': currentNoteId === -1}">操作</button>
 
-          <button v-if="currentIsPinned" @click="unpin" class="layui-btn layui-btn-normal">取消置顶</button>
+            <!-- 透明遮罩：接住「点了别处」，点哪儿都只是把菜单收起来 -->
+            <span v-if="showActions" @click="showActions = false" class="menu-mask"></span>
+
+            <div v-if="showActions" class="menu">
+              <!-- 菜单项跟着当前状态在置顶/取消置顶之间换，和原来两个按钮的条件一致 -->
+              <button v-if="!currentIsPinned" @click="pin(); showActions = false" class="menu-item">置顶</button>
+
+              <button v-if="currentIsPinned" @click="unpin(); showActions = false" class="menu-item">取消置顶</button>
+
+              <!-- 加星：状态存在 vb_note.is_starred -->
+              <button v-if="!currentIsStarred" @click="star(); showActions = false" class="menu-item">加星</button>
+
+              <button v-if="currentIsStarred" @click="unstar(); showActions = false" class="menu-item">取消加星</button>
+
+              <!-- 新建但还没保存的笔记没有 id，也就没有历史，置灰 -->
+              <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
+            </div>
+          </span>
 
           <button @click="save" class="layui-btn" :class="{'layui-btn-disabled':!saveAble}">保存</button>
-
-          <button @click="toggleHistory" class="layui-btn layui-btn-normal" :class="{'layui-btn-disabled': currentNoteId === -1}">显示历史版本</button>
         </div>
 
       </div>
@@ -614,6 +713,7 @@
         currentContent: '',
         saveAble: false,
         currentIsPinned: false,
+        currentIsStarred: false,
 
         // 置顶分组是否展开：默认折叠，纯前端状态，不落库
         showPinned: false,
@@ -621,6 +721,9 @@
         // 历史版本面板是否展开 + 当前笔记的历史版本，纯前端状态，不落库
         showHistory: false,
         history: [],
+
+        // 「操作」下拉是否展开，纯前端状态，不落库
+        showActions: false,
 
         // 正在弹窗查看的历史版本，null 表示弹窗没开
         historyPreview: null,
@@ -698,6 +801,40 @@
         })
       },
 
+      star() {
+        let note_id = this.currentNoteId
+        let that = this
+
+        $.post('/note/op', {
+          note_id,
+          action: 'star',
+        }, function(res) {
+          console.log(res)
+          if (res.code === 200) {
+            that.currentIsStarred = true
+            that.getList()
+            layer.msg('已加星')
+          }
+        })
+      },
+
+      unstar() {
+        let note_id = this.currentNoteId
+        let that = this
+
+        $.post('/note/op', {
+          note_id,
+          action: 'unstar',
+        }, function(res) {
+          console.log(res)
+          if (res.code === 200) {
+            that.currentIsStarred = false
+            that.getList()
+            layer.msg('已取消加星')
+          }
+        })
+      },
+
 
 
 
@@ -730,6 +867,7 @@
         this.currentNoteId = -1
         this.currentContent = ''
         this.currentIsPinned = false
+        this.currentIsStarred = false
         this.saveAble = false
         this.history = []
         this.historyPreview = null
@@ -903,6 +1041,7 @@
         this.currentNoteId = item.note_id
         this.currentContent = item.content
         this.currentIsPinned = Number(item.is_pinned) === 1
+        this.currentIsStarred = Number(item.is_starred) === 1
 
         // 弹窗里是上一条笔记的版本，换笔记就关掉
         this.historyPreview = null
@@ -921,6 +1060,14 @@
 
           that.list = res.data
         })
+      },
+
+      //展开/收起「操作」下拉
+      toggleActions() {
+        // 新建但还没保存的笔记没有 id，置顶/加星/历史都落不到实处；按钮是置灰的，这里再挡一道
+        if (this.currentNoteId === -1) return
+
+        this.showActions = !this.showActions
       },
 
       //展开/收起 textarea 右侧的历史版本面板

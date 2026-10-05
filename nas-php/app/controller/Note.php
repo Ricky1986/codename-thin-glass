@@ -185,6 +185,22 @@ SQL;
     }
 
 
+    if ($action === 'star') {
+      $data = [
+        'id' => $noteId,
+        'is_starred' => 1,
+      ];
+    }
+
+
+    if ($action === 'unstar') {
+      $data = [
+        'id' => $noteId,
+        'is_starred' => 0,
+      ];
+    }
+
+
     $res = Db::name('vb_note')
       ->update($data);
 
