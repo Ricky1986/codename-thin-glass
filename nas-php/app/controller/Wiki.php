@@ -45,92 +45,45 @@ SQL;
   }
 
 
-  //保存
-  function save()
-  {
-    $now = time();
-
-    $namo = input('param.namo');
-    $content = input('param.content');
-
-    //判断namo是否存在
-    $namoExists = Db::name('vb_wiki_namo')
-      ->where('name', $namo)
-      ->find();
-
-    //新建namo的情况
-    $isNewNamo = !$namoExists;
-    if ($isNewNamo) {
-
-      $namo = [
-        'name' => $namo,
-        'created_at' => $now,
-      ];
-
-      //创建namo
-      $namoId = Db::name('vb_wiki_namo')
-        ->insertGetId($namo);
-    }
-
-    //非新建的情况
-    else {
-      $namoId = $namoExists['id'];
-
-      //恢复删除的内容
-      if ($namoExists['is_deleted']) {
-        Db::name('vb_wiki_namo')
-          ->where('name', $namo)
-          ->update('is_deleted', 0);
-      }
-
-      //检测内容有无变化
-      $oldItem = $this->getDetail($namoId, false);
-      $oldContent = $oldItem['content'];
-      if ($content === $oldContent) {
-        die_json(400, '没有变化');
-      }
-    }
-
-    //创建wiki内容
-    $data = [
-      'namo_id' => $namoId,
-      'content' => $content,
-      'created_at' => $now
-    ];
-
-    Db::name('vb_wiki')
-      ->insert($data);
-
-    die_json(200);
-  }
-
-
-  //保存（按 id，save() 那版是按名字找词条）
+  //保存（按 id：给了 id 就存那一条的新版本，id 空着就是新建词条）
   function save2()
   {
     $id = (int)input('param.id');
     $namo = input('param.namo');
     $content = input('param.content');
 
-    $namoItem = Db::name('vb_wiki_namo')
-      ->find($id);
+    $namoItem = $id
+      ? Db::name('vb_wiki_namo')->find($id)
+      : null;
 
-    if (!$namoItem) {
+    //给了 id 却找不到，不是新建、是前端拿着过期的条目在存，别默默再建一条同名出来
+    if ($id && !$namoItem) {
       die_json(201, "不存在项目 $id");
     }
 
-    //名字和正文都没动就没什么可存的
-    $renamed = $namo !== $namoItem['name'];
-    $oldItem = $this->getDetail($id, false);
-    if (!$renamed && $content === $oldItem['content']) {
-      die_json(400, '没有变化');
+    //新建：词条名允许重复，所以不查重，直接建
+    if (!$namoItem) {
+      $id = Db::name('vb_wiki_namo')
+        ->insertGetId([
+          'name' => $namo,
+          'created_at' => time(),
+        ]);
     }
 
-    //改名：前端那边撞了同名的会自己拦住
-    if ($renamed) {
-      Db::name('vb_wiki_namo')
-        ->where('id', $id)
-        ->update(['name' => $namo]);
+    //已有的那条
+    else {
+      //名字和正文都没动就没什么可存的
+      $renamed = $namo !== $namoItem['name'];
+      $oldItem = $this->getDetail($id, false);
+      if (!$renamed && $content === $oldItem['content']) {
+        die_json(400, '没有变化');
+      }
+
+      if ($renamed) {
+        Db::name('vb_wiki_namo')
+          ->where('id', $id)
+          ->update(['name' => $namo]);
+      }
     }
 
     //创建wiki内容
@@ -143,7 +96,8 @@ SQL;
     Db::name('vb_wiki')
       ->insert($data);
 
-    die_json(200);
+    //新建的那条前端得拿着 id 才能接着编辑（改名、再存），回给它
+    die_json(200, 'success', ['id' => $id]);
   }
 
 

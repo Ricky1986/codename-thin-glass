@@ -544,9 +544,6 @@
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
       var isNew = false
 
-      // 左栏那些词条的名字，用来挡「改成一个已经有的名字」
-      var names = []
-
       // 点条目不走那个链接：正文拉回右栏显示，不跳页。
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
       listEl.addEventListener('click', function(e) {
@@ -595,7 +592,7 @@
           })
       }
 
-      // 新建：编辑区空着打开，还没有 id，存走 /wiki/save
+      // 新建：编辑区空着打开，还没有 id，存的时候空着传给 save2
       function openNew() {
 
         // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
@@ -674,19 +671,13 @@
           return
         }
 
-        // 改成一条已经有的名字，库里头就成了两条同名（后端 save2 只管改，不查重）。
-        // 拦在这儿，别让手滑毁掉另一条
-        if (namo !== currentNamo && names.indexOf(namo) >= 0) {
-          editorMsgEl.textContent = '已有一条同名词条'
-          return
-        }
-
-        // 新建的那条还没有 id，只能走按名字建词条的 save()；改已有的那条走 save2()
-        var req = isNew
-          ? post('/wiki/save', { namo: namo, content: content })
-          : post('/wiki/save2', { id: currentId, namo: namo, content: content })
-
-        req.then(function(res) {
+        // 新建和改已有的都走 save2：新建那条还没有 id，id 空着传，后端见空就建
+        post('/wiki/save2', {
+            id: currentId || '',
+            namo: namo,
+            content: content
+          })
+          .then(function(res) {
             // 除了 200 都是没存上。后端在没改动时回的是 400「没有变化」，
             // 拿它的 msg 直接显示，比自己另编一句准
             if (res.code !== 200) {
@@ -694,23 +685,13 @@
               return
             }
 
-            // 新建：存上了才算建成。save() 不回新词条的 id，重取一遍列表按名字找回来、
-            // 再把它选上 —— 少了这一步顶栏那条「编辑」会拿着空 id 去存
+            // 新建：存上了才算建成。后端把新 id 回在 data 里，左栏重取一遍，
+            // 再拿这个 id 把那条选上 —— 少了这一步顶栏那条「编辑」会拿着空 id 去存
             if (isNew) {
               isNew = false
 
-              loadList().then(function(list) {
-                var item = null
-
-                for (var i = 0; i < list.length; i++) {
-                  if (list[i].name === namo) {
-                    item = list[i]
-                    break
-                  }
-                }
-
-                if (item) openDetail(item.id)
-              })
+              loadList()
+              openDetail(res.data.id)
 
               return
             }
@@ -753,10 +734,6 @@
       }
 
       function renderList(list) {
-
-        names = list.map(function(item) {
-          return item.name
-        })
 
         // 一条都没有才亮空状态。先写这句、再建条目，看着是「列表没到」而不是「没有内容」
         emptyEl.hidden = list.length > 0
