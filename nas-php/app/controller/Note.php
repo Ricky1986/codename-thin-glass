@@ -109,6 +109,30 @@ SQL;
   }
 
 
+  // 某条笔记的全部历史版本，最新的在前
+  function history()
+  {
+    $userId = get_current_user_id();
+
+    $noteId = input('param.note_id');
+
+    $note = Db::name('vb_note')->where('id', $noteId)->find();
+    if (!$note) {
+      die_json(404, '笔记不存在');
+    }
+    if ((int)$note['user_id'] !== $userId) {
+      die_json(403, '无权操作此笔记');
+    }
+
+    $data = Db::name('vb_note_wikilog')
+      ->where('note_id', $noteId)
+      ->order('created_time', 'desc')
+      ->select();
+
+    die_json(data: $data);
+  }
+
+
   function op()
   {
     $userId = get_current_user_id();
