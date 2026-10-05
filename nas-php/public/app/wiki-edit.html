@@ -272,13 +272,13 @@
 
   const app = Vue.createApp({
     data() {
-      // 不带 namo 打开编辑页时后端给的是 _new 这个占位符。它不是页面名，直接摆在标题框里
-      // 会让人以为要把页面叫 _new，所以清空（框里留着 placeholder），只拿它判断是不是新建
-      const raw = <?= json_encode($namo, JSON_UNESCAPED_UNICODE) ?>
+      // 页面名改从地址栏拿，原来这行是后端注进来的。后端那时用 _new 当「没带名字」的占位符
+      // 传进来，现在地址栏里没有这个参数就说明是新建，占位符那一层不用再有了
+      const raw = new URLSearchParams(location.search).get('namo') || ''
 
       return {
-        namo: raw === '_new' ? '' : raw,
-        isNew: raw === '_new',
+        namo: raw,
+        isNew: !raw,
         content: ''
       }
     },
@@ -328,7 +328,7 @@
           console.log(res)
 
           if (res.code === 200) {
-            window.location.href = '/wiki/detail?namo=' + encodeURIComponent(that.namo)
+            window.location.href = '/app/wiki-detail.html?namo=' + encodeURIComponent(that.namo)
 
           } else {
             // 内容跟上一版一样时后端回的就是「没有变化」，正常提示，不跳走

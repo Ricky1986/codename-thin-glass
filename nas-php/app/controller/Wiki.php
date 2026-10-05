@@ -9,25 +9,8 @@ class Wiki extends BaseController
 {
 
 
-  // wiki详情页
-  public function detail($namo)
-  {
-    return view(
-      'detail',
-      ['namo' => $namo]
-    );
-  }
-
-
-  // 编辑页
-  public function edit($namo = '_new')
-  {
-    return view(
-      'edit',
-      ['namo' => $namo]
-    );
-  }
-
+  // 详情页和编辑页搬去了 public/app/wiki-detail.html、wiki-edit.html，
+  // 这里只剩接口
 
 
   // api: 列表

@@ -167,12 +167,12 @@
     <div class="head">
       <h1>知识库</h1>
       <span class="count" v-if="loaded">共 {{ list.length }} 篇</span>
-      <a class="btn" href="/wiki/edit">＋ 新建</a>
+      <a class="btn" href="/app/wiki-edit.html">＋ 新建</a>
     </div>
 
     <div class="list">
       <!-- 名字里可能有空格、&、#，不编码这些字符会把 ?namo= 截断成另一个页面 -->
-      <a class="item" v-for="item in list" :key="item.id" :href="'/wiki/detail?namo=' + encodeURIComponent(item.name)">
+      <a class="item" v-for="item in list" :key="item.id" :href="'/app/wiki-detail.html?namo=' + encodeURIComponent(item.name)">
         <span class="item-name">{{ item.name }}</span>
         <span class="item-arrow">›</span>
       </a>
