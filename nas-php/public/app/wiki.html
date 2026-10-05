@@ -135,6 +135,8 @@
       min-width: 0;
       display: flex;
       align-items: center;
+      /* 按钮都靠到这行的最右边 */
+      justify-content: flex-end;
       gap: 10px;
       /* 这圈 padding 是给这一格里的东西留的边距 —— 外框贴着屏幕角和 <header> 下沿，
          里面的东西靠它退回来，不然会直接顶在屏幕边上 */
@@ -263,9 +265,10 @@
         flex-direction: column;
       }
 
-      /* 竖排之后编辑区的高度不再是从这一行拉伸来的，钉一个够写的高度给它 */
+      /* 竖排之后编辑区的高度不再是从这一行拉伸来的，钉一个够写的高度给它。
+         flex:none 是把上面那条 flex:1 撤掉 —— 留着的话它在竖排里会长高去抢正文的位置 */
       .editor {
-        width: auto;
+        flex: none;
         min-height: 300px;
       }
     }
@@ -435,6 +438,24 @@
       color: var(--accent);
     }
 
+    /* 正文里的 `词条名`：认得出库里有一条就叫这个，变成能点的站内链接。
+       样子跟着行内代码那套走，只换颜色和底色，一眼能看出这是词条不是代码 */
+    .doc-body a.wiki-link {
+      padding: 2px 5px;
+      font-family: ui-monospace, Consolas, "Courier New", monospace;
+      font-size: 13px;
+      color: var(--accent);
+      border: 1px solid rgba(91, 141, 239, .4);
+      border-radius: 5px;
+      background: rgba(91, 141, 239, .1);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .doc-body a.wiki-link:hover {
+      background: rgba(91, 141, 239, .22);
+    }
+
     .doc-body hr {
       margin: 22px 0;
       border: 0;
@@ -443,10 +464,13 @@
 
     /* ===== 编辑区（点顶栏「编辑」时在 #doc 右边出现） ===== */
 
-    /* 宽度钉死，剩下的全归 #doc。竖排：上面标题那条定高，下面正文框吃掉剩下的高度 */
+    /* 跟 #doc 一人一半：两边都是 flex:1，宽度就一致了。
+       min-width:0 是必须的：flex 子项默认不肯缩到内容以下，不加的话窄屏上
+       编辑区会被里面的输入框撑住，两栏就不等了。
+       竖排：上面标题那条定高，下面正文框吃掉剩下的高度 */
     .editor {
-      flex: none;
-      width: 380px;
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -644,6 +668,10 @@
       // 所以编辑区的初值、取消时的回退都得从这儿拿
       var currentContent = ''
 
+      // 词条名 -> id。正文里 `名字` 那种站内链接靠它认，跟着左栏列表一起刷新。
+      // 用 Object.create(null) 是防着词条名叫 constructor、__proto__ 这种自带键
+      var entryIds = Object.create(null)
+
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
       var isNew = false
 
@@ -651,6 +679,16 @@
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
       listEl.addEventListener('click', function(e) {
         var a = e.target.closest('.item')
+
+        if (!a) return
+
+        e.preventDefault()
+        openDetail(a.dataset.id)
+      })
+
+      // 点正文里的 `词条名` 换过去。挂在 #doc 上、不给每个链接挂 —— 正文是每次重画的
+      docBodyEl.addEventListener('click', function(e) {
+        var a = e.target.closest('a.wiki-link')
 
         if (!a) return
 
@@ -853,6 +891,9 @@
        * 标题、粗体、斜体、删除线、行内代码、代码块、有序/无序列表、引用、链接、分隔线。
        * 表格、嵌套列表这些没有，认不出的行就当普通段落。
        *
+       * 行内代码还有一层意思：`BBB` 这种，要是左栏正好有一条叫 BBB，就不当代码了，
+       * 渲染成站内链接，点了切过去（见 codeHtml）。
+       *
        * 转义是自己做的：先换掉 & < > 再往上套标签，所以标签只可能是这儿生成的那些，
        * 正文里写 <script> 也不会被执行。
        */
@@ -863,15 +904,28 @@
         })
       }
 
+      // 反引号里那一段。库里对得上名字的当站内词条，点它换过去；对不上的还是行内代码。
+      // 名字要在没转义的时候比 —— 库里存的是原文
+      function codeHtml(code) {
+        var id = entryIds[code]
+
+        if (id === undefined) {
+          return '<code>' + esc(code) + '</code>'
+        }
+
+        return '<a class="wiki-link" href="#" data-id="' + id + '">' + esc(code) + '</a>'
+      }
+
       // 行内那几样。代码先抠出来占位，免得里面的 * 和 [] 被后面的规则当成强调、链接
       function inline(s) {
         var codes = []
 
-        s = esc(s).replace(/`([^`]+)`/g, function(_, code) {
+        s = s.replace(/`([^`]+)`/g, function(_, code) {
           codes.push(code)
           return '\u0000' + (codes.length - 1) + '\u0000'
         })
 
+        s = esc(s)
         s = s.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
         s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         // 前面那个 (^|[^*]) 是别把 ** 剩下的星号当斜体
@@ -879,7 +933,7 @@
         s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>')
 
         return s.replace(/\u0000(\d+)\u0000/g, function(_, i) {
-          return '<code>' + codes[i] + '</code>'
+          return codeHtml(codes[i])
         })
       }
 
@@ -994,6 +1048,13 @@
       }
 
       function renderList(list) {
+
+        entryIds = Object.create(null)
+
+        list.forEach(function(item) {
+          // 重名的只认先来的那条。后端 list 没写 order by，具体是哪条不定
+          if (entryIds[item.name] === undefined) entryIds[item.name] = item.id
+        })
 
         // 一条都没有才亮空状态。先写这句、再建条目，看着是「列表没到」而不是「没有内容」
         emptyEl.hidden = list.length > 0

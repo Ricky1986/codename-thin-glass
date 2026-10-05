@@ -61,7 +61,20 @@ SQL;
       die_json(201, "不存在项目 $id");
     }
 
-    //新建：词条名允许重复，所以不查重，直接建
+    //词条名唯一：新建、改名都查一遍。id 那个条件是把这一条自己排掉 ——
+    //没改名时它会查到自己，改回原来那个名字也不算撞车。
+    //软删的那些不算数（左栏看不见它们，占着名字没意义）
+    $duplicated = Db::name('vb_wiki_namo')
+      ->where('name', $namo)
+      ->where('id', '<>', $id)
+      ->where('is_deleted', 0)
+      ->find();
+
+    if ($duplicated) {
+      die_json(400, '已有一条同名词条');
+    }
+
+    //新建
     if (!$namoItem) {
       $id = Db::name('vb_wiki_namo')
         ->insertGetId([
