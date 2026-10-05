@@ -542,11 +542,27 @@
       gap: 10px;
     }
 
-    /* 词条名，自己占一行。input 默认宽度是按 size 算的固定值，得写 width 撑满；
-       flex:none 是别让它在竖排里被拉伸 */
-    .editor-name {
+    /* 两个栏名（标题、正文）的说明文字。不参与伸缩，多宽就占多宽。
+       正文那个自己站一行，跟输入框之间就是 .editor 竖排的那条 gap */
+    .editor-label {
       flex: none;
-      width: 100%;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* 标题那一行：左边说明，右边输入框 */
+    .editor-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 词条名，吃掉这一行剩下的宽度。input 默认宽度是按 size 算的固定值，
+       不写 flex 的话它只占一小截，撑不到右边；
+       min-width:0 是让它在窄屏下肯缩，别把「标题：」顶出去 */
+    .editor-name {
+      flex: 1;
+      min-width: 0;
       height: 38px;
       padding: 0 12px;
       font-family: inherit;
@@ -684,7 +700,14 @@
 
         <!-- 编辑区：名字和正文都能改。改了名字的保存要多做一步，见 saveEditor -->
         <section id="editor" class="editor" hidden>
-          <input id="editorName" class="editor-name" placeholder="词条名">
+          <!-- 「标题：」是这一栏的说明。用 label 挂上 for，点字也能聚焦到输入框 -->
+          <div class="editor-name-row">
+            <label for="editorName" class="editor-label">标题：</label>
+            <input id="editorName" class="editor-name" placeholder="词条名">
+          </div>
+
+          <!-- 正文的说明单独占一行，在输入框上面 -->
+          <label for="editorBody" class="editor-label">正文：</label>
 
           <textarea id="editorBody" class="editor-body" placeholder="支持 markdown：# 标题、**粗体**、- 列表、`代码`、&gt; 引用。右栏边写边看"></textarea>
 
