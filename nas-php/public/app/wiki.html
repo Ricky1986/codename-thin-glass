@@ -332,14 +332,113 @@
     }
 
     /*
-     * 内容按纯文本渲染，交给 pre-wrap 保留换行和连续空格，顺带把 HTML 当字面量显示 ——
-     * 少一个 XSS 口子，也不用担心内容里写个 < 就被浏览器吃掉半个页面。
+     * 正文按 markdown 渲染（见文件末尾的 renderMarkdown）。转义是在那边做的：
+     * 先换掉 & < > 再套标签，内容里写个 < 不会被浏览器吃掉半个页面。
+     * 换行由渲染出来的 <br> / <p> 负责，这儿就不用再 pre-wrap 了。
      */
     .doc-body {
       font-size: 15px;
       line-height: 1.9;
-      white-space: pre-wrap;
       word-break: break-word;
+    }
+
+    /* ===== 正文里 markdown 渲染出来的那些块 ===== */
+
+    /* 段落自带的上下 margin 会把 .doc 的 padding 顶开，首尾两处掐掉 */
+    .doc-body > *:first-child {
+      margin-top: 0;
+    }
+
+    .doc-body > *:last-child {
+      margin-bottom: 0;
+    }
+
+    .doc-body p {
+      margin: 0 0 14px;
+    }
+
+    /* 比 .doc-title（24px）小一档，别跟词条名抢 */
+    .doc-body h1,
+    .doc-body h2,
+    .doc-body h3,
+    .doc-body h4,
+    .doc-body h5,
+    .doc-body h6 {
+      margin: 26px 0 12px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .doc-body h1 {
+      font-size: 22px;
+    }
+
+    .doc-body h2 {
+      font-size: 19px;
+    }
+
+    .doc-body h3 {
+      font-size: 17px;
+    }
+
+    .doc-body h4,
+    .doc-body h5,
+    .doc-body h6 {
+      font-size: 15px;
+    }
+
+    .doc-body ul,
+    .doc-body ol {
+      margin: 0 0 14px;
+      padding-left: 26px;
+    }
+
+    .doc-body li {
+      margin: 4px 0;
+    }
+
+    .doc-body blockquote {
+      margin: 0 0 14px;
+      padding: 2px 0 2px 14px;
+      color: var(--muted);
+      border-left: 3px solid var(--border-strong);
+    }
+
+    .doc-body code {
+      padding: 2px 5px;
+      font-family: ui-monospace, Consolas, "Courier New", monospace;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--panel-2);
+    }
+
+    .doc-body pre {
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+    }
+
+    /* 代码块里的 code 不再套行内那一圈框 */
+    .doc-body pre code {
+      padding: 0;
+      line-height: 1.7;
+      border: 0;
+      background: none;
+      white-space: pre;
+    }
+
+    .doc-body a {
+      color: var(--accent);
+    }
+
+    .doc-body hr {
+      margin: 22px 0;
+      border: 0;
+      border-top: 1px solid var(--border);
     }
 
     /* ===== 编辑区（点顶栏「编辑」时在 #doc 右边出现） ===== */
@@ -510,7 +609,7 @@
             <button id="editorSave" class="qb-btn">保存</button>
           </div>
 
-          <textarea id="editorBody" class="editor-body" placeholder="想到什么写什么，换行会原样保留"></textarea>
+          <textarea id="editorBody" class="editor-body" placeholder="支持 markdown：# 标题、**粗体**、- 列表、`代码`、&gt; 引用。右栏边写边看"></textarea>
         </section>
       </div>
     </main>
@@ -541,6 +640,10 @@
       var currentId = null
       var currentNamo = ''
 
+      // 存着的那份正文（markdown 原文）。右栏是渲染出来的 HTML，取不回原文，
+      // 所以编辑区的初值、取消时的回退都得从这儿拿
+      var currentContent = ''
+
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
       var isNew = false
 
@@ -560,6 +663,21 @@
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
 
+      // 打字就重画右栏：预览的是编辑区那两个值本身，没存也看得见
+      editorNameEl.addEventListener('input', preview)
+      editorBodyEl.addEventListener('input', preview)
+
+      function preview() {
+        renderDoc(editorNameEl.value, editorBodyEl.value)
+      }
+
+      // 右栏那一格：名字 + 渲染过的正文。看词条、编辑预览、保存后收尾都走它，
+      // 免得三处各画一遍、画得不一样
+      function renderDoc(namo, content) {
+        docTitleEl.textContent = namo
+        docBodyEl.innerHTML = renderMarkdown(content)
+      }
+
       function openDetail(id) {
 
         fetch('/wiki/getDetail?id=' + id)
@@ -575,9 +693,9 @@
 
             // 名字以库里的为准：列表那份可能是改名前留下的
             currentNamo = data.namo
+            currentContent = data.content
 
-            docTitleEl.textContent = data.namo
-            docBodyEl.textContent = data.content
+            renderDoc(currentNamo, currentContent)
 
             docEmptyEl.hidden = true
             docRowEl.hidden = false
@@ -601,10 +719,10 @@
         isNew = true
         currentId = null
         currentNamo = ''
+        currentContent = ''
 
         // 左栏正看着的那条得从右栏腾掉：不然右边在填新词条，左边还摆着旧的那条
-        docTitleEl.textContent = ''
-        docBodyEl.textContent = ''
+        renderDoc('', '')
 
         docEmptyEl.hidden = true
         docRowEl.hidden = false
@@ -625,8 +743,10 @@
         // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
         if (!editorEl.hidden) return
 
+        // 正文取 currentContent（markdown 原文），不能取 docBody 的 textContent ——
+        // 那上面是渲染过的 HTML，拿回来再存一次就把标记洗没了
         editorNameEl.value = currentNamo
-        editorBodyEl.value = docBodyEl.textContent
+        editorBodyEl.value = currentContent
         editorMsgEl.textContent = ''
 
         editorEl.hidden = false
@@ -640,14 +760,21 @@
 
         // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到「选一个词条」
         // （拉回正文的那条路会先把 isNew 退掉，不走这儿）
-        if (!isNew) return
+        if (isNew) {
+          isNew = false
+          currentId = null
+          currentNamo = ''
+          currentContent = ''
+          docRowEl.hidden = true
+          docEmptyEl.hidden = false
+          editBtnEl.hidden = true
 
-        isNew = false
-        currentId = null
-        currentNamo = ''
-        docRowEl.hidden = true
-        docEmptyEl.hidden = false
-        editBtnEl.hidden = true
+          return
+        }
+
+        // 改到一半取消：右栏这会儿预览的是编辑区里那份没存的，退回存着的那份。
+        // 走到这儿时那两样已经是存着的值，重画一遍就是本来的样子
+        renderDoc(currentNamo, currentContent)
       }
 
       // 这几个写接口收的都是表单编码的参数（后端那边走 input('param.')）
@@ -710,12 +837,145 @@
       function finishSave(namo, content, renamed) {
 
         currentNamo = namo
-        docTitleEl.textContent = namo
-        docBodyEl.textContent = content
+        currentContent = content
+
+        renderDoc(namo, content)
 
         closeEditor()
 
         if (renamed) loadList()
+      }
+
+      /*
+       * ===== markdown =====
+       *
+       * 自己扫一遍，不引库（这页本来就不带 src 的 script）。认这几样：
+       * 标题、粗体、斜体、删除线、行内代码、代码块、有序/无序列表、引用、链接、分隔线。
+       * 表格、嵌套列表这些没有，认不出的行就当普通段落。
+       *
+       * 转义是自己做的：先换掉 & < > 再往上套标签，所以标签只可能是这儿生成的那些，
+       * 正文里写 <script> 也不会被执行。
+       */
+
+      function esc(s) {
+        return s.replace(/[&<>]/g, function(c) {
+          return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'
+        })
+      }
+
+      // 行内那几样。代码先抠出来占位，免得里面的 * 和 [] 被后面的规则当成强调、链接
+      function inline(s) {
+        var codes = []
+
+        s = esc(s).replace(/`([^`]+)`/g, function(_, code) {
+          codes.push(code)
+          return '\u0000' + (codes.length - 1) + '\u0000'
+        })
+
+        s = s.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        // 前面那个 (^|[^*]) 是别把 ** 剩下的星号当斜体
+        s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+        s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>')
+
+        return s.replace(/\u0000(\d+)\u0000/g, function(_, i) {
+          return '<code>' + codes[i] + '</code>'
+        })
+      }
+
+      // 逐行扫。块级的东西一行就能认出来；认不出的行先攒着，
+      // 碰到空行或下一个块级标记再收成一段 —— 一个段落就是一个 <p>
+      function renderMarkdown(src) {
+        var lines = String(src === null || src === undefined ? '' : src).split('\n')
+        var html = ''
+        var para = []
+        var list = null // 'ul' 或 'ol'，正攒着的那个列表
+
+        function closePara() {
+          if (!para.length) return
+
+          html += '<p>' + para.join('<br>') + '</p>'
+          para = []
+        }
+
+        function closeList() {
+          if (!list) return
+
+          html += '</' + list + '>'
+          list = null
+        }
+
+        function closeBlocks() {
+          closePara()
+          closeList()
+        }
+
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i]
+          var m
+
+          // 代码块：``` 到下一个 ``` 之间原样搬走，里面再不解析
+          if (/^```/.test(line)) {
+            closeBlocks()
+
+            var code = []
+
+            for (i++; i < lines.length && !/^```/.test(lines[i]); i++) {
+              code.push(lines[i])
+            }
+
+            html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'
+            continue
+          }
+
+          // 空行：上面那段、那个列表到此为止
+          if (!line.trim()) {
+            closeBlocks()
+            continue
+          }
+
+          if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+            closeBlocks()
+            html += '<hr>'
+            continue
+          }
+
+          if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+            closeBlocks()
+            html += '<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'
+            continue
+          }
+
+          if ((m = line.match(/^>\s?(.*)$/))) {
+            closeBlocks()
+            html += '<blockquote>' + inline(m[1]) + '</blockquote>'
+            continue
+          }
+
+          // 列表项。连着几行同一种就攒进同一个列表，中间换了类型先把前一个收掉
+          if ((m = line.match(/^\s*(?:([-*+])|(\d+)\.)\s+(.*)$/))) {
+            var kind = m[1] ? 'ul' : 'ol'
+
+            closePara()
+
+            if (list && list !== kind) closeList()
+            if (!list) {
+              list = kind
+              html += '<' + kind + '>'
+            }
+
+            html += '<li>' + inline(m[3]) + '</li>'
+            continue
+          }
+
+          // 剩下的都是段落的行
+          closeList()
+          para.push(inline(line))
+        }
+
+        closeBlocks()
+
+        return html
       }
 
       // 返回的是那份 promise：新建完要靠它拿到新词条的 id（见 saveEditor）
