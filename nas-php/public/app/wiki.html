@@ -470,6 +470,9 @@
     <div id="area_1" class="qb-toprow-left"></div>
 
     <div id="area_2" class="qb-toprow-right">
+      <!-- 新建什么时候都给：一条都没有时更要能建 -->
+      <button id="newBtn" class="qb-btn qb-btn-ghost">新建</button>
+
       <!-- 没选中词条时不给：没东西可编辑（判断在 openDetail 里） -->
       <button id="editBtn" class="qb-btn" hidden>编辑</button>
     </div>
@@ -520,6 +523,7 @@
       var listEl = document.getElementById('wikiList')
       var emptyEl = document.getElementById('wikiEmpty')
 
+      var newBtnEl = document.getElementById('newBtn')
       var editBtnEl = document.getElementById('editBtn')
       var docRowEl = document.getElementById('docRow')
       var docTitleEl = document.getElementById('docTitle')
@@ -537,6 +541,9 @@
       var currentId = null
       var currentNamo = ''
 
+      // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
+      var isNew = false
+
       // 左栏那些词条的名字，用来挡「改成一个已经有的名字」
       var names = []
 
@@ -551,6 +558,7 @@
         openDetail(a.dataset.id)
       })
 
+      newBtnEl.addEventListener('click', openNew)
       editBtnEl.addEventListener('click', openEditor)
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
@@ -578,9 +586,40 @@
             docRowEl.hidden = false
             editBtnEl.hidden = false
 
+            // 这一条是从库里拉回来的，刚才开的「新建」到这儿就算了结 ——
+            // 不先退掉的话，下面 closeEditor 会把它当成新建取消，把刚拉回的正文腾空
+            isNew = false
+
             // 换了词条就把编辑区收掉：它编的是刚才那一条，留着会张冠李戴
             closeEditor()
           })
+      }
+
+      // 新建：编辑区空着打开，还没有 id，存走 /wiki/save
+      function openNew() {
+
+        // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
+        if (!editorEl.hidden) return
+
+        isNew = true
+        currentId = null
+        currentNamo = ''
+
+        // 左栏正看着的那条得从右栏腾掉：不然右边在填新词条，左边还摆着旧的那条
+        docTitleEl.textContent = ''
+        docBodyEl.textContent = ''
+
+        docEmptyEl.hidden = true
+        docRowEl.hidden = false
+        editBtnEl.hidden = true
+
+        editorNameEl.value = ''
+        editorBodyEl.value = ''
+        editorMsgEl.textContent = ''
+        editorEl.hidden = false
+
+        // 新建是先起名字再写正文，光标落在名字上（编辑那条是落在正文）
+        editorNameEl.focus()
       }
 
       // 编辑区里的初值就是正看着的那份，改完保存才有得比
@@ -601,6 +640,17 @@
 
       function closeEditor() {
         editorEl.hidden = true
+
+        // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到「选一个词条」
+        // （拉回正文的那条路会先把 isNew 退掉，不走这儿）
+        if (!isNew) return
+
+        isNew = false
+        currentId = null
+        currentNamo = ''
+        docRowEl.hidden = true
+        docEmptyEl.hidden = false
+        editBtnEl.hidden = true
       }
 
       // 这几个写接口收的都是表单编码的参数（后端那边走 input('param.')）
@@ -631,16 +681,37 @@
           return
         }
 
-        post('/wiki/save2', {
-            id: currentId,
-            namo: namo,
-            content: content
-          })
-          .then(function(res) {
-            // 除了 200 都是没存上。后端在「名字和正文都没动」时回的是 400「没有变化」，
+        // 新建的那条还没有 id，只能走按名字建词条的 save()；改已有的那条走 save2()
+        var req = isNew
+          ? post('/wiki/save', { namo: namo, content: content })
+          : post('/wiki/save2', { id: currentId, namo: namo, content: content })
+
+        req.then(function(res) {
+            // 除了 200 都是没存上。后端在没改动时回的是 400「没有变化」，
             // 拿它的 msg 直接显示，比自己另编一句准
             if (res.code !== 200) {
               editorMsgEl.textContent = res.msg || '保存失败'
+              return
+            }
+
+            // 新建：存上了才算建成。save() 不回新词条的 id，重取一遍列表按名字找回来、
+            // 再把它选上 —— 少了这一步顶栏那条「编辑」会拿着空 id 去存
+            if (isNew) {
+              isNew = false
+
+              loadList().then(function(list) {
+                var item = null
+
+                for (var i = 0; i < list.length; i++) {
+                  if (list[i].name === namo) {
+                    item = list[i]
+                    break
+                  }
+                }
+
+                if (item) openDetail(item.id)
+              })
+
               return
             }
 
@@ -666,13 +737,18 @@
         if (renamed) loadList()
       }
 
+      // 返回的是那份 promise：新建完要靠它拿到新词条的 id（见 saveEditor）
       function loadList() {
-        fetch('/wiki/list')
+        return fetch('/wiki/list')
           .then(function(res) {
             return res.json()
           })
           .then(function(res) {
-            renderList(res.data || [])
+            var list = res.data || []
+
+            renderList(list)
+
+            return list
           })
       }
 
