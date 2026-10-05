@@ -344,6 +344,10 @@
        正文就在卡片自己里面滚了 —— 滚动条跑到卡片上，这一层的 overflow 永远用不上。
        min-width:0 是必须的：它现在是 .doc-row 的 flex 子项，不写的话
        flex 子项默认不肯缩到内容以下，窄屏上会把编辑区挤没。
+       flex-basis 那 100px 是让它比编辑区宽 50px：两栏的 flex-grow 都是 1，
+       basis 多出来的 100 会被两边平分 —— 这边长 50，那边就短 50。
+       净宽要调就改这个数，写的是净宽的两倍（净宽 50 → 100）。
+       （窄屏下 .doc-row 变竖排、编辑区不参与 grow，这 100px 就落不到高度上，无影响。）
        padding 是这一层唯一的留白：.qb-main 靠负 margin 顶到屏幕四条边上，
        卡片离屏幕边空出来的就是这 20px。
        全局 border-box，这圈 padding 从这一层的高度里吃，不另加高；
@@ -351,7 +355,7 @@
     .doc-wrap {
       display: flex;
       align-items: flex-start;
-      flex: 1;
+      flex: 1 1 100px;
       min-width: 0;
       height: calc(100vh - 75px - 2px);
       padding: 20px;
@@ -513,7 +517,10 @@
     /* 跟 #doc 一人一半：两边都是 flex:1，宽度就一致了。
        min-width:0 是必须的：flex 子项默认不肯缩到内容以下，不加的话窄屏上
        编辑区会被里面的输入框撑住，两栏就不等了。
-       竖排：上面标题那条定高，下面正文框吃掉剩下的高度 */
+       竖排：上面标题那条定高，下面正文框吃掉剩下的高度。
+       margin 让出上、右、下三边各 20px：#doc 那边是靠 .doc-wrap 的 padding 退开 20px 的，
+       这一块不在 .doc-wrap 里，不写就顶到顶栏下沿、屏幕底和屏幕最右。
+       左边不放 —— 它跟 #doc 之间已经有 .doc-row 的 gap 加 .doc-wrap 的 padding 了 */
     .editor {
       flex: 1;
       min-width: 0;
@@ -521,12 +528,15 @@
       flex-direction: column;
       gap: 14px;
       padding: 20px;
+      margin: 20px 20px 20px 0;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--panel);
     }
 
-    .editor-head {
+    /* 正文框下面那一行：左边报错，右边两个按钮 ——
+       .editor-msg 的 margin-right:auto 把它们顶到右边去 */
+    .editor-foot {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -676,13 +686,14 @@
         <section id="editor" class="editor" hidden>
           <input id="editorName" class="editor-name" placeholder="词条名">
 
-          <div class="editor-head">
+          <textarea id="editorBody" class="editor-body" placeholder="支持 markdown：# 标题、**粗体**、- 列表、`代码`、&gt; 引用。右栏边写边看"></textarea>
+
+          <!-- 取消/保存摆在正文框下面。报错也出在这一行，见 saveEditor -->
+          <div class="editor-foot">
             <span id="editorMsg" class="editor-msg"></span>
             <button id="editorCancel" class="qb-btn qb-btn-ghost">取消</button>
             <button id="editorSave" class="qb-btn">保存</button>
           </div>
-
-          <textarea id="editorBody" class="editor-body" placeholder="支持 markdown：# 标题、**粗体**、- 列表、`代码`、&gt; 引用。右栏边写边看"></textarea>
         </section>
       </div>
     </main>
