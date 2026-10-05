@@ -143,7 +143,7 @@
       gap: 8px;
     }
 
-    /* 数量胶囊与条目上的“置顶”标签同款，样式定义见下方 .bar>span+span */
+    /* 数量胶囊与条目上的“置顶”标签同款，样式定义见下方 .item-pin */
 
     .group-arrow {
       width: 16px;
@@ -213,8 +213,24 @@
       text-overflow: ellipsis;
     }
 
+    /* 条目右上角那组标记（星标 / 置顶）：两个挨在一起，靠 flex 的 gap
+       原来星标是绝对定位钉在角落的，现在和置顶胶囊换了位置，就得回到行里排 */
+    .bar-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* 加星条目的黄色星标：不套胶囊，就是个光杆星星 */
+    .item-star {
+      font-size: 13px;
+      line-height: 1;
+      color: #ffc978;
+    }
+
     /* 条目上的“置顶”标签；置顶分组标题里的数量胶囊同款 */
-    .bar>span+span,
+    .item-pin,
     .group-count {
       flex-shrink: 0;
       padding: 0 8px;
@@ -224,21 +240,6 @@
       color: #ffc978;
       background: rgba(255, 186, 92, .12);
       border: 1px solid rgba(255, 186, 92, .3);
-    }
-
-    /* 加星的条目：黄色星标钉在卡片右上角，用绝对定位，不参与 bar 的 flex 排布 */
-    .item-star {
-      position: absolute;
-      top: 6px;
-      right: 8px;
-      font-size: 13px;
-      line-height: 1;
-      color: #ffc978;
-    }
-
-    /* 留给星标的位置：不加这段，「置顶」胶囊会顶到星星底下 */
-    .item.has-star .bar {
-      padding-right: 20px;
     }
 
     .list-content {
@@ -582,14 +583,17 @@
         <!-- 用 v-show 而非 v-if：折叠只是隐藏，展开时不必重新渲染整组 -->
         <div v-show="showPinned">
           <!-- item 开始 -->
-          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId, 'has-star': Number(item.is_starred) === 1}">
-            <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
-
+          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
-              <!-- 这一组必然都是置顶，无需再判断 is_pinned -->
-              <span>置顶</span>
+              <!-- 右上角这组按「星标在左、置顶在右」排 -->
+              <span class="bar-tags">
+                <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
+
+                <!-- 这一组必然都是置顶，无需再判断 is_pinned -->
+                <span class="item-pin">置顶</span>
+              </span>
             </div>
             <div class="list-content">
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -602,11 +606,12 @@
 
       <!-- 其余笔记 -->
       <!-- item 开始 -->
-      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId, 'has-star': Number(item.is_starred) === 1}">
-        <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
-
+      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
         <div class="bar">
           <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
+
+          <!-- 这组没有置顶胶囊，星标直接当 bar 的第二个子元素，靠 space-between 靠右 -->
+          <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
         </div>
         <div class="list-content">
           <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -646,6 +651,8 @@
 
               <!-- 新建但还没保存的笔记没有 id，也就没有历史，置灰 -->
               <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
+
+              <button @click="saveAsNew(); showActions = false" class="menu-item">转存为新笔记</button>
             </div>
           </span>
 
@@ -1136,6 +1143,24 @@
         setTimeout(() => {
           this.copied = false
         }, 1500)
+      },
+
+      //转存为新笔记：把当前内容当成一条新笔记存一份，存完编辑区停在新笔记上（原笔记不动）
+      saveAsNew() {
+        // 空内容转存只会多出一条空笔记，和 ifChange 里「不允许保存空内容」保持一致
+        if (!this.currentContent.trim()) return
+
+        // 转存是原样复制，跟「有没有改过」无关，所以得自己把 saveAble 那道闸打开，
+        // 否则刚打开一条笔记就转存会静默什么都不发生
+        this.saveAble = true
+
+        // 后端建的是裸行，置顶/加星都不会跟过去；本地这两个状态跟着清掉，
+        // 不然编辑区上方的星标和菜单里的「取消置顶/取消加星」会继续留在旧笔记的状态
+        this.currentIsPinned = false
+        this.currentIsStarred = false
+
+        this.currentNoteId = -1
+        this.save()
       },
 
       save() {
