@@ -103,6 +103,18 @@ SQL;
       }
     }
 
+    // 与最新一版内容相同就不再写新版本：改回原样再触发自动保存、或前端重复提交，
+    // 都会在 wikilog 里堆出一串一模一样的版本，历史面板里全是噪音。
+    // 注意只跟「时间最大的那一版」比，所以先改了再改回来，仍然会存出新的一版。
+    $latest = Db::name('vb_note_wikilog')
+      ->where('note_id', $noteId)
+      ->order('created_time', 'desc')
+      ->find();
+
+    if ($latest && $latest['content'] === $content) {
+      die_json(code: 200, data: $latest);
+    }
+
     $data = [
       'note_id' => $noteId,
       'content' => $content,
