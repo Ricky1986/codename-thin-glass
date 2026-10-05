@@ -25,17 +25,17 @@ class Wiki extends BaseController
   }
 
   // api: detail
-  function getDetail($namo, $beJson = true)
+  function getDetail($id, $beJson = true)
   {
     $sql = <<<SQL
-  SELECT n.`name` as namo, content FROM vb_wiki as w 
+  SELECT n.`name` as namo, content FROM vb_wiki as w
   JOIN vb_wiki_namo n ON w.namo_id = n.id
-  WHERE n.`name` = '$namo'
+  WHERE n.id = :id
   ORDER BY w.id DESC
   LIMIT 1
 SQL;
 
-    $data = Db::query($sql)[0];
+    $data = Db::query($sql, ['id' => (int)$id])[0];
 
     if ($beJson) {
       die_json(data: $data);
@@ -84,7 +84,7 @@ SQL;
       }
 
       //检测内容有无变化
-      $oldItem = $this->getDetail($namo, false);
+      $oldItem = $this->getDetail($namoId, false);
       $oldContent = $oldItem['content'];
       if ($content === $oldContent) {
         die_json(400, '没有变化');
@@ -96,6 +96,48 @@ SQL;
       'namo_id' => $namoId,
       'content' => $content,
       'created_at' => $now
+    ];
+
+    Db::name('vb_wiki')
+      ->insert($data);
+
+    die_json(200);
+  }
+
+
+  //保存（按 id，save() 那版是按名字找词条）
+  function save2()
+  {
+    $id = (int)input('param.id');
+    $namo = input('param.namo');
+    $content = input('param.content');
+
+    $namoItem = Db::name('vb_wiki_namo')
+      ->find($id);
+
+    if (!$namoItem) {
+      die_json(201, "不存在项目 $id");
+    }
+
+    //名字和正文都没动就没什么可存的
+    $renamed = $namo !== $namoItem['name'];
+    $oldItem = $this->getDetail($id, false);
+    if (!$renamed && $content === $oldItem['content']) {
+      die_json(400, '没有变化');
+    }
+
+    //改名：前端那边撞了同名的会自己拦住
+    if ($renamed) {
+      Db::name('vb_wiki_namo')
+        ->where('id', $id)
+        ->update(['name' => $namo]);
+    }
+
+    //创建wiki内容
+    $data = [
+      'namo_id' => $id,
+      'content' => $content,
+      'created_at' => time()
     ];
 
     Db::name('vb_wiki')
