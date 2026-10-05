@@ -181,14 +181,25 @@
 
     /* ===== 词条列表（从 wiki.html 搬过来） ===== */
 
-    /* 一张张独立的卡片往下排。max-height 顶着这一格的高度：词条多了在这一栏里滚，
-       不跟着 #app 一起把整页拉长 */
+    /* 一张张独立的卡片往下排。高度钉的是「屏幕高度减掉顶栏那 200px」这个定高：
+       词条多了在这一栏里滚（overflow-y），不跟着 #app 一起把整页拉长。
+       （正文那一栏 .doc-wrap 现在是按顶栏的真实高度算的（100vh - 74px），
+       这边还留着 200，两栏的下边缘就不再齐平了。）
+       不再用 max-height:100%：百分比高度要父级有确定高度才算得出来，
+       而这一格的父级是靠 flex 拉伸的，算不出结果，列表会被条目一路撑长 */
     .list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 100%;
+      height: calc(100vh - 200px);
       overflow-y: auto;
+    }
+
+    /* 一条都没有的时候把定高收掉：空着也占满这一栏的话，
+       下面那句「还没有内容」（#wikiEmpty）会被顶到屏幕外面去。
+       列表是 JS 现建的、取回来之前也是空的，所以这个状态一定会经过 */
+    .list:empty {
+      height: auto;
     }
 
     .item {
@@ -271,6 +282,15 @@
         flex: none;
         min-height: 300px;
       }
+
+      /* 横过来之后 .doc-wrap 是竖排的，它那条 align-items:flex-start 管的就变成宽度了 ——
+         卡片会缩成正文那么宽。对着卡片自己写回 stretch 撑满；
+         flex:none 同理是撤掉那条 flex:1（竖排里它管的是高度，留着卡片就会去抢这一层的高度，
+         正文再长也撑不出滚动条）。高度改由正文决定，长了还是在 .doc-wrap 里滚 */
+      .doc {
+        flex: none;
+        align-self: stretch;
+      }
     }
 
     /* ===== 内容区（#area_4） ===== */
@@ -279,16 +299,17 @@
        四边的负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
        左边抵掉 #app 的 gap，贴住 #area_3 的右边缘，中间不留缝；
        右边抵掉 body 的 padding-right，贴到屏幕最右；
-       下边抵掉 body 的 padding-bottom，贴到屏幕最下 */
+       下边抵掉 body 的 padding-bottom，贴到屏幕最下。
+       这里不留 padding：它这一层只管把边界拽到屏幕边上，
+       留白交给里面的 .doc-wrap（那 20px 由它出）——
+       原来那圈 padding 是配着负 margin 用的 —— 负 margin 把外框拽出去 20px，
+       padding 再把内容摆回格子原位，加不加在视觉上一样，索性去掉 */
     .qb-main {
       position: relative;
       display: flex;
       flex-direction: column;
       flex: 1;
       min-width: 0;
-      /* 正文离这一格四边的距离。外框贴着 <header>、侧栏和屏幕右边，
-         靠这圈 padding 把内容摆回原来的位置 */
-      padding: 20px;
       margin: -20px;
     }
 
@@ -311,12 +332,37 @@
       gap: 20px;
     }
 
-    /* flex:1 加 overflow 让它吃掉这一行剩下的宽度、自己在里面滚：
-       正文再长也不把整页拉长，顶栏跟着滚上去 */
+    /* #doc 外面套的这一层：高度是屏幕高度减掉顶栏（#area_2）那一截、再让出 2px，
+       滚动条也长在这一层上（overflow-y）。它是个定高的取景框，
+       里面的卡片长出框外就在这儿滚。
+       #area_2 自己没写高度，是里面的东西撑出来的：上下各 20px padding + 按钮那 34px
+       + 底边那条 1px 的线 = 75px。CSS 读不到别的元素有多高，这 75 只能手写在这儿 ——
+       顶栏的 padding、按钮高度、那条线，改哪个这个数都得跟着改。
+       末尾那 2px 是余量，不让这一层的下边缘正好顶在屏幕下沿。
+       （原先写的 200 是估的，比顶栏实际高度多出一百多，卡片就短了一截。）
+       因此子项不能拉伸：不写 align-items:flex-start 的话，卡片会被拉成这一层的高度，
+       正文就在卡片自己里面滚了 —— 滚动条跑到卡片上，这一层的 overflow 永远用不上。
+       min-width:0 是必须的：它现在是 .doc-row 的 flex 子项，不写的话
+       flex 子项默认不肯缩到内容以下，窄屏上会把编辑区挤没。
+       padding 是这一层唯一的留白：.qb-main 靠负 margin 顶到屏幕四条边上，
+       卡片离屏幕边空出来的就是这 20px。
+       全局 border-box，这圈 padding 从这一层的高度里吃，不另加高；
+       .doc 那条 min-height:100% 是冲着 padding 盒算的，卡片跟着四边各缩进 20px */
+    .doc-wrap {
+      display: flex;
+      align-items: flex-start;
+      flex: 1;
+      min-width: 0;
+      height: calc(100vh - 75px - 2px);
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    /* 卡片自己不再滚（滚动条归 .doc-wrap），高度跟着正文走，由 min-height 顶住下限：
+       正文短的时候也铺满这一层，不至于缩成一小条 */
     .doc {
       flex: 1;
-      min-height: 0;
-      overflow-y: auto;
+      min-height: 100%;
       padding: 30px 34px 36px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -616,11 +662,14 @@
 
       <!-- 正文和编辑区并排：#doc 在左，点顶栏「编辑」时右边才多出 .editor -->
       <div id="docRow" class="doc-row" hidden>
-        <!-- 词条正文。名字和内容都是点列表时填进来的（见文件末尾）。
-             内容走 textContent：wiki 的正文是纯文本，不当 HTML 解析 -->
-        <div id="doc" class="doc">
-          <h1 id="docTitle" class="doc-title"></h1>
-          <div id="docBody" class="doc-body"></div>
+        <!-- 外面这一层给正文定高（屏幕高度 - 顶栏高度），滚动条也在它身上，见 .doc-wrap -->
+        <div class="doc-wrap">
+          <!-- 词条正文。名字和内容都是点列表时填进来的（见文件末尾）。
+               内容走 textContent：wiki 的正文是纯文本，不当 HTML 解析 -->
+          <div id="doc" class="doc">
+            <h1 id="docTitle" class="doc-title"></h1>
+            <div id="docBody" class="doc-body"></div>
+          </div>
         </div>
 
         <!-- 编辑区：名字和正文都能改。改了名字的保存要多做一步，见 saveEditor -->
