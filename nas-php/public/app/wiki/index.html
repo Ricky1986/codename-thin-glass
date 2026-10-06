@@ -1373,7 +1373,8 @@
 
         var a = document.createElement('a')
         a.className = 'visit-link'
-        a.href = '#'
+        // 同左栏条目：href 是给 ctrl/中键点开新标签用的，左键走拦下来的 handler
+        a.href = entryUrl(item.meta_id)
         a.dataset.id = item.meta_id
         a.textContent = item.namo
 
@@ -1398,7 +1399,95 @@
         docBodyEl.innerHTML = renderMarkdown(content)
       }
 
-      function openDetail(id) {
+      /* ===== 路由 =====
+       *
+       * 就两条：词条走查询串 ?id=N，首页走 hash #/home。地址栏是唯一出处 ——
+       * 进页面和前进/后退按它落地，点条目、点正文里的站内链接反过来往它写。
+       * 认不出的（没写、#/ 后面写了别的）都当首页，不另报错。
+       *
+       * 链接拿 location.pathname 拼当前这一份路径，不写死 /app/wiki/ ——
+       * 这页从 index.html 还是从目录进来，地址栏就长哪样，搬了也不用改代码。
+       */
+
+      // 落地过的那条路由。挡掉同一次前进/后退里 popstate 和 hashchange 各报一发：
+      // 重复落地就是白拉一次 getDetail，而那条接口拉一次就在库里记一条浏览
+      var routeKey = null
+
+      // 词条那条：?id=N
+      function entryUrl(id) {
+        return location.pathname + '?id=' + encodeURIComponent(id)
+      }
+
+      // 首页那条：#/home
+      function homeUrl() {
+        return location.pathname + '#/home'
+      }
+
+      // 地址栏里那个 id。没写、写了空串都当没有，那就是首页
+      function routeId() {
+        var id = new URLSearchParams(location.search).get('id')
+
+        return id ? id : null
+      }
+
+      /* 往地址栏写一条历史。跟当前地址一模一样就不写 ——
+         点同一条词条两次会在历史里堆两条一样的，按后退看着像没反应 */
+      function pushUrl(url) {
+        if (location.pathname + location.search + location.hash === url) return
+
+        history.pushState(null, '', url)
+      }
+
+      /* 按地址栏落地。落地那趟不带 push —— 地址栏本来就已经是这条了，
+         再往历史里塞一条，按后退会停在原地不动 */
+      function applyRoute() {
+        var id = routeId()
+        var key = id ? 'id:' + id : 'home'
+
+        if (key === routeKey) return
+
+        routeKey = key
+
+        if (id) openDetail(id, false)
+        else goHome(false)
+      }
+
+      /* 回首页：右栏清空，回到「从左边选一个词条」。
+         编辑区开着就直接收掉 —— 它编的是刚才那一条，留着会张冠李戴。
+         这儿不走 closeEditor：它会拿 currentNamo / currentContent 把正文重画回来，
+         而首页要的正是空的那一份 */
+      function goHome(push) {
+        if (push !== false) pushUrl(homeUrl())
+
+        routeKey = 'home'
+
+        editorEl.hidden = true
+        isNew = false
+
+        currentId = null
+        currentNamo = ''
+        currentContent = ''
+
+        // 名字和正文都得抹掉：不清的话，前面那条会留在 DOM 里，
+        // 下次进编辑区预览的是空的，右栏却还摆着上一条的正文
+        renderDoc('', '')
+
+        docRowEl.hidden = true
+        docEmptyEl.hidden = false
+        editBtnEl.hidden = true
+      }
+
+      // 前进/后退。两个都听：只改 hash 的那一跳只报 hashchange，跨着 ?id= 和 #/ 的
+      // 那一跳两个都报 —— 重复的那发由 applyRoute 里的 routeKey 挡掉
+      window.addEventListener('popstate', applyRoute)
+      window.addEventListener('hashchange', applyRoute)
+
+      function openDetail(id, push) {
+
+        // 地址栏跟着走，点下去这一刻就变。落地那趟不带（见 applyRoute）
+        if (push !== false) pushUrl(entryUrl(id))
+
+        routeKey = 'id:' + id
 
         // 后端靠这个头认人（点开一条就记一条浏览记录）。
         // 这页别的接口都不需要登录，只有这条带
@@ -1453,6 +1542,12 @@
 
         // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
         if (!editorEl.hidden) return
+
+        /* 新建还没有 id，没有能写在地址栏上的词条，那就落回首页那条 ——
+           留着刚才那条的 ?id= 的话，地址栏说的和右栏摆的不是一回事，
+           按一下刷新还会把刚起的词条顶掉 */
+        pushUrl(homeUrl())
+        routeKey = 'home'
 
         isNew = true
         currentId = null
@@ -1620,7 +1715,9 @@
           return '<a class="wiki-link wiki-new" href="#" data-name="' + esc(code) + '">' + esc(code) + '</a>'
         }
 
-        return '<a class="wiki-link" href="#" data-id="' + id + '">' + esc(code) + '</a>'
+        // 库里有的那条 href 写成它的路由地址，跟左栏条目一个道理：
+        // ctrl/中键点开新标签时用得着，左键走的是 #doc 上那个 handler
+        return '<a class="wiki-link" href="' + esc(entryUrl(id)) + '" data-id="' + id + '">' + esc(code) + '</a>'
       }
 
       // 行内那几样。代码先抠出来占位，免得里面的 * 和 [] 被后面的规则当成强调、链接
@@ -1797,10 +1894,10 @@
             var a = document.createElement('a')
 
             a.className = 'item'
-            // 名字里可能有空格、&、#，不编码这些字符会把 ?namo= 截断成另一个页面
-            a.href = '/app/wiki-detail.html?namo=' + encodeURIComponent(item.name)
-            // 上面那个 href 只在 ctrl/中键点开新标签时用；左键走的是拦下来的 handler，
-            // 它拿 id 去拉正文（后端 getDetail 按 id 查）
+            // 这条词条的路由地址。href 只在 ctrl/中键点开新标签时用 ——
+            // 新标签一进去就按 ?id= 落在同一条上；左键走的是拦下来的 handler，
+            // 它拿 id 去拉正文（后端 getDetail 按 id 查），顺带往地址栏写同一个地址
+            a.href = entryUrl(item.id)
             a.dataset.id = item.id
 
             var name = document.createElement('span')
@@ -1816,6 +1913,11 @@
             listEl.appendChild(a)
           })
       }
+
+      // 进页面先按地址栏落地：#/home、什么都没写就是首页，?id=N 就直接看那条。
+      // 落在词条上时 openDetail 尾巴上会再拉一遍记录，跟下面这趟重了 ——
+      // 不省：省掉的话 ?id= 指到一条没了的词条时，记录就一次都拉不上
+      applyRoute()
 
       loadList()
 
