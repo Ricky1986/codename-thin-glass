@@ -212,16 +212,22 @@
       margin: -20px 0 -20px -20px;
     }
 
-    /* 搜索框跟 file.html / documents.html 那个同款，只是这儿撑满一栏。
-       宽度不写 width:100% —— 加上下面这圈 margin 就顶破右边缘了，
-       交给竖排 flex 的拉伸（align-items 默认 stretch）：宽度 = 这一格的内容宽 - 左右 margin。
-       margin 给上、左、右，跟下面列表的 padding 对得上；下边不写，
-       跟第一条卡片之间就是 .qb-side 那条 gap 加列表自己的 padding-top */
-    .search {
+    /* 搜索框加右边那颗「×」。外圈这层是给「×」定位用的（它绝对定位），
+       宽度照样交给竖排 flex 的拉伸（.qb-side 的 align-items 默认 stretch）：
+       宽度 = 这一格的内容宽 - 左右 margin。margin 给上、左、右，跟下面列表的 padding 对得上；
+       下边不写，跟第一条卡片之间就是 .qb-side 那条 gap 加列表自己的 padding-top */
+    .search-box {
+      position: relative;
       flex: none;
       margin: 20px 20px 0;
+    }
+
+    /* 搜索框跟 file.html / documents.html 那个同款，只是这儿撑满一栏。
+       右边那 32px 是留给「×」的，字长了别压到它底下 */
+    .search {
+      width: 100%;
       height: 34px;
-      padding: 0 12px;
+      padding: 0 32px 0 12px;
       font-family: inherit;
       font-size: 13px;
       color: var(--text);
@@ -238,6 +244,36 @@
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 2px rgba(91, 141, 239, .18);
+    }
+
+    /* 浏览器给 input[type=search] 自带的那颗叉不要了：它只在框有焦点、鼠标悬着的时候
+       才露头，长相也不跟这套走。下面自己摆一个，有字就一直摆着 */
+    .search::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      display: none;
+    }
+
+    /* 自己那颗「×」。top 那 6px 是 (34 - 22) / 2 —— 框高 34 由 .search 定 */
+    .search-clear {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1;
+      color: var(--faint);
+      background: none;
+      border: 0;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .search-clear:hover {
+      color: var(--text);
+      background: var(--panel-hover);
     }
 
     /* ===== 词条列表（从 wiki.html 搬过来） ===== */
@@ -398,16 +434,40 @@
       margin: -20px;
     }
 
-    /* 还没选词条时那块占位。外边留 20px 跟这页别处一个数（body 的 padding、
-       #app 的 gap、.doc-wrap 的 padding 都是它）—— 不留给 margin 的话，
-       它的虚线框会贴着顶栏那条横线和左右屏幕边，看着像页面的边框而不是一块卡片 */
-    .qb-empty {
-      margin: 20px;
-      padding: 48px 0;
-      text-align: center;
-      color: var(--faint);
-      border: 1px dashed var(--border-strong);
-      border-radius: var(--radius);
+    /* ===== 首页那本目录 =====
+       外面那张卡片走的是正文那一套（.doc-wrap > .doc，连定高和滚动都是现成的），
+       这儿只管里面那些名字怎么排 */
+
+    /* 那一层 .doc-wrap 是给 .doc-row 里的并排用的，那条 flex-basis:100px 是拿宽度
+       调两栏宽窄的。首页这张卡直接挂在 .qb-main 下（竖排），basis 管的就是高度了，
+       会把 .doc-wrap 里写死的那个高度顶掉 —— 撤掉，高度照旧走那条 height，
+       跟正文那张卡一般高，来回切卡片下边缘不跳。
+
+       两个类一起写：.doc-wrap 那条定义在文件后半截，光写 .doc-home 一样重，按先后是那边赢 */
+    .doc-wrap.doc-home {
+      flex: none;
+    }
+
+    /* 一行几个名字，多了往下排成几根短柱子，不是一根拖到底的长竖条。
+       3 是栏数上限、180px 是每栏的下限：挤不到 180px 就自己收成两栏、一栏 */
+    .home-list {
+      columns: 3 180px;
+      column-gap: 28px;
+      font-family: sans-serif;
+      font-size: 15px;
+    }
+
+    /* 名字一条占一行。颜色跟正文里那些站内链接一个道理 —— 平时只靠色分得出是链接，
+       移上去才给下划线（正文那套 .doc-body a.wiki-link 管不到这儿） */
+    .home-list a {
+      display: block;
+      padding: 3px 0;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .home-list a:hover {
+      text-decoration: underline;
     }
 
     /* ===== 词条正文（从 wiki-detail.html 搬过来） ===== */
@@ -1064,8 +1124,13 @@
   <div id="app">
     <div id="area_3" class="qb-side">
       <!-- 搜索框钉在这一格顶上：它是竖排 flex 的第一项、不参与伸缩，
-           下面的列表再长也顶不动它 -->
-      <input id="wikiSearch" class="search" type="search" placeholder="搜索词条名">
+           下面的列表再长也顶不动它。外面套一层是给右边那颗「×」定位用的 -->
+      <div class="search-box">
+        <input id="wikiSearch" class="search" type="search" placeholder="搜索词条名">
+
+        <!-- 清空。框里有字才摆出来，显隐由 JS 管（见 syncSearchClear） -->
+        <button id="searchClear" class="search-clear" type="button" title="清空" aria-label="清空" hidden>×</button>
+      </div>
 
       <!-- 列表的标题。搜索框里有字时收起来 —— 那时候摆的不是最近访问了（见 renderItems） -->
       <div id="listTitle" class="list-title">最近经常访问:</div>
@@ -1080,8 +1145,15 @@
     </div>
 
     <main id="area_4" class="qb-main">
-      <!-- 还没点词条时占位。点左栏一条就藏起来、换成下面那一行 -->
-      <div id="docEmpty" class="qb-empty">欢迎使用知识库</div>
+      <!-- 首页：库里所有词条的目录。跟正文一样是一张卡片（.doc-wrap + .doc 那套），
+           连滚动也是现成的 —— 名字多了在卡片里滚，卡片自己不动。
+           名字由 renderHome 现建 -->
+      <div id="docHome" class="doc-wrap doc-home" hidden>
+        <div class="doc">
+          <h1 class="doc-title">全部词条</h1>
+          <div id="homeList" class="home-list"></div>
+        </div>
+      </div>
 
       <!-- 正文和编辑区并排：#doc 在左，点顶栏「编辑」时右边才多出 .editor -->
       <div id="docRow" class="doc-row" hidden>
@@ -1176,6 +1248,7 @@
       var listTitleEl = document.getElementById('listTitle')
       var emptyEl = document.getElementById('wikiEmpty')
       var searchEl = document.getElementById('wikiSearch')
+      var searchClearEl = document.getElementById('searchClear')
 
       var homeBtnEl = document.getElementById('homeBtn')
       var newBtnEl = document.getElementById('newBtn')
@@ -1183,7 +1256,8 @@
       var docRowEl = document.getElementById('docRow')
       var docTitleEl = document.getElementById('docTitle')
       var docBodyEl = document.getElementById('docBody')
-      var docEmptyEl = document.getElementById('docEmpty')
+      var docHomeEl = document.getElementById('docHome')
+      var homeListEl = document.getElementById('homeList')
 
       var editorEl = document.getElementById('editor')
       var editorNameEl = document.getElementById('editorName')
@@ -1270,6 +1344,16 @@
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
       listEl.addEventListener('click', function(e) {
         var a = e.target.closest('.item')
+
+        if (!a) return
+
+        e.preventDefault()
+        openDetail(a.dataset.id)
+      })
+
+      // 首页目录里点一个名字，跟点左栏条目一个意思。同样拦在列表上，不给每个链接挂
+      homeListEl.addEventListener('click', function(e) {
+        var a = e.target.closest('a')
 
         if (!a) return
 
@@ -1401,10 +1485,28 @@
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
 
+      // 框里有字就摆出「×」，空了就收掉
+      function syncSearchClear() {
+        searchClearEl.hidden = searchEl.value === ''
+      }
+
       // 边打字边筛，按词条名。不用回车
       searchEl.addEventListener('input', function() {
         keyword = searchEl.value
+
+        syncSearchClear()
         renderItems()
+      })
+
+      // 点「×」：跟手打一个空串一个道理，清完按空关键字重摆一遍列表。
+      // 焦点还给输入框 —— 点完多半是接着打字，不还的话敲键盘没反应
+      searchClearEl.addEventListener('click', function() {
+        searchEl.value = ''
+        keyword = ''
+
+        syncSearchClear()
+        renderItems()
+        searchEl.focus()
       })
 
       // 打字就重画右栏：预览的是编辑区那两个值本身，没存也看得见
@@ -1945,7 +2047,7 @@
         else goHome(false)
       }
 
-      /* 回首页：右栏清空，回到那块欢迎占位（#docEmpty）。
+      /* 回首页：右栏换成那张目录卡（#docHome）。
          编辑区开着就直接收掉 —— 它编的是刚才那一条，留着会张冠李戴。
          这儿不走 closeEditor：它会拿 currentNamo / currentContent 把正文重画回来，
          而首页要的正是空的那一份 */
@@ -1966,7 +2068,7 @@
         renderDoc('', '')
 
         docRowEl.hidden = true
-        docEmptyEl.hidden = false
+        docHomeEl.hidden = false
 
         syncActions()
 
@@ -2009,7 +2111,7 @@
 
             renderDoc(currentNamo, currentContent)
 
-            docEmptyEl.hidden = true
+            docHomeEl.hidden = true
             docRowEl.hidden = false
 
             // 这一条是从库里拉回来的，刚才开的「新建」到这儿就算了结 ——
@@ -2054,7 +2156,7 @@
         // 左栏正看着的那条得从右栏腾掉：不然右边在填新词条，左边还摆着旧的那条
         renderDoc('', '')
 
-        docEmptyEl.hidden = true
+        docHomeEl.hidden = true
         docRowEl.hidden = false
 
         editorNameEl.value = namo || ''
@@ -2104,7 +2206,7 @@
       function closeEditor() {
         editorEl.hidden = true
 
-        // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到那块欢迎占位
+        // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到首页那本目录
         // （拉回正文的那条路会先把 isNew 退掉，不走这儿）
         if (isNew) {
           isNew = false
@@ -2112,7 +2214,7 @@
           currentNamo = ''
           currentContent = ''
           docRowEl.hidden = true
-          docEmptyEl.hidden = false
+          docHomeEl.hidden = false
 
           syncActions()
 
@@ -2436,6 +2538,25 @@
         })
 
         renderItems()
+        renderHome()
+      }
+
+      /* 首页那本目录：库里有几条就摆几条，次序照 /wiki/list 给的那份来
+         （跟左栏搜出来的那些一个次序）。列表重取就跟着重画 —— 进页面一趟、
+         每存完一条一趟（见 loadList），新建的那条不用刷新就在上面 */
+      function renderHome() {
+        homeListEl.textContent = ''
+
+        allEntries.forEach(function(item) {
+          var a = document.createElement('a')
+
+          // 同左栏条目：href 是给 ctrl/中键点开新标签用的，左键走拦下来的 handler
+          a.href = entryUrl(item.id)
+          a.dataset.id = item.id
+          a.textContent = item.name
+
+          homeListEl.appendChild(a)
+        })
       }
 
       /* 左栏怎么摆。两种状态：
