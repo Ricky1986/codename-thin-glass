@@ -857,6 +857,66 @@
       text-align: center;
     }
 
+    /* ===== 接口没回来的那段时间 =====
+       铺满窗口、盖住整页，连上面那两个弹窗一起（它们 z-index 是 10）。
+       什么时候挂上去、什么时候摘由 JS 管（见 loadStart / loadEnd），
+       这儿只管长什么样。延迟那 180ms 也在 JS 里 —— 用 CSS 的 animation-delay
+       的话，这层在延迟期间已经压在页面上了（opacity 0 照样吃点击） */
+    .loading {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--muted);
+      background: rgba(13, 16, 23, .55);
+      animation: fade-in .2s ease both;
+    }
+
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border: 2px solid rgba(255, 255, 255, .12);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .loading-text {
+      font-size: 12px;
+      letter-spacing: .5px;
+    }
+
+    /* 转圈是进度指示，不能整个关掉，放慢即可 */
+    @media (prefers-reduced-motion: reduce) {
+      .loading {
+        animation: none;
+      }
+
+      .spinner {
+        animation-duration: 1.6s;
+      }
+    }
+
   </style>
 </head>
 
@@ -976,6 +1036,13 @@
     </div>
   </div>
 
+  <!-- 接口没回来的那段时间顶在最上面的一层。这页每个请求都从 track() 过一遍，
+       手里有没回来的就挂上（满 180ms 才挂，见 loadStart） -->
+  <div id="loading" class="loading" hidden>
+    <span class="spinner"></span>
+    <span class="loading-text">加载中</span>
+  </div>
+
   <script>
     // 左栏那份词条列表。wiki.html 那边是 Vue 的 v-for 现建的，这页不引库，
     // 所以用原生建同一套结构：.item > .item-name + .item-arrow
@@ -1011,6 +1078,8 @@
       var visitListEl = document.getElementById('visitList')
       var visitRefreshEl = document.getElementById('visitRefresh')
       var visitCloseEl = document.getElementById('visitClose')
+
+      var loadingEl = document.getElementById('loading')
 
       // 当前看的是哪一条。开编辑区、保存都要用它
       var currentId = null
@@ -1184,6 +1253,60 @@
         renderDoc(editorNameEl.value, editorBodyEl.value)
       }
 
+      /* ===== 加载中 =====
+       *
+       * 这页的请求都从 track() 过一遍：出去 +1、回来 -1，手里还有没回来的就把那层挂上。
+       * 进页面那一趟是三个请求并排跑（list、visits、落在词条上还有 getDetail），
+       * 所以数的是个数，不是「有没有在请求」。
+       *
+       * 满 180ms 才挂：本机/局域网多半 100ms 内就回来，不延迟就是一闪而过，比不显示还晃眼
+       * （file.html 那张表也是这么做的）。延迟放在这儿而不是 CSS 的 animation-delay ——
+       * 那层就算 opacity 是 0，铺在页面上照样吃点击。
+       */
+
+      var inflight = 0
+      var loadingTimer = null
+
+      function loadStart() {
+        inflight++
+
+        // 已经挂上了、或者正等着挂，就不用再排一个
+        if (inflight > 1 || loadingTimer) return
+
+        loadingTimer = setTimeout(function() {
+          loadingTimer = null
+          loadingEl.hidden = false
+        }, 180)
+      }
+
+      function loadEnd() {
+        // 减到负数说明有请求没经过 track，宁可少减一次也别把计数带偏
+        if (inflight > 0) inflight--
+
+        if (inflight) return
+
+        clearTimeout(loadingTimer)
+        loadingTimer = null
+        loadingEl.hidden = true
+      }
+
+      /* 包住一个请求的 promise：前头 +1，回来（成功失败都算）－1。
+         返回的还是原来那个 promise，后面接 .then/.catch 照旧 ——
+         这儿只是搭个便车，不插在中间改它的结果 */
+      function track(promise) {
+        loadStart()
+
+        return promise.then(function(res) {
+          loadEnd()
+
+          return res
+        }, function(err) {
+          loadEnd()
+
+          throw err
+        })
+      }
+
       // ===== 确认框 =====
 
       /* confirmModal('要问的那句话', '确定按钮上写什么') 返回一个 Promise：
@@ -1263,9 +1386,9 @@
       function loadVisits() {
         var token = localStorage.getItem('access_token')
 
-        return fetch('/wiki/visits', {
+        return track(fetch('/wiki/visits', {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
-          })
+          }))
           .then(function(res) {
             return res.json()
           })
@@ -1650,9 +1773,9 @@
         // 这页别的接口都不需要登录，只有这条带
         var token = localStorage.getItem('access_token')
 
-        fetch('/wiki/getDetail?id=' + id, {
+        track(fetch('/wiki/getDetail?id=' + id, {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
-          })
+          }))
           .then(function(res) {
             return res.json()
           })
@@ -1792,10 +1915,10 @@
 
       // 这几个写接口收的都是表单编码的参数（后端那边走 input('param.')）
       function post(url, data) {
-        return fetch(url, {
+        return track(fetch(url, {
           method: 'POST',
           body: new URLSearchParams(data)
-        }).then(function(res) {
+        })).then(function(res) {
           return res.json()
         })
       }
@@ -2025,7 +2148,7 @@
 
       // 返回的是那份 promise：新建完要靠它拿到新词条的 id（见 saveEditor）
       function loadList() {
-        return fetch('/wiki/list')
+        return track(fetch('/wiki/list'))
           .then(function(res) {
             return res.json()
           })
