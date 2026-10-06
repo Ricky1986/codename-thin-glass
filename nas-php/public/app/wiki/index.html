@@ -98,7 +98,7 @@
       padding: 20px;
     }
 
-    /* 顶栏最左那块，空着占位。固定 260px，跟下面侧栏(#area_3)一样宽 ——
+    /* 顶栏最左那块，摆「Wiki」那个标题。固定 260px，跟下面侧栏(#area_3)一样宽 ——
        所以右边 #area_2 的左边跟侧栏的右边缘齐平。
        那圈负 margin 是把它从顶栏的 padding 里拽出来贴到屏幕上：
        左边抵掉顶栏的 padding-left，顶栏自己又抵掉了 body 的 padding-left，所以左边缘 = 屏幕最左；
@@ -124,6 +124,19 @@
          两块一样高、下边缘又齐平，所以中间接得上，看不出是两段 */
       border-bottom: 1px solid var(--border-weak);
       margin: -20px 0 -20px -20px;
+    }
+
+    /* #area_1 里那个「Wiki」。它是回首页的入口，但摆在这一格上得先像个标题 ——
+       字号、粗细、居中、字距都是 .qb-toprow-left 定好的，这儿只把链接默认那套
+       蓝字下划线抹掉，hover 提亮一档给个「点得动」的信号 */
+    .qb-home {
+      color: inherit;
+      text-decoration: none;
+      transition: color .15s ease;
+    }
+
+    .qb-home:hover {
+      color: var(--accent);
     }
 
     /* 顶栏左端那条「最近走的路」。这一格里的按钮都是右对齐的，它靠 margin-right: auto
@@ -837,7 +850,11 @@
 
 <body>
   <header class="qb-toprow">
-    <div id="area_1" class="qb-toprow-left"></div>
+    <!-- 这块原先是空着占位的，现在摆个「Wiki」当标题，点它回首页。
+         href 里那半截是兜底，真正的地址在 JS 里按当前路径补全（见 homeBtnEl） -->
+    <div id="area_1" class="qb-toprow-left">
+      <a id="homeBtn" class="qb-home" href="#/home">Wiki</a>
+    </div>
 
     <div id="area_2" class="qb-toprow-right">
       <!-- 最近走过的那条链：A->B->C。一条记录都没有时是空的，见 renderChain -->
@@ -947,6 +964,7 @@
       var emptyEl = document.getElementById('wikiEmpty')
       var searchEl = document.getElementById('wikiSearch')
 
+      var homeBtnEl = document.getElementById('homeBtn')
       var newBtnEl = document.getElementById('newBtn')
       var editBtnEl = document.getElementById('editBtn')
       var docRowEl = document.getElementById('docRow')
@@ -1091,6 +1109,16 @@
         if (!visitModalEl.hidden) return closeVisits()
 
         if (!modalEl.hidden) closeModal(false)
+      })
+
+      /* 顶栏左边那个「Wiki」回首页。
+         href 得在这儿补全，不能只用 HTML 里那半截 #/home：正看着 ?id=N 的时候，
+         浏览器会把 href="#/home" 补成 ?id=N#/home，ctrl/中键点开新标签落回原来那条上。
+         左键走这个 handler —— 回首页要把 ?id= 一并去掉，光换个 fragment 去不掉 */
+      homeBtnEl.href = homeUrl()
+      homeBtnEl.addEventListener('click', function(e) {
+        e.preventDefault()
+        goHome()
       })
 
       // 包一层：直接把 openNew 挂上，它第一个参数收到的会是 click 事件，
