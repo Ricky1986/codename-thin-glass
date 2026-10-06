@@ -747,7 +747,12 @@
       max-width: 460px;
     }
 
+    /* 标题在左、「刷新」在右。标题得包一层元素，光一段文字没法被 space-between 推开 */
     .visit-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       margin-bottom: 12px;
       font-size: 14px;
       font-weight: 600;
@@ -891,7 +896,12 @@
        内容由 openVisits() 按 /wiki/visits 的返回现建 -->
   <div id="visitModal" class="modal" hidden>
     <div class="modal-box visit-box">
-      <div class="visit-head">浏览记录</div>
+      <!-- 标题和「刷新」一行：拉一次是一次的快照，看的时候后面又点了几条就旧了 -->
+      <div class="visit-head">
+        <span>浏览记录</span>
+        <button id="visitRefresh" class="qb-btn qb-btn-ghost">刷新</button>
+      </div>
+
       <div id="visitList" class="visit-list"></div>
 
       <div class="modal-btns">
@@ -930,6 +940,7 @@
       var visitBtnEl = document.getElementById('visitBtn')
       var visitModalEl = document.getElementById('visitModal')
       var visitListEl = document.getElementById('visitList')
+      var visitRefreshEl = document.getElementById('visitRefresh')
       var visitCloseEl = document.getElementById('visitClose')
 
       // 当前看的是哪一条。开编辑区、保存都要用它
@@ -1008,6 +1019,9 @@
 
       visitCloseEl.addEventListener('click', closeVisits)
 
+      // 直接挂 loadVisits：它不收参数，传进去的 event 当没看见
+      visitRefreshEl.addEventListener('click', loadVisits)
+
       // Esc 当取消。挂在 document 上 —— 焦点不保证在弹窗里。
       // 回车不在这儿接：那几个都是真 button，浏览器自己会把它当点击。
       // 两个弹窗不会同时开，但顺序写清楚：先关上面那层开着的
@@ -1085,27 +1099,32 @@
 
       // ===== 浏览记录 =====
 
-      /* 顶栏那个按钮：拉一遍记录再开面板。
-         拉回来才开，不先开个空面板 —— 网慢的时候空列表闪一下比等一下更难受。
-         没登录的话后端回 401，data 是 null，那就按「一条都没有」显示 */
-      function openVisits() {
+      // 拉一遍记录画上去。开面板和面板里那个「刷新」共用它
+      function loadVisits() {
         var token = localStorage.getItem('access_token')
 
-        fetch('/wiki/visits', {
+        return fetch('/wiki/visits', {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
           })
           .then(function(res) {
             return res.json()
           })
           .then(function(res) {
+            // 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示
             renderVisits(res.data || [])
-
-            // 关掉之后焦点要还回去
-            visitReturnFocus = document.activeElement
-
-            visitModalEl.hidden = false
-            visitCloseEl.focus()
           })
+      }
+
+      /* 顶栏那个按钮：拉一遍记录再开面板。
+         拉回来才开，不先开个空面板 —— 网慢的时候空列表闪一下比等一下更难受 */
+      function openVisits() {
+        loadVisits().then(function() {
+          // 关掉之后焦点要还回去
+          visitReturnFocus = document.activeElement
+
+          visitModalEl.hidden = false
+          visitCloseEl.focus()
+        })
       }
 
       function closeVisits() {
