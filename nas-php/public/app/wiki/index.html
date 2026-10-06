@@ -139,9 +139,10 @@
       color: var(--accent);
     }
 
-    /* 顶栏左端那条「最近走的路」。这一格里的按钮都是右对齐的，它靠 margin-right: auto
-       把自己顶到最左边 —— 那儿的左边缘跟下面正文栏（#area_4）齐平，看着像正文的一条注脚。
-       链路长了会顶到按钮上，所以自己省略号截断 */
+    /* 顶栏左端那条「最近走的路」，前面挨着「路线」那颗按钮。这一格里的按钮都是右对齐的，
+       它靠 margin-right: auto 把自己（连着前面那颗按钮）顶到最左边 ——
+       那儿的左边缘跟下面正文栏（#area_4）齐平，看着像正文的一条注脚。
+       链路长了会顶到右边那几颗按钮上，所以自己省略号截断 */
     .visit-chain {
       min-width: 0;
       margin-right: auto;
@@ -868,11 +869,13 @@
     </div>
 
     <div id="area_2" class="qb-toprow-right">
+      <!-- 「路线：」是顶栏这条链的入口，点开看全部 —— 那面板里摆的正是一行一条
+           串好的链，顶栏这条只是其中最新的一段。没有链可摆时它跟 #visitChain
+           一起收起来（见 renderChain） -->
+      <button id="chainBtn" class="qb-btn qb-btn-ghost" hidden>路线：</button>
+
       <!-- 最近走过的那条链：A->B->C。一条记录都没有时是空的，见 renderChain -->
       <span id="visitChain" class="visit-chain"></span>
-
-      <!-- 浏览记录：只读的一眼，摆在新前面的次要位 -->
-      <button id="visitBtn" class="qb-btn qb-btn-ghost">浏览记录</button>
 
       <!-- 开着编辑区（新建或者改已有的）时这两颗都收起来：那会儿能做的只有存或取消，
            再摆一个「新建」「编辑」出来只会点错。什么时候放回来见 syncActions -->
@@ -1003,7 +1006,7 @@
       var modalCancelEl = document.getElementById('modalCancel')
 
       var visitChainEl = document.getElementById('visitChain')
-      var visitBtnEl = document.getElementById('visitBtn')
+      var chainBtnEl = document.getElementById('chainBtn')
       var visitModalEl = document.getElementById('visitModal')
       var visitListEl = document.getElementById('visitList')
       var visitRefreshEl = document.getElementById('visitRefresh')
@@ -1155,7 +1158,8 @@
       newBtnEl.addEventListener('click', function() {
         openNew()
       })
-      visitBtnEl.addEventListener('click', openVisits)
+      // 面板里摆的就是串好的那些链，顶栏这条只是最新的一段，点进去看别的
+      chainBtnEl.addEventListener('click', openVisits)
       editBtnEl.addEventListener('click', openEditor)
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
@@ -1249,7 +1253,7 @@
 
       /* 拉一遍记录，三处一起更新：顶栏那条、弹窗里那串、左栏那份最近访问。
          谁调它：进页面一次、每访问一个词条一次（openDetail 尾巴上）、面板里点「刷新」一次。
-         点「浏览记录」不调它 —— 那时候数据已经是新的了，开面板直接摆现成的 */
+         点「路线：」不调它 —— 那时候数据已经是新的了，开面板直接摆现成的 */
       function loadVisits() {
         var token = localStorage.getItem('access_token')
 
@@ -1276,13 +1280,14 @@
           })
       }
 
-      /* 顶栏左端那条「最近走的路」。
+      /* 顶栏左端那条「最近走的路」。前面那颗「路线」按钮是它的入口（点开看全部）。
          取的是最新那条链 —— 列表是新的在前，所以是第一条，也就是刚走完的那一段。
          一条记录都没有就留空，不摆占位文字（新用户顶栏上不该多出一块没用的东西） */
       function renderChain(list) {
-        // 没有记录时整块（含「路线：」三个字）都不出现，
-        // 顶栏上不该留一个光秃秃的「路线：」占着
+        /* 没有链可摆时整块都不出现 —— 按钮和链一起收。这是顶栏上唯一开那个面板的
+           入口，可留一颗点了只看到「还没有浏览记录」的按钮占着更没意思 */
         visitChainEl.textContent = ''
+        chainBtnEl.hidden = true
 
         /* 首页和新建那会儿不摆：链尾是「眼下正看的这条」，这两处压根没有那一条，
            摆出来指的是上一回打开的词条，跟眼前对不上。
@@ -1293,7 +1298,7 @@
 
         if (!chain) return
 
-        visitChainEl.appendChild(document.createTextNode('路线：'))
+        chainBtnEl.hidden = false
 
         chain.items.forEach(function(item, i) {
           if (i) visitChainEl.appendChild(document.createTextNode('->'))
@@ -1405,7 +1410,7 @@
         return v.namo || '词条 #' + v.meta_id
       }
 
-      /* 顶栏那个按钮：把现成的那串摆出来。
+      /* 顶栏那颗「路线：」按下去走的：把现成的那串摆出来。
          不在这儿拉数据 —— 每次访问词条都已经重拉过了（见 openDetail 尾巴），
          所以按下去是瞬时的，不会先闪一下空的。要最新的就按面板里的「刷新」 */
       function openVisits() {
@@ -1629,7 +1634,7 @@
             closeEditor()
 
             // 这一趟浏览后端刚记完（getDetail 里先记再回），所以现在重拉一遍，
-            // 顶栏那条链就跟着走到新的一条上 —— 不用等点开「浏览记录」才算
+            // 顶栏那条链就跟着走到新的一条上 —— 不用等点开「路线：」才算
             loadVisits()
           })
       }
@@ -2069,7 +2074,7 @@
 
       loadList()
 
-      // 顶栏那条链一进页面就该有了，不能等点开「浏览记录」才出现
+      // 顶栏那条链一进页面就该有了，不能等点开「路线：」才出现
       loadVisits()
     })()
   </script>
