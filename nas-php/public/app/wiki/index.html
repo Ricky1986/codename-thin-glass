@@ -470,6 +470,23 @@
       text-decoration: underline;
     }
 
+    /* 一个字母一小块。块本身没写 break-inside: avoid：Z 那种大组真要攒长了，
+       比整栏还高就搬不走，只能从栏底溢出去 —— 宁可让它老实断成两栏，
+       也别溢。断行只卡标题这一处：标题不许跟它底下的条目分家，
+       不然栏底会吊着一个光头字母。这单位小，怎么都不会溢 */
+    .home-group {
+      margin-bottom: 12px;
+    }
+
+    .home-letter {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--faint);
+      break-after: avoid;
+    }
+
     /* ===== 词条正文（从 wiki-detail.html 搬过来） ===== */
 
     /* 正文和编辑区并排的这一行，吃掉右栏剩下的高度。
@@ -2541,21 +2558,80 @@
         renderHome()
       }
 
-      /* 首页那本目录：库里有几条就摆几条，次序照 /wiki/list 给的那份来
-         （跟左栏搜出来的那些一个次序）。列表重取就跟着重画 —— 进页面一趟、
-         每存完一条一趟（见 loadList），新建的那条不用刷新就在上面 */
+      /* 拼音首字母。JS 自己不认拼音，好在浏览器带的那份 Intl.Collator('zh')
+         就是 ICU 的拼音数据 —— 拿它比大小，结果就是按拼音排的。
+         汉字不挂声母，只能拿每个声母里「最小」的那个字当界桩：
+         比界桩大、又没大到下一个界桩的，就归这个声母。
+
+         界桩是一堆常见字一个个比出来的，规矩是「每个界桩自己得能归到自己名下」，
+         所以别看着哪个字顺眼就换掉：换错了是一整段声母整体错位
+         （试过拿「畜」当 X 的界桩，ICU 念它 chù，D 到 W 全被它吞了）。
+
+         多音字只能认 ICU 挑的那个读音：重庆会进 Z、长江会进 Z、厦门会进 S。
+         没有词表，这个消不掉 —— 单字本来就分不出来 */
+      var PY_LETTERS = 'ABCDEFGHJKLMNOPQRSTWXYZ'
+      var PY_BOUNDS = '吖八嚓哒婀发旮哈讥咔垃妈拿喔趴七蚺仨他挖夕丫匝'
+      var pyCollator = new Intl.Collator('zh')
+
+      function initialOf(name) {
+        var c = name.charAt(0)
+
+        // 名字头一个字是拉丁字母的（DeFi、QQ 这种）直接取大写，
+        // 数字、符号那些没声母，落到最后的 # 组
+        if (/[a-z]/i.test(c)) return c.toUpperCase()
+
+        for (var i = PY_BOUNDS.length - 1; i >= 0; i--) {
+          if (pyCollator.compare(c, PY_BOUNDS.charAt(i)) >= 0) return PY_LETTERS.charAt(i)
+        }
+
+        return '#'
+      }
+
+      /* 首页那本目录：库里有几条就摆几条，按名字头一个字的拼音首字母分红，
+         一组一块（见 .home-group），组里头再按拼音排一遍 —— 光分组不排的话，
+         同一声母底下还是 /wiki/list 那个没 order by 的次序。
+         列表重取就跟着重画 —— 进页面一趟、每存完一条一趟（见 loadList），
+         新建的那条不用刷新就在上面 */
       function renderHome() {
         homeListEl.textContent = ''
 
+        var groups = {}
         allEntries.forEach(function(item) {
-          var a = document.createElement('a')
+          var letter = initialOf(item.name)
+          if (!groups[letter]) groups[letter] = []
+          groups[letter].push(item)
+        })
 
-          // 同左栏条目：href 是给 ctrl/中键点开新标签用的，左键走拦下来的 handler
-          a.href = entryUrl(item.id)
-          a.dataset.id = item.id
-          a.textContent = item.name
+        // # 那堆排最前头，其余照 PY_LETTERS 的先后（Object.keys 给的次序不保证）
+        var order = Object.keys(groups).sort(function(a, b) {
+          var ra = a === '#' ? -1 : PY_LETTERS.indexOf(a)
+          var rb = b === '#' ? -1 : PY_LETTERS.indexOf(b)
+          return ra - rb
+        })
 
-          homeListEl.appendChild(a)
+        order.forEach(function(letter) {
+          var box = document.createElement('div')
+          box.className = 'home-group'
+
+          var head = document.createElement('h2')
+          head.className = 'home-letter'
+          head.textContent = letter
+          box.appendChild(head)
+
+          groups[letter].sort(function(a, b) {
+            return pyCollator.compare(a.name, b.name)
+          }).forEach(function(item) {
+            var a = document.createElement('a')
+
+            // 同左栏条目：href 是给 ctrl/中键点开新标签用的，左键走拦下来的 handler
+            a.href = entryUrl(item.id)
+            a.dataset.id = item.id
+            a.textContent = item.name
+
+            box.appendChild(a)
+          })
+
+          homeListEl.appendChild(box)
         })
       }
 
