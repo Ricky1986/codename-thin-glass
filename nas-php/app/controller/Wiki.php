@@ -38,6 +38,11 @@ SQL;
     $data = Db::query($sql, ['id' => (int)$id])[0];
 
     if ($beJson) {
+      //有人点开看，先按这一版正文把自己那行的 relationship 对齐。
+      //不放保存时做：链接认的是「此刻库里的词条名」，别人改了名、删了词条，
+      //攒着等下次有人来看再重算，比存的时候算一遍更准
+      $this->refreshRelationship((int)$id, $data['content']);
+
       //走到这儿就是真有人点开看了，记一条浏览。
       //save2 里那次内部调用给的是 $beJson = false —— 存一次不该算成看一次
       $this->visitLog((int)$id);
@@ -153,13 +158,19 @@ SQL;
     Db::name('vb_wiki')
       ->insert($data);
 
-    //正文里指到了哪几条别的词条，记进自己那行的 relationship（存成 [3,7] 这样的 id 表）
-    Db::name('vb_wiki_meta')
-      ->where('id', $id)
-      ->update(['relationship' => json_encode($this->linkIds($content, $id))]);
+    //relationship 这儿不动：存的时候算出来也是放着，等真有人点开看再对齐（见 getDetail）
 
     //新建的那条前端得拿着 id 才能接着编辑（改名、再存），回给它
     die_json(200, 'success', ['id' => $id]);
+  }
+
+
+  //按正文重算自己那行的 relationship（存成 [3,7] 这样的 id 表）
+  private function refreshRelationship($id, $content)
+  {
+    Db::name('vb_wiki_meta')
+      ->where('id', (int)$id)
+      ->update(['relationship' => json_encode($this->linkIds($content, $id))]);
   }
 
 
