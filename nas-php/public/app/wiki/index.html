@@ -381,7 +381,11 @@
       margin: -20px;
     }
 
+    /* 还没选词条时那块占位。外边留 20px 跟这页别处一个数（body 的 padding、
+       #app 的 gap、.doc-wrap 的 padding 都是它）—— 不留给 margin 的话，
+       它的虚线框会贴着顶栏那条横线和左右屏幕边，看着像页面的边框而不是一块卡片 */
     .qb-empty {
+      margin: 20px;
       padding: 48px 0;
       text-align: center;
       color: var(--faint);
@@ -939,7 +943,7 @@
 
       <!-- 开着编辑区（新建或者改已有的）时这两颗都收起来：那会儿能做的只有存或取消，
            再摆一个「新建」「编辑」出来只会点错。什么时候放回来见 syncActions -->
-      <button id="newBtn" class="qb-btn qb-btn-ghost">新建</button>
+      <button id="newBtn" class="qb-btn qb-btn-ghost">新建词条</button>
 
       <!-- 没选中词条时不给：没东西可编辑 -->
       <button id="editBtn" class="qb-btn" hidden>编辑本页</button>
@@ -953,7 +957,7 @@
       <input id="wikiSearch" class="search" type="search" placeholder="搜索词条名">
 
       <!-- 列表的标题。搜索框里有字时收起来 —— 那时候摆的不是最近访问了（见 renderItems） -->
-      <div id="listTitle" class="list-title">最近访问:</div>
+      <div id="listTitle" class="list-title">最近经常访问:</div>
 
       <!-- 最近访问过的词条，条目由 JS 现建（见 renderItems）。
            搜索框里有字的时候换成搜全库的结果，那一路的数据来自 /wiki/list -->
@@ -966,7 +970,7 @@
 
     <main id="area_4" class="qb-main">
       <!-- 还没点词条时占位。点左栏一条就藏起来、换成下面那一行 -->
-      <div id="docEmpty" class="qb-empty">从左边选一个词条</div>
+      <div id="docEmpty" class="qb-empty">欢迎使用知识库</div>
 
       <!-- 正文和编辑区并排：#doc 在左，点顶栏「编辑」时右边才多出 .editor -->
       <div id="docRow" class="doc-row" hidden>
@@ -1097,7 +1101,7 @@
          （见 renderList）—— 所以这份列表一直得在，哪怕左栏平时不摆它 */
       var allEntries = []
 
-      // 左栏空着搜索框时摆的那份：最近访问过的那几条，去重过，按词条名排（见 recentFrom）
+      // 左栏空着搜索框时摆的那份：最近访问过的那几条，去重过，按访问次数排（见 recentFrom）
       var recentEntries = []
 
       /* 记录拉回来过没有。没拉回来之前 recentEntries 是空的，
@@ -1349,34 +1353,39 @@
 
       // ===== 浏览记录 =====
 
-      // 左栏那份是「最近的这些条」，最多摆几条。记录接口最多回 100 行，
-      // 去重后照样能铺一满屏，那就不是「最近」了。改大改小就动这个数
-      var RECENT_MAX = 20
+      // 左栏那份是「最近访问的这几条」，最多摆几条。改大改小就动这个数
+      var RECENT_MAX = 8
 
       /* 左栏那份「最近访问」。记录本身是一行一次的流水 —— 同一个词条看几遍就有几行，
-         原样摆出来是同一个名字堆一屏，所以按 meta_id 去重、只留最新那一次。
-         列表是新的在前（后端 ORDER BY id DESC），顺着走一遍，先后撞上的就是最后那次。
+         原样摆出来是同一个名字堆一屏，所以按 meta_id 归并成一条：
+         列表是新的在前（后端 ORDER BY id DESC），第一次撞见的那行就是最近一次访问，
+         撞见几次就是访问了几次。
 
          词条后来被删了的（LEFT JOIN 出来 namo 是 null）跳过：左栏是要点的，
          摆一条点不开的在那儿不如不摆
 
-         取哪些按访问时间，摆出来按词条名 —— 先截后排，反过来（先排再截）取到的
-         就不是「最近的 20 条」，是「全库按名字排头 20 条」了 */
+         取哪几条按访问时间，摆出来的先后按访问次数 —— 先截后排，反过来（先排再截）
+         取到的就不是「最近访问的 8 条」，是「全库访问次数最多的 8 条」了 */
       function recentFrom(list) {
         var seen = Object.create(null)
         var out = []
 
         list.forEach(function(v) {
-          if (!v.namo || seen[v.meta_id]) return
+          if (!v.namo) return
 
-          seen[v.meta_id] = true
-          out.push({ id: v.meta_id, name: v.namo })
+          if (seen[v.meta_id]) {
+            seen[v.meta_id].count++
+            return
+          }
+
+          seen[v.meta_id] = { id: v.meta_id, name: v.namo, count: 1 }
+          out.push(seen[v.meta_id])
         })
 
-        /* 中文按拼音排。localeCompare 不带第二个参数走的是浏览器默认那套，
-           换台机器、换个默认语言出来的顺序可能不一样 —— 写死 zh-Hans-CN 才稳 */
+        /* 访问次数多的在前。次数一样多的就保持先来后到 —— out 本来就是新->旧的顺序，
+           sort 是稳的（ES2019 起规范写死），不用再拿时间戳比一遍 */
         return out.slice(0, RECENT_MAX).sort(function(a, b) {
-          return a.name.localeCompare(b.name, 'zh-Hans-CN')
+          return b.count - a.count
         })
       }
 
@@ -1402,7 +1411,7 @@
             renderChain(visitChains)
 
             // 左栏那份跟着换。刚点开的那条这会儿已经记进库、也在 rows 头上了 ——
-            // 它未必挪到最前面（那份是按名字排的），但新进的那条一定在里面
+            // 它未必挪到左栏最前面（那份是按访问次数排的），但一定在最近这几条里
             recentEntries = recentFrom(rows)
             visitsLoaded = true
             renderItems()
@@ -1430,7 +1439,7 @@
 
           if (isNew) {
             visitChainEl.appendChild(document.createTextNode('->'))
-            visitChainEl.appendChild(currentItem('新建'))
+            visitChainEl.appendChild(currentItem('新建词条'))
           }
 
           return
@@ -1728,7 +1737,7 @@
         else goHome(false)
       }
 
-      /* 回首页：右栏清空，回到「从左边选一个词条」。
+      /* 回首页：右栏清空，回到那块欢迎占位（#docEmpty）。
          编辑区开着就直接收掉 —— 它编的是刚才那一条，留着会张冠李戴。
          这儿不走 closeEditor：它会拿 currentNamo / currentContent 把正文重画回来，
          而首页要的正是空的那一份 */
@@ -1887,7 +1896,7 @@
       function closeEditor() {
         editorEl.hidden = true
 
-        // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到「选一个词条」
+        // 新建到一半收摊：右栏刚才是特意腾空的，没有能退回去的那条，回到那块欢迎占位
         // （拉回正文的那条路会先把 isNew 退掉，不走这儿）
         if (isNew) {
           isNew = false
