@@ -1507,7 +1507,7 @@
           visitChainEl.appendChild(isNew ? homeLink() : currentItem('首页'))
 
           if (isNew) {
-            visitChainEl.appendChild(document.createTextNode('->'))
+            visitChainEl.appendChild(document.createTextNode(' -> '))
             visitChainEl.appendChild(currentItem('新建词条'))
           }
 
@@ -1529,7 +1529,7 @@
 
         chain.items.forEach(function(item, i) {
           // 前面一定有链头那一项，所以每一跳前面都接一个箭头（不像面板里是从中间串起的）
-          visitChainEl.appendChild(document.createTextNode('->'))
+          visitChainEl.appendChild(document.createTextNode(' -> '))
 
           // 最后一跳不给链接：它就是眼下正看的这条，点了等于原地再记一次浏览。
           // 前面几跳都是能回去的，做成链接（删掉的词条 visitLink 会退成一段文字）
