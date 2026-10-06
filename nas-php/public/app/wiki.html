@@ -1067,6 +1067,18 @@
         openDetail(a.dataset.id)
       })
 
+      // 顶栏那条路线里点中间某一跳，跟上面一个意思。
+      // 这儿不用关面板 —— 面板开着的时候它自己的遮罩盖住了顶栏，点不到这上面来
+      visitChainEl.addEventListener('click', function(e) {
+        var a = e.target.closest('.visit-link')
+
+        if (!a) return
+
+        e.preventDefault()
+
+        openDetail(a.dataset.id)
+      })
+
       // 直接挂 loadVisits：它不收参数，传进去的 event 当没看见
       visitRefreshEl.addEventListener('click', loadVisits)
 
@@ -1174,9 +1186,29 @@
       function renderChain(list) {
         var chain = list[0]
 
-        // 「路线：」跟链一起写：没有记录时整块（含这两个字）都不出现，
+        // 没有记录时整块（含「路线：」三个字）都不出现，
         // 顶栏上不该留一个光秃秃的「路线：」占着
-        visitChainEl.textContent = chain ? '路线：' + chain.items.map(visitName).join('->') : ''
+        visitChainEl.textContent = ''
+
+        if (!chain) return
+
+        visitChainEl.appendChild(document.createTextNode('路线：'))
+
+        chain.items.forEach(function(item, i) {
+          if (i) visitChainEl.appendChild(document.createTextNode('->'))
+
+          // 最后一跳不给链接：它就是眼下正看的这条，点了等于原地再记一次浏览。
+          // 前面几跳都是能回去的，做成链接（删掉的词条 visitLink 会退成一段文字）
+          if (i === chain.items.length - 1) {
+            var here = document.createElement('span')
+            here.textContent = visitName(item)
+            visitChainEl.appendChild(here)
+
+            return
+          }
+
+          visitChainEl.appendChild(visitLink(item))
+        })
       }
 
       /* 记录本身是一行一次的流水，但看的人多半是顺着词条里的站内链接一路点下去的。
