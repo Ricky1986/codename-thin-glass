@@ -165,6 +165,8 @@
        屏幕高度减掉顶栏那 75px，跟 .doc-wrap 用的是同一个数（顶栏高度怎么来的见那边）。
        竖排：搜索框钉在最上面，剩下的全归列表；列表长了在自己那儿滚（overflow-y），
        不把整页拉长，两栏的下边缘也就齐平了。
+       不留 padding：搜索框和词条卡片直接顶到这一格的四条边上
+       （那几条负 margin 已经把它们拽到屏幕边了）。
        它自己不带任何样式（边框、底色都是 .item 的），只是个槽位。
        那几条负 margin 是把它从 body/#app 的内缩里拽出来：
        左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
@@ -177,18 +179,20 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      /* 里面是搜索框和词条列表，这圈 padding 就是它们离这一格四边的距离 */
-      padding: 20px;
       /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
          这 1px 从 260px 里吃，不会把右边推开 */
       border-right: 1px solid var(--border-weak);
       margin: -20px 0 -20px -20px;
     }
 
-    /* 搜索框跟 file.html / documents.html 那个同款，只是这儿要撑满一栏 */
+    /* 搜索框跟 file.html / documents.html 那个同款，只是这儿撑满一栏。
+       宽度不写 width:100% —— 加上下面这圈 margin 就顶破右边缘了，
+       交给竖排 flex 的拉伸（align-items 默认 stretch）：宽度 = 这一格的内容宽 - 左右 margin。
+       margin 给上、左、右，跟下面列表的 padding 对得上；下边不写，
+       跟第一条卡片之间就是 .qb-side 那条 gap 加列表自己的 padding-top */
     .search {
       flex: none;
-      width: 100%;
+      margin: 20px 20px 0;
       height: 34px;
       padding: 0 12px;
       font-family: inherit;
@@ -212,15 +216,17 @@
     /* ===== 词条列表（从 wiki.html 搬过来） ===== */
 
     /* 一张张独立的卡片往下排。高度不写死：内容矮就是内容那么高 ——
-       空的时候 0 高，下面那句「还没有内容」才不会被顶出去；
        长了由 flex-shrink 收回来在自己这儿滚（min-height:0 是必须的，
-       不写的话 flex 子项不肯缩到内容以下，只会把 .qb-side 撑长） */
+       不写的话 flex 子项不肯缩到内容以下，只会把 .qb-side 撑长）。
+       卡片离这一格四边各 20px 靠的是这圈 padding；
+       滚动条长在 padding 盒的外沿（也就是这一格右边缘那条竖线上），不跟着卡片往里缩 */
     .list {
       display: flex;
       flex-direction: column;
       gap: 8px;
       min-height: 0;
       overflow-y: auto;
+      padding: 20px;
     }
 
     .item {
