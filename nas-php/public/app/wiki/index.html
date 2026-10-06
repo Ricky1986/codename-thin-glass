@@ -561,34 +561,24 @@
     }
 
     /* 正文里的 `词条名`：认得出库里有一条就叫这个，变成能点的站内链接。
-       样子跟着行内代码那套走，只换颜色和底色，一眼能看出这是词条不是代码 */
+       不套方块 —— 跟上下文一样是正文，只靠颜色分得出这是词条：
+       有词条的走 accent，库里没有的走 danger（见下面 .wiki-new） */
     .doc-body a.wiki-link {
-      padding: 2px 5px;
-      font-family: ui-monospace, Consolas, "Courier New", monospace;
-      font-size: 13px;
       color: var(--accent);
-      border: 1px solid rgba(91, 141, 239, .4);
-      border-radius: 5px;
-      background: rgba(91, 141, 239, .1);
       text-decoration: none;
       cursor: pointer;
     }
 
+    /* 平时就是一串带色的字，不抢正文；移上去才给条下划线，提示点得动。
+       这条也管着 .wiki-new —— 它带 .wiki-link 这个类 */
     .doc-body a.wiki-link:hover {
-      background: rgba(91, 141, 239, .22);
+      text-decoration: underline;
     }
 
-    /* 库里没有这个词条的那种 `CCC`。底色、内距、字体都跟着上面那条走，
-       只把描边改成虚线、颜色换成 danger —— 一眼看出这条还没有，点了是去建它 */
+    /* 库里没有这个词条的那种 `CCC`。跟上面一个样子，只把颜色换成 danger ——
+       一眼看出这条还没有，点了是去建它 */
     .doc-body a.wiki-new {
       color: var(--danger);
-      border-style: dashed;
-      border-color: rgba(255, 138, 128, .45);
-      background: rgba(255, 138, 128, .07);
-    }
-
-    .doc-body a.wiki-new:hover {
-      background: rgba(255, 138, 128, .18);
     }
 
     .doc-body hr {
@@ -833,8 +823,8 @@
       color: var(--text);
     }
 
-    /* 记录里的词条名能点。正文里那种是带底色的方块（见 .doc-body a.wiki-link），
-       这儿一行就那么高点，方块太重，只留颜色和一条虚线下划线 */
+    /* 记录里的词条名能点。正文里那种只靠颜色，hover 才出下划线（见 .doc-body a.wiki-link），
+       这儿常驻一条虚线下划线 —— 面板里一行挨着一行，光靠颜色不够认 */
     .visit-link {
       color: var(--accent);
       text-decoration: none;
