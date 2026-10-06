@@ -55,14 +55,24 @@ SQL;
   function visits()
   {
     $sql = <<<SQL
-  SELECT v.meta_id, m.`name` as namo, v.visit_time FROM vb_wiki_user_visit v
+  SELECT v.meta_id, m.`name` as namo, m.relationship, v.visit_time FROM vb_wiki_user_visit v
   LEFT JOIN vb_wiki_meta m ON m.id = v.meta_id
   WHERE v.user_id = :uid
   ORDER BY v.id DESC
   LIMIT 100
 SQL;
 
-    die_json(data: Db::query($sql, ['uid' => get_current_user_id()]));
+    $rows = Db::query($sql, ['uid' => get_current_user_id()]);
+
+    //relationship 在库里是 json 列，取出来是一串文本。这儿先解成数组再回过去：
+    //前端拿它判断「前一条链到了后一条没有」，自己解还得防着 null 和坏值
+    foreach ($rows as &$row) {
+      $row['relationship'] = json_decode((string)$row['relationship'], true) ?: [];
+    }
+
+    unset($row);
+
+    die_json(data: $rows);
   }
 
 

@@ -1111,8 +1111,48 @@
           })
           .then(function(res) {
             // 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示
-            renderVisits(res.data || [])
+            renderVisits(mergeVisits(res.data || []))
           })
+      }
+
+      /* 记录本身是一行一次的流水，但看的人多半是顺着词条里的站内链接一路点下去的。
+         所以按时间正序走一遍：这一条要是链在上一条的 relationship 里，就接到那条链的尾巴上；
+         接不上就说明上一段路走到了头，它另起一条。A->B->C 这样能一路串下去，
+         读出来是一条条路径，不是一串孤立的访问。
+
+         判断的是链尾那条，不是整条链里任意一条 —— 串成的每一跳都得接得上。
+         列表是新的在前，先在时间轴上摆正再串，串完倒回去按原样显示 */
+      function mergeVisits(list) {
+        var chains = []
+        var chrono = list.slice().reverse()
+        var chain = null
+
+        chrono.forEach(function(v) {
+          // 接得上：链尾那条的正文里链到了这一条，多半就是点着它过来的
+          if (chain && (chain.tail.relationship || []).indexOf(v.meta_id) !== -1) {
+            chain.namos.push(visitName(v))
+            chain.tail = v
+
+            return
+          }
+
+          // 接不上：前面那条链到此为止，这一条另起一条
+          if (chain) chains.push(chain)
+
+          chain = { namos: [visitName(v)], tail: v }
+        })
+
+        if (chain) chains.push(chain)
+
+        // 时间取链尾那条的：串出来这条落在列表里最后一跳原来的位置
+        return chains.map(function(c) {
+          return { namo: c.namos.join('->'), visit_time: c.tail.visit_time }
+        }).reverse()
+      }
+
+      // 词条后来被删了名字就没了（后端 LEFT JOIN 出来是 null），只回得到 id
+      function visitName(v) {
+        return v.namo || '词条 #' + v.meta_id
       }
 
       /* 顶栏那个按钮：拉一遍记录再开面板。
@@ -1136,7 +1176,7 @@
         visitReturnFocus = null
       }
 
-      // 后端给的是一行一次的流水，这儿就一行一条照着摆。
+      // 摆一行一条（并过的那些在 mergeVisits 里就成了一条）。
       // 全走 textContent：词条名是用户填的，当 HTML 塞进去就是个注入口
       function renderVisits(list) {
         visitListEl.innerHTML = ''
@@ -1156,8 +1196,8 @@
 
           var name = document.createElement('span')
           name.className = 'visit-name'
-          // 词条后来被删了，名字就没了（后端 LEFT JOIN 出来是 null），只回得到 id
-          name.textContent = v.namo || '词条 #' + v.meta_id
+          // 名字在 mergeVisits 里就定好了（含「A->B」这种并过的和删掉词条的兜底）
+          name.textContent = v.namo
 
           var time = document.createElement('time')
           time.className = 'visit-time'
