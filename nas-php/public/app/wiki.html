@@ -1211,8 +1211,60 @@
         /* 回的是这条链上每一跳的记录本身（不是拼好的名字）—— 摆的时候每一跳要单独成一个链接。
            时间取链尾那条的：串出来这条落在列表里最后一跳原来的位置 */
         return chains.map(function(c) {
-          return { items: c.items, visit_time: c.tail.visit_time }
+          return { items: collapseChain(c.items), visit_time: c.tail.visit_time }
         }).reverse()
+      }
+
+      /* 链上原地重复了同一段，只留一趟：
+         A->B->C->B->C 写成 A->B->C；
+         A->B->C->B->C->B->C->D 写成 A->B->C->D —— 重复几趟都收成一趟，
+         后面接着走的那截（D）不动。
+
+         只认「紧挨着重复的整段」。回头路不算：
+         A->B->A->C 原样留着（那不是重复的一段，是真分两次走过），
+         A->B->A->B->A 折成 A->B->A，不会一路去重成 A->B。
+
+         做法：从头往后找第一处「原地重复了 2 趟以上」的段，收成一趟，再重头找 ——
+         折短了前面可能又露出新的一段能折 */
+      function collapseChain(items) {
+        var n = items.length
+
+        for (var i = 0; i < n; i++) {
+          for (var k = 1; i + k * 2 <= n; k++) {
+            var r = runCount(items, i, k)
+
+            if (r < 2) continue
+
+            // 留第一趟，后面 r-1 趟都丢掉
+            items = items.slice(0, i + k).concat(items.slice(i + r * k))
+            n = items.length
+
+            // 重头扫（i++ 会把它带回 0）
+            i = -1
+            break
+          }
+        }
+
+        return items
+      }
+
+      // 从 items[i] 起、每 k 个算一段，紧接着原地重复了几趟（至少 1）
+      function runCount(items, i, k) {
+        var r = 1
+
+        // 先看第 1、2 趟一不一样，再看第 2、3 趟…… 认到不一样或者到头为止
+        while (i + (r + 1) * k <= items.length && sameRun(items, i + (r - 1) * k, k)) r++
+
+        return r
+      }
+
+      // items[a .. a+k) 和紧接着的 items[a+k .. a+2k) 是不是同一串
+      function sameRun(items, a, k) {
+        for (var j = 0; j < k; j++) {
+          if (items[a + j].meta_id !== items[a + k + j].meta_id) return false
+        }
+
+        return true
       }
 
       // 词条后来被删了名字就没了（后端 LEFT JOIN 出来是 null），只回得到 id
