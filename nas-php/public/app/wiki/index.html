@@ -881,6 +881,13 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* 翻到头那颗按不动就别摆着 —— 一颗灰按钮杵在那儿像坏了。
+       用 visibility 不用 display：空位还得留着，不然 space-between 会把页码顶到
+       边上，一翻页那行字左右横跳 */
+    .visit-pager .qb-btn:disabled {
+      visibility: hidden;
+    }
+
     /* 翻到头那颗按不动。鼠标上去不能再亮起来 —— 看着像还能点。
        跟 .qb-btn:hover 一样是 (0,2,0)，靠写在它后头压住；
        带 :hover 那条是 (0,3,0)，压 .qb-btn-ghost:hover 不用看顺序 */
@@ -1752,6 +1759,7 @@
 
         visitPageInfoEl.textContent = (visitPage + 1) + ' / ' + pages
 
+        // 到头那颗按不动，样式里顺手藏起来（.visit-pager .qb-btn:disabled）
         visitPrevEl.disabled = visitPage === 0
         visitNextEl.disabled = visitPage === pages - 1
       }
