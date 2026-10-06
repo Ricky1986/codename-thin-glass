@@ -700,6 +700,107 @@
       filter: none;
     }
 
+    /* ===== 确认框 ===== */
+
+    /* 铺满屏幕的一层，中间摆面板。点面板外面那圈就是取消（判断在 click handler 里，
+       所以不用再单摆一个遮罩元素）。显隐还是走 hidden 属性 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 6, 10, .66);
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      padding: 22px 24px 18px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
+    }
+
+    /* 问的那句话。名字是用户填的，长的短的都有，随便断 */
+    .modal-text {
+      margin: 0 0 20px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .modal-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* ===== 浏览记录那个弹窗 =====
+       跟确认框共用 .modal 和 .modal-box，只是里面装的是列表：宽一点，
+       长了自己在里面滚，不把弹窗顶出屏幕 */
+    .visit-box {
+      max-width: 460px;
+    }
+
+    .visit-head {
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .visit-list {
+      max-height: 52vh;
+      overflow-y: auto;
+      margin-bottom: 18px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    /* 一行一条流水。名字占剩余宽度，时间钉在右边 —— 名字长的自己省略号 */
+    .visit-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+    }
+
+    .visit-row:first-child {
+      border-top: 0;
+    }
+
+    .visit-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .visit-time {
+      flex: none;
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .visit-none {
+      padding: 20px 12px;
+      font-size: 13px;
+      color: var(--faint);
+      text-align: center;
+    }
+
   </style>
 </head>
 
@@ -708,6 +809,9 @@
     <div id="area_1" class="qb-toprow-left"></div>
 
     <div id="area_2" class="qb-toprow-right">
+      <!-- 浏览记录：只读的一眼，摆在新前面的次要位 -->
+      <button id="visitBtn" class="qb-btn qb-btn-ghost">浏览记录</button>
+
       <!-- 新建什么时候都给：一条都没有时更要能建 -->
       <button id="newBtn" class="qb-btn qb-btn-ghost">新建</button>
 
@@ -769,6 +873,33 @@
     </main>
   </div>
 
+  <!-- 确认框。平时藏着，用的时候 confirmModal() 打开（见文件末尾那套）。
+       只有一句话和两个按钮 —— 这页不引 layui（见 <head> 那段注释），
+       原生 confirm 又跟这套 UI 不搭，所以自己搭这一块 -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box">
+      <p id="modalText" class="modal-text"></p>
+
+      <div class="modal-btns">
+        <button id="modalCancel" class="qb-btn qb-btn-ghost">取消</button>
+        <button id="modalOk" class="qb-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 浏览记录。跟上面那个确认框共用 .modal 那层遮罩，只是里面装的是一张列表。
+       内容由 openVisits() 按 /wiki/visits 的返回现建 -->
+  <div id="visitModal" class="modal" hidden>
+    <div class="modal-box visit-box">
+      <div class="visit-head">浏览记录</div>
+      <div id="visitList" class="visit-list"></div>
+
+      <div class="modal-btns">
+        <button id="visitClose" class="qb-btn qb-btn-ghost">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // 左栏那份词条列表。wiki.html 那边是 Vue 的 v-for 现建的，这页不引库，
     // 所以用原生建同一套结构：.item > .item-name + .item-arrow
@@ -791,6 +922,16 @@
       var editorCancelEl = document.getElementById('editorCancel')
       var editorSaveEl = document.getElementById('editorSave')
 
+      var modalEl = document.getElementById('modal')
+      var modalTextEl = document.getElementById('modalText')
+      var modalOkEl = document.getElementById('modalOk')
+      var modalCancelEl = document.getElementById('modalCancel')
+
+      var visitBtnEl = document.getElementById('visitBtn')
+      var visitModalEl = document.getElementById('visitModal')
+      var visitListEl = document.getElementById('visitList')
+      var visitCloseEl = document.getElementById('visitClose')
+
       // 当前看的是哪一条。开编辑区、保存都要用它
       var currentId = null
       var currentNamo = ''
@@ -811,6 +952,14 @@
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
       var isNew = false
 
+      // 确认框那块 DOM 是写死的，一次只开一个：答复往哪儿送、焦点关掉还给谁，
+      // 就记在这两个里（见 confirmModal / closeModal）
+      var modalResolve = null
+      var modalReturnFocus = null
+
+      // 浏览记录那个弹窗没有「答复」，只要记着关掉之后焦点还给谁
+      var visitReturnFocus = null
+
       // 点条目不走那个链接：正文拉回右栏显示，不跳页。
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
       listEl.addEventListener('click', function(e) {
@@ -830,7 +979,7 @@
 
         e.preventDefault()
 
-        // 虚线那种是库里还没有的，先问一句要不要建，答「是」才开新建
+        // 虚线那种是库里还没有的，先问一句要不要建，答「创建」才开新建
         if (a.classList.contains('wiki-new')) {
           openNewIfWanted(a.dataset.name)
           return
@@ -839,11 +988,43 @@
         openDetail(a.dataset.id)
       })
 
+      modalOkEl.addEventListener('click', function() {
+        closeModal(true)
+      })
+
+      modalCancelEl.addEventListener('click', function() {
+        closeModal(false)
+      })
+
+      // 点面板外面那圈也算取消：面板里的点击冒泡上来时 target 是里面的元素，不算
+      modalEl.addEventListener('click', function(e) {
+        if (e.target === modalEl) closeModal(false)
+      })
+
+      // 点浏览记录面板外面那圈也算关掉，跟确认框一样
+      visitModalEl.addEventListener('click', function(e) {
+        if (e.target === visitModalEl) closeVisits()
+      })
+
+      visitCloseEl.addEventListener('click', closeVisits)
+
+      // Esc 当取消。挂在 document 上 —— 焦点不保证在弹窗里。
+      // 回车不在这儿接：那几个都是真 button，浏览器自己会把它当点击。
+      // 两个弹窗不会同时开，但顺序写清楚：先关上面那层开着的
+      document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Escape') return
+
+        if (!visitModalEl.hidden) return closeVisits()
+
+        if (!modalEl.hidden) closeModal(false)
+      })
+
       // 包一层：直接把 openNew 挂上，它第一个参数收到的会是 click 事件，
       // 那东西会被当成词条名填进标题里
       newBtnEl.addEventListener('click', function() {
         openNew()
       })
+      visitBtnEl.addEventListener('click', openVisits)
       editBtnEl.addEventListener('click', openEditor)
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
@@ -862,6 +1043,124 @@
         renderDoc(editorNameEl.value, editorBodyEl.value)
       }
 
+      // ===== 确认框 =====
+
+      /* confirmModal('要问的那句话', '确定按钮上写什么') 返回一个 Promise：
+         点「确定」resolve(true)，点「取消」、按 Esc、点面板外面都 resolve(false)。
+         第二个参数不给就是「确定」。
+         用的是页面上那块写死的 DOM，所以一次只能开一个 —— 开着的时候再调一次，
+         新的一次会把上一次的 resolve 顶掉（上一次那个 Promise 就永远悬着了）。
+         眼下只有「要不要建新词条」一个调用点，够用 */
+
+      function confirmModal(text, okText) {
+        return new Promise(function(resolve) {
+          modalTextEl.textContent = text
+          modalOkEl.textContent = okText || '确定'
+
+          modalResolve = resolve
+
+          // 关掉之后焦点要还回去，键盘用户不然会掉到页首
+          modalReturnFocus = document.activeElement
+
+          modalEl.hidden = false
+
+          // 焦点落进弹窗：Tab 只在「取消」和「确定」之间转，回车就能确定
+          modalOkEl.focus()
+        })
+      }
+
+      function closeModal(ok) {
+        if (modalEl.hidden) return
+
+        modalEl.hidden = true
+
+        var resolve = modalResolve
+        modalResolve = null
+
+        if (modalReturnFocus && modalReturnFocus.focus) modalReturnFocus.focus()
+        modalReturnFocus = null
+
+        resolve(ok)
+      }
+
+      // ===== 浏览记录 =====
+
+      /* 顶栏那个按钮：拉一遍记录再开面板。
+         拉回来才开，不先开个空面板 —— 网慢的时候空列表闪一下比等一下更难受。
+         没登录的话后端回 401，data 是 null，那就按「一条都没有」显示 */
+      function openVisits() {
+        var token = localStorage.getItem('access_token')
+
+        fetch('/wiki/visits', {
+            headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+          })
+          .then(function(res) {
+            return res.json()
+          })
+          .then(function(res) {
+            renderVisits(res.data || [])
+
+            // 关掉之后焦点要还回去
+            visitReturnFocus = document.activeElement
+
+            visitModalEl.hidden = false
+            visitCloseEl.focus()
+          })
+      }
+
+      function closeVisits() {
+        if (visitModalEl.hidden) return
+
+        visitModalEl.hidden = true
+
+        if (visitReturnFocus && visitReturnFocus.focus) visitReturnFocus.focus()
+        visitReturnFocus = null
+      }
+
+      // 后端给的是一行一次的流水，这儿就一行一条照着摆。
+      // 全走 textContent：词条名是用户填的，当 HTML 塞进去就是个注入口
+      function renderVisits(list) {
+        visitListEl.innerHTML = ''
+
+        if (!list.length) {
+          var none = document.createElement('div')
+          none.className = 'visit-none'
+          none.textContent = '还没有浏览记录'
+          visitListEl.appendChild(none)
+
+          return
+        }
+
+        list.forEach(function(v) {
+          var row = document.createElement('div')
+          row.className = 'visit-row'
+
+          var name = document.createElement('span')
+          name.className = 'visit-name'
+          // 词条后来被删了，名字就没了（后端 LEFT JOIN 出来是 null），只回得到 id
+          name.textContent = v.namo || '词条 #' + v.meta_id
+
+          var time = document.createElement('time')
+          time.className = 'visit-time'
+          time.textContent = fmtTime(v.visit_time)
+
+          row.appendChild(name)
+          row.appendChild(time)
+          visitListEl.appendChild(row)
+        })
+      }
+
+      // 秒 -> 「10-06 13:18」。补零自己写：toLocaleString 各浏览器出来的格式不一样
+      function fmtTime(sec) {
+        var d = new Date(sec * 1000)
+
+        function p(n) {
+          return n < 10 ? '0' + n : '' + n
+        }
+
+        return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+      }
+
       // 右栏那一格：名字 + 渲染过的正文。看词条、编辑预览、保存后收尾都走它，
       // 免得三处各画一遍、画得不一样
       function renderDoc(namo, content) {
@@ -871,7 +1170,13 @@
 
       function openDetail(id) {
 
-        fetch('/wiki/getDetail?id=' + id)
+        // 后端靠这个头认人（点开一条就记一条浏览记录）。
+        // 这页别的接口都不需要登录，只有这条带
+        var token = localStorage.getItem('access_token')
+
+        fetch('/wiki/getDetail?id=' + id, {
+            headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+          })
           .then(function(res) {
             return res.json()
           })
@@ -901,11 +1206,11 @@
           })
       }
 
-      // 正文里那条虚线链接点下去：问一句，答「是」才带着这个名字开新建
+      // 正文里那条虚线链接点下去：问一句，答「创建」才带着这个名字开新建
       function openNewIfWanted(namo) {
-        if (!confirm('词条「' + namo + '」不存在，是否创建？')) return
-
-        openNew(namo)
+        confirmModal('词条「' + namo + '」不存在，是否创建？', '创建').then(function(ok) {
+          if (ok) openNew(namo)
+        })
       }
 
       // 新建：编辑区空着打开，还没有 id，存的时候空着传给 save2。

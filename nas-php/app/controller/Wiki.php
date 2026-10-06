@@ -17,7 +17,7 @@ class Wiki extends BaseController
   function list()
   {
 
-    $data = Db::name('vb_wiki_namo')
+    $data = Db::name('vb_wiki_meta')
       ->where('is_deleted', 0)
       ->select();
 
@@ -29,7 +29,7 @@ class Wiki extends BaseController
   {
     $sql = <<<SQL
   SELECT n.`name` as namo, content FROM vb_wiki as w
-  JOIN vb_wiki_namo n ON w.namo_id = n.id
+  JOIN vb_wiki_meta n ON w.namo_id = n.id
   WHERE n.id = :id
   ORDER BY w.id DESC
   LIMIT 1
@@ -38,10 +38,44 @@ SQL;
     $data = Db::query($sql, ['id' => (int)$id])[0];
 
     if ($beJson) {
+      //走到这儿就是真有人点开看了，记一条浏览。
+      //save2 里那次内部调用给的是 $beJson = false —— 存一次不该算成看一次
+      $this->visitLog((int)$id);
+
       die_json(data: $data);
     }
 
     return ($data);
+  }
+
+
+  // api: 当前用户的浏览记录，新的在前。
+  //记的时候是一行一次，所以同一个词条看几遍就有几行 —— 这儿如实回流水，不去重、不合并。
+  //LEFT JOIN：词条后来被删了，那几行记录也该留着（没了名字就只回 meta_id）
+  function visits()
+  {
+    $sql = <<<SQL
+  SELECT v.meta_id, m.`name` as namo, v.visit_time FROM vb_wiki_user_visit v
+  LEFT JOIN vb_wiki_meta m ON m.id = v.meta_id
+  WHERE v.user_id = :uid
+  ORDER BY v.id DESC
+  LIMIT 100
+SQL;
+
+    die_json(data: Db::query($sql, ['uid' => get_current_user_id()]));
+  }
+
+
+  //记一条浏览记录：谁、看的哪条、什么时候。
+  //用户从 Authorization 头认（认不出就 401，跟别的需要登录的接口一个规矩）
+  private function visitLog($metaId)
+  {
+    Db::name('vb_wiki_user_visit')
+      ->insert([
+        'meta_id' => (int)$metaId,
+        'user_id' => get_current_user_id(),
+        'visit_time' => time(),
+      ]);
   }
 
 
@@ -53,7 +87,7 @@ SQL;
     $content = input('param.content');
 
     $namoItem = $id
-      ? Db::name('vb_wiki_namo')->find($id)
+      ? Db::name('vb_wiki_meta')->find($id)
       : null;
 
     //给了 id 却找不到，不是新建、是前端拿着过期的条目在存，别默默再建一条同名出来
@@ -64,7 +98,7 @@ SQL;
     //词条名唯一：新建、改名都查一遍。id 那个条件是把这一条自己排掉 ——
     //没改名时它会查到自己，改回原来那个名字也不算撞车。
     //软删的那些不算数（左栏看不见它们，占着名字没意义）
-    $duplicated = Db::name('vb_wiki_namo')
+    $duplicated = Db::name('vb_wiki_meta')
       ->where('name', $namo)
       ->where('id', '<>', $id)
       ->where('is_deleted', 0)
@@ -76,7 +110,7 @@ SQL;
 
     //新建
     if (!$namoItem) {
-      $id = Db::name('vb_wiki_namo')
+      $id = Db::name('vb_wiki_meta')
         ->insertGetId([
           'name' => $namo,
           'created_at' => time(),
@@ -93,7 +127,7 @@ SQL;
       }
 
       if ($renamed) {
-        Db::name('vb_wiki_namo')
+        Db::name('vb_wiki_meta')
           ->where('id', $id)
           ->update(['name' => $namo]);
       }
@@ -109,8 +143,55 @@ SQL;
     Db::name('vb_wiki')
       ->insert($data);
 
+    //正文里指到了哪几条别的词条，记进自己那行的 relationship（存成 [3,7] 这样的 id 表）
+    Db::name('vb_wiki_meta')
+      ->where('id', $id)
+      ->update(['relationship' => json_encode($this->linkIds($content, $id))]);
+
     //新建的那条前端得拿着 id 才能接着编辑（改名、再存），回给它
     die_json(200, 'success', ['id' => $id]);
+  }
+
+
+  //正文里出现的其他词条的 id。
+  //跟前端渲染同一个规矩：只认行内代码 `名字`，``` 围起来的代码块里不算，
+  //名字要对得上库里另一条词条 —— 对不上的在前端是条「不存在」的虚线链接，没 id 可存。
+  //自己那条排掉（要的是「其他」），同一条出现几次只算一次。
+  private function linkIds($content, $selfId)
+  {
+    $ids = Db::name('vb_wiki_meta')
+      ->where('is_deleted', 0)
+      ->column('id', 'name');
+
+    $found = [];
+    $inBlock = false;
+
+    foreach (preg_split('/\n/', (string)$content) as $line) {
+
+      if (preg_match('/^```/', $line)) {
+        $inBlock = !$inBlock;
+        continue;
+      }
+
+      if ($inBlock) {
+        continue;
+      }
+
+      preg_match_all('/`([^`]+)`/', $line, $m);
+
+      foreach ($m[1] as $name) {
+        $id = $ids[$name] ?? null;
+
+        if ($id === null || (int)$id === (int)$selfId) {
+          continue;
+        }
+
+        //拿 id 当键，重复的自然并掉，剩下的还是按出现先后排
+        $found[(int)$id] = true;
+      }
+    }
+
+    return array_keys($found);
   }
 
 
@@ -118,7 +199,7 @@ SQL;
   {
     $namo = input('param.namo');
 
-    $item = Db::name('vb_wiki_namo')
+    $item = Db::name('vb_wiki_meta')
       ->where('name', $namo)
       ->find();
 
@@ -126,7 +207,7 @@ SQL;
       die_json('201', "不存在项目 $namo");
     }
 
-    $a = Db::name('vb_wiki_namo')
+    $a = Db::name('vb_wiki_meta')
       ->where('name', $namo)
       ->update(['is_deleted' => 1]);
 
