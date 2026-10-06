@@ -241,6 +241,17 @@
 
     /* ===== 词条列表（从 wiki.html 搬过来） ===== */
 
+    /* #wikiList 上面那行小标题。左右各 20px，跟搜索框、卡片对齐。
+       margin-bottom 是负的：抵消掉 .qb-side 那条 12px 的 gap，让它跟下面第一张卡片
+       之间只隔列表自己的 padding-top —— 不抵消的话 gap 和 padding 叠成 32px，
+       这行字就飘起来，看着成了搜索框的注脚而不是列表的标题 */
+    .list-title {
+      flex: none;
+      margin: 0 20px -12px;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
     /* 一张张独立的卡片往下排。高度不写死：内容矮就是内容那么高 ——
        长了由 flex-shrink 收回来在自己这儿滚（min-height:0 是必须的，
        不写的话 flex 子项不肯缩到内容以下，只会把 .qb-side 撑长）。
@@ -877,11 +888,16 @@
            下面的列表再长也顶不动它 -->
       <input id="wikiSearch" class="search" type="search" placeholder="搜索词条名">
 
-      <!-- 词条列表，条目由 JS 按 /wiki/list 的返回现建（见文件末尾） -->
+      <!-- 列表的标题。搜索框里有字时收起来 —— 那时候摆的不是最近访问了（见 renderItems） -->
+      <div id="listTitle" class="list-title">最近访问:</div>
+
+      <!-- 最近访问过的词条，条目由 JS 现建（见 renderItems）。
+           搜索框里有字的时候换成搜全库的结果，那一路的数据来自 /wiki/list -->
       <div id="wikiList" class="list"></div>
 
-      <!-- 拉回来之前不显示：空状态先冒出来再被列表盖掉，会闪一下 -->
-      <div id="wikiEmpty" class="empty" hidden>还没有内容</div>
+      <!-- 拉回来之前不显示：空状态先冒出来再被列表盖掉，会闪一下。
+         这句话是搜索框空着时用的，搜出空的时候 JS 会换成另一句 -->
+      <div id="wikiEmpty" class="empty" hidden>还没有浏览记录</div>
     </div>
 
     <main id="area_4" class="qb-main">
@@ -961,6 +977,7 @@
     // 所以用原生建同一套结构：.item > .item-name + .item-arrow
     (function() {
       var listEl = document.getElementById('wikiList')
+      var listTitleEl = document.getElementById('listTitle')
       var emptyEl = document.getElementById('wikiEmpty')
       var searchEl = document.getElementById('wikiSearch')
 
@@ -1003,9 +1020,20 @@
       // 用 Object.create(null) 是防着词条名叫 constructor、__proto__ 这种自带键
       var entryIds = Object.create(null)
 
-      // 拉回来的整份词条，和搜索框里那几个字。左栏显示什么由这两样算出来，
-      // 所以「重取列表」和「边打字边筛」都走 renderItems 一个出口
+      /* 拉回来的整份词条。左栏搜的时候从这份里筛，另外，词条名那张表也是按它建的
+         （见 renderList）—— 所以这份列表一直得在，哪怕左栏平时不摆它 */
       var allEntries = []
+
+      // 左栏空着搜索框时摆的那份：最近访问过的那几条，去重过，按词条名排（见 recentFrom）
+      var recentEntries = []
+
+      /* 记录拉回来过没有。没拉回来之前 recentEntries 是空的，
+         那会儿亮「还没有浏览记录」就是先闪一句空话再被列表盖掉 ——
+         跟 #wikiEmpty 一开始写着 hidden 是同一个意思（见 renderItems） */
+      var visitsLoaded = false
+
+      // 搜索框里那几个字。左栏摆什么由上面两样加它算出来，
+      // 所以「重取列表」「重取记录」和「边打字边筛」都走 renderItems 一个出口
       var keyword = ''
 
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
@@ -1187,7 +1215,38 @@
 
       // ===== 浏览记录 =====
 
-      /* 拉一遍记录，串成链，两处一起更新：顶栏那条、弹窗里那串。
+      // 左栏那份是「最近的这些条」，最多摆几条。记录接口最多回 100 行，
+      // 去重后照样能铺一满屏，那就不是「最近」了。改大改小就动这个数
+      var RECENT_MAX = 20
+
+      /* 左栏那份「最近访问」。记录本身是一行一次的流水 —— 同一个词条看几遍就有几行，
+         原样摆出来是同一个名字堆一屏，所以按 meta_id 去重、只留最新那一次。
+         列表是新的在前（后端 ORDER BY id DESC），顺着走一遍，先后撞上的就是最后那次。
+
+         词条后来被删了的（LEFT JOIN 出来 namo 是 null）跳过：左栏是要点的，
+         摆一条点不开的在那儿不如不摆
+
+         取哪些按访问时间，摆出来按词条名 —— 先截后排，反过来（先排再截）取到的
+         就不是「最近的 20 条」，是「全库按名字排头 20 条」了 */
+      function recentFrom(list) {
+        var seen = Object.create(null)
+        var out = []
+
+        list.forEach(function(v) {
+          if (!v.namo || seen[v.meta_id]) return
+
+          seen[v.meta_id] = true
+          out.push({ id: v.meta_id, name: v.namo })
+        })
+
+        /* 中文按拼音排。localeCompare 不带第二个参数走的是浏览器默认那套，
+           换台机器、换个默认语言出来的顺序可能不一样 —— 写死 zh-Hans-CN 才稳 */
+        return out.slice(0, RECENT_MAX).sort(function(a, b) {
+          return a.name.localeCompare(b.name, 'zh-Hans-CN')
+        })
+      }
+
+      /* 拉一遍记录，三处一起更新：顶栏那条、弹窗里那串、左栏那份最近访问。
          谁调它：进页面一次、每访问一个词条一次（openDetail 尾巴上）、面板里点「刷新」一次。
          点「浏览记录」不调它 —— 那时候数据已经是新的了，开面板直接摆现成的 */
       function loadVisits() {
@@ -1201,10 +1260,18 @@
           })
           .then(function(res) {
             // 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示
-            visitChains = mergeVisits(res.data || [])
+            var rows = res.data || []
+
+            visitChains = mergeVisits(rows)
 
             renderVisits(visitChains)
             renderChain(visitChains)
+
+            // 左栏那份跟着换。刚点开的那条这会儿已经记进库、也在 rows 头上了 ——
+            // 它未必挪到最前面（那份是按名字排的），但新进的那条一定在里面
+            recentEntries = recentFrom(rows)
+            visitsLoaded = true
+            renderItems()
           })
       }
 
@@ -1694,7 +1761,11 @@
           })
       }
 
-      // 保存成功后统一收尾。renamed 为真才重取列表：只改正文的话左栏那些名字没动，不用白跑一趟
+      /* 保存成功后统一收尾。renamed 为真才重取：只改正文的话名字没动，不用白跑两趟。
+
+         要重取的是两份，缺一不可：list 那份建的是 entryIds（正文里 `词条名` 认的
+         和左栏搜的都是它），visits 那份带的是名字 —— 左栏、顶栏那条链、记录弹窗里
+         摆的全是记录里带出来的名字，不重取就还是改名之前那个 */
       function finishSave(namo, content, renamed) {
 
         currentNamo = namo
@@ -1704,7 +1775,10 @@
 
         closeEditor()
 
-        if (renamed) loadList()
+        if (renamed) {
+          loadList()
+          loadVisits()
+        }
       }
 
       /*
@@ -1898,8 +1972,14 @@
         renderItems()
       }
 
-      // 按搜索框里的字筛一遍再画。entryIds 一直是按整份建的（见上面），
-      // 不跟着筛 —— 不然正文里 `词条名` 那些站内链接会被搜没
+      /* 左栏怎么摆。两种状态：
+         搜索框空着 —— 摆最近访问过的（recentEntries），没有就空着；
+         搜索框里有字 —— 改从整份词条里筛名字，没访问过的也能搜出来。
+         搜的时候走的是 allEntries 而不是 recentEntries：只搜最近访问过的话，
+         没进过左栏的词条就永远搜不到了。
+
+         entryIds 一直是按整份建的（见 renderList），不跟着筛 ——
+         不然正文里 `词条名` 那些站内链接会被搜没 */
       function renderItems() {
 
         var kw = keyword.trim().toLowerCase()
@@ -1908,12 +1988,23 @@
           ? allEntries.filter(function(item) {
               return item.name.toLowerCase().indexOf(kw) !== -1
             })
-          : allEntries
+          : recentEntries
 
-        // 一条都没有、或者一条都没筛出来，都亮这句话。
-        // 先写这句、再建条目，看着是「列表没到」而不是「没有内容」
-        emptyEl.textContent = kw ? '没有匹配的词条' : '还没有内容'
-        emptyEl.hidden = shown.length > 0
+        // 那行标题只在摆最近访问的时候对。搜出来的东西不是「最近访问」，
+        // 留着它就挂羊头卖狗肉了，收起来
+        listTitleEl.hidden = kw !== ''
+
+        /* 一条都没有、或者一条都没筛出来，都亮这句话。
+           先写这句、再建条目，看着是「列表没到」而不是「没有内容」。
+
+           不搜的时候还得等记录真拉回来：loadList 和 loadVisits 是并发的，
+           谁先回来不一定，loadList 先回来那一趟按的是一份空记录 ——
+           那会儿亮出来就是「还没有浏览记录」闪一下再被列表盖掉。
+           搜的时候不看这个：读的是 allEntries，有就有、没有就该说没有 */
+        if (kw || visitsLoaded) {
+          emptyEl.textContent = kw ? '没有匹配的词条' : '还没有浏览记录'
+          emptyEl.hidden = shown.length > 0
+        }
 
         // 改名后是重取回来的，先清掉旧的，不然两份会叠在一起
         listEl.textContent = ''
