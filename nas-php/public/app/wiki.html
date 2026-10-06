@@ -126,6 +126,19 @@
       margin: -20px 0 -20px -20px;
     }
 
+    /* 顶栏左端那条「最近走的路」。这一格里的按钮都是右对齐的，它靠 margin-right: auto
+       把自己顶到最左边 —— 那儿的左边缘跟下面正文栏（#area_4）齐平，看着像正文的一条注脚。
+       链路长了会顶到按钮上，所以自己省略号截断 */
+    .visit-chain {
+      min-width: 0;
+      margin-right: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
     /* 顶栏右边那一块，空着。
        那圈负 margin 跟 #area_1 是对称的：右边抵掉顶栏的 padding-right（顶栏自己又抵掉了
        body 的 padding-right），右边缘 = 屏幕最右；上下的 -20px 让它填满顶栏整条高度 ——
@@ -790,6 +803,19 @@
       color: var(--text);
     }
 
+    /* 记录里的词条名能点。正文里那种是带底色的方块（见 .doc-body a.wiki-link），
+       这儿一行就那么高点，方块太重，只留颜色和一条虚线下划线 */
+    .visit-link {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(91, 141, 239, .45);
+      cursor: pointer;
+    }
+
+    .visit-link:hover {
+      border-bottom-color: currentColor;
+    }
+
     .visit-time {
       flex: none;
       margin-left: auto;
@@ -814,6 +840,9 @@
     <div id="area_1" class="qb-toprow-left"></div>
 
     <div id="area_2" class="qb-toprow-right">
+      <!-- 最近走过的那条链：A->B->C。一条记录都没有时是空的，见 renderChain -->
+      <span id="visitChain" class="visit-chain"></span>
+
       <!-- 浏览记录：只读的一眼，摆在新前面的次要位 -->
       <button id="visitBtn" class="qb-btn qb-btn-ghost">浏览记录</button>
 
@@ -937,6 +966,7 @@
       var modalOkEl = document.getElementById('modalOk')
       var modalCancelEl = document.getElementById('modalCancel')
 
+      var visitChainEl = document.getElementById('visitChain')
       var visitBtnEl = document.getElementById('visitBtn')
       var visitModalEl = document.getElementById('visitModal')
       var visitListEl = document.getElementById('visitList')
@@ -970,6 +1000,11 @@
 
       // 浏览记录那个弹窗没有「答复」，只要记着关掉之后焦点还给谁
       var visitReturnFocus = null
+
+      /* 最近拉回来的那份记录，已经串成链。顶栏那条和弹窗里那串读的都是它 ——
+         每访问一个词条就重拉一遍（见 openDetail 尾巴），所以点开面板不用再等。
+         名字不叫 visitList：那跟装它的那个元素 visitListEl 只差两个字母，一眼看混 */
+      var visitChains = []
 
       // 点条目不走那个链接：正文拉回右栏显示，不跳页。
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
@@ -1018,6 +1053,19 @@
       })
 
       visitCloseEl.addEventListener('click', closeVisits)
+
+      // 点记录里的一条词条名就切过去。挂在列表上、不给每个链接挂 —— 行是每次重画的。
+      // 先关面板：留着它会盖住刚切过去的正文
+      visitListEl.addEventListener('click', function(e) {
+        var a = e.target.closest('.visit-link')
+
+        if (!a) return
+
+        e.preventDefault()
+
+        closeVisits()
+        openDetail(a.dataset.id)
+      })
 
       // 直接挂 loadVisits：它不收参数，传进去的 event 当没看见
       visitRefreshEl.addEventListener('click', loadVisits)
@@ -1099,7 +1147,9 @@
 
       // ===== 浏览记录 =====
 
-      // 拉一遍记录画上去。开面板和面板里那个「刷新」共用它
+      /* 拉一遍记录，串成链，两处一起更新：顶栏那条、弹窗里那串。
+         谁调它：进页面一次、每访问一个词条一次（openDetail 尾巴上）、面板里点「刷新」一次。
+         点「浏览记录」不调它 —— 那时候数据已经是新的了，开面板直接摆现成的 */
       function loadVisits() {
         var token = localStorage.getItem('access_token')
 
@@ -1111,8 +1161,22 @@
           })
           .then(function(res) {
             // 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示
-            renderVisits(mergeVisits(res.data || []))
+            visitChains = mergeVisits(res.data || [])
+
+            renderVisits(visitChains)
+            renderChain(visitChains)
           })
+      }
+
+      /* 顶栏左端那条「最近走的路」。
+         取的是最新那条链 —— 列表是新的在前，所以是第一条，也就是刚走完的那一段。
+         一条记录都没有就留空，不摆占位文字（新用户顶栏上不该多出一块没用的东西） */
+      function renderChain(list) {
+        var chain = list[0]
+
+        // 「路线：」跟链一起写：没有记录时整块（含这两个字）都不出现，
+        // 顶栏上不该留一个光秃秃的「路线：」占着
+        visitChainEl.textContent = chain ? '路线：' + chain.items.map(visitName).join('->') : ''
       }
 
       /* 记录本身是一行一次的流水，但看的人多半是顺着词条里的站内链接一路点下去的。
@@ -1130,7 +1194,7 @@
         chrono.forEach(function(v) {
           // 接得上：链尾那条的正文里链到了这一条，多半就是点着它过来的
           if (chain && (chain.tail.relationship || []).indexOf(v.meta_id) !== -1) {
-            chain.namos.push(visitName(v))
+            chain.items.push(v)
             chain.tail = v
 
             return
@@ -1139,14 +1203,15 @@
           // 接不上：前面那条链到此为止，这一条另起一条
           if (chain) chains.push(chain)
 
-          chain = { namos: [visitName(v)], tail: v }
+          chain = { items: [v], tail: v }
         })
 
         if (chain) chains.push(chain)
 
-        // 时间取链尾那条的：串出来这条落在列表里最后一跳原来的位置
+        /* 回的是这条链上每一跳的记录本身（不是拼好的名字）—— 摆的时候每一跳要单独成一个链接。
+           时间取链尾那条的：串出来这条落在列表里最后一跳原来的位置 */
         return chains.map(function(c) {
-          return { namo: c.namos.join('->'), visit_time: c.tail.visit_time }
+          return { items: c.items, visit_time: c.tail.visit_time }
         }).reverse()
       }
 
@@ -1155,16 +1220,15 @@
         return v.namo || '词条 #' + v.meta_id
       }
 
-      /* 顶栏那个按钮：拉一遍记录再开面板。
-         拉回来才开，不先开个空面板 —— 网慢的时候空列表闪一下比等一下更难受 */
+      /* 顶栏那个按钮：把现成的那串摆出来。
+         不在这儿拉数据 —— 每次访问词条都已经重拉过了（见 openDetail 尾巴），
+         所以按下去是瞬时的，不会先闪一下空的。要最新的就按面板里的「刷新」 */
       function openVisits() {
-        loadVisits().then(function() {
-          // 关掉之后焦点要还回去
-          visitReturnFocus = document.activeElement
+        // 关掉之后焦点要还回去
+        visitReturnFocus = document.activeElement
 
-          visitModalEl.hidden = false
-          visitCloseEl.focus()
-        })
+        visitModalEl.hidden = false
+        visitCloseEl.focus()
       }
 
       function closeVisits() {
@@ -1176,8 +1240,8 @@
         visitReturnFocus = null
       }
 
-      // 摆一行一条（并过的那些在 mergeVisits 里就成了一条）。
-      // 全走 textContent：词条名是用户填的，当 HTML 塞进去就是个注入口
+      // 摆一行一条（串成链的那些在 mergeVisits 里就成了一条，每一跳单独成一个链接）。
+      // 全走 textContent / createElement：词条名是用户填的，拼成 HTML 塞进去就是个注入口
       function renderVisits(list) {
         visitListEl.innerHTML = ''
 
@@ -1196,8 +1260,12 @@
 
           var name = document.createElement('span')
           name.className = 'visit-name'
-          // 名字在 mergeVisits 里就定好了（含「A->B」这种并过的和删掉词条的兜底）
-          name.textContent = v.namo
+
+          v.items.forEach(function(item, i) {
+            // 串起来的几条中间用 -> 连，每一跳自己是个链接
+            if (i) name.appendChild(document.createTextNode('->'))
+            name.appendChild(visitLink(item))
+          })
 
           var time = document.createElement('time')
           time.className = 'visit-time'
@@ -1207,6 +1275,25 @@
           row.appendChild(time)
           visitListEl.appendChild(row)
         })
+      }
+
+      // 记录里的一跳：库里还有这条就是能点的链接（点了切过去，见下面那个 click handler），
+      // 词条后来被删了名字就没了，只能当一段死文字摆着
+      function visitLink(item) {
+        if (!item.namo) {
+          var gone = document.createElement('span')
+          gone.textContent = visitName(item)
+
+          return gone
+        }
+
+        var a = document.createElement('a')
+        a.className = 'visit-link'
+        a.href = '#'
+        a.dataset.id = item.meta_id
+        a.textContent = item.namo
+
+        return a
       }
 
       // 秒 -> 「10-06 13:18」。补零自己写：toLocaleString 各浏览器出来的格式不一样
@@ -1262,6 +1349,10 @@
 
             // 换了词条就把编辑区收掉：它编的是刚才那一条，留着会张冠李戴
             closeEditor()
+
+            // 这一趟浏览后端刚记完（getDetail 里先记再回），所以现在重拉一遍，
+            // 顶栏那条链就跟着走到新的一条上 —— 不用等点开「浏览记录」才算
+            loadVisits()
           })
       }
 
@@ -1643,6 +1734,9 @@
       }
 
       loadList()
+
+      // 顶栏那条链一进页面就该有了，不能等点开「浏览记录」才出现
+      loadVisits()
     })()
   </script>
 </body>
