@@ -536,6 +536,19 @@
       background: rgba(91, 141, 239, .22);
     }
 
+    /* 库里没有这个词条的那种 `CCC`。底色、内距、字体都跟着上面那条走，
+       只把描边改成虚线、颜色换成 danger —— 一眼看出这条还没有，点了是去建它 */
+    .doc-body a.wiki-new {
+      color: var(--danger);
+      border-style: dashed;
+      border-color: rgba(255, 138, 128, .45);
+      background: rgba(255, 138, 128, .07);
+    }
+
+    .doc-body a.wiki-new:hover {
+      background: rgba(255, 138, 128, .18);
+    }
+
     .doc-body hr {
       margin: 22px 0;
       border: 0;
@@ -809,17 +822,28 @@
         openDetail(a.dataset.id)
       })
 
-      // 点正文里的 `词条名` 换过去。挂在 #doc 上、不给每个链接挂 —— 正文是每次重画的
+      // 点正文里的 `词条名`。挂在 #doc 上、不给每个链接挂 —— 正文是每次重画的
       docBodyEl.addEventListener('click', function(e) {
         var a = e.target.closest('a.wiki-link')
 
         if (!a) return
 
         e.preventDefault()
+
+        // 虚线那种是库里还没有的，先问一句要不要建，答「是」才开新建
+        if (a.classList.contains('wiki-new')) {
+          openNewIfWanted(a.dataset.name)
+          return
+        }
+
         openDetail(a.dataset.id)
       })
 
-      newBtnEl.addEventListener('click', openNew)
+      // 包一层：直接把 openNew 挂上，它第一个参数收到的会是 click 事件，
+      // 那东西会被当成词条名填进标题里
+      newBtnEl.addEventListener('click', function() {
+        openNew()
+      })
       editBtnEl.addEventListener('click', openEditor)
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
@@ -877,8 +901,16 @@
           })
       }
 
-      // 新建：编辑区空着打开，还没有 id，存的时候空着传给 save2
-      function openNew() {
+      // 正文里那条虚线链接点下去：问一句，答「是」才带着这个名字开新建
+      function openNewIfWanted(namo) {
+        if (!confirm('词条「' + namo + '」不存在，是否创建？')) return
+
+        openNew(namo)
+      }
+
+      // 新建：编辑区空着打开，还没有 id，存的时候空着传给 save2。
+      // 从上面那条路过来时带着名字，那就先把名字填上，正文照样是空的
+      function openNew(namo) {
 
         // 已经开着了就别重来一遍 —— 再填一次初值会把手改到一半的东西冲掉
         if (!editorEl.hidden) return
@@ -895,7 +927,7 @@
         docRowEl.hidden = false
         editBtnEl.hidden = true
 
-        editorNameEl.value = ''
+        editorNameEl.value = namo || ''
         editorBodyEl.value = ''
         editorMsgEl.textContent = ''
         editorEl.hidden = false
@@ -1021,25 +1053,32 @@
        * 表格、嵌套列表这些没有，认不出的行就当普通段落。
        *
        * 行内代码还有一层意思：`BBB` 这种，要是左栏正好有一条叫 BBB，就不当代码了，
-       * 渲染成站内链接，点了切过去（见 codeHtml）。
+       * 渲染成站内链接，点了切过去；库里没有这个名字的话，也渲染成链接（样式上虚线标出来），
+       * 点了问一句要不要建 —— 两种都见 codeHtml。
        *
-       * 转义是自己做的：先换掉 & < > 再往上套标签，所以标签只可能是这儿生成的那些，
-       * 正文里写 <script> 也不会被执行。
-       */
+       * 转义是自己做的：先换掉 & < > " ' 再往上套标签，所以标签只可能是这儿生成的那些，
+       * 正文里写 <script> 也不会被执行。引号也要换：词条名是用户填的，
+       * 里面带个 " 就能从 data-name 那个属性里戳出去 */
 
       function esc(s) {
-        return s.replace(/[&<>]/g, function(c) {
-          return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'
+        return s.replace(/[&<>"']/g, function(c) {
+          return c === '&' ? '&amp;'
+            : c === '<' ? '&lt;'
+            : c === '>' ? '&gt;'
+            : c === '"' ? '&quot;'
+            : '&#39;'
         })
       }
 
-      // 反引号里那一段。库里对得上名字的当站内词条，点它换过去；对不上的还是行内代码。
+      // 反引号里那一段。库里对得上名字的当站内词条，点它换过去；
+      // 对不上的也是个链接，只是点了先问要不要建新词条（见下面那个 click handler）。
       // 名字要在没转义的时候比 —— 库里存的是原文
       function codeHtml(code) {
         var id = entryIds[code]
 
+        // 带上名字而不是 id：库里还没有这条，没 id 可给
         if (id === undefined) {
-          return '<code>' + esc(code) + '</code>'
+          return '<a class="wiki-link wiki-new" href="#" data-name="' + esc(code) + '">' + esc(code) + '</a>'
         }
 
         return '<a class="wiki-link" href="#" data-id="' + id + '">' + esc(code) + '</a>'
@@ -1171,6 +1210,11 @@
             var list = res.data || []
 
             renderList(list)
+
+            // 列表换了 = 词条名那张表也换了，右栏那些 `词条名` 得重认一遍
+            //（刚建的那条要是没跟上，自己正文里引自己会显示成「还没建」的虚线链接）。
+            // 编辑区开着时不重画：那上面是手改到一半的预览，重画会把手写的冲掉
+            if (editorEl.hidden) renderDoc(currentNamo, currentContent)
 
             return list
           })
