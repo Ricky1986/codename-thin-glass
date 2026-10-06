@@ -872,7 +872,7 @@
       <!-- 「路线：」是顶栏这条链的入口，点开看全部 —— 那面板里摆的正是一行一条
            串好的链，顶栏这条只是其中最新的一段。没有链可摆时它跟 #visitChain
            一起收起来（见 renderChain） -->
-      <button id="chainBtn" class="qb-btn qb-btn-ghost" hidden>路线：</button>
+      <button id="chainBtn" class="qb-btn qb-btn-ghost" hidden>路线...</button>
 
       <!-- 最近走过的那条链：A->B->C。一条记录都没有时是空的，见 renderChain -->
       <span id="visitChain" class="visit-chain"></span>
@@ -882,7 +882,7 @@
       <button id="newBtn" class="qb-btn qb-btn-ghost">新建</button>
 
       <!-- 没选中词条时不给：没东西可编辑 -->
-      <button id="editBtn" class="qb-btn" hidden>编辑</button>
+      <button id="editBtn" class="qb-btn" hidden>编辑本页</button>
     </div>
   </header>
 
@@ -1286,35 +1286,45 @@
           })
       }
 
-      /* 顶栏左端那条「最近走的路」。前面那颗「路线」按钮是它的入口（点开看全部）。
+      /* 顶栏左端那条「最近走的路」。前面那颗「路线：」按钮是它的入口（点开看全部）。
          取的是最新那条链 —— 列表是新的在前，所以是第一条，也就是刚走完的那一段。
-         一条记录都没有就留空，不摆占位文字（新用户顶栏上不该多出一块没用的东西） */
+
+         首页这条路由上摆什么由 isNew 分两样（新建也走这条路，新词条还没有 id
+         能写进地址栏，见 openNew）：新建时是「首页->新建」，其余时候只摆「首页」
+         一项 —— 那是眼下站的地方，路还没起步。整块收起来的话顶栏左边一会有东西
+         一会没有，看着像哪一步出错了 */
       function renderChain(list) {
-        /* 没有链可摆时整块都不出现 —— 按钮和链一起收。这是顶栏上唯一开那个面板的
-           入口，可留一颗点了只看到「还没有浏览记录」的按钮占着更没意思 */
         visitChainEl.textContent = ''
         chainBtnEl.hidden = true
 
-        /* 首页和新建那会儿不摆：链尾是「眼下正看的这条」，这两处压根没有那一条，
-           摆出来指的是上一回打开的词条，跟眼前对不上。
-           新建走的也是首页那条路由（新词条还没有 id 能写进地址栏，见 openNew），一并盖住 */
-        if (routeKey === 'home') return
+        if (routeKey === 'home') {
+          chainBtnEl.hidden = false
 
+          /* 新建：编辑区里那条还没存、还不是词条，头上那下就能点回去
+             （跟顶栏那颗「Wiki」一个去处，点了没存的就丢了）。
+             其余时候就站在首页上，那项是「当前这条」，跟链尾一个道理，不给链接 */
+          visitChainEl.appendChild(isNew ? homeLink() : currentItem('首页'))
+
+          if (isNew) {
+            visitChainEl.appendChild(document.createTextNode('->'))
+            visitChainEl.appendChild(currentItem('新建'))
+          }
+
+          return
+        }
+
+        /* 不是首页又没有链可摆：按钮和链一起收。没登录的时候就是这种
+           （getDetail 记不下浏览，记录是空的），留一颗点了只看到
+           「还没有浏览记录」的按钮占着更没意思 */
         var chain = list[0]
 
         if (!chain) return
 
         chainBtnEl.hidden = false
 
-        /* 链头是「首页」：这条路是从那儿起步的（记录里没有这一跳，它是链的起点，
-           不是一次访问）。做成链接，跟中间几跳一样点得回去 ——
-           跟左边那颗「Wiki」去的是同一个地方 */
-        var home = document.createElement('a')
-        home.className = 'visit-link'
-        home.href = homeUrl()
-        home.dataset.home = '1'
-        home.textContent = '首页'
-        visitChainEl.appendChild(home)
+        // 链头是「首页」：这条路是从那儿起步的（记录里没有这一跳，它是链的起点，
+        // 不是一次访问），所以跟中间几跳一样做成链接
+        visitChainEl.appendChild(homeLink())
 
         chain.items.forEach(function(item, i) {
           // 前面一定有链头那一项，所以每一跳前面都接一个箭头（不像面板里是从中间串起的）
@@ -1323,15 +1333,35 @@
           // 最后一跳不给链接：它就是眼下正看的这条，点了等于原地再记一次浏览。
           // 前面几跳都是能回去的，做成链接（删掉的词条 visitLink 会退成一段文字）
           if (i === chain.items.length - 1) {
-            var here = document.createElement('span')
-            here.textContent = visitName(item)
-            visitChainEl.appendChild(here)
+            visitChainEl.appendChild(currentItem(visitName(item)))
 
             return
           }
 
           visitChainEl.appendChild(visitLink(item))
         })
+      }
+
+      // 链头那个「首页」。跟左边那颗「Wiki」去的是同一个地方
+      function homeLink() {
+        var a = document.createElement('a')
+
+        a.className = 'visit-link'
+        a.href = homeUrl()
+        // 链上别的一跳带的是词条 id，它没有 —— 点它走的是回首页那条路（见 visitChainEl 的 handler）
+        a.dataset.home = '1'
+        a.textContent = '首页'
+
+        return a
+      }
+
+      // 链尾那一项：眼下正看的这条，摆成一段死文字 —— 点它等于原地再记一次浏览
+      function currentItem(text) {
+        var el = document.createElement('span')
+
+        el.textContent = text
+
+        return el
       }
 
       /* 记录本身是一行一次的流水，但看的人多半是顺着词条里的站内链接一路点下去的。
@@ -1694,7 +1724,7 @@
 
         syncActions()
 
-        // 跟回首页一样：这一步没重拉记录，但顶上那条路线不该再摆着了（见 renderChain）
+        // 这一步没重拉记录，但顶上那条要换成「首页->新建」（见 renderChain）
         renderChain(visitChains)
 
         // 新建是先起名字再写正文，光标落在名字上（编辑那条是落在正文）
@@ -1745,6 +1775,10 @@
           docEmptyEl.hidden = false
 
           syncActions()
+
+          // 顶上那条得从「首页->新建」退回「首页」—— 它按 isNew 摆（见 renderChain），
+          // 这一步没重拉记录，得自己喊一声
+          renderChain(visitChains)
 
           return
         }
