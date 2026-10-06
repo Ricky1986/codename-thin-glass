@@ -773,10 +773,16 @@
     }
 
     /* ===== 访问记录那个弹窗 =====
-       跟确认框共用 .modal 和 .modal-box，只是里面装的是列表：宽一点，
-       长了自己在里面滚，不把弹窗顶出屏幕 */
+       跟确认框共用 .modal 和 .modal-box，只是里面装的是列表：宽一点。
+
+       高度钉死成「一页 5 条正好摆满」：末页不够 5 条时弹窗不跟着缩，翻页时
+       「关闭」那行不上上下下地跳。竖排 + 让列表吃掉剩下的高度，分页那行和
+       按钮才钉在底上。矮屏上跟着窗口收，别顶出屏幕（外面 .modal 还留 20px 边） */
     .visit-box {
       max-width: 460px;
+      height: min(360px, calc(100vh - 40px));
+      display: flex;
+      flex-direction: column;
     }
 
     /* 标题在左、「刷新」在右。标题得包一层元素，光一段文字没法被 space-between 推开 */
@@ -791,8 +797,12 @@
       color: var(--text);
     }
 
+    /* flex: 1 让它吃掉 .visit-box 定高里剩下的那块；min-height: 0 是给 flex 子项
+       松绑 —— 不然内容多了它把容器撑破，overflow 不生效。高度已经由外层管，
+       这儿不再自己限高 */
     .visit-list {
-      max-height: 52vh;
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       /* 底下那 18px 挪给 .visit-pager 了：分页那行在不在，列表到「关闭」的距离都差不多 */
       margin-bottom: 12px;
@@ -1171,8 +1181,9 @@
          要的是一次拿够、翻页在这边做，不是翻一页往回跑一趟 */
       var VISIT_MAX = 50
 
-      // 弹窗里一页摆几条链。52vh 那块地方，再多就得在页里滚了 —— 那分页就白分了
-      var VISIT_PER_PAGE = 10
+      // 弹窗里一页摆几条链。列表那块高度是按 5 条定的（.visit-box 定高），
+      // 再多就得在页里滚了 —— 那分页就白分了。改这儿要回去看 .visit-box
+      var VISIT_PER_PAGE = 5
 
       // 正看第几页，0 开头。开面板时归零，刷新后停在原地（页数不够了在 renderVisits 里收）
       var visitPage = 0
@@ -1679,8 +1690,8 @@
          只摆当前这一页（VISIT_PER_PAGE 条）。分页分的是这几十条链 ——
          记录一次就拉回来了（VISIT_MAX 条），翻页不用再跑一趟。
 
-         页内倒着摆：这一页最老的一条在最上头，最新的压在下面（第 1 页是 10,9,…,1，
-         第 2 页是 20,19,…,11）。分页切的是「哪十条」，不跟着倒 */
+         页内倒着摆：这一页最老的一条在最上头，最新的压在下面（第 1 页是 5,4,…,1，
+         第 2 页是 10,9,…,6）。分页切的是「哪五条」，不跟着倒 */
       function renderVisits(list) {
         visitListEl.innerHTML = ''
 
