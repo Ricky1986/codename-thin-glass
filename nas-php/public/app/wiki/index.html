@@ -448,8 +448,11 @@
     .doc-title {
       margin: 0 0 18px;
       padding-bottom: 16px;
-      font-size: 24px;
-      font-weight: 600;
+      /* 照搬维基百科条目标题：sun-yuchen 页屏幕上生效的是 .mw-body h1，
+         衬线栈（中文字形落到 serif→宋体），字号 1.8em(=28.8px) */
+      font-family: 'Linux Libertine', 'Georgia', 'Times', 'Source Serif 4', serif;
+      font-size: 28.8px;
+      font-weight: normal;
       letter-spacing: .3px;
       line-height: 1.4;
       border-bottom: 1px solid var(--border);
@@ -462,6 +465,9 @@
      * 换行由渲染出来的 <br> / <p> 负责，这儿就不用再 pre-wrap 了。
      */
     .doc-body {
+      /* 跟维基百科正文一致：屏幕上 body 就是 sans-serif —— 中文微软雅黑、拉丁 Arial。
+         不跟着 app 的 var(--font)，那套拉丁走 Segoe UI，跟维基不一样 */
+      font-family: sans-serif;
       font-size: 15px;
       line-height: 1.9;
       word-break: break-word;
@@ -482,7 +488,7 @@
       margin: 0 0 14px;
     }
 
-    /* 比 .doc-title（24px）小一档，别跟词条名抢 */
+    /* 比 .doc-title（28.8px）小一档，别跟词条名抢 */
     .doc-body h1,
     .doc-body h2,
     .doc-body h3,
