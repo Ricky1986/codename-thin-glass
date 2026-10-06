@@ -1126,6 +1126,12 @@
 
         e.preventDefault()
 
+        // 链头那个「首页」没有词条可拉，它走的是回首页那条路由
+        if (a.dataset.home) {
+          goHome()
+          return
+        }
+
         openDetail(a.dataset.id)
       })
 
@@ -1300,8 +1306,19 @@
 
         chainBtnEl.hidden = false
 
+        /* 链头是「首页」：这条路是从那儿起步的（记录里没有这一跳，它是链的起点，
+           不是一次访问）。做成链接，跟中间几跳一样点得回去 ——
+           跟左边那颗「Wiki」去的是同一个地方 */
+        var home = document.createElement('a')
+        home.className = 'visit-link'
+        home.href = homeUrl()
+        home.dataset.home = '1'
+        home.textContent = '首页'
+        visitChainEl.appendChild(home)
+
         chain.items.forEach(function(item, i) {
-          if (i) visitChainEl.appendChild(document.createTextNode('->'))
+          // 前面一定有链头那一项，所以每一跳前面都接一个箭头（不像面板里是从中间串起的）
+          visitChainEl.appendChild(document.createTextNode('->'))
 
           // 最后一跳不给链接：它就是眼下正看的这条，点了等于原地再记一次浏览。
           // 前面几跳都是能回去的，做成链接（删掉的词条 visitLink 会退成一段文字）
