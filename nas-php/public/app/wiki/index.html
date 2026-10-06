@@ -874,10 +874,11 @@
       <!-- 浏览记录：只读的一眼，摆在新前面的次要位 -->
       <button id="visitBtn" class="qb-btn qb-btn-ghost">浏览记录</button>
 
-      <!-- 新建什么时候都给：一条都没有时更要能建 -->
+      <!-- 开着编辑区（新建或者改已有的）时这两颗都收起来：那会儿能做的只有存或取消，
+           再摆一个「新建」「编辑」出来只会点错。什么时候放回来见 syncActions -->
       <button id="newBtn" class="qb-btn qb-btn-ghost">新建</button>
 
-      <!-- 没选中词条时不给：没东西可编辑（判断在 openDetail 里） -->
+      <!-- 没选中词条时不给：没东西可编辑 -->
       <button id="editBtn" class="qb-btn" hidden>编辑</button>
     </div>
   </header>
@@ -1279,11 +1280,16 @@
          取的是最新那条链 —— 列表是新的在前，所以是第一条，也就是刚走完的那一段。
          一条记录都没有就留空，不摆占位文字（新用户顶栏上不该多出一块没用的东西） */
       function renderChain(list) {
-        var chain = list[0]
-
         // 没有记录时整块（含「路线：」三个字）都不出现，
         // 顶栏上不该留一个光秃秃的「路线：」占着
         visitChainEl.textContent = ''
+
+        /* 首页和新建那会儿不摆：链尾是「眼下正看的这条」，这两处压根没有那一条，
+           摆出来指的是上一回打开的词条，跟眼前对不上。
+           新建走的也是首页那条路由（新词条还没有 id 能写进地址栏，见 openNew），一并盖住 */
+        if (routeKey === 'home') return
+
+        var chain = list[0]
 
         if (!chain) return
 
@@ -1569,7 +1575,11 @@
 
         docRowEl.hidden = true
         docEmptyEl.hidden = false
-        editBtnEl.hidden = true
+
+        syncActions()
+
+        // 回家这条路由不会重拉记录（记录没变），顶上那条路线得自己去按新路由重摆一遍
+        renderChain(visitChains)
       }
 
       // 前进/后退。两个都听：只改 hash 的那一跳只报 hashchange，跨着 ?id= 和 #/ 的
@@ -1609,13 +1619,13 @@
 
             docEmptyEl.hidden = true
             docRowEl.hidden = false
-            editBtnEl.hidden = false
 
             // 这一条是从库里拉回来的，刚才开的「新建」到这儿就算了结 ——
             // 不先退掉的话，下面 closeEditor 会把它当成新建取消，把刚拉回的正文腾空
             isNew = false
 
-            // 换了词条就把编辑区收掉：它编的是刚才那一条，留着会张冠李戴
+            // 换了词条就把编辑区收掉：它编的是刚才那一条，留着会张冠李戴。
+            // 顶栏那两颗按钮也归它管（下面 syncActions 里按新的 currentId 摆）
             closeEditor()
 
             // 这一趟浏览后端刚记完（getDetail 里先记再回），所以现在重拉一遍，
@@ -1654,12 +1664,16 @@
 
         docEmptyEl.hidden = true
         docRowEl.hidden = false
-        editBtnEl.hidden = true
 
         editorNameEl.value = namo || ''
         editorBodyEl.value = ''
         editorMsgEl.textContent = ''
         editorEl.hidden = false
+
+        syncActions()
+
+        // 跟回首页一样：这一步没重拉记录，但顶上那条路线不该再摆着了（见 renderChain）
+        renderChain(visitChains)
 
         // 新建是先起名字再写正文，光标落在名字上（编辑那条是落在正文）
         editorNameEl.focus()
@@ -1679,8 +1693,20 @@
 
         editorEl.hidden = false
 
+        syncActions()
+
         // 光标落在正文上：多半是来改内容的，名字那格要动点一下就行
         editorBodyEl.focus()
+      }
+
+      /* 顶栏那两颗按钮跟编辑区联动：编辑区开着（新建或者改已有的）就都收起来，
+         那会儿能做的只有在编辑区里存或取消；关掉了再按眼下选没选中词条摆回来。
+         改编辑区开合的地方都得喊一声，别各自去动 editBtnEl.hidden */
+      function syncActions() {
+        var editing = !editorEl.hidden
+
+        newBtnEl.hidden = editing
+        editBtnEl.hidden = editing || !currentId
       }
 
       function closeEditor() {
@@ -1695,7 +1721,8 @@
           currentContent = ''
           docRowEl.hidden = true
           docEmptyEl.hidden = false
-          editBtnEl.hidden = true
+
+          syncActions()
 
           return
         }
@@ -1703,6 +1730,8 @@
         // 改到一半取消：右栏这会儿预览的是编辑区里那份没存的，退回存着的那份。
         // 走到这儿时那两样已经是存着的值，重画一遍就是本来的样子
         renderDoc(currentNamo, currentContent)
+
+        syncActions()
       }
 
       // 这几个写接口收的都是表单编码的参数（后端那边走 input('param.')）
