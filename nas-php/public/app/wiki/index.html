@@ -804,7 +804,8 @@
     .visit-list {
       max-height: 52vh;
       overflow-y: auto;
-      margin-bottom: 18px;
+      /* 底下那 18px 挪给 .visit-pager 了：分页那行在不在，列表到「关闭」的距离都差不多 */
+      margin-bottom: 12px;
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -859,6 +860,37 @@
       font-size: 13px;
       color: var(--faint);
       text-align: center;
+    }
+
+    /* 翻页那一行：左边「上一页」、中间页码、右边「下一页」。
+       只有一页时整行收起来（见 renderVisitPager） */
+    .visit-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    /* 页码走等宽 + 表格数字：从 9/10 翻到 10/10 时那行字不会左右跳 */
+    .visit-page-info {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 翻到头那颗按不动。鼠标上去不能再亮起来 —— 看着像还能点。
+       跟 .qb-btn:hover 一样是 (0,2,0)，靠写在它后头压住；
+       带 :hover 那条是 (0,3,0)，压 .qb-btn-ghost:hover 不用看顺序 */
+    .qb-btn:disabled,
+    .qb-btn:disabled:hover {
+      color: var(--faint);
+      background: transparent;
+      border-color: var(--border);
+      box-shadow: none;
+      filter: none;
+      cursor: default;
     }
 
     /* ===== 接口没回来的那段时间 =====
@@ -1034,6 +1066,14 @@
 
       <div id="visitList" class="visit-list"></div>
 
+      <!-- 分页。一次拉回来的记录最多 100 行，串成链也就几十条，一屏摆不下。
+           只有一页时这行是收起来的（见 renderVisitPager） -->
+      <div id="visitPager" class="visit-pager" hidden>
+        <button id="visitPrev" class="qb-btn qb-btn-ghost">上一页</button>
+        <span id="visitPageInfo" class="visit-page-info"></span>
+        <button id="visitNext" class="qb-btn qb-btn-ghost">下一页</button>
+      </div>
+
       <div class="modal-btns">
         <button id="visitClose" class="qb-btn qb-btn-ghost">关闭</button>
       </div>
@@ -1082,6 +1122,10 @@
       var visitListEl = document.getElementById('visitList')
       var visitRefreshEl = document.getElementById('visitRefresh')
       var visitCloseEl = document.getElementById('visitClose')
+      var visitPagerEl = document.getElementById('visitPager')
+      var visitPageInfoEl = document.getElementById('visitPageInfo')
+      var visitPrevEl = document.getElementById('visitPrev')
+      var visitNextEl = document.getElementById('visitNext')
 
       var loadingEl = document.getElementById('loading')
 
@@ -1128,6 +1172,17 @@
          每访问一个词条就重拉一遍（见 openDetail 尾巴），所以点开面板不用再等。
          名字不叫 visitList：那跟装它的那个元素 visitListEl 只差两个字母，一眼看混 */
       var visitChains = []
+
+      /* 「浏览记录」最多认多少条。后端 visits() 那条 SQL 就是 LIMIT 100，这儿再截一刀：
+         分页、顶栏那条链、左栏那份「最近访问」全是按这份算的，接口哪天放宽了
+         这页也不至于跟着把面板撑爆。两个数要一起改 */
+      var VISIT_MAX = 100
+
+      // 弹窗里一页摆几条链。52vh 那块地方，再多就得在页里滚了 —— 那分页就白分了
+      var VISIT_PER_PAGE = 10
+
+      // 正看第几页，0 开头。开面板时归零，刷新后停在原地（页数不够了在 renderVisits 里收）
+      var visitPage = 0
 
       // 点条目不走那个链接：正文拉回右栏显示，不跳页。
       // 拦在列表上、不给每条挂 onclick —— 条目是现建的，挂一次就都管上了
@@ -1210,6 +1265,16 @@
 
       // 直接挂 loadVisits：它不收参数，传进去的 event 当没看见
       visitRefreshEl.addEventListener('click', loadVisits)
+
+      // 翻页只是把现成的那串换个页摆，不再拉一次接口 —— 记录一次就拉全了，
+      // 分页分的是摆出来的那几十条链，不是后端那 100 行（见 renderVisits）
+      visitPrevEl.addEventListener('click', function() {
+        goVisitPage(visitPage - 1)
+      })
+
+      visitNextEl.addEventListener('click', function() {
+        goVisitPage(visitPage + 1)
+      })
 
       // Esc 当取消。挂在 document 上 —— 焦点不保证在弹窗里。
       // 回车不在这儿接：那几个都是真 button，浏览器自己会把它当点击。
@@ -1402,8 +1467,9 @@
             return res.json()
           })
           .then(function(res) {
-            // 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示
-            var rows = res.data || []
+            /* 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示。
+               列表本来就是新的在前（后端 ORDER BY id DESC），截前 100 条就是最近那 100 条 */
+            var rows = (res.data || []).slice(0, VISIT_MAX)
 
             visitChains = mergeVisits(rows)
 
@@ -1596,6 +1662,11 @@
         // 关掉之后焦点要还回去
         visitReturnFocus = document.activeElement
 
+        /* 每次开都从第一页起 —— 上一回翻到第几页，跟这次要看的没关系。
+           这儿只是拿现成的那份重摆一遍，没有再拉接口，按下去照样是瞬时的 */
+        visitPage = 0
+        renderVisits(visitChains)
+
         visitModalEl.hidden = false
         visitCloseEl.focus()
       }
@@ -1609,12 +1680,18 @@
         visitReturnFocus = null
       }
 
-      // 摆一行一条（串成链的那些在 mergeVisits 里就成了一条，每一跳单独成一个链接）。
-      // 全走 textContent / createElement：词条名是用户填的，拼成 HTML 塞进去就是个注入口
+      /* 摆一行一条（串成链的那些在 mergeVisits 里就成了一条，每一跳单独成一个链接）。
+         全走 textContent / createElement：词条名是用户填的，拼成 HTML 塞进去就是个注入口。
+
+         只摆当前这一页（VISIT_PER_PAGE 条）。分页分的是这几十条链，不是后端那 100 行 ——
+         接口一次就把记录全拉回来了，翻页不用再跑一趟 */
       function renderVisits(list) {
         visitListEl.innerHTML = ''
 
         if (!list.length) {
+          visitPage = 0
+          renderVisitPager(0)
+
           var none = document.createElement('div')
           none.className = 'visit-none'
           none.textContent = '还没有浏览记录'
@@ -1623,7 +1700,15 @@
           return
         }
 
-        list.forEach(function(v) {
+        var pages = Math.ceil(list.length / VISIT_PER_PAGE)
+
+        /* 刷新后记录可能短了（后端只留最近 100 行），正看的这页就没了。
+           收到最后一页，别摆一个空的出来 */
+        if (visitPage > pages - 1) visitPage = pages - 1
+
+        var from = visitPage * VISIT_PER_PAGE
+
+        list.slice(from, from + VISIT_PER_PAGE).forEach(function(v) {
           var row = document.createElement('div')
           row.className = 'visit-row'
 
@@ -1644,6 +1729,28 @@
           row.appendChild(time)
           visitListEl.appendChild(row)
         })
+
+        renderVisitPager(pages)
+      }
+
+      /* 翻页那一行。一页就装得下时整行收起来 —— 为翻不动的两页摆两个灰按钮没意思。
+         到头那颗按不动（disabled 那条样式见 <style> 里） */
+      function renderVisitPager(pages) {
+        visitPagerEl.hidden = pages < 2
+
+        if (visitPagerEl.hidden) return
+
+        visitPageInfoEl.textContent = (visitPage + 1) + ' / ' + pages
+
+        visitPrevEl.disabled = visitPage === 0
+        visitNextEl.disabled = visitPage === pages - 1
+      }
+
+      // 翻页：换一页重摆一遍。越界的参数由 renderVisits 收（按不动那颗本来就点不了）
+      function goVisitPage(page) {
+        visitPage = page
+
+        renderVisits(visitChains)
       }
 
       // 记录里的一跳：库里还有这条就是能点的链接（点了切过去，见下面那个 click handler），
