@@ -163,8 +163,8 @@
 
     /* 左栏这一格：固定 260px 宽，高度钉死跟 #docRow（正文那一栏）一样 ——
        屏幕高度减掉顶栏那 75px，跟 .doc-wrap 用的是同一个数（顶栏高度怎么来的见那边）。
-       词条列表长了就在这一格里滚（overflow-y），不把整页拉长，
-       两栏的下边缘也就齐平了。
+       竖排：搜索框钉在最上面，剩下的全归列表；列表长了在自己那儿滚（overflow-y），
+       不把整页拉长，两栏的下边缘也就齐平了。
        它自己不带任何样式（边框、底色都是 .item 的），只是个槽位。
        那几条负 margin 是把它从 body/#app 的内缩里拽出来：
        左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
@@ -174,24 +174,53 @@
       flex: none;
       width: 260px;
       height: calc(100vh - 75px);
-      /* 里面是词条列表，这圈 padding 就是它离这一格四边的距离 */
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      /* 里面是搜索框和词条列表，这圈 padding 就是它们离这一格四边的距离 */
       padding: 20px;
-      /* 滚动条长在这一格上：列表本身不写高度，装不下由这儿兜着 */
-      overflow-y: auto;
       /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
          这 1px 从 260px 里吃，不会把右边推开 */
       border-right: 1px solid var(--border-weak);
       margin: -20px 0 -20px -20px;
     }
 
+    /* 搜索框跟 file.html / documents.html 那个同款，只是这儿要撑满一栏 */
+    .search {
+      flex: none;
+      width: 100%;
+      height: 34px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .search::placeholder {
+      color: var(--faint);
+    }
+
+    .search:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(91, 141, 239, .18);
+    }
+
     /* ===== 词条列表（从 wiki.html 搬过来） ===== */
 
-    /* 一张张独立的卡片往下排。这儿不写高度：能占多高由 .qb-side 的可视区说了算，
-       装不下就在那一格上滚（那边 overflow-y） */
+    /* 一张张独立的卡片往下排。高度不写死：内容矮就是内容那么高 ——
+       空的时候 0 高，下面那句「还没有内容」才不会被顶出去；
+       长了由 flex-shrink 收回来在自己这儿滚（min-height:0 是必须的，
+       不写的话 flex 子项不肯缩到内容以下，只会把 .qb-side 撑长） */
     .list {
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     .item {
@@ -670,6 +699,10 @@
 
   <div id="app">
     <div id="area_3" class="qb-side">
+      <!-- 搜索框钉在这一格顶上：它是竖排 flex 的第一项、不参与伸缩，
+           下面的列表再长也顶不动它 -->
+      <input id="wikiSearch" class="search" type="search" placeholder="搜索词条名">
+
       <!-- 词条列表，条目由 JS 按 /wiki/list 的返回现建（见文件末尾） -->
       <div id="wikiList" class="list"></div>
 
@@ -723,6 +756,7 @@
     (function() {
       var listEl = document.getElementById('wikiList')
       var emptyEl = document.getElementById('wikiEmpty')
+      var searchEl = document.getElementById('wikiSearch')
 
       var newBtnEl = document.getElementById('newBtn')
       var editBtnEl = document.getElementById('editBtn')
@@ -749,6 +783,11 @@
       // 词条名 -> id。正文里 `名字` 那种站内链接靠它认，跟着左栏列表一起刷新。
       // 用 Object.create(null) 是防着词条名叫 constructor、__proto__ 这种自带键
       var entryIds = Object.create(null)
+
+      // 拉回来的整份词条，和搜索框里那几个字。左栏显示什么由这两样算出来，
+      // 所以「重取列表」和「边打字边筛」都走 renderItems 一个出口
+      var allEntries = []
+      var keyword = ''
 
       // 编辑区里开的是不是一条还没建的新词条。新建时上面那两样都是空的
       var isNew = false
@@ -778,6 +817,12 @@
       editBtnEl.addEventListener('click', openEditor)
       editorCancelEl.addEventListener('click', closeEditor)
       editorSaveEl.addEventListener('click', saveEditor)
+
+      // 边打字边筛，按词条名。不用回车
+      searchEl.addEventListener('input', function() {
+        keyword = searchEl.value
+        renderItems()
+      })
 
       // 打字就重画右栏：预览的是编辑区那两个值本身，没存也看得见
       editorNameEl.addEventListener('input', preview)
@@ -1127,6 +1172,8 @@
 
       function renderList(list) {
 
+        allEntries = list
+
         entryIds = Object.create(null)
 
         list.forEach(function(item) {
@@ -1134,13 +1181,30 @@
           if (entryIds[item.name] === undefined) entryIds[item.name] = item.id
         })
 
-        // 一条都没有才亮空状态。先写这句、再建条目，看着是「列表没到」而不是「没有内容」
-        emptyEl.hidden = list.length > 0
+        renderItems()
+      }
+
+      // 按搜索框里的字筛一遍再画。entryIds 一直是按整份建的（见上面），
+      // 不跟着筛 —— 不然正文里 `词条名` 那些站内链接会被搜没
+      function renderItems() {
+
+        var kw = keyword.trim().toLowerCase()
+
+        var shown = kw
+          ? allEntries.filter(function(item) {
+              return item.name.toLowerCase().indexOf(kw) !== -1
+            })
+          : allEntries
+
+        // 一条都没有、或者一条都没筛出来，都亮这句话。
+        // 先写这句、再建条目，看着是「列表没到」而不是「没有内容」
+        emptyEl.textContent = kw ? '没有匹配的词条' : '还没有内容'
+        emptyEl.hidden = shown.length > 0
 
         // 改名后是重取回来的，先清掉旧的，不然两份会叠在一起
         listEl.textContent = ''
 
-        list.forEach(function(item) {
+        shown.forEach(function(item) {
             var a = document.createElement('a')
 
             a.className = 'item'
