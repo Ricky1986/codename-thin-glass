@@ -57,6 +57,9 @@ SQL;
   // api: 当前用户的浏览记录，新的在前。
   //记的时候是一行一次，所以同一个词条看几遍就有几行 —— 这儿如实回流水，不去重、不合并。
   //LEFT JOIN：词条后来被删了，那几行记录也该留着（没了名字就只回 meta_id）
+  //
+  //一次回 50 条，翻页在前端做（那边拿着这 50 条自己分页，不再一趟趟往回要）。
+  //要改这个数，wiki/index.html 里的 VISIT_MAX 得跟着改，不然那边会把多出来的截掉
   function visits()
   {
     $sql = <<<SQL
@@ -64,7 +67,7 @@ SQL;
   LEFT JOIN vb_wiki_meta m ON m.id = v.meta_id
   WHERE v.user_id = :uid
   ORDER BY v.id DESC
-  LIMIT 100
+  LIMIT 50
 SQL;
 
     $rows = Db::query($sql, ['uid' => get_current_user_id()]);

@@ -811,7 +811,7 @@
       border-radius: 8px;
     }
 
-    /* 一行一条流水。名字占剩余宽度，时间钉在右边 —— 名字长的自己省略号 */
+    /* 一行一条流水。时间在最前、宽度固定，后面跟那条链 —— 链长了自己省略号 */
     .visit-row {
       display: flex;
       align-items: baseline;
@@ -846,9 +846,10 @@
       border-bottom-color: currentColor;
     }
 
+    /* 摆在最前面那一列。flex: none 让它按内容定宽 —— 等宽字体 + 每行都是
+       一样的位数（MM-DD HH:MM:SS），一列下来自然对齐；后面那条链再长也挤不动它 */
     .visit-time {
       flex: none;
-      margin-left: auto;
       font-family: var(--mono);
       font-size: 12px;
       color: var(--faint);
@@ -1066,8 +1067,8 @@
 
       <div id="visitList" class="visit-list"></div>
 
-      <!-- 分页。一次拉回来的记录最多 100 行，串成链也就几十条，一屏摆不下。
-           只有一页时这行是收起来的（见 renderVisitPager） -->
+      <!-- 分页。一次往回要 50 条记录（见 VISIT_MAX），串成链也就几十条，一屏摆不下。
+           翻页在这边做，不再往回跑 —— 只有一页时这行整条收起来（见 renderVisitPager） -->
       <div id="visitPager" class="visit-pager" hidden>
         <button id="visitPrev" class="qb-btn qb-btn-ghost">上一页</button>
         <span id="visitPageInfo" class="visit-page-info"></span>
@@ -1173,10 +1174,10 @@
          名字不叫 visitList：那跟装它的那个元素 visitListEl 只差两个字母，一眼看混 */
       var visitChains = []
 
-      /* 「浏览记录」最多认多少条。后端 visits() 那条 SQL 就是 LIMIT 100，这儿再截一刀：
-         分页、顶栏那条链、左栏那份「最近访问」全是按这份算的，接口哪天放宽了
-         这页也不至于跟着把面板撑爆。两个数要一起改 */
-      var VISIT_MAX = 100
+      /* 「浏览记录」一次往回要多少条 —— 后端 visits() 那条 SQL 就 LIMIT 这个数，
+         两边得一起改（那边给多了这儿会截掉，给少了翻页就少几页）。
+         要的是一次拿够、翻页在这边做，不是翻一页往回跑一趟 */
+      var VISIT_MAX = 50
 
       // 弹窗里一页摆几条链。52vh 那块地方，再多就得在页里滚了 —— 那分页就白分了
       var VISIT_PER_PAGE = 10
@@ -1266,8 +1267,8 @@
       // 直接挂 loadVisits：它不收参数，传进去的 event 当没看见
       visitRefreshEl.addEventListener('click', loadVisits)
 
-      // 翻页只是把现成的那串换个页摆，不再拉一次接口 —— 记录一次就拉全了，
-      // 分页分的是摆出来的那几十条链，不是后端那 100 行（见 renderVisits）
+      // 翻页只是把现成的那串换个页摆，不再拉一次接口 —— 那 50 条一次就拿全了，
+      // 分的是摆出来的这几十条链（见 renderVisits）
       visitPrevEl.addEventListener('click', function() {
         goVisitPage(visitPage - 1)
       })
@@ -1468,7 +1469,7 @@
           })
           .then(function(res) {
             /* 没登录的话后端回 401，data 是 null，那就按「一条都没有」显示。
-               列表本来就是新的在前（后端 ORDER BY id DESC），截前 100 条就是最近那 100 条 */
+               列表本来就是新的在前（后端 ORDER BY id DESC），截前 VISIT_MAX 条就是最近那些 */
             var rows = (res.data || []).slice(0, VISIT_MAX)
 
             visitChains = mergeVisits(rows)
@@ -1683,8 +1684,8 @@
       /* 摆一行一条（串成链的那些在 mergeVisits 里就成了一条，每一跳单独成一个链接）。
          全走 textContent / createElement：词条名是用户填的，拼成 HTML 塞进去就是个注入口。
 
-         只摆当前这一页（VISIT_PER_PAGE 条）。分页分的是这几十条链，不是后端那 100 行 ——
-         接口一次就把记录全拉回来了，翻页不用再跑一趟 */
+         只摆当前这一页（VISIT_PER_PAGE 条）。分页分的是这几十条链 ——
+         记录一次就拉回来了（VISIT_MAX 条），翻页不用再跑一趟 */
       function renderVisits(list) {
         visitListEl.innerHTML = ''
 
@@ -1702,7 +1703,7 @@
 
         var pages = Math.ceil(list.length / VISIT_PER_PAGE)
 
-        /* 刷新后记录可能短了（后端只留最近 100 行），正看的这页就没了。
+        /* 刷新后记录可能短了（后端只留最近 VISIT_MAX 条），正看的这页就没了。
            收到最后一页，别摆一个空的出来 */
         if (visitPage > pages - 1) visitPage = pages - 1
 
@@ -1725,8 +1726,10 @@
           time.className = 'visit-time'
           time.textContent = fmtTime(v.visit_time)
 
-          row.appendChild(name)
+          // 时间在前、链在后：这一列等宽、宽度也固定，一眼扫下来对齐的是时间，
+          // 名字长短不齐也不碍着
           row.appendChild(time)
+          row.appendChild(name)
           visitListEl.appendChild(row)
         })
 
@@ -1773,7 +1776,7 @@
         return a
       }
 
-      // 秒 -> 「10-06 13:18」。补零自己写：toLocaleString 各浏览器出来的格式不一样
+      // 秒 -> 「10-06 13:18:05」。补零自己写：toLocaleString 各浏览器出来的格式不一样
       function fmtTime(sec) {
         var d = new Date(sec * 1000)
 
@@ -1781,7 +1784,8 @@
           return n < 10 ? '0' + n : '' + n
         }
 
-        return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+        return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+          p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
       }
 
       // 右栏那一格：名字 + 渲染过的正文。看词条、编辑预览、保存后收尾都走它，
