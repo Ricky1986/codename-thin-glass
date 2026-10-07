@@ -54,34 +54,87 @@
     }
 
     /* ---------- 左上角悬浮的编辑器入口 ---------- */
-    .editor-link {
+    .editor-bar {
       position: fixed;
       left: 12px;
       top: 12px;
       z-index: 10;
+      display: flex;
+      align-items: stretch;
+      transition: left .2s ease;
+    }
+
+    /* 收起是把宽度收到 0（不是挪走），这样开关会跟着滑到最左边。
+       描边用 inset 阴影而不是 border：border 收不掉，会留下 2px 缝，开关就贴不住边 */
+    .editor-link {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      box-sizing: border-box;
+      max-width: 160px;
+      margin-right: 6px;
       padding: 6px 14px;
-      border: 1px solid var(--line-2);
       border-radius: 6px;
+      box-shadow: inset 0 0 0 1px var(--line-2);
       background: var(--raise);
       color: var(--ink);
       font-size: 13px;
       line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
       text-decoration: none;
+      transition: box-shadow .15s ease, max-width .2s ease, padding .2s ease,
+                  margin-right .2s ease, opacity .2s ease;
+    }
+
+    .editor-link:hover {
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    /* 收起：入口缩没，开关滑到 0 贴住屏幕左边 */
+    .editor-bar.collapsed {
+      left: 0;
+    }
+
+    .editor-bar.collapsed .editor-link {
+      max-width: 0;
+      margin-right: 0;
+      padding-left: 0;
+      padding-right: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 收起 / 展开的开关，跟着入口一起贴在左上角 */
+    .editor-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 22px;
+      padding: 0;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink);
+      cursor: pointer;
       transition: border-color .15s ease;
     }
 
+    .editor-toggle:hover {
+      border-color: var(--accent);
+    }
+
     /* 不写尺寸的话内联 svg 会按 300×150 撑开 */
-    .editor-link svg {
+    .editor-bar svg {
       flex: none;
       width: 14px;
       height: 14px;
     }
 
-    .editor-link:hover {
-      border-color: var(--accent);
+    /* 箭头指哪边，就往哪边收 */
+    .editor-bar.collapsed .editor-toggle svg {
+      transform: scaleX(-1);
     }
 
     /* ---------- 卡片 ---------- */
@@ -501,12 +554,20 @@
 
 <body>
 
-  <a class="editor-link" href="/app/homepage-edit.html">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>编辑个人信息
-  </a>
+  <div class="editor-bar" id="editor-bar">
+    <a class="editor-link" href="/app/homepage-edit.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>编辑个人信息
+    </a>
+
+    <button class="editor-toggle" id="editor-toggle" type="button" aria-expanded="true" aria-label="收起">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+    </button>
+  </div>
 
   <div class="wrap">
 
@@ -638,6 +699,19 @@
   </div>
 
   <script>
+    // 左上角的编辑器入口：点右边那个箭头就收到屏幕左边去，再点一下放回来
+    (function() {
+      var bar = document.getElementById('editor-bar');
+      var toggle = document.getElementById('editor-toggle');
+      if (!bar || !toggle) return;
+
+      toggle.addEventListener('click', function() {
+        var collapsed = bar.classList.toggle('collapsed');
+        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggle.setAttribute('aria-label', collapsed ? '展开' : '收起');
+      });
+    })();
+
     (function() {
       var root = document.getElementById('profile-tabs');
       if (!root) return;
@@ -771,14 +845,14 @@
           nameBox.textContent = err.message || '加载失败';
         });
 
-      // 编辑器只给自己用：看的是别人的主页就把它藏了。
+      // 编辑器只给自己用：看的是别人的主页就把它藏了（连收起开关一起）。
       // 前端只存了 token、没存自己的 id，所以不带参数再问一次 /users/info，
       // 回来那个就是当前登录用户。没带 user_id 时这页看的就是自己，不用问
       if (!userId) return;
 
       getJson('/users/info').then(function(me) {
         if (String(me.id) !== userId) {
-          document.querySelector('.editor-link').style.display = 'none';
+          document.getElementById('editor-bar').style.display = 'none';
         }
       }).catch(function() {
         // 认不出自己是谁就先留着：编辑器反正只改自己的简历，多显示一个链接不出事
