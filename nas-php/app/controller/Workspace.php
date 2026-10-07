@@ -289,6 +289,49 @@ class Workspace extends BaseController
   }
 
   /**
+   * 读 public/json 下 refresh 写出的那份 json
+   *
+   * 文件不在或者内容不是数组时回退，调用方各自给个合理的空值。
+   *
+   * @param string $name 文件名，如 git-updates.json
+   */
+  private function readPublicJson(string $name, array $fallback): array
+  {
+    $file = dirname(__DIR__, 2) . '/public/json/' . $name;
+    if (!is_file($file)) {
+      trace("Workspace: 缺少 public/json/{$name}", 'warning');
+      return $fallback;
+    }
+
+    $data = json_decode(file_get_contents($file), true);
+
+    return is_array($data) ? $data : $fallback;
+  }
+
+  /**
+   * GET /workspace/updates
+   * 贡献图的原始数据，就是 refresh 写出的 public/json/git-updates.json。
+   *
+   * 为什么不直接让前端去取那个静态文件：静态文件不经过 ThinkPHP，
+   * 也就没有 Cors 中间件加的 Access-Control-Allow-Origin。前端在 nas-web
+   * 那个源上跨域读它会被浏览器拦掉，所以绕一道接口，借中间件把头带上。
+   */
+  public function updates()
+  {
+    return die_json(data: $this->readPublicJson('git-updates.json', []));
+  }
+
+  /**
+   * GET /workspace/stats
+   * 右侧仓库面板的数据，就是 refresh 写出的 public/json/repos.json。
+   * 走接口的理由同 updates()。
+   */
+  public function stats()
+  {
+    return die_json(data: $this->readPublicJson('repos.json', []));
+  }
+
+  /**
    * GET /workspace/day?date=2026-08-05
    * 某一天的提交明细
    */

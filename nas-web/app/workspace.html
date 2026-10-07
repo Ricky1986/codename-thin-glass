@@ -548,11 +548,13 @@
     .catch(() => null);
 
   // ── fetch data ──────────────────────────────────
-  // 下面两个 json 是 /workspace/refresh 现写出来的（写到 nas-php 的 public/json/），
-  // 所以也得走后端；读 nas-web 自己那份的话，刷新就成了白刷 —— 那份永远不会变。
+  // 数据是 /workspace/refresh 现写出来的(写到 nas-php 的 public/json/),得走接口拿。
+  // 不能直接取那个静态文件:静态文件不经过 ThinkPHP,拿不到 Cors 中间件加的
+  // Access-Control-Allow-Origin,从 nas-web 这个源跨域读会被浏览器拦掉。
+  // 接口回的是 {code,msg,data} 信封,数据在 data 里,取不到就当空的。
   await refreshed;
-  const res = await fetch(API_BASE + '/json/git-updates.json');
-  const raw = await res.json();
+  const res = await fetch(API_BASE + '/workspace/updates');
+  const raw = (await res.json()).data || [];
 
   const dataMap = {};
   let totalCommits = 0;
@@ -710,8 +712,9 @@
   (async function renderRepos() {
     try {
       await refreshed;
-      const res = await fetch(API_BASE + '/json/repos.json');
-      const list = await res.json();
+      // 同上面那张图,走接口拿(理由见「fetch data」那段注释)
+      const res = await fetch(API_BASE + '/workspace/stats');
+      const list = (await res.json()).data || [];
       if (!list.length) return;
 
       document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
