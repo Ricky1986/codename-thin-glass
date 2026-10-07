@@ -620,7 +620,7 @@
       position: absolute;
       left: 10px;
       top: calc(var(--taskbar-h) + 10px);
-      width: 320px;
+      width: 400px;
       max-height: 70vh;
       padding: 12px;
       background: rgba(28, 30, 40, .92);
@@ -675,7 +675,7 @@
       background: rgba(255, 255, 255, .1);
     }
 
-    /* 格子窄(约 90px),长名字让它省略而不是把格子撑开 */
+    /* 格子不算宽(约 91px),长名字让它省略而不是把格子撑开 */
     #start-menu .sm-item > span:last-child {
       max-width: 100%;
       overflow: hidden;
@@ -684,7 +684,7 @@
     }
 
     #start-menu .sm-item .icon {
-      font-size: 24px;
+      font-size: 36px;
       line-height: 1;
     }
 
