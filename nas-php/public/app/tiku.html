@@ -1088,7 +1088,7 @@
         <div id="sideEmpty" class="module-card-empty" hidden>还没有模块</div>
 
         <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
-             建完不自动勾上：新模块是空的，勾了立刻就是「暂无题目」 -->
+             建完不自动勾上：新模块是空的，勾了右边立刻就是空的 -->
         <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
 
         <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
@@ -1103,7 +1103,7 @@
     </div>
 
     <main id="area_4" class="qb-main">
-      <div id="emptyBox" class="qb-empty" hidden>暂无题目</div>
+      <div id="emptyBox" class="qb-empty" hidden>通过模块和标记筛选题目</div>
 
       <div id="card" class="qb-item" hidden>
         <!-- 会滚的那一块：题目 / 答案 /「看答案」。长答案在这块里滚，
@@ -1641,7 +1641,7 @@
         getModules()
       }
 
-      // 题目卡片和翻页条。current = list[index]，没有就是「暂无题目」
+      // 题目卡片和翻页条。current = list[index]，没有就是空状态那句话
       function renderMain() {
         var current = state.list[state.index] || null
 
@@ -1668,9 +1668,9 @@
         card.hidden = !current
         pager.hidden = !state.list.length
 
-        // 一个模块都没勾时右边也是空的，但原因不是「没有题」，话得说准，
-        // 不然看着像题丢了
-        emptyBox.textContent = state.filterModuleIds.length ? '暂无题目' : '先在左边勾选模块'
+        // 一句话说两种情况（一个模块都没勾、勾了但筛出来是空的）：空的原因都是
+        // 「当前这套筛选条件下没有题」，不是题丢了，所以不分成两句报不同的原因
+        emptyBox.textContent = '通过模块和标记筛选题目'
 
         if (current) {
           // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
@@ -1915,7 +1915,7 @@
         sideName.value = ''
       }
 
-      // 建完只把行收起，不动勾选（新模块是空的，勾上立刻就是「暂无题目」）
+      // 建完只把行收起，不动勾选（新模块是空的，勾上右边立刻就是空的）
       function addSideModule() {
         var name = sideName.value.trim()
         if (!name) {
@@ -2340,7 +2340,7 @@
       })
 
       // 先取开关，再取勾选，勾选那个带着取模块清单和题目（见 getPicked），后两个不再在这儿发。
-      // 也不在这儿先 renderMain 画一遍空状态：勾过模块的人会先看到一闪「先在左边勾选模块」
+      // 也不在这儿先 renderMain 画一遍空状态：勾过模块的人会先看到一闪那句空状态文案
       getShowAll().then(getPicked)
     })()
   </script>
