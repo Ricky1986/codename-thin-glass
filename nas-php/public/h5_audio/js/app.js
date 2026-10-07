@@ -14,12 +14,9 @@
   var COVERS = window.MUSIC_DATA.covers
   // 我最常听两个 tab 都是写死的（见 data.js），不改动，也不参与「最近播放」那套存储
   var RANK = window.MUSIC_DATA.rank || {}
-  // 接口在后端(nas-php),得写全域名 —— 见 /env.js 的 API_BASE。
-  // 不能省成相对地址:fetch('/music/list') 里的 '/' 指的是本页所在的源,
-  // 也就是 nas-web 这个静态站自己,它会去站里找一个叫 music 的文件,404。
-  var API = API_BASE + '/music/list'
-  var API_LIKES = API_BASE + '/music/likes'  // 我喜欢的，要带登录 token
-  var API_LIKE = API_BASE + '/music/like'    // 点/取消喜欢，要带登录 token
+  var API = '/music/list'
+  var API_LIKES = '/music/likes'  // 我喜欢的，要带登录 token
+  var API_LIKE = '/music/like'    // 点/取消喜欢，要带登录 token
   var PAGE_SIZE = 30
 
   var $ = function (sel, root) { return (root || document).querySelector(sel) }
@@ -647,7 +644,7 @@
     })
       .then(function (r) { return r.json() })
       .then(function (res) {
-        if (res && res.code === 401) return (location.href = '/login.html')
+        if (res && res.code === 401) return (location.href = '/login')
         if (!res || res.code !== 200) return toast('操作失败，稍后再试')
 
         if (res.data.liked) {

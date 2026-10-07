@@ -7,6 +7,3 @@ nas-php/public/json/repos.json
 
 nas-php/public/drive/*
 !nas-php/public/drive/.gitkeep
-
-# 后端地址是各机器自己的，不进库。模板见 nas-web/env.example.js，部署时拷一份改名。
-nas-web/env.js

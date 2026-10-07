@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>文件库</title>
   <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
   <style> 
@@ -687,7 +685,7 @@
         console.log('开始调用接口')
         let startTime = Date.now()
 
-        $.get(API_BASE + '/file/list', { page, type: this.type, keyword: this.keyword, sort: this.sort }, function (res) {
+        $.get('/file/list', { page, type: this.type, keyword: this.keyword, sort: this.sort }, function (res) {
           console.log(res)
           if (res.code === 200) {
             console.log('succ')

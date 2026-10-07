@@ -3,8 +3,6 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-<script src="/env.js"></script>
 <title>工作空间</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -543,18 +541,14 @@
   // 挪到了 GET /workspace/refresh。主图和右侧仓库面板都要读它写出来的东西，
   // 所以先把这次刷新 await 掉，否则读到的是上一次打开时的快照。
   // 刷新失败（接口挂了 / git 跑不动）就照旧读现成的 json，总比整页空白强。
-  const refreshed = fetch(API_BASE + '/workspace/refresh')
+  const refreshed = fetch('/workspace/refresh')
     .then(r => r.json())
     .catch(() => null);
 
   // ── fetch data ──────────────────────────────────
-  // 数据是 /workspace/refresh 现写出来的(写到 nas-php 的 public/json/),得走接口拿。
-  // 不能直接取那个静态文件:静态文件不经过 ThinkPHP,拿不到 Cors 中间件加的
-  // Access-Control-Allow-Origin,从 nas-web 这个源跨域读会被浏览器拦掉。
-  // 接口回的是 {code,msg,data} 信封,数据在 data 里,取不到就当空的。
   await refreshed;
-  const res = await fetch(API_BASE + '/workspace/updates');
-  const raw = (await res.json()).data || [];
+  const res = await fetch('/json/git-updates.json');
+  const raw = await res.json();
 
   const dataMap = {};
   let totalCommits = 0;
@@ -692,7 +686,7 @@
     $body.innerHTML = '<div class="diff-note">加载中…</div>';
 
     try {
-      const res = await fetch(API_BASE + '/workspace/commit?repo=' + encodeURIComponent(c.repo)
+      const res = await fetch('/workspace/commit?repo=' + encodeURIComponent(c.repo)
         + '&hash=' + encodeURIComponent(c.hash));
       const json = await res.json();
       if (json.code !== 200) throw new Error(json.msg || '加载失败');
@@ -712,9 +706,8 @@
   (async function renderRepos() {
     try {
       await refreshed;
-      // 同上面那张图,走接口拿(理由见「fetch data」那段注释)
-      const res = await fetch(API_BASE + '/workspace/stats');
-      const list = (await res.json()).data || [];
+      const res = await fetch('/json/repos.json');
+      const list = await res.json();
       if (!list.length) return;
 
       document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
@@ -739,7 +732,7 @@
 
     panel.innerHTML = `<h3>📅 ${date} 的更新</h3><div class="day-status">加载中…</div>`;
     try {
-      const res = await fetch(API_BASE + `/workspace/day?date=${date}`);
+      const res = await fetch(`/workspace/day?date=${date}`);
       const json = await res.json();
       if (json.code !== 200) throw new Error(json.msg || '加载失败');
       renderCommits(date, json.data || []);

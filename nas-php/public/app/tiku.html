@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>题库框架</title>
   <!-- 这是 tiku.html 的壳：功能一样，只是按「顶栏两块 + 侧栏 + 内容区」四格摆。
        四格各装什么：
@@ -1348,9 +1346,8 @@
         }
 
         // 返回这条链：成败都会 resolve，调用方拿 .then 收尾用（比如把 saving 放下来），
-        // 不必在每条失败分支上各写一遍。
-        // url 由调用方给的是接口路径（/tiku/list 这种），在这里统一拼上后端域名
-        return fetch(API_BASE + url, opts)
+        // 不必在每条失败分支上各写一遍
+        return fetch(url, opts)
           .then(function(res) {
             // 服务端炸了(比如表还没建)回的是 HTML，不是 die_json 的 JSON，解析会抛。
             // 这里不往外扔，交回一个 json=null 让它走下面那条「HTTP 出错」的路，
@@ -1365,7 +1362,7 @@
           })
           .then(function(r) {
             if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')')
-            if (r.json.code === 401) return (window.location.href = '/login.html')
+            if (r.json.code === 401) return (window.location.href = '/login')
             if (r.json.code !== 200) return toast(r.json.msg)
             if (onOk) onOk(r.json.data)
           })

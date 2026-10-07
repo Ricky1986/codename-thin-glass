@@ -7,16 +7,11 @@ use think\facade\Db;
 
 class Index extends BaseController
 {
-    /**
-     * GET /
-     *
-     * 根目录不是接口，但也不该掉进框架的 404 / 异常页：给一个和别的接口同形状的
-     * 空回包（{code:200, msg:'success', data:null}），扫根目录的人一眼知道这是
-     * 个接口站而不是站点挂了。文案和别的"没数据可回"的地方一样，见 Tiku。
-     */
     public function index()
     {
-        return die_json();
+        // 桌面页本身不查库：任务栏站名由前端调 /desktop/loadInstanceName 取，
+        // 页面的渲染和数据库解耦，库挂了桌面也照样能开
+        return view();
     }
 
     /**

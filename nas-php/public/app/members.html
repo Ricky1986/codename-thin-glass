@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>亚萨网盘 全员</title>
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
   <style>
@@ -469,7 +467,7 @@
         var token = localStorage.getItem('access_token')
         if (token) headers['Authorization'] = 'Bearer ' + token
 
-        fetch(API_BASE + '/users/members', { headers: headers })
+        fetch('/users/members', { headers: headers })
           .then(function(res) { return res.json().catch(function() { return null }) })
           .then(function(res) {
             app.loaded = true

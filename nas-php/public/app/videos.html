@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
 
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.11.0/css/layui.css">
   <link rel="stylesheet" href="/static/video_copy.css">
@@ -605,7 +603,7 @@
 
       //取得列表
       getList() {
-        $.get(API_BASE + '/videos/list', {}, function (res) {
+        $.get('/videos/list', {}, function (res) {
           console.log(res)
 
           if (res.code === 200) {
@@ -798,7 +796,7 @@
       // 取所有视频的喜欢情况，填进列表
       getLikes() {
         $.ajax({
-          url: API_BASE + '/videos/likes',
+          url: '/videos/likes',
           type: 'GET',
           headers: this.tokenHeaders(),
           success: function (res) {
@@ -821,12 +819,12 @@
       // 点喜欢：切换由后端做，返回什么就是什么，前端不自己算
       toggleLike(video) {
         $.ajax({
-          url: API_BASE + '/videos/like',
+          url: '/videos/like',
           type: 'POST',
           data: { id: video.id },
           headers: this.tokenHeaders(),
           success: function (res) {
-            if (res.code === 401) return (window.location.href = '/login.html')
+            if (res.code === 401) return (window.location.href = '/login')
             if (res.code !== 200) return layui.layer.msg(res.msg)
 
             video.like_count = res.data.count
@@ -852,7 +850,7 @@
       // 取连播开关，存在后端 public/json/video-auto-next.json
       getAutoNext() {
         $.ajax({
-          url: API_BASE + '/videos/autonext',
+          url: '/videos/autonext',
           type: 'GET',
           headers: this.tokenHeaders(),
           success: function (res) {
@@ -866,12 +864,12 @@
       // 点连播：切换交给后端做，返回什么就显示什么，前端不自己算
       toggleAutoNext() {
         $.ajax({
-          url: API_BASE + '/videos/autonext',
+          url: '/videos/autonext',
           type: 'POST',
           data: { value: this.autoNext ? 0 : 1 },
           headers: this.tokenHeaders(),
           success: function (res) {
-            if (res.code === 401) return (window.location.href = '/login.html')
+            if (res.code === 401) return (window.location.href = '/login')
             if (res.code !== 200) return layui.layer.msg(res.msg)
 
             app.autoNext = !!res.data.value

@@ -5,8 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>设置</title>
-  <!-- 后端地址(API_BASE)。放最前面:下面所有接口都要拿它拼绝对地址 -->
-  <script src="/env.js"></script>
   <!-- 原来指向 /static/js/qrcanvas.js，该文件不存在(404)，二维码一直是空的；与 qrcode 页统一走 CDN -->
   <script src="//cdn.jsdelivr.net/npm/qrcanvas@3"></script>
   <style>
@@ -966,13 +964,13 @@
       <div class="grid">
 
         <div class="card">
-          <div class="card-head">后端运行环境</div>
+          <div class="card-head">运行环境</div>
           <!-- 内容由 JS 动态生成（kv 行），这里只留容器 -->
           <div class="card-body" id="env-runtime"></div>
         </div>
 
         <div class="card">
-          <div class="card-head">后端运行限制</div>
+          <div class="card-head">运行限制</div>
           <div class="card-body" id="env-limits"></div>
         </div>
 
@@ -1272,7 +1270,7 @@
         if (token) headers['Authorization'] = 'Bearer ' + token
         if (opt.body) headers['Content-Type'] = 'application/x-www-form-urlencoded'
         opt.headers = headers
-        return fetch(API_BASE + url, opt)
+        return fetch(url, opt)
       }
 
       // die_json 的 401 走的是 HTTP 200，fetch 不会 reject，业务码只能自己判。
@@ -1646,7 +1644,7 @@
         if (token) headers['Authorization'] = 'Bearer ' + token
         if (opt.body) headers['Content-Type'] = 'application/x-www-form-urlencoded'
         opt.headers = headers
-        return fetch(API_BASE + url, opt)
+        return fetch(url, opt)
       }
 
       // die_json 的 401 走的是 HTTP 200，fetch 不会 reject，业务码只能自己判
@@ -1798,7 +1796,7 @@
         if (token) headers['Authorization'] = 'Bearer ' + token
         if (opt.body) headers['Content-Type'] = 'application/x-www-form-urlencoded'
         opt.headers = headers
-        return fetch(API_BASE + url, opt)
+        return fetch(url, opt)
       }
 
       // die_json 的 401 走的是 HTTP 200，fetch 不会 reject，业务码只能自己判
@@ -1931,8 +1929,6 @@
     (function () {
       // 键名对应接口返回的字段，值是面板上那行标签。顺序就是显示顺序
       var ENV_RUNTIME = [
-        // 这个不是接口回的，是页面自己 env.js 里的 API_BASE
-        ['api_base', 'API 地址'],
         ['os', '操作系统'],
         ['server', 'Web 服务器'],
         ['php', 'PHP 版本'],
@@ -2018,7 +2014,7 @@
           var token = localStorage.getItem('access_token')
           if (token) headers['Authorization'] = 'Bearer ' + token
 
-          fetch(API_BASE + url, { headers: headers }).then(function (res) {
+          fetch(url, { headers: headers }).then(function (res) {
             // 401 走的是 HTTP 200，业务码只能自己判
             return res.json().catch(function () { return null })
           }).then(function (res) {
@@ -2056,13 +2052,9 @@
       }
 
       // tab / hook 是标签名和 selectTab 叫的那个函数名，url 是接口，
-      // boxes 是 [容器 id, 字段表] 的列表（一个面板可能不止一张卡），
-      // local 是页面自己知道、接口不回的字段（比如 API 地址），合进 data 一起画
-      function build(tab, hook, url, boxes, local) {
+      // boxes 是 [容器 id, 字段表] 的列表（一个面板可能不止一张卡）
+      function build(tab, hook, url, boxes) {
         readonlyPanel(tab, hook, url, function (data) {
-          if (data && local) {
-            for (var k in local) data[k] = local[k]
-          }
           for (var i = 0; i < boxes.length; i++) {
             fill(document.getElementById(boxes[i][0]), boxes[i][1], data)
           }
@@ -2112,7 +2104,7 @@
       build('env', 'envTabShown', '/env/load', [
         ['env-runtime', ENV_RUNTIME],
         ['env-limits', ENV_LIMITS],
-      ], { api_base: window.API_BASE })
+      ])
 
       build('database', 'databaseTabShown', '/database/load', [
         ['database-box', DB_FIELDS],

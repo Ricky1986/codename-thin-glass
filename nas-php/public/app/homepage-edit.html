@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>个人主页编辑器</title>
 
   <style>
@@ -866,9 +864,8 @@
           opts.body = new URLSearchParams(data).toString();
         }
 
-        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）。
-        // url 由调用方给的是接口路径（/profile/scopes 这种），在这里统一拼上后端域名
-        return fetch(API_BASE + url, opts)
+        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）
+        return fetch(url, opts)
           .then(function(res) {
             // 服务端炸了回的是 HTML 调试页，不是 die_json 的 JSON，解析会抛。
             // 这里不往外扔，交回 json=null 让它走「HTTP 出错」那条路
@@ -882,7 +879,7 @@
           })
           .then(function(r) {
             if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
-            if (r.json.code === 401) return (window.location.href = '/login.html');
+            if (r.json.code === 401) return (window.location.href = '/login');
             if (r.json.code !== 200) return toast(r.json.msg);
             onOk(r.json.data);
           })
@@ -1144,7 +1141,7 @@
         // 失败时只会 toast，覆盖不了下面那句「加载失败，刷新重试」）
         var token = localStorage.getItem('access_token');
 
-        fetch(API_BASE + cfg.loadUrl, {
+        fetch(cfg.loadUrl, {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
           })
           .then(function(res) {
@@ -1152,7 +1149,7 @@
           })
           .then(function(r) {
             // die_json 的失败也是 HTTP 200，成不成只能看 code
-            if (r.code === 401) return (window.location.href = '/login.html');
+            if (r.code === 401) return (window.location.href = '/login');
             if (r.code !== 200) throw new Error(r.msg);
             state.items = r.data;
             renderList();

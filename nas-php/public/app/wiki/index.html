@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>题库框架</title>
   <!-- 按「顶栏两块 + 侧栏 + 内容区」四格摆：
          #area_1  空着占位。宽 200px，跟下面的侧栏一样
@@ -1690,7 +1688,7 @@
       function loadVisits() {
         var token = localStorage.getItem('access_token')
 
-        return track(fetch(API_BASE + '/wiki/visits', {
+        return track(fetch('/wiki/visits', {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
           }))
           .then(function(res) {
@@ -2127,7 +2125,7 @@
         // 这页别的接口都不需要登录，只有这条带
         var token = localStorage.getItem('access_token')
 
-        track(fetch(API_BASE + '/wiki/getDetail?id=' + id, {
+        track(fetch('/wiki/getDetail?id=' + id, {
             headers: token ? { 'Authorization': 'Bearer ' + token } : {}
           }))
           .then(function(res) {
@@ -2268,9 +2266,8 @@
       }
 
       // 这几个写接口收的都是表单编码的参数（后端那边走 input('param.')）
-      // url 由调用方给的是接口路径（/wiki/xxx），在这里统一拼上后端域名
       function post(url, data) {
-        return track(fetch(API_BASE + url, {
+        return track(fetch(url, {
           method: 'POST',
           body: new URLSearchParams(data)
         })).then(function(res) {
@@ -2544,7 +2541,7 @@
 
       // 返回的是那份 promise：新建完要靠它拿到新词条的 id（见 saveEditor）
       function loadList() {
-        return track(fetch(API_BASE + '/wiki/list'))
+        return track(fetch('/wiki/list'))
           .then(function(res) {
             return res.json()
           })

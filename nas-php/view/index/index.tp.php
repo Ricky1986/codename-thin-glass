@@ -6,9 +6,7 @@
   <title>桌面</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <!-- 后端地址(API_BASE)。放在最前面:后面所有脚本都要用它拼接口地址 -->
-  <script src="/env.js"></script>
-
+  
 <!-- 引入 layui.css -->
 <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
 <!-- 引入 layui.js -->
@@ -19,7 +17,7 @@
     // 与控制台 view/index/index.tp.php 同一套判断,同样放在 <body> 之前同步执行,
     // 免得先闪一下桌面再跳走。
     if (!localStorage.getItem('access_token')) {
-      window.location.href = '/login.html';
+      window.location.href = '/login';
     }
   </script>
 
@@ -1094,7 +1092,6 @@
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
-      // 应用都搬成了 nas-web/app 下的一页一个 .html,地址就是 /app/名字.html。
       { name: '视频', icon: '📽️', url: '/app/videos.html' },
       { name: '文件库', icon: '🗄️', url: '/app/file.html' },
       { name: '文档', icon: '📄', url: '/app/documents.html' },
@@ -1104,7 +1101,7 @@
       // 宽度又白送出去一圈。这里拉高、收窄,四块才有正经的版面。
       // 宽度取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '题库', icon: '📚', url: '/app/tiku.html', width: 'min(1080px, 72%)', height: '92%' },
-      { name: 'Wiki', icon: '📖', url: '/app/wiki.html' },
+      { name: 'Wiki', icon: '📖', url: '/app/wiki/index.html' },
       { name: '可类云SE', icon: '🆑', url: '/app/se.html' },
       { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
       // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,
@@ -1117,13 +1114,12 @@
       { name: '全员', icon: '👥', url: '/app/members.html' },
       { name: '广场', icon: '🎪', url: '/app/expo.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
-      // 是独立的静态 H5 页,整包放在 app/h5_audio/ 下(页面 + 自己的 css/js),
-      // 所以地址是带 index.html 的目录形式,跟旁边那些 /app/名字.html 不一样。
+      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_audio/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
       // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
       // noMax / noResize:同二维码,内容是手机版固定布局,放大和拉伸只把留白拉长。
-      { name: '音频', icon: '🎵', url: '/app/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
+      { name: '音频', icon: '🎵', url: '/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
     ];
 
     var WALLPAPERS = [
@@ -1210,7 +1206,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch(API_BASE + '/users/members', { headers: headers })
+      fetch('/users/members', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1295,7 +1291,7 @@
         setInstanceIcon('');
       };
 
-      fetch(API_BASE + '/desktop/loadInstanceName', { headers: headers })
+      fetch('/desktop/loadInstanceName', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错（json_encode 失败就是这种），一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1803,7 +1799,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch(API_BASE + '/index/recent', {
+      fetch('/index/recent', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token },
         body: new URLSearchParams({ url: url })
@@ -1817,7 +1813,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch(API_BASE + '/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
+      fetch('/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
         // 401 走的是 HTTP 200(见 die_json),fetch 不会 reject,业务码得自己判;
         // body 为空时 .json() 会抛错,一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1875,7 +1871,7 @@
       toggleStartMenu(false);
       askConfirm('您确定要退出登录吗？', function() {
         localStorage.removeItem('access_token');
-        location.href = '/login.html';
+        location.href = '/login';
       });
     });
     foot.appendChild(logoutItem);
@@ -2107,7 +2103,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch(API_BASE + '/desktop/saveWallpaper', {
+      fetch('/desktop/saveWallpaper', {
         method: 'POST',
         headers: headers,
         body: new URLSearchParams({ wallpaper_index: wpIndex })
@@ -2125,7 +2121,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch(API_BASE + '/desktop/loadWallpaper', { headers: headers })
+      fetch('/desktop/loadWallpaper', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })

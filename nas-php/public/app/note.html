@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>Document</title>
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
 
@@ -782,7 +780,7 @@
         let note_id = this.currentNoteId
         let that = this
 
-        $.post(API_BASE + '/note/op', {
+        $.post('/note/op', {
           note_id,
           action: 'pin',
         }, function(res) {
@@ -799,7 +797,7 @@
         let note_id = this.currentNoteId
         let that = this
 
-        $.post(API_BASE + '/note/op', {
+        $.post('/note/op', {
           note_id,
           action: 'unpin',
         }, function(res) {
@@ -816,7 +814,7 @@
         let note_id = this.currentNoteId
         let that = this
 
-        $.post(API_BASE + '/note/op', {
+        $.post('/note/op', {
           note_id,
           action: 'star',
         }, function(res) {
@@ -833,7 +831,7 @@
         let note_id = this.currentNoteId
         let that = this
 
-        $.post(API_BASE + '/note/op', {
+        $.post('/note/op', {
           note_id,
           action: 'unstar',
         }, function(res) {
@@ -1064,7 +1062,7 @@
 
       getList() {
         let that = this
-        $.get(API_BASE + '/note/list', {}, function(res) {
+        $.get('/note/list', {}, function(res) {
           console.log(res)
 
           that.list = res.data
@@ -1099,7 +1097,7 @@
         }
 
         let that = this
-        $.get(API_BASE + '/note/history', {
+        $.get('/note/history', {
           note_id: this.currentNoteId
         }, function(res) {
           console.log(res)
@@ -1171,7 +1169,7 @@
 
         let that = this
 
-        $.post(API_BASE + '/note/save', {
+        $.post('/note/save', {
           note_id: this.currentNoteId,
           content: this.currentContent
         }, function(res) {

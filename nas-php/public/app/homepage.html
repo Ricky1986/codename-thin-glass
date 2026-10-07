@@ -4,8 +4,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
-  <script src="/env.js"></script>
   <title>Profile</title>
 
   <style>
@@ -800,13 +798,11 @@
      *
      * 跟 homepage-edit.html 一个路子。注意 die_json 的 401 / 失败都是 HTTP 200
      * 的业务码，fetch 不会 reject，只能从 json.code 里判。
-     *
-     * url 由调用方给的是接口路径（/users/info 这种），在这里统一拼上后端域名。
      */
     function getJson(url) {
       var token = localStorage.getItem('access_token');
 
-      return fetch(API_BASE + url, {
+      return fetch(url, {
           headers: token ? { 'Authorization': 'Bearer ' + token } : {}
         })
         .then(function(res) {
@@ -818,7 +814,7 @@
         })
         .then(function(r) {
           if (r.code === 401) {
-            window.location.href = '/login.html';
+            window.location.href = '/login';
             return [];   // 页面正在跳走，别让下面那些渲染再报一次错
           }
           // 业务码是 HTTP 200，fetch 不会 reject，只能自己判
