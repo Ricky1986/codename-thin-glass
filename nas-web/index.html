@@ -16,10 +16,8 @@
     // 未登录（localStorage 无 access_token）则跳转到登录页。
     // 与控制台 view/index/index.tp.php 同一套判断,同样放在 <body> 之前同步执行,
     // 免得先闪一下桌面再跳走。
-    // 地址带结尾的 / :login 是目录(login/index.html),少了斜杠 server.js 会拿它
-    // 当一个叫 login 的文件去找,直接 404。
     if (!localStorage.getItem('access_token')) {
-      window.location.href = '/login/';
+      window.location.href = '/login';
     }
   </script>
 
@@ -1208,7 +1206,9 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch('/users/members', { headers: headers })
+      // 接口在 nas-php 那边,写全域名 —— 相对地址 '/' 指的是本页所在的源
+      // (nas-web 这个静态站),它会去站里找一个叫 users 的文件,404。
+      fetch('http://localhost:8000/users/members', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1293,7 +1293,7 @@
         setInstanceIcon('');
       };
 
-      fetch('/desktop/loadInstanceName', { headers: headers })
+      fetch('http://localhost:8000/desktop/loadInstanceName', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错（json_encode 失败就是这种），一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1801,7 +1801,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch('/index/recent', {
+      fetch('http://localhost:8000/index/recent', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token },
         body: new URLSearchParams({ url: url })
@@ -1815,7 +1815,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch('/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
+      fetch('http://localhost:8000/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
         // 401 走的是 HTTP 200(见 die_json),fetch 不会 reject,业务码得自己判;
         // body 为空时 .json() 会抛错,一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1873,7 +1873,7 @@
       toggleStartMenu(false);
       askConfirm('您确定要退出登录吗？', function() {
         localStorage.removeItem('access_token');
-        location.href = '/login/'; // 结尾的 / 见页首那段跳转的说明
+        location.href = '/login';
       });
     });
     foot.appendChild(logoutItem);
@@ -2105,7 +2105,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch('/desktop/saveWallpaper', {
+      fetch('http://localhost:8000/desktop/saveWallpaper', {
         method: 'POST',
         headers: headers,
         body: new URLSearchParams({ wallpaper_index: wpIndex })
@@ -2123,7 +2123,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch('/desktop/loadWallpaper', { headers: headers })
+      fetch('http://localhost:8000/desktop/loadWallpaper', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })

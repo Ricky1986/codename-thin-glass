@@ -36,15 +36,19 @@ function fail(res, code, text) {
 http.createServer(function(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Method Not Allowed');
 
-  // 查询串不参与定位;%xx 解不开的那串当 400
-  var pathname;
+  // 查询串不参与定位;%xx 解不开的那串当 400。
+  // url.pathname 是编码过的原文(301 那处要拿它拼 Location),下面解码出来的
+  // pathname 才是拿去拼文件路径的。
+  var url, pathname;
   try {
-    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    url = new URL(req.url, 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
   } catch (e) {
     return fail(res, 400, 'Bad Request');
   }
 
-  // 目录一律落到它的 index.html,于是 / 和 /note/ 都能直接开
+  // 带结尾 / 的目录落到它的 index.html,于是 / 和 /login/ 都能直接开。
+  // 不带 / 的那种(如 /login)由下面 stat 出来的 301 补上,再走回这里。
   if (pathname.endsWith('/')) pathname += 'index.html';
 
   var file = path.join(ROOT, pathname);
@@ -53,6 +57,15 @@ http.createServer(function(req, res) {
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) return fail(res, 403, 'Forbidden');
 
   fs.stat(file, function(err, st) {
+    // 是目录、地址却没带结尾的 / :301 让它带上,浏览器自己再来一趟。
+    // nginx/Apache 就是这么干的。
+    // 不能直接在这儿发 index.html —— 浏览器会拿地址栏里那个不带 / 的路径当基准
+    // 解析页面里的相对地址,页面里写的 "a.css" 会跑到上一层去,一片 404。
+    // 查询串原样带走(url.pathname 没解过码,中文那些字不会被二次编码)
+    if (!err && st.isDirectory()) {
+      return void res.writeHead(301, { Location: url.pathname + '/' + url.search }).end();
+    }
+
     if (err || !st.isFile()) return fail(res, 404, 'Not Found');
 
     res.writeHead(200, {
