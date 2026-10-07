@@ -460,11 +460,14 @@
       background: var(--accent);
     }
 
-    /* ===== 壁纸按钮 =====
-       钉在任务栏最右缘:它是流的最后一个子项,#taskbar 的 padding box 原点就在
-       屏幕边缘,所以它的右边缘正好停在任务栏那 12px 内边距上。
-       窗口最大化时和搜索框一起往左让 200px,给 #tb-winctl 那排控制按钮腾地方 ——
-       它比搜索框更靠右,不一起让的话会被那排按钮直接压住。
+    /* ===== 任务栏最右那两个按钮(并排窗口 / 换壁纸) =====
+       钉在任务栏最右缘:壁纸按钮是流的最后一个子项,#taskbar 的 padding box 原点
+       就在屏幕边缘,所以它的右边缘正好停在任务栏那 12px 内边距上;并排按钮紧挨在
+       它左边一格。
+       窗口最大化时整排往左让 200px,给 #tb-winctl 那排控制按钮腾地方 —— 它俩比
+       搜索框更靠右,不让的话会被那排按钮直接压住。
+       让位只挂在壁纸按钮上就够了:两个按钮是相邻的 flex 项,壁纸那个被 margin-right
+       顶走多少,前面那个跟着退多少。
        用 margin-right 顶出去:它占的正是"最后一个 flex 项右边"这个位置
        (#tb-center 是 flex:1,少掉的空间从它身上扣)。 */
     #tb-wallpaper {
@@ -475,6 +478,12 @@
       margin-right: 200px;
     }
 
+    /* 那个 ◫ 是普通符号不是 emoji,和 #tb-winctl 那排按钮同一个理由:交给 Symbol
+       字体,.tb-btn 那套字体里不一定有这一格 */
+    #tb-split {
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
     /* ===== 任务栏搜索框 =====
        标记是从前台顶栏搬过来的(那边靠抖音的 client-entry 样式表撑),这里不引
        整张表 —— 它的全局 reset 会把任务栏和窗口样式冲掉 —— 外观全部自己写。
@@ -482,12 +491,12 @@
        配色按桌面这套来:比任务栏(.72 的黑)亮一档的淡白底、1px 淡白描边、
        窗口那档的 10px 圆角。 */
     #tb-search {
-      /* 让开最右那个 40px 的壁纸按钮:它右边缘停在 12px、左边缘到 52px,
-         这里再加 6px 间隙,搜索框右边缘就压在按钮左边。
+      /* 让开最右那两个 40px 的按钮(并排 / 壁纸):壁纸那个右边缘停在 12px、
+         并排那个的左边缘到 92px,这里再加 6px 间隙,搜索框右边缘就压在它们左边。
          (任务栏是 left:0/right:0 的定位祖先且没有边框,它的 padding box 原点
          就在屏幕边缘,所以这些数直接对着屏幕右缘量。) */
       position: absolute;
-      right: 58px;
+      right: 98px;
       top: 50%;
       transform: translateY(-50%);
       /* 窗口按钮同层时默认按 DOM 顺序绘制,给个 z-index 保证搜索框压在上面 */
@@ -505,10 +514,11 @@
     }
 
     /* 有最大化窗口时,任务栏最右边会浮出 #tb-winctl 那排控制按钮(从 right:12px
-       往左铺开约 172px),壁纸按钮和搜索框各往左让 200px,避免压在它上面。
+       往左铺开约 172px),那两个按钮(壁纸身上挂的 .push-left 把并排那个一起带走)
+       和搜索框各往左让 200px,避免压在它上面。
        显隐由 syncTaskbar 切 .push-left,和 #tb-winctl 的 .open 同一个条件。 */
     #tb-search.push-left {
-      right: 258px;
+      right: 298px;
     }
 
     /* 悬停整块亮一档。原来那套是两层结构:悬停时外层底色和描边全撤掉、改由内层
@@ -952,6 +962,81 @@
       line-height: 1.4;
       color: #fff;
     }
+
+    /* ===== 并排窗口的选择面板(layer.open,skin: dt-dialog dt-split) =====
+       壳子整套沿用确认框那条(底、描边、圆角、遮罩),这里只把内容区从那行居中的
+       话改成一份列表。这条必须排在确认框那条后面:两者特异性一样(0,3,0)。 */
+    .layui-layer.dt-split .layui-layer-content {
+      padding: 16px;
+      text-align: left;
+    }
+
+    /* 标题条:layer 默认是浅底深字,压在深色对话框上很突兀,跟面板同色。
+       —— 确认框那边干脆没有标题(title: false),这个面板要靠标题说明它是干什么的 */
+    .layui-layer.dt-split .layui-layer-title {
+      height: 40px;
+      line-height: 40px;
+      padding: 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 12px 12px 0 0;
+      background: transparent;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .dt-split-hint {
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, .6);
+    }
+
+    /* 一行一个窗口:图标 + 名字 + 右端那个"左/右"角标 */
+    .dt-split-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .dt-split-item:hover {
+      background: rgba(255, 255, 255, .10);
+    }
+
+    .dt-split-item .icon {
+      flex: none;
+      font-size: 16px;
+    }
+
+    /* 名字长了就截断,别把右端那个角标挤出去 */
+    .dt-split-item .name {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    /* 选中后右端冒出来的角标,写明这个窗口会摆到哪半边。没选中的行上是空的,
+       所以默认不显示 —— 留着位置的话每行右端都会空出一块 */
+    .dt-split-item .side {
+      display: none;
+      flex: none;
+      height: 20px;
+      padding: 0 8px;
+      border-radius: 4px;
+      background: var(--accent);
+      font-size: 12px;
+      line-height: 20px;
+    }
+
+    .dt-split-item .side.on {
+      display: block;
+    }
   </style>
 </head>
 
@@ -970,7 +1055,8 @@
       <button class="tb-btn" id="btn-start" title="开始"><span class="brand-icon" id="brand-icon">🪟</span><span class="brand-text" id="brand-text"></span></button>
       <div id="tb-center"></div>
       <!-- 桌面操作(原右键菜单)。放在流的末尾,钉在任务栏最右缘;
-           搜索框是绝对定位的,给它让出了一个按钮位(见 #tb-search 那条) -->
+           搜索框是绝对定位的,给它让出了两个按钮位(见 #tb-search 那条) -->
+      <button class="tb-btn" id="tb-split" title="并排两个窗口">◫</button>
       <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
       <!-- 搜索框(与后台控制台顶栏同款,见上面内联的样式) -->
       <div id="tb-search" class="QSoEc32i r93Su0FH">
@@ -1858,6 +1944,142 @@
       if (!btn) return;
       btn.remove();
       delete taskBtns[url];
+    }
+
+    // ===== 并排窗口(左半屏 + 右半屏) =====
+    // 任务栏上换壁纸左边那个按钮:从已打开的窗口里点两个,第一个摆左半屏、第二个摆
+    // 右半屏。只是改尺寸和位置,不是最大化 —— 两个窗口的标题栏照旧露在外面,还能拖能关。
+    var splitPick = []; // 已点中的窗口 url,下标 0 = 左半屏,1 = 右半屏
+    var splitPanel = null; // 面板开着时是它的 layer 下标,关掉后清回 null
+
+    $('tb-split').addEventListener('click', function() {
+      if (!layer) return; // layui 没加载出来,和 openApp 一样点了不响应
+      // 面板开着就不再开第二个:任务栏在遮罩上面,这个按钮点得着,
+      // 不管的话会叠出一模一样的一层来
+      if (splitPanel !== null) return;
+
+      // 最前面那个排最上面:面板一出来就把窗口全盖住了,按"看得见的顺序"列出来
+      // 比按 winOrder 那个从底往上的顺序找起来顺
+      var urls = winOrder.slice().reverse().filter(function(u) { return !!wins[u]; });
+      if (urls.length < 2) { showToast('至少打开两个窗口才能并排'); return; }
+
+      splitPick = [];
+      openSplitPanel(urls);
+    });
+
+    // 拼进 HTML 的文本先过一道:窗口名可能是 iframe 那边传过来的(见那条 open-app
+    // 的 message),不该当标记使
+    function escHtml(s) {
+      return String(s).replace(/[&<>"]/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    // 选择面板。内容一次拼全再交给 layer:layer 是建容器那一趟就按内容量高、算居中的,
+    // 放到 success 里再补行会把面板撑出原来的位置
+    function openSplitPanel(urls) {
+      var rows = urls.map(function(url) {
+        var app = wins[url].app;
+        return '<div class="dt-split-item" data-url="' + escHtml(url) + '">' +
+          '<span class="icon">' + escHtml(app.icon) + '</span>' +
+          '<span class="name">' + escHtml(app.name) + '</span>' +
+          '<span class="side"></span>' +
+          '</div>';
+      }).join('');
+
+      splitPanel = layer.open({
+        type: 1,
+        title: '并排两个窗口',
+        area: ['300px', 'auto'],
+        shade: 0.45,
+        shadeClose: true, // 点遮罩 = 取消
+        skin: 'dt-dialog dt-split', // 壳子沿用确认框那套,只把内容区改成列表
+        content: '<div class="dt-split-hint">依次点两个窗口:第一个摆左半屏,第二个摆右半屏;' +
+          '再点一下已选中的可以取消。</div>' +
+          '<div class="dt-split-list">' + rows + '</div>',
+        success: function(layero, index) {
+          // 点的是哪一行从 data-url 上读回来,不认行号
+          layero.find('.dt-split-item').on('click', function() { pickSplit($jq(this), index); });
+        },
+        // 点遮罩、点 ✕、点够两个之后自己关,三条路都从这里过
+        end: function() { splitPanel = null; }
+      });
+    }
+
+    // 点一行:没点过的按"先左后右"收下,凑够两个就摆好、关面板;已点中的再点一下
+    // 就把它占的那个名额让出来
+    function pickSplit(item, index) {
+      var url = item.data('url');
+      // 面板开着的时候窗口可能已经从任务栏上关掉了,那一行就不作数
+      if (!wins[url]) return;
+
+      var at = splitPick.indexOf(url);
+      if (at === -1) splitPick.push(url);
+      else splitPick.splice(at, 1);
+
+      if (splitPick.length === 2) {
+        layer.close(index);
+        applySplit();
+        return;
+      }
+
+      // 角标跟着重画:先点的那个是"左",后点的是"右"
+      item.closest('.dt-split-list').children().each(function() {
+        var row = $jq(this);
+        var n = splitPick.indexOf(row.data('url'));
+        row.find('.side').text(n === 0 ? '左' : n === 1 ? '右' : '').toggleClass('on', n !== -1);
+      });
+    }
+
+    function applySplit() {
+      // 面板开着的时候可能已经有窗口被关掉了,摆之前先滤一遍
+      var pair = splitPick.filter(function(u) { return !!wins[u]; });
+      splitPick = [];
+
+      if (pair[0]) placeHalf(pair[0], 'left');
+      if (pair[1]) placeHalf(pair[1], 'right');
+
+      // 摆完把这两个提到最前面:刚点名的两个窗口不该被第三个压着
+      pair.forEach(function(u) { raiseWin(u); });
+    }
+
+    // 把一个窗口摆到左/右半屏。尺寸写百分比 + calc,而不是量出来的像素:浏览器一改
+    // 大小,两半跟着走,和 toggleMaxWin 里记 CSS 原文是同一个道理。
+    // 顶上从任务栏下沿起,标题栏照旧露在外面 —— 这一点和最大化不一样:最大化是把
+    // 标题栏塞到任务栏背后去,这两个窗口还得能拖能关。
+    function placeHalf(url, side) {
+      var w = wins[url];
+      if (!w) return;
+      var el = w.layero[0];
+
+      // 最大化那几条是 !important,inline 宽高压不住,得先退出来。
+      // 顺序跟 toggleMaxWin 一致:摘 is-max 必须在 resyncSize 之前,
+      // 否则 layer.style 会带着满屏的高去量 iframe
+      if (w.maxed) {
+        w.maxed = false;
+        w.layero.removeClass('is-max');
+        w.layero.find('.layui-layer-max').removeClass('layui-layer-maxmin');
+      }
+
+      // 收在任务栏里的先放回屏幕,不然摆好了也看不见
+      if (w.minimized) restoreWin(url);
+
+      el.style.top = TASKBAR_H + 'px';
+      el.style.left = side === 'left' ? '0' : '50%';
+      // 不让拉伸的窗口(noResize)只挪位置,尺寸原地留着 —— 它压根掰不动,
+      // 硬写个 50% 进去只会把里面的版面挤变形
+      if (!w.app.noResize) {
+        el.style.width = '50%';
+        el.style.height = 'calc(100% - ' + TASKBAR_H + 'px)';
+      }
+
+      // 浏览器 resize 时 layer 会照 config.offset 把窗口摆回去(见 moveEnd 那条),
+      // 这里把新位置记上,否则一改窗口大小这两半就跳回开窗时的级联坐标。
+      // 左边那个记 '0%' 而不是 0:layer 那处是 `t.offset[1] || 居中`,数字 0 是假值,
+      // 会被当成没给、退回居中
+      w.layero.data('config').offset = [TASKBAR_H, side === 'left' ? '0%' : '50%'];
+
+      resyncSize(w);
     }
 
     // ===== 壁纸 =====
