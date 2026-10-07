@@ -1,7 +1,7 @@
 /**
  * 视频 H5 —— 抖音式的上下刷视频。
  *
- * 数据跟 app/videos.html 用的是同一个接口：/videos/list
+ * 数据跟 app/videos/index.html 用的是同一个接口：/videos/list
  * （vb_file 里 uri 以 .mp4 结尾的条目，服务端已经排好序：推荐权重高的在前，剩下的新老混排）。
  *
  * 页面就是一条纵向滚动容器，翻页交给 CSS scroll-snap，当前是第几条用 IntersectionObserver 判断，
@@ -34,7 +34,7 @@
     return s
   }
 
-  // 跟 app/videos.html 一个口径：有 event_time 就显示事件时间，否则显示上传时间
+  // 跟 app/videos/index.html 一个口径：有 event_time 就显示事件时间，否则显示上传时间
   function timeText(video) {
     var m = video.metadata || {}
     var et = parseInt(m.event_time, 10)

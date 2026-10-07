@@ -6,7 +6,7 @@ use app\BaseController;
 use think\facade\Db;
 
 /**
- * 音乐接口，给 public/h5_audio 那个静态页用。
+ * 音乐接口，给 public/app/h5_audio 那个静态页用。
  *
  * vb_file 里 uri 以 .mp3 结尾的就是一首歌；歌手、专辑、歌词不在 vb_file 上，
  * 在 vb_meta 里按 file_id 存着，name 分别是 author / album / lyric。

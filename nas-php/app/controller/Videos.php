@@ -6,7 +6,7 @@ use app\BaseController;
 use think\facade\Db;
 
 // 原来的 index()（渲染 view/videos/index.tp.php，一个只写着 "nas" 的占位页）已删除，
-// /videos 这个路由不存在了 —— 视频页很早就是 public/app/videos.html。
+// /videos 这个路由不存在了 —— 视频页很早就是 public/app/videos/index.html。
 // 这里的 list() 等接口照常，供该页调用。
 class Videos extends BaseController
 {

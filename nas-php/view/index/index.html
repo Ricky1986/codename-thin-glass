@@ -1092,7 +1092,7 @@
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
       { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
-      { name: '视频', icon: '📽️', url: '/app/videos.html' },
+      { name: '视频', icon: '📽️', url: '/app/videos/index.html' },
       { name: '文件库', icon: '🗄️', url: '/app/file.html' },
       { name: '文档', icon: '📄', url: '/app/documents.html' },
       { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
@@ -1114,12 +1114,12 @@
       { name: '全员', icon: '👥', url: '/app/members.html' },
       { name: '广场', icon: '🎪', url: '/app/expo.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
-      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_audio/)。
+      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/app/h5_audio/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
       // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
       // noMax / noResize:同二维码,内容是手机版固定布局,放大和拉伸只把留白拉长。
-      { name: '音频', icon: '🎵', url: '/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
+      { name: '音频', icon: '🎵', url: '/app/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
     ];
 
     var WALLPAPERS = [

@@ -32,8 +32,8 @@ class Index extends BaseController
     }
 
     /**
-     * GET  /index/recent           读，返回 { recent: ["/app/videos.html", ...] }
-     * POST /index/recent           写，Body: { url: "/app/videos.html" }
+     * GET  /index/recent           读，返回 { recent: ["/app/videos/index.html", ...] }
+     * POST /index/recent           写，Body: { url: "/app/videos/index.html" }
      *
      * 读写合一个 action，靠请求方法区分（跟 /videos/autonext、/tiku/filter 一个走法）：
      * 两件事操作的就是同一份数据，拆成两个 URL 就得在两边各写一遍列名和读那一行。
@@ -81,7 +81,7 @@ class Index extends BaseController
         array_unshift($recent, $url);
 
         // 存紧凑 JSON，不带 JSON_PRETTY_PRINT：这一列是给程序读的，不是给人看的（同 Profile::scopes）。
-        // UNESCAPED_SLASHES：存的是 url，不带上这个会写成 "\/app\/videos.html"
+        // UNESCAPED_SLASHES：存的是 url，不带上这个会写成 "\/app\/videos\/index.html"
         $json = json_encode($recent, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
             return die_json(code: 500, msg: '最近应用序列化失败');
