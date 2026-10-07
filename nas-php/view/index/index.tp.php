@@ -638,13 +638,17 @@
       flex-direction: column;
     }
 
-    /* 应用列表:菜单高度封顶(70vh)时滚的是这一层,"退出"留在外面钉在底部。
+    /* 应用列表:平铺成格子(图标在上、文字在下),菜单高度封顶(70vh)时滚的是
+       这一层,"退出"留在外面钉在底部。
        高度不够时列表要缩下去才能滚,而 flex 子项的 min-height 默认是 auto
        (即内容高),不归零的话它顶多缩到内容高,整个菜单被撑破。 */
     #start-menu .sm-list {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
     }
 
     #start-menu .sm-title {
@@ -653,14 +657,17 @@
       padding: 4px 8px 8px;
     }
 
+    /* 图标在上、文字在下:竖着排,两行都居中 */
     #start-menu .sm-item {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 12px;
-      padding: 9px 10px;
+      gap: 6px;
+      padding: 10px 4px;
       border-radius: 8px;
       color: #fff;
-      font-size: 13px;
+      font-size: 12px;
+      text-align: center;
       cursor: pointer;
     }
 
@@ -668,10 +675,17 @@
       background: rgba(255, 255, 255, .1);
     }
 
+    /* 格子窄(约 90px),长名字让它省略而不是把格子撑开 */
+    #start-menu .sm-item > span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     #start-menu .sm-item .icon {
-      font-size: 20px;
-      width: 24px;
-      text-align: center;
+      font-size: 24px;
+      line-height: 1;
     }
 
     /* 页脚:与上面的应用列表之间用一条分隔线隔开。
