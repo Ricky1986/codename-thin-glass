@@ -1470,10 +1470,22 @@
         goVisitPage(visitPage + 1)
       })
 
-      // Esc 当取消。挂在 document 上 —— 焦点不保证在弹窗里。
+      // Esc 当取消，Ctrl+S 当保存。都挂在 document 上 —— 焦点不保证在弹窗里。
       // 回车不在这儿接：那几个都是真 button，浏览器自己会把它当点击。
       // 两个弹窗不会同时开，但顺序写清楚：先关上面那层开着的
       document.addEventListener('keydown', function(e) {
+
+        /* Ctrl+S 存编辑区（新建和编辑都是这一条路）。拦掉浏览器默认那个「保存网页」——
+           不拦的话这一下既没存上词条，还弹个保存对话框出来。
+           编辑区没开就不认，让浏览器照旧 */
+        if (e.ctrlKey && e.key.toLowerCase() === 's') {
+          if (editorEl.hidden) return
+
+          e.preventDefault()
+          saveEditor()
+          return
+        }
+
         if (e.key !== 'Escape') return
 
         if (!visitModalEl.hidden) return closeVisits()
