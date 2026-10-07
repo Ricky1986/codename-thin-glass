@@ -1,7 +1,7 @@
 // 后端(nas-php)地址 —— 全站就这一处,换机器/换端口只改这一行。
 //
 // 页面这样引:
-//   <script src="/config.js"></script>
+//   <script src="/env.js"></script>
 // 然后拿全局的 API_BASE 拼接口地址:
 //   fetch(API_BASE + '/users/members')
 //

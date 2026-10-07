@@ -14,7 +14,7 @@
   var COVERS = window.MUSIC_DATA.covers
   // 我最常听两个 tab 都是写死的（见 data.js），不改动，也不参与「最近播放」那套存储
   var RANK = window.MUSIC_DATA.rank || {}
-  // 接口在后端(nas-php),得写全域名 —— 见 /config.js 的 API_BASE。
+  // 接口在后端(nas-php),得写全域名 —— 见 /env.js 的 API_BASE。
   // 不能省成相对地址:fetch('/music/list') 里的 '/' 指的是本页所在的源,
   // 也就是 nas-web 这个静态站自己,它会去站里找一个叫 music 的文件,404。
   var API = API_BASE + '/music/list'
