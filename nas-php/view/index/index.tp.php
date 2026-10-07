@@ -620,7 +620,7 @@
       position: absolute;
       left: 10px;
       top: calc(var(--taskbar-h) + 10px);
-      width: 400px;
+      width: 480px;
       max-height: 70vh;
       padding: 12px;
       background: rgba(28, 30, 40, .92);
@@ -649,7 +649,7 @@
     /* 图标格子(图标在上、文字在下),「最近使用」和「全部」两个列表共用这份排布 */
     #start-menu .sm-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 4px;
     }
 
@@ -690,7 +690,7 @@
       background: rgba(255, 255, 255, .1);
     }
 
-    /* 格子不算宽(约 91px),长名字让它省略而不是把格子撑开 */
+    /* 格子不算宽(5 列下来约 88px),长名字让它省略而不是把格子撑开 */
     #start-menu .sm-item > span:last-child {
       max-width: 100%;
       overflow: hidden;
