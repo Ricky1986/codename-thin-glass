@@ -1567,8 +1567,11 @@
               startModuleEdit(m.id)
             },
             // 只有一道题都没有的模块给删除按钮，有题的连按钮都不出现
-            //（后端也照这个拦，不靠页面这一层）
-            onDelete: m.count === 0 ? function() {
+            //（后端也照这个拦，不靠页面这一层）。
+            // 判的是 total 不是 count：count 是筛过的数，一个本来有 3 道题、
+            // 只是这 3 道都没带当前标记的模块，count 是 0 但它并不是空模块，
+            // 挂出删除按钮点了必然被后端打回来
+            onDelete: m.total === 0 ? function() {
               startModuleDelete(m.id)
             } : null,
           }))
@@ -1627,6 +1630,9 @@
         if (state.filterTag === value) return
         state.filterTag = value
         reloadList()
+        // 左栏括号里那些数是按标记数出来的，换了筛子得重取一遍。
+        // reloadList 里只是先按旧数重画，好让点下去立刻有反应
+        getModules()
       }
 
       // 题目卡片和翻页条。current = list[index]，没有就是「暂无题目」
@@ -1746,8 +1752,23 @@
         req('POST', '/tiku/showall', { value: state.showAllAnswers ? 1 : 0 }, '开关状态没保存上')
       }
 
+      // 标记那个筛子拼成一段查询串，getList 和 getModules 共用。
+      // 左栏括号里那个数也是按这个筛子数出来的，两边的筛子得是同一个，
+      // 不然「模块后面写着 2」而右边一道都翻不出来。
+      // 选了「全部」就什么都不带；「没标记」那项得单给一个参数 ——
+      // 在这儿 tag= 空串已经是「不筛」了，一个值扛不了两种意思
+      function tagParam() {
+        if (state.filterTag === null) return ''
+        return state.filterTag === ''
+          ? 'tag_none=1'
+          : 'tag=' + encodeURIComponent(state.filterTag)
+      }
+
       function getModules() {
-        req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
+        // 括号里那个数跟着标记筛选走，所以取模块清单时得把筛子带上
+        var tag = tagParam()
+
+        req('GET', '/tiku/modules' + (tag ? '?' + tag : ''), null, '模块加载失败', function(data) {
           state.modules = data.modules || []
           state.uncategorized = data.uncategorized || 0
           renderModules()
@@ -1790,11 +1811,8 @@
         // 后端收逗号分隔的一串
         var qs = 'module_id=' + encodeURIComponent(state.filterModuleIds.join(','))
 
-        // 标记那个筛子：选了「全部」就不带。没标记那一项得单给一个参数 ——
-        // 在这儿 tag= 空串已经是「不筛」了，一个值扛不了两种意思
-        if (state.filterTag !== null) {
-          qs += state.filterTag === '' ? '&tag_none=1' : '&tag=' + encodeURIComponent(state.filterTag)
-        }
+        var tag = tagParam()
+        if (tag) qs += '&' + tag
 
         req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
           state.list = data || []
@@ -2186,6 +2204,10 @@
           // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）
           getTags().then(function() {
             getList()
+            // getTags 里可能刚把筛子从「这个标记」收回「全部」（最后一题改掉标记就是这情况），
+            // 那样左栏括号里的数也得跟着重数一遍；没收回的话这次请求就是白跑一趟，
+            // 认了 —— 比在这儿再判一遍「筛子到底变没变」便宜
+            getModules()
           })
         })
       }

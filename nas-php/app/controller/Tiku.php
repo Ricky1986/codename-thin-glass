@@ -37,14 +37,7 @@ class Tiku extends BaseController
       $query->whereIn('module_id', array_map('intval', explode(',', $raw)));
     }
 
-    // 「没标记」单给一个参数，不用空串表示：空串在这个接口上已经是「不筛」了，
-    // 两种意思共用一个值，读代码时容易看岔
-    $tag = trim((string) input('param.tag', ''));
-    if ((string) input('param.tag_none', '') !== '') {
-      $query->whereNull('tag');
-    } elseif ($tag !== '') {
-      $query->where('tag', $tag);
-    }
+    $this->whereTag($query);
 
     $data = $query->order('id', 'desc')->select()->toArray();
 
@@ -52,11 +45,70 @@ class Tiku extends BaseController
   }
 
   /**
+   * 标记那个筛子，list 和 modules 共用。抽出来是因为两处口径必须一模一样：
+   * 左栏括号里的数和右边筛出来的题对不上，那这页就是自相矛盾的。
+   *
+   * 「没标记」单给一个参数，不用空串表示：空串在这两个接口上已经是「不筛」了，
+   * 两种意思共用一个值，读代码时容易看岔
+   *
+   * @param \think\db\Query $query 已经带上 user_id 的那个查询
+   */
+  private function whereTag($query): void
+  {
+    $tag = trim((string) input('param.tag', ''));
+
+    if ((string) input('param.tag_none', '') !== '') {
+      $query->whereNull('tag');
+    } elseif ($tag !== '') {
+      $query->where('tag', $tag);
+    }
+  }
+
+  /**
+   * 按模块分组数题，返回 module_id => 题数。
+   *
+   * $filter 为 true 时带上上面那个标记筛子（左栏括号里显示的就是它），
+   * false 时数全部（页面拿它判「这个模块是不是空的」）。
+   *
+   * 一次 GROUP BY 把题数全取回来，比在循环里逐个 count 少 N 次查询。
+   * 不按模块 id 过滤：module_id = 0 那些（「默认」）也得一起数出来，
+   * 反正都在同一张表上，多扫的就是它们
+   *
+   * @return array<int, int>
+   */
+  private function countByModule(int $userId, bool $filter): array
+  {
+    $query = Db::name('vb_tiku')->where('user_id', $userId);
+
+    if ($filter) {
+      $this->whereTag($query);
+    }
+
+    $rows = $query
+      ->field(['module_id', Db::raw('count(*) as cnt')])
+      ->group('module_id')
+      ->select()
+      ->toArray();
+
+    return array_map('intval', array_column($rows, 'cnt', 'module_id'));
+  }
+
+  /**
    * GET /tiku/modules
    * 当前用户的模块列表，顺序就是建的先后（下拉里不跳来跳去）。
    *
-   * 每项多带一个 count：这个模块下有几道题，左栏模块名后面要显示。
+   * 每项带两个数：
+   *   count  这个模块下有几道题，左栏模块名后面要显示 —— 跟着标记筛选走
+   *   total  这个模块一共几道题，不管筛选 —— 页面拿它判删不删
    * 另外单给一个 uncategorized：module_id = 0 的题数，也就是左栏那个「默认」。
+   *
+   * count 跟着筛是因为左栏那个数就是给人看「这个模块里有几道题能看」的：
+   * 勾着某个标记还显示全量，跟右边筛出来的题对不上。
+   *
+   * 模块清单本身不筛：一个模块筛完剩 0 道也照样列出来（显示 0），
+   * 不然勾着某个标记时左栏会少几行，看着像模块没了。
+   *
+   * 标记参数（tag / tag_none）的格式跟 list 完全一样。
    */
   public function modules()
   {
@@ -68,21 +120,13 @@ class Tiku extends BaseController
       ->select()
       ->toArray();
 
-    // 一次 GROUP BY 把题数全取回来，比在循环里逐个 count 少 N 次查询。
-    // 不按模块 id 过滤：module_id = 0 那些（「默认」）也得一起数出来，
-    // 反正都在同一张表上，多扫的就是它们
-    $rows = Db::name('vb_tiku')
-      ->where('user_id', $userId)
-      ->field(['module_id', Db::raw('count(*) as cnt')])
-      ->group('module_id')
-      ->select()
-      ->toArray();
-
-    $counts = array_column($rows, 'cnt', 'module_id');
+    $counts = $this->countByModule($userId, true);
+    $totals = $this->countByModule($userId, false);
 
     foreach ($data as &$item) {
       // 一道题都没有的模块不会出现在 GROUP BY 结果里，这里补 0
-      $item['count'] = intval($counts[$item['id']] ?? 0);
+      $item['count'] = $counts[$item['id']] ?? 0;
+      $item['total'] = $totals[$item['id']] ?? 0;
     }
     unset($item);
 
@@ -90,7 +134,7 @@ class Tiku extends BaseController
     // 下拉里也会跟写死的那项重掉，所以题数单独给一个字段
     return die_json(data: [
       'modules' => $data,
-      'uncategorized' => intval($counts[0] ?? 0),
+      'uncategorized' => $counts[0] ?? 0,
     ]);
   }
 
