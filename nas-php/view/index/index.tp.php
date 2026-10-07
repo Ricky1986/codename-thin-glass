@@ -638,20 +638,35 @@
       flex-direction: column;
     }
 
-    /* 应用列表:平铺成格子(图标在上、文字在下),菜单高度封顶(70vh)时滚的是
-       这一层,"退出"留在外面钉在底部。
-       高度不够时列表要缩下去才能滚,而 flex 子项的 min-height 默认是 auto
-       (即内容高),不归零的话它顶多缩到内容高,整个菜单被撑破。 */
-    #start-menu .sm-list {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
+    /* 「最近使用」这一块(标题 + 一行格子)。不参与伸缩,不然列表撑满时它先被压扁。
+       一个应用都没点过时整块藏起来(见 JS 的 renderRecent)。
+       跟下面的「全部」之间留一点空:grid 自己的行距才 4px,两栏会粘在一起 */
+    #start-menu .sm-recent {
+      flex: none;
+      margin-bottom: 8px;
+    }
+
+    /* 图标格子(图标在上、文字在下),「最近使用」和「全部」两个列表共用这份排布 */
+    #start-menu .sm-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 4px;
     }
 
+    /* 应用列表:菜单高度封顶(70vh)时滚的是这一层,"退出"留在外面钉在底部。
+       高度不够时列表要缩下去才能滚,而 flex 子项的 min-height 默认是 auto
+       (即内容高),不归零的话它顶多缩到内容高,整个菜单被撑破。
+       flex: 1 1 auto 让它吃掉「最近使用」和页脚之外剩下的高度 */
+    #start-menu .sm-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    /* 分区标题("全部"、"最近打开")。跟分隔线、页脚一样不参与伸缩,不然列表撑满时
+       先被压扁的是这行字 */
     #start-menu .sm-title {
+      flex: none;
       color: rgba(255, 255, 255, .6);
       font-size: 11px;
       padding: 4px 8px 8px;
@@ -1135,8 +1150,14 @@
     // setTop 是按 +1/+2 往上顶的,两层窗口的 z 只差 2 时(第二个刚打开就是差 2),
     // 点第一个算出来的值会跟第二个打平,平局由 DOM 顺序决胜 —— 表现就是第一次
     // 点击不置顶,要点两下。窗口数量很少,按 winOrder 重新发号既准又便宜。
+
     function openApp(app) {
       if (!layer) return; // layui 没加载出来,点了不响应就是了
+
+      // 放在下面那个「已经开着就只还原」的判断之前：窗口本来就开着时再点一次,
+      // 用户的动作还是「点开了这个应用」,该算最近用过。
+      // 这个函数在开始菜单那一节(它跟着「最近使用」那块状态走)
+      saveRecent(app.url);
 
       // 同一个应用只开一个窗口。这个判断必须在 layer.open 之前做:
       // layer 靠 id 去重时会把 id 拼进 jQuery 选择器,url 里带 "/"、"." 的会炸
@@ -1461,12 +1482,8 @@
     }
 
     // ===== 开始菜单 =====
-    // 应用列表单独包一层:菜单高度封顶时滚的是这一层,"退出"留在外面钉在底部
-    var smList = document.createElement('div');
-    smList.className = 'sm-list';
-    startMenu.appendChild(smList);
-
-    APPS.forEach(function(app) {
+    // 一个格子:图标在上、文字在下。「最近使用」和「全部」两个列表共用
+    function makeSmItem(app) {
       var item = document.createElement('div');
       item.className = 'sm-item';
       item.innerHTML = '<span class="icon">' + app.icon + '</span><span>' + app.name + '</span>';
@@ -1474,8 +1491,107 @@
         toggleStartMenu(false);
         openApp(app);
       });
-      smList.appendChild(item);
-    });
+      return item;
+    }
+
+    // 「最近使用」最多铺两行。再多的就不叫「最近」了,而且铺满时它跟下面的
+    // 「全部」会长得一模一样,那这一栏就白加了。
+    // 只是显示的上限:后端那份留全量,以后要做「最近打开」的完整页面还用得上
+    var RECENT_MAX = 8;
+
+    // 最近点开的应用 url,最近的在最前。顺序跟后端那份一致
+    var recentApps = [];
+
+    // 「最近使用」那一块(标题 + 一行格子)整个装在这个盒子里,一个都没用过时
+    // 整块藏起来 —— 连标题都不显示,不然空标题下面挂一片空白更奇怪
+    var smRecent = document.createElement('div');
+    smRecent.className = 'sm-recent';
+    startMenu.appendChild(smRecent);
+
+    function renderRecent() {
+      smRecent.innerHTML = '';
+
+      // 存下来的 url 可能已经不在 APPS 里了(应用下架/改了路径),认不出来的
+      // 直接丢掉,不然会渲染出一个点不开的空格子
+      var apps = recentApps
+        .map(function(url) {
+          return APPS.filter(function(a) { return a.url === url; })[0];
+        })
+        .filter(Boolean)
+        .slice(0, RECENT_MAX);
+
+      if (!apps.length) {
+        smRecent.style.display = 'none';
+        return;
+      }
+
+      var title = document.createElement('div');
+      title.className = 'sm-title';
+      title.textContent = '最近使用';
+      smRecent.appendChild(title);
+
+      var grid = document.createElement('div');
+      grid.className = 'sm-grid';
+      apps.forEach(function(app) { grid.appendChild(makeSmItem(app)); });
+      smRecent.appendChild(grid);
+
+      smRecent.style.display = '';
+    }
+
+    // 记一笔「最近点开的应用」到 public/json/recent-apps.json（后端 Index::recent）。
+    // 本地这份先改、先重画,不等接口回来才变 —— 点了应用马上再开开始菜单,
+    // 那一栏就是新的了。去重和「挪到最前」跟后端那段是同一件事,两边算法一样。
+    // 请求发 form-urlencoded 而不是 JSON body:和后台那些 save 接口同一个 wire 格式。
+    // 回包不看、code 不判(401 走的是 HTTP 200,见 die_json,fetch 也不会 reject),
+    // 网络错误吞掉就完了 —— 这是顺手记的一笔,没记上不该冒到控制台吓人
+    function saveRecent(url) {
+      recentApps = recentApps.filter(function(u) { return u !== url; });
+      recentApps.unshift(url);
+      renderRecent();
+
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      fetch('/index/recent', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token },
+        body: new URLSearchParams({ url: url })
+      }).catch(function() {});
+    }
+
+    renderRecent(); // 先按空列表画一次,拿到后端那份再重画
+
+    // 拉后端存的那份。和后台那些加载接口同一个取法:token 走 Authorization 头
+    (function() {
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      fetch('/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
+        // 401 走的是 HTTP 200(见 die_json),fetch 不会 reject,业务码得自己判;
+        // body 为空时 .json() 会抛错,一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          if (!res || res.code !== 200 || !res.data || !res.data.recent) return;
+          recentApps = res.data.recent;
+          renderRecent();
+        })
+        // 拉不到就保持空的:这一栏没有,开始菜单照样能用
+        .catch(function() {});
+    })();
+
+    // 图标区是一片平铺的格子,上面加一行分区标题,让人看得出这是一整块
+    var smTitle = document.createElement('div');
+    smTitle.className = 'sm-title';
+    smTitle.textContent = '全部';
+    startMenu.appendChild(smTitle);
+
+    // 应用列表单独包一层:菜单高度封顶时滚的是这一层,"退出"留在外面钉在底部
+    // (sm-grid 出格子的排布,sm-list 出「吃掉剩余高度 + 可滚」)
+    var smList = document.createElement('div');
+    smList.className = 'sm-list sm-grid';
+    startMenu.appendChild(smList);
+
+    APPS.forEach(function(app) { smList.appendChild(makeSmItem(app)); });
 
     // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
     // ——清掉 localStorage 的 access_token 再跳登录页(那边靠它判断是否已登录)
