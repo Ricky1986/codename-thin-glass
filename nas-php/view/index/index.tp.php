@@ -41,6 +41,37 @@
       font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       user-select: none;
       -webkit-user-select: none;
+      /* 桌面页的底。首屏整个藏着的那段时间(见 #desktop 的 visibility)露出来的
+         就是这一层 —— 给深色而不是留给浏览器默认的白,那会白一下 */
+      background: #14161c;
+    }
+
+    /* ===== 首屏 =====
+       启动那几个接口还没齐的时候,屏幕上只有这一块(bootReady 一放行就把它摘掉,
+       见 JS 里的「首屏闸门」)。钉在视口正中,不参与 #desktop 那套布局 —— body 上就它和
+       #desktop 两个兄弟,留在流里会把桌面顶下去。 */
+    #boot-loading {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      /* 图标和文字排成一行,间距交给 gap(flex 下这块的宽度是算出来的,上面
+         translate 那个 -50% 自然把它算进去了) */
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255, 255, 255, .55);
+      font-size: 22px;
+      letter-spacing: 2px;
+    }
+
+    /* 转圈的是 layui 自带的那个图标(标记见 body),转起来靠它的 .layui-anim-rotate
+       ——图标的字体和动画都归 layui.css 管,这边只补一条字号:.layui-icon 自己写着
+       16px,摆在 22px 的「加载中」旁边会小一圈。
+       颜色不用管(继承上面那层),display 也不用:.layui-anim.layui-icon 给了
+       inline-block —— 转圈走的是 transform,行内元素转不起来。 */
+    #boot-loading .layui-icon {
+      font-size: 22px;
     }
 
     /* ===== 壁纸 ===== */
@@ -53,6 +84,14 @@
         linear-gradient(160deg, #0f1e4d 0%, #122a63 40%, #0b3a5e 100%);
       transition: background 1s ease;
       position: relative;
+      /* 用 visibility 而不是 display:none:藏着的时候布局照算,
+         TASKBAR_H 那个 offsetHeight(以及开窗时的初始坐标)指着它 —— display:none
+         下量出来是 0,窗口会顶到任务栏底下 */
+      visibility: hidden;
+    }
+
+    #desktop.ready {
+      visibility: visible;
     }
 
     /* ===== 桌面图标 ===== */
@@ -888,6 +927,10 @@
 
 <body>
 
+  <!-- 首屏。启动那几个接口都回来之后由 bootReady 连 #desktop 一起换掉（见 JS 里的「首屏闸门」），
+       所以在 #desktop 外面 —— 里面是藏着的 -->
+  <div id="boot-loading"><i class="layui-icon layui-icon-loading-1 layui-anim layui-anim-rotate layui-anim-loop"></i>加载中</div>
+
   <div id="desktop">
     <div class="icon-area" id="icon-area"></div>
 
@@ -995,6 +1038,21 @@
     var searchBox = $('tb-search'); // 任务栏搜索框,那排按钮露出来时给它让位
     var wallpaperBtn = $('tb-wallpaper'); // 最右那个壁纸按钮,同理(它更靠右,先被压住)
 
+    // ===== 首屏闸门 =====
+    // 启动时发的那几个接口都回来了,#desktop 才从 visibility 里放出来(见那条样式),
+    // 同时把那个「⟳ 加载中」摘掉。等齐再画,而不是先画个没有数据的桌面、再一样样
+    // 补上去。
+    // 数的是"走完"不是"成功":每个链自己都兜了 catch,失败的照样会调到这里 ——
+    // 否则任一个接口挂住,桌面就永远藏着,那句加载中也就一直挂在那儿了。
+    var BOOT_TOTAL = 2; // 成员数 / 站名,两处 fetch 的链尾各调一次 bootReady
+    var bootDone = 0;
+
+    function bootReady() {
+      if (++bootDone < BOOT_TOTAL) return;
+      desktop.classList.add('ready');
+      $('boot-loading').remove();
+    }
+
     // ===== 桌面图标 =====
     var membersApp = null; // 「全员」那条（见下面那段 fetch）
     var membersLabel = null; // 它的图标文字节点
@@ -1025,7 +1083,8 @@
     // 改的是 app.name 本身：图标文字是自己拼的，窗口标题（openApp）和任务栏按钮
     // （addTaskBtn）都是开的时候现读 app.name，改这一处三边一起变。
     (function() {
-      if (!membersApp) return;
+      // 没有这一项也得把闸门放掉,不然桌面永远出不来
+      if (!membersApp) { bootReady(); return; }
       var headers = {};
       // 和 public/app/members.html 同一套：token 放 localStorage，走 Authorization 头
       var token = localStorage.getItem('access_token');
@@ -1041,7 +1100,8 @@
           membersApp.name += '(' + res.data.length + ')';
           membersLabel.textContent = membersApp.name;
         })
-        .catch(function() {});
+        .catch(function() {})
+        .then(function() { bootReady(); });
     })();
 
     function selectIcon(el) {
@@ -1108,7 +1168,9 @@
           setInstanceName(res.data.instance_name);
           setInstanceIcon(res.data.instance_icon);
         })
-        .catch(fallback);
+        .catch(fallback)
+        // .catch 后面照旧接一个 .then：上面无论是拿到没拿到，闸门这一格都要放掉
+        .then(function() { bootReady(); });
     })();
 
     // 设置页在 iframe 窗口里改完站名后推过来的（见 public/app/settings.html 的 save）。
