@@ -54,14 +54,9 @@ abstract class BaseController
     // 初始化
     protected function initialize()
     {
-        header("Access-Control-Allow-Origin: *");
-        header("Access-Control-Allow-Headers: *");
-        header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-        header("Access-Control-Max-Age: 86400");
-
-        if ($this->request->method() === 'OPTIONS') {
-            exit;
-        }
+        // 跨域头和 OPTIONS 短路都交给全局的 Cors 中间件（app/middleware/Cors.php），
+        // 这里原本也写了一遍，两处各发一个 Access-Control-Allow-Origin，
+        // 浏览器并成 "*, *" 后直接判 CORS 失败。
 
         // 激活可能已休眠的数据库
         safe(fn() => Db::query('SELECT 1'));
