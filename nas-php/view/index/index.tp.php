@@ -1128,6 +1128,20 @@
       brandText.classList.add('ready'); // 藏着的样式等这一步放出来，见 .brand-text 的 visibility
     }
 
+    // 标签页上的 favicon 跟着站点图标走，跟按钮上那个是同一张图。
+    // head 里本来没有 <link rel="icon">（浏览器会自己去要 /favicon.ico），
+    // 所以这里现建一个 —— 节点只建一次，换图标时改 href，不越插越多
+    var faviconLink = null;
+
+    function setFavicon(url) {
+      if (!faviconLink) {
+        faviconLink = document.createElement('link');
+        faviconLink.rel = 'icon';
+        document.head.appendChild(faviconLink);
+      }
+      faviconLink.href = url;
+    }
+
     // 站点图标存在 vb_option.instance_icon，值是一条站内图片路径（Manage::normalizeIcon
     // 只让存站内路径，外链和引号那些在保存时就被挡掉了）。
     // 空串 = 没配过，那就什么都不换，按钮上原来那个 🪟 留着当兜底 ——
@@ -1143,6 +1157,8 @@
         img.alt = ''; // 图挂了就留白，别在旁边顶出一截 alt 文字把按钮撑变形
         brandIcon.innerHTML = '';
         brandIcon.appendChild(img);
+
+        setFavicon(url);
       }
 
       brandIcon.classList.add('ready'); // 藏着的那份样式放出来，见 .brand-icon 的 visibility
