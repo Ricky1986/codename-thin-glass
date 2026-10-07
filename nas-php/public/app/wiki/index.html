@@ -647,13 +647,17 @@
       background: var(--panel-2);
     }
 
-    /* 代码块里的 code 不再套行内那一圈框 */
+    /* 代码块里的 code 不再套行内那一圈框。
+       长行折回来，不给横向滚动条。光 pre-wrap 只在空格处断，
+       那种一长串没空格的（路径、base64）还是能顶出格子，
+       所以再加一条 overflow-wrap 兜底 */
     .doc-body pre code {
       padding: 0;
       line-height: 1.7;
       border: 0;
       background: none;
-      white-space: pre;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
 
     /* 认得出是脚本的代码块（见 renderMarkdown）外头套一层壳：左边代码，
