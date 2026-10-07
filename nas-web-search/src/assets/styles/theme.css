@@ -1,0 +1,154 @@
+/* ============================================================
+   泥土搜索 —— 全站主题
+   现代搜索引擎风格：白底、灰阶文字、单一蓝色强调色、大留白
+   ============================================================ */
+
+:root {
+  /* 颜色 */
+  --bg: #fff;
+  --bg-soft: #f8f9fa;
+  --bg-sunken: #f1f3f4;
+
+  --text: #202124;
+  --text-muted: #5f6368;
+  --text-faint: #9aa0a6;
+
+  --border: #ebedef;
+  --border-strong: #dadce0;
+
+  --accent: #1a73e8;
+  --accent-strong: #1765cc;
+  --accent-soft: rgba(26, 115, 232, 0.08);
+  --accent-ring: rgba(26, 115, 232, 0.16);
+
+  /* 命中关键词的红，独立于强调色 */
+  --mark: #cc0000;
+
+  /* 形状 */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* 阴影：三层，越往下越"浮" */
+  --shadow-1: 0 1px 6px rgba(32, 33, 36, 0.08);
+  --shadow-2: 0 1px 3px rgba(60, 64, 67, 0.14), 0 4px 14px rgba(60, 64, 67, 0.1);
+  --shadow-3: 0 2px 6px rgba(60, 64, 67, 0.16), 0 10px 28px rgba(60, 64, 67, 0.14);
+
+  /* 字体：系统字体栈，中英文各自落到最合适的字面 */
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+
+  /* 布局 */
+  --container: 760px;
+  --nav-h: 64px;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+/* ---------- 基础重置 ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 整站撑满一屏，页脚自然落在底部 */
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--accent-ring);
+}
+
+/* ---------- 搜索结果关键词高亮 ---------- */
+/* 命中词由 v-html 注入，拿不到组件的 scoped 作用域，所以必须放在全局 */
+.hl {
+  color: var(--mark);
+  font-weight: 600;
+}
+
+/* ---------- 轻提示 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  z-index: 2000;
+  max-width: calc(100vw - 40px);
+  padding: 12px 22px;
+  border-radius: var(--radius-pill);
+  background: rgba(32, 33, 36, 0.94);
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--shadow-3);
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------- 顶部加载进度条（NProgress） ---------- */
+#nprogress .bar {
+  height: 3px !important;
+  background: var(--accent) !important;
+}
+
+#nprogress .peg {
+  box-shadow: 0 0 10px var(--accent), 0 0 5px var(--accent) !important;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 600px) {
+  :root {
+    --nav-h: 58px;
+  }
+}
