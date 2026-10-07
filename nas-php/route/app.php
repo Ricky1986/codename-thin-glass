@@ -25,6 +25,8 @@ Route::get('desktop/loadInstanceName', 'Desktop/loadInstanceName');
 Route::post('desktop/saveGrid', 'Desktop/saveGrid');
 Route::get('desktop/loadSites', 'Desktop/loadSites');
 Route::post('desktop/saveSites', 'Desktop/saveSites');
+Route::get('desktop/loadWallpaper', 'Desktop/loadWallpaper');
+Route::post('desktop/saveWallpaper', 'Desktop/saveWallpaper');
 
 
 Route::get('manage/load', 'Manage/load');

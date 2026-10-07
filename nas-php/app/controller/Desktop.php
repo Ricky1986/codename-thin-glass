@@ -184,4 +184,60 @@ class Desktop extends BaseController
 
     return die_json(msg: '站点已保存');
   }
+
+  /**
+   * GET /desktop/loadWallpaper
+   * 桌面上当前用的那张壁纸，取自 vb_option.wallpaper_index（就是前端 WALLPAPERS 的下标）。
+   *
+   * 存的是下标不是那串 CSS：下标越界时前端自己会落回第一张，而这串渐变里
+   * 全是逗号和括号，存回来再喂给 style.background 等于把库当 CSS 用。
+   */
+  public function loadWallpaper()
+  {
+    get_current_user_id();
+
+    return die_json(data: ['wallpaper_index' => (int) option_value('wallpaper_index')]);
+  }
+
+  /**
+   * POST /desktop/saveWallpaper
+   * Body: { wallpaper_index: 2 }
+   */
+  public function saveWallpaper()
+  {
+    // 显式注册的 Route::post 拦不住 GET（同 Manage::save 的说明），不自己挡的话
+    // GET /desktop/saveWallpaper?wallpaper_index=2 会写库
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '该接口仅支持 POST');
+    }
+
+    get_current_user_id();
+
+    // form-urlencoded 提交时 input() 给回的是字符串，JSON 提交则是 int，
+    // is_numeric 两种都收；数组注入（wallpaper_index[]=2）在这里被挡掉
+    $raw = input('param.wallpaper_index');
+    if (!is_numeric($raw)) {
+      return die_json(code: 400, msg: '参数 wallpaper_index 格式不正确');
+    }
+    // 负数转回来还是负数，前端按下标取会是 undefined，先夹到 0
+    $index = max(0, (int) $raw);
+
+    try {
+      $exists = Db::name('vb_option')->where('key', 'wallpaper_index')->find();
+
+      if ($exists) {
+        // 用 where('key') 而不是 where('id')：同 key 若有重复行一起刷成新值（自愈），
+        // 否则另一行留着旧值，load 读到哪行全看 MySQL 心情（同 Manage::save）
+        Db::name('vb_option')->where('key', 'wallpaper_index')->update(['value' => (string) $index]);
+      } else {
+        Db::name('vb_option')->insert(['key' => 'wallpaper_index', 'value' => (string) $index]);
+      }
+    } catch (\Throwable $e) {
+      trace('desktop/saveWallpaper failed: ' . $e->getMessage(), 'error');
+      // 不回传 getMessage()，可能带表名/字段名
+      return die_json(code: 500, msg: '保存失败，请稍后重试');
+    }
+
+    return die_json(msg: '已保存', data: ['wallpaper_index' => $index]);
+  }
 }

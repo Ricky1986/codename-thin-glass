@@ -41,8 +41,9 @@
       font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       user-select: none;
       -webkit-user-select: none;
-      /* 桌面页的底。首屏整个藏着的那段时间(见 #desktop 的 visibility)露出来的
-         就是这一层 —— 给深色而不是留给浏览器默认的白,那会白一下 */
+      /* 桌面页的底。真实壁纸是 JS 从 vb_option 取回来刷在 #desktop 上的(见文件
+         末尾),在那之前、以及首屏整个藏着的这段时间(见 #desktop 的 visibility),
+         露出来的就是这一层。给深色而不是留给浏览器默认的白 —— 那会白一下 */
       background: #14161c;
     }
 
@@ -74,15 +75,17 @@
       font-size: 22px;
     }
 
-    /* ===== 壁纸 ===== */
+    /* ===== 壁纸 =====
+       这里不写任何一张具体的壁纸:真实那张由 JS 从 vb_option.wallpaper_index
+       取回来才刷(见文件末尾)。写死一张的话每次进桌面都先把那张铺上、等接口
+       回来再换成用户存的那张,一眼就能看见换了。
+       在它刷上之前不显示任何东西:启动那几个接口都回来了才由 bootReady 放出来
+       (见 JS 里的「首屏闸门」),这一段露的是 html/body 那层底色,不是某张壁纸。
+       transition 也不在这儿 —— 刷首张和点按钮换壁纸共用同一个 background 赋值,
+       写进来首张那次也会被带上,而首张必须立即生效(见文件末尾换壁纸那段)。 */
     #desktop {
       height: 100%;
       padding-top: var(--taskbar-h);
-      background: radial-gradient(1200px 800px at 85% 20%, rgba(124, 77, 255, .55), transparent 60%),
-        radial-gradient(1000px 700px at 10% 90%, rgba(0, 150, 255, .45), transparent 60%),
-        radial-gradient(900px 600px at 50% 50%, rgba(0, 200, 200, .35), transparent 60%),
-        linear-gradient(160deg, #0f1e4d 0%, #122a63 40%, #0b3a5e 100%);
-      transition: background 1s ease;
       position: relative;
       /* 用 visibility 而不是 display:none:藏着的时候布局照算,
          TASKBAR_H 那个 offsetHeight(以及开窗时的初始坐标)指着它 —— display:none
@@ -1044,7 +1047,7 @@
     // 补上去。
     // 数的是"走完"不是"成功":每个链自己都兜了 catch,失败的照样会调到这里 ——
     // 否则任一个接口挂住,桌面就永远藏着,那句加载中也就一直挂在那儿了。
-    var BOOT_TOTAL = 2; // 成员数 / 站名,两处 fetch 的链尾各调一次 bootReady
+    var BOOT_TOTAL = 3; // 成员数 / 站名 / 壁纸,三处 fetch 的链尾各调一次 bootReady
     var bootDone = 0;
 
     function bootReady() {
@@ -1814,11 +1817,61 @@
       delete taskBtns[url];
     }
 
-    // ===== 桌面操作(原来在右键菜单里) =====
+    // ===== 壁纸 =====
+    // 当前是第几张存在 vb_option.wallpaper_index（和站名同一张表，见 /desktop/loadInstanceName）。
+    // 读写都不弹提示：换壁纸当场就生效了，存不上只当这次没记住。
+    // 淡入淡出也挂在这条路上、不写在 CSS 里：进页面刷首张走的是同一个 background
+    // 赋值，写进 CSS 会把那次也带上，而首张必须立即生效（见 #desktop 那条）。
+    // 同一次变更里给出过渡和值，浏览器按变更后的 transition-* 起过渡，正好是想要的
     $('tb-wallpaper').addEventListener('click', function() {
       wpIndex = (wpIndex + 1) % WALLPAPERS.length;
+      desktop.style.transition = 'background 1s ease';
       desktop.style.background = WALLPAPERS[wpIndex];
+      saveWallpaper();
     });
+
+    // 发 form-urlencoded 而不是 JSON body：和设置页那套已经验证过的 wire 格式一致
+    // （见 public/app/settings.html 的 save）
+    function saveWallpaper() {
+      var headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      // 和 /desktop/loadInstanceName 同一套：token 放 localStorage，走 Authorization 头
+      var token = localStorage.getItem('access_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      fetch('/desktop/saveWallpaper', {
+        method: 'POST',
+        headers: headers,
+        body: new URLSearchParams({ wallpaper_index: wpIndex })
+      })
+        // 401 也走 HTTP 200（见 die_json），而这里连业务码都不判：没存上就算了
+        .catch(function() {});
+    }
+
+    // 进桌面时把上次那张恢复出来。这一下同样是首屏闸门的一格：它在桌面露出来之前
+    // 就刷完了，所以看到的第一帧已经是存的那张，不会先顶别的再换过去。
+    // 没存过（第一次进）时库里是空的，load 回来是 0，刷上的自然就是第一张
+    (function() {
+      var headers = {};
+      // 和 /desktop/loadInstanceName 同一套：token 放 localStorage，走 Authorization 头
+      var token = localStorage.getItem('access_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      fetch('/desktop/loadWallpaper', { headers: headers })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错，一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          if (!res || res.code !== 200 || !res.data) return;
+          var i = res.data.wallpaper_index;
+          // 下标是前端数组的事：库里留着个越界值（WALLPAPERS 改短了）就当没存过
+          if (typeof i !== 'number' || i < 0 || i >= WALLPAPERS.length) return;
+          wpIndex = i;
+          desktop.style.background = WALLPAPERS[i];
+        })
+        // .catch 后面照旧接一个 .then：上面无论是拿到没拿到，闸门这一格都要放掉
+        .catch(function() {})
+        .then(function() { bootReady(); });
+    })();
 
     // ===== 启动 =====
     // CDN 上这个 layui 是 all-in-one 构建(modules/layer.js 是 404),不能写
