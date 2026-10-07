@@ -668,7 +668,7 @@
     #start-menu .sm-title {
       flex: none;
       color: rgba(255, 255, 255, .6);
-      font-size: 11px;
+      font-size: 14px;
       padding: 4px 8px 8px;
     }
 
