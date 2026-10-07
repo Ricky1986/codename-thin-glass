@@ -66,6 +66,9 @@
       left: 12px;
       top: 12px;
       z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       padding: 6px 14px;
       border: 1px solid var(--line-2);
       border-radius: 6px;
@@ -75,6 +78,14 @@
       line-height: 1.4;
       text-decoration: none;
       transition: border-color .15s ease;
+    }
+
+    /* 不写尺寸的话内联 svg 会按 300×150 撑开；整体左右翻转，门框在右、箭头朝左 */
+    .editor-link svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      transform: scaleX(-1);
     }
 
     .editor-link:hover {
@@ -535,7 +546,13 @@
 
 <body>
 
-  <a class="editor-link" href="/app/homepage.html">退出编辑</a>
+  <a class="editor-link" href="/app/homepage.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>退出编辑
+  </a>
 
   <div class="wrap">
 
