@@ -820,7 +820,7 @@
       align-items: center;
       gap: 6px;
       min-width: 0;
-      padding: 2px 6px;
+      padding: 5px 10px;
       border-radius: 6px;
       color: rgba(255, 255, 255, .6);
       font-size: 12px;

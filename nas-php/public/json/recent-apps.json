@@ -1,12 +1,13 @@
 {
     "1": [
         "/app/homepage.html",
-        "/app/workspace.html",
+        "/app/videos.html",
         "/app/settings.html",
+        "/app/note.html",
+        "/app/workspace.html",
         "/app/members.html",
         "/app/file.html",
         "/app/tiku.html",
-        "/app/note.html",
         "/app/qrcode.html",
         "/app/snake.html"
     ]
