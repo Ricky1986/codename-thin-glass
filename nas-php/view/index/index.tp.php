@@ -720,14 +720,41 @@
       gap: 4px;
     }
 
-    /* 应用列表:菜单高度封顶(70vh)时滚的是这一层,"退出"留在外面钉在底部。
-       高度不够时列表要缩下去才能滚,而 flex 子项的 min-height 默认是 auto
-       (即内容高),不归零的话它顶多缩到内容高,整个菜单被撑破。
-       flex: 1 1 auto 让它吃掉「最近使用」和页脚之外剩下的高度 */
+    /* 应用列表:高度钉成 3 行图标,多出来的在这一层滚,"退出"留在外面钉在底部。
+       一行 = .sm-item 上下 padding(10×2)+ 图标 36 + 图标与名字的间距 6 + 名字一行,
+       3 行再加两个 4px 行距(见 .sm-grid 的 gap)≈ 242,末尾再留 20 松量。
+       高矮直接改这一个数;改字号或图标大小时也要跟着重算。
+       flex 那几条还留着:菜单本身有 70vh 封顶(见 #start-menu),屏幕矮到装不下时
+       总得有个能缩的,正常情况用不上。min-height 必须归零 —— flex 子项默认是 auto
+       (即内容高),不归零它顶多缩到内容高,整个菜单会被撑破 */
     #start-menu .sm-list {
       flex: 1 1 auto;
       min-height: 0;
+      height: 262px;
       overflow-y: auto;
+      /* Firefox 只认这两条,没有 ::-webkit-scrollbar。Chromium 认了这两条之后
+         就不再走下面那组 -webkit 规则(滑块颜色一致,只是没有 hover 变亮) */
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, .14) transparent;
+    }
+
+    /* 滚动条:跟应用页(file/documents/note 那几页)同一套 —— 细、透明轨、
+       半透明白滑块。不写的话浏览器画的是系统浅色滚动条,压在深色菜单上很跳 */
+    #start-menu .sm-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #start-menu .sm-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #start-menu .sm-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .14);
+      border-radius: 8px;
+    }
+
+    #start-menu .sm-list::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, .24);
     }
 
     /* 分区标题("全部"、"最近打开")。跟分隔线、页脚一样不参与伸缩,不然列表撑满时
