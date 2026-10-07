@@ -386,80 +386,79 @@ class Tiku extends BaseController
   }
 
   /**
-   * 题库页的那几项页面偏好，存在 public/json/tiku-options.json，形如：
-   *   { "1": { "modules": [0, 3], "show_all": true } }
-   * 外层 key 是 user_id，里面一个键一项偏好：
+   * 题库页的那几项页面偏好，存在 vb_user_info 的 tiku_options 列（MySQL 的 json 类型），
+   * 形如：
+   *   { "modules": [0, 3], "show_all": true }
+   * 一个键一项偏好：
    *   modules   左栏勾中的模块 id（0 = 左栏那个「默认」）
    *   show_all  顶上「显示所有答案」开关开没开
+   *
+   * 原来是 public/json/tiku-options.json（再往前是 tiku-filter.json 和
+   * tiku-show-all.json 两个文件），外层按 user_id 分人；挪到这一列之后认人交给 where，
+   * 值里不再套那一层（同 Profile::scopes、Index::recent）。
    *
    * 跟视频页的连播开关（/videos/autonext）一个路子，按登录用户存：
    * 换台设备登同一个账号，上次勾的、上次拨的还是那样。
    *
    * 这些是纯页面偏好，不属于题库数据：没有它页面照样能开，勾一遍拨一遍就回来了，
-   * 所以不进库、不建表 —— 坏了重设一次的成本，比给它们配一张表低得多。
-   * 也没按项拆成几个文件：拆开只是多几个文件要管，读的时候还得各读一遍。
-   */
-  private function optionsFile(): string
-  {
-    return dirname(__DIR__, 2) . '/public/json/tiku-options.json';
-  }
-
-  /**
-   * 读当前用户的整份选项。
-   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据，不抛异常：
-   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
+   * 所以不单开一张表，借用户表上这一列就够了 —— 一个人一行，本来也就是
+   * 「这个人的一份数据」。
+   *
+   * 读：没这行 / 这列还是 NULL / 存进去的不是对象，一律当空数组，不抛异常 ——
+   * 这是可以再生的数据，坏一次不该让接口 500，页面上再勾一下拨一下就长回来了。
    */
   private function readOptions(int $userId): array
   {
-    $file = $this->optionsFile();
-    if (!is_file($file)) return [];
+    $raw = Db::name('vb_user_info')
+      ->where('user_id', $userId)
+      ->value('tiku_options');
 
-    $data = json_decode((string) file_get_contents($file), true);
-    $mine = is_array($data) ? ($data[$userId] ?? []) : [];
+    $options = json_decode((string) $raw, true);
 
-    return is_array($mine) ? $mine : [];
+    return is_array($options) ? $options : [];
   }
 
   /**
-   * 把当前用户的几项偏好并进去、写回整个文件：里面是所有人的，改自己那几项
-   * 得先把别人的一起读出来，不然写回去就把别人的抹了。
+   * 把几项并进去写回这一列：这一列存的是整份，改一项也得先把没动的那几项读出来补上，
+   * 不然 update 一写就把它们抹了。
    *
    * 值是 null 的那个键直接删掉 —— 关掉的开关、一个都没勾的勾选，不留 false 和 []：
    * 没有这个键和「是空的」是同一个意思，多一种写法读的时候就得两头都防。
-   *
-   * LOCK_EX 是防两个请求同时写时，后写的把先写的整个覆盖掉。
    */
   private function writeOptions(int $userId, array $patch): void
   {
-    $file = $this->optionsFile();
-
-    $all = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
-    if (!is_array($all)) $all = [];
-
-    $mine = is_array($all[$userId] ?? null) ? $all[$userId] : [];
+    $options = $this->readOptions($userId);
 
     foreach ($patch as $key => $value) {
       if ($value === null) {
-        unset($mine[$key]);
+        unset($options[$key]);
       } else {
-        $mine[$key] = $value;
+        $options[$key] = $value;
       }
     }
 
-    // 一项都没设的人不留这一条：没有这条和空对象是同一个意思，不攒一堆 {}
-    if ($mine) {
-      $all[$userId] = $mine;
-    } else {
-      unset($all[$userId]);
+    // 存紧凑 JSON，不带 JSON_PRETTY_PRINT：这一列是给程序读的，不是给人看的（同 Profile::scopes）。
+    // 外层转成对象再编码：php 的空数组会被 json_encode 成 []，这一列该是个对象
+    $json = json_encode((object) $options, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+      die_json(code: 500, msg: '题库选项序列化失败');
     }
 
-    // 外层转成对象再编码：php 的空数组会被 json_encode 成 []，
-    // 文件形状就从 {} 变成 [] 了，读的人（和以后的自己）会以为存坏了
-    file_put_contents(
-      $file,
-      json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
-      LOCK_EX
-    );
+    // 行可能是这次才有的：注册流程没在 vb_user_info 里建过行，第一次勾模块就是这行的第一次写。
+    // 先查一次再决定 update / insert，不拿 update 的返回值判：值没变的时候
+    // MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开（同 Profile::saveField）
+    $exists = Db::name('vb_user_info')
+      ->where('user_id', $userId)
+      ->find();
+
+    if ($exists) {
+      Db::name('vb_user_info')->where('user_id', $userId)->update(['tiku_options' => $json]);
+    } else {
+      Db::name('vb_user_info')->insert([
+        'user_id'      => $userId,
+        'tiku_options' => $json,
+      ]);
+    }
   }
 
   /**
@@ -478,7 +477,7 @@ class Tiku extends BaseController
     $userId = get_current_user_id();
 
     if (!request()->isPost()) {
-      // 手改过文件也不怕：那一项不是数组就当没勾
+      // 那一项不是数组（有人手改过这一列）就当没勾
       $ids = $this->readOptions($userId)['modules'] ?? [];
 
       return die_json(data: ['module_id' => is_array($ids) ? array_values(array_map('intval', $ids)) : []]);

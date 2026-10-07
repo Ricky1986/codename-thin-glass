@@ -1267,13 +1267,13 @@
         showAnswer: false,
         // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每题一进来就是摊开的，
         // 单题那个「收起答案」照样能收（收完翻到下一题又按这个默认来）。
-        // 跟左栏勾选一样存在后端（public/json/tiku-options.json），下次打开还是它
+        // 跟左栏勾选一样存在后端（vb_user_info.tiku_options），下次打开还是它
         showAllAnswers: false,
 
         // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
         // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
         // 里面出现 0 = 勾了「默认」（没归模块的题）
-        // 勾中的这几个存在后端（public/json/tiku-options.json），下次打开还是它们
+        // 勾中的这几个存在后端（vb_user_info.tiku_options），下次打开还是它们
         modules: [],
         filterModuleIds: [],
 
@@ -1711,7 +1711,7 @@
 
       // ===== 取数 =====
 
-      // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 public/json/tiku-options.json。
+      // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 vb_user_info 的 tiku_options 列。
       // 得在取列表之前拿到：第一道题的答案摊不摊开是渲染时按它定的（见 setIndex），
       // 慢一步回来就会先画个收着的，再跳一下
       function getShowAll() {
@@ -1721,7 +1721,7 @@
       }
 
       // 上次在左栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
-      // 后端存在 public/json/tiku-options.json。
+      // 后端存在 vb_user_info 的 tiku_options 列。
       // 得先把它拿回来再取别的：题目是按勾选筛的（getList），先取就白筛一次
       function getPicked() {
         req('GET', '/tiku/filter', null, '勾选状态加载失败', function(data) {
