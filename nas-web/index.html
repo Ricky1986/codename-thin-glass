@@ -6,7 +6,9 @@
   <title>桌面</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  
+  <!-- 后端地址(API_BASE)。放在最前面:后面所有脚本都要用它拼接口地址 -->
+  <script src="/config.js"></script>
+
 <!-- 引入 layui.css -->
 <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
 <!-- 引入 layui.js -->
@@ -1206,9 +1208,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      // 接口在 nas-php 那边,写全域名 —— 相对地址 '/' 指的是本页所在的源
-      // (nas-web 这个静态站),它会去站里找一个叫 users 的文件,404。
-      fetch('http://localhost:8000/users/members', { headers: headers })
+      fetch(API_BASE + '/users/members', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1293,7 +1293,7 @@
         setInstanceIcon('');
       };
 
-      fetch('http://localhost:8000/desktop/loadInstanceName', { headers: headers })
+      fetch(API_BASE + '/desktop/loadInstanceName', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错（json_encode 失败就是这种），一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -1801,7 +1801,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch('http://localhost:8000/index/recent', {
+      fetch(API_BASE + '/index/recent', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token },
         body: new URLSearchParams({ url: url })
@@ -1815,7 +1815,7 @@
       var token = localStorage.getItem('access_token');
       if (!token) return;
 
-      fetch('http://localhost:8000/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
+      fetch(API_BASE + '/index/recent', { headers: { 'Authorization': 'Bearer ' + token } })
         // 401 走的是 HTTP 200(见 die_json),fetch 不会 reject,业务码得自己判;
         // body 为空时 .json() 会抛错,一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
@@ -2105,7 +2105,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch('http://localhost:8000/desktop/saveWallpaper', {
+      fetch(API_BASE + '/desktop/saveWallpaper', {
         method: 'POST',
         headers: headers,
         body: new URLSearchParams({ wallpaper_index: wpIndex })
@@ -2123,7 +2123,7 @@
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      fetch('http://localhost:8000/desktop/loadWallpaper', { headers: headers })
+      fetch(API_BASE + '/desktop/loadWallpaper', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错，一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
