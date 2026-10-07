@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 后端地址(API_BASE)。放最前面:下面的脚本要用它拼接口地址 -->
+  <script src="/config.js"></script>
+  <title>亚萨网盘 全员</title>
+  <link rel="stylesheet" href="//static.class4ever.com/layui/v2.6.4/css/layui.css">
+  <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #12161f;
+      --panel-2: #171c27;
+      --panel-hover: #1c2230;
+      --border: rgba(255, 255, 255, .07);
+      --border-strong: rgba(255, 255, 255, .13);
+      --text: #e8eaf0;
+      --muted: #98a1b3;
+      --faint: #646e82;
+      --accent: #5b8def;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 不是在桌面窗口里打开时，整个页面只留这一句（见脚本里的 openedFromDesktop） */
+    #standalone-tip {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* 面板：左边聊天、右边成员 */
+    #panel {
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: row;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    #left {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #right {
+      flex: none;
+      width: 220px;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* 消息列表：现在还是空的，留个干净的空状态，别是一片灰 */
+    #msg-list {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    #msg-list:empty::before {
+      content: '还没有消息';
+      display: block;
+      text-align: center;
+      padding-top: 40px;
+      color: var(--faint);
+    }
+
+    /* 输入区 */
+    #msg-box {
+      flex: none;
+      padding: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    #msg-box-text {
+      display: block;
+      width: 100%;
+      height: 110px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: none;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    #msg-box-text::placeholder {
+      color: var(--faint);
+    }
+
+    #msg-box-text:focus {
+      border-color: var(--accent);
+    }
+
+    #btn-send {
+      float: right;
+      width: 80px;
+      margin-top: 10px;
+      padding: 7px 0;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    #btn-send:hover {
+      background: #4a7de0;
+    }
+
+    #btn-send:active {
+      background: #3f6fcc;
+    }
+
+    /* 成员栏标题 */
+    #user-title {
+      flex: none;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: .4px;
+    }
+
+    /* 成员列表 */
+    #user-list {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 8px;
+    }
+
+    .user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: auto;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .12s;
+    }
+
+    .user:hover {
+      background: var(--panel-hover);
+    }
+
+    /* 首字母头像。底色不在这里轮换（见下面 .user:nth-child），卡片上的头像
+       不带行号，用这一档底色，所以这条不能挂在 .user 上 */
+    .avatar {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #3d5a8a;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .user:nth-child(4n+2) .avatar {
+      background: #4a7a5e;
+    }
+
+    .user:nth-child(4n+3) .avatar {
+      background: #8a5f4a;
+    }
+
+    .user:nth-child(4n+4) .avatar {
+      background: #6b4a8a;
+    }
+
+    .user .name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* 列表为空时的占位（还没加载完 / 加载失败 / 真的一个都没有） */
+    #user-list .empty {
+      padding: 24px 8px;
+      text-align: center;
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    /* ===== 用户卡片 =====
+       钉在被点的那一行左边。列表贴着屏幕右缘，所以卡片只能往左弹。
+       用 fixed 而不是在 #user-list 里做绝对定位：#user-list 是 overflow:auto
+       的滚动容器，绝对定位的子元素一出去就被它裁掉了。
+       具体坐标由 JS 按那一行的位置算出来写进 inline style（见 toggleCard）。 */
+    .card {
+      position: fixed;
+      z-index: 10;
+      width: 260px;
+      padding: 18px 20px 20px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    /* 卡片上的头像比列表里大一号 */
+    .card .avatar {
+      width: 44px;
+      height: 44px;
+      font-size: 18px;
+    }
+
+    .card-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .card-close {
+      flex: none;
+      color: var(--faint);
+      font-size: 14px;
+      font-style: normal;
+      cursor: pointer;
+    }
+
+    .card-close:hover {
+      color: var(--text);
+    }
+
+    .card-row {
+      display: flex;
+      gap: 14px;
+      padding: 8px 0;
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+    }
+
+    .card-row .k {
+      flex: none;
+      width: 40px;
+      color: var(--faint);
+    }
+
+    .card-row .v {
+      flex: 1;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    /* 卡片底部的操作按钮。功能还没接，先只做样子 */
+    .card-btn {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 8px 0;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    .card-btn:hover {
+      background: #4a7de0;
+    }
+
+    .card-btn:active {
+      background: #3f6fcc;
+    }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .1);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, .2);
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, .1) transparent;
+    }
+  </style>
+</head>
+
+<body id="app">
+
+  <!-- panel -->
+  <div id="panel">
+    <div id="left">
+      <div id="msg-list">
+      </div>
+      <div id="msg-box">
+        <textarea id="msg-box-text" placeholder="说点什么…"></textarea>
+        <div>
+          <button id="btn-send">发送</button>
+        </div>
+      </div>
+    </div>
+    <div id="right">
+      <div id="user-title">全员 {{ users.length }}</div>
+
+      <div id="user-list">
+        <div class="user" v-for="user in users" :key="user.id" @click="toggleCard(user, $event)">
+          <span class="avatar">{{ displayName(user).charAt(0) }}</span>
+          <span class="name">{{ displayName(user) }}</span>
+        </div>
+        <div class="empty" v-if="!users.length">{{ emptyText }}</div>
+      </div>
+
+
+    </div>
+  </div>
+  <!-- /panel -->
+
+  <!-- 用户卡片：点右侧列表里的人打开，钉在那一行旁边。
+       弹出前先藏住（见 cardStyle 的 visibility）—— 要等渲染完才量得到卡片高度，
+       不藏的话第一帧会在屏幕左上角闪一下 -->
+  <div class="card" v-if="cardUser" ref="card" :style="cardStyle">
+    <div class="card-head">
+      <span class="avatar">{{ displayName(cardUser).charAt(0) }}</span>
+      <span class="card-title">{{ displayName(cardUser) }}</span>
+      <i class="card-close" title="关闭" @click="cardUser = null">✕</i>
+    </div>
+    <div class="card-row">
+      <span class="k">昵称</span>
+      <span class="v">{{ cardUser.alias_name || '—' }}</span>
+    </div>
+    <div class="card-row">
+      <span class="k">姓名</span>
+      <span class="v">{{ cardUser.name || '—' }}</span>
+    </div>
+    <div class="card-row">
+      <span class="k">ID</span>
+      <span class="v">{{ cardUser.id }}</span>
+    </div>
+    <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
+  </div>
+
+
+</body>
+<script src="//static.class4ever.com/layui/v2.6.4/layui.js"></script>
+<script src="//static.class4ever.com/vuejs/v3.2.38/vue.global.prod.js"></script>
+<script>
+  // 这个页面只能从桌面（view/index/index.tp.php，就是挂在 / 上的那页）里以窗口形式打开。
+  // 桌面是唯一渲染 #desktop 的页面，所以拿它当判据：
+  //   单独打开时 parent === window，读到的就是本页，没有 #desktop；
+  //   被别人嵌时若跨域，读 parent.document 会抛错，一并按"不是"处理。
+  function openedFromDesktop() {
+    try {
+      return !!window.parent.document.getElementById('desktop')
+    } catch (e) {
+      return false
+    }
+  }
+
+  if (!openedFromDesktop()) {
+    // 全页只留这一句：面板、卡片、右侧名单都不渲染，名单也就不去取了
+    document.body.innerHTML = '<div id="standalone-tip">请由首页打开此页</div>'
+  } else {
+    mountPage()
+  }
+
+  function mountPage() {
+    const app = Vue.createApp({
+      data() {
+        return {
+          users: [],
+          loaded: false, // 接口回来了没（回来之前列表显示"加载中"）
+          error: '',
+          cardUser: null, // 卡片正开着的那个人，null = 没开
+          cardPos: null, // 卡片坐标，渲染完量出来才有值（见 toggleCard）
+        }
+      },
+      computed: {
+        emptyText() {
+          if (this.error) return this.error
+          return this.loaded ? '暂无成员' : '加载中…'
+        },
+
+        cardStyle() {
+          return {
+            top: (this.cardPos ? this.cardPos.top : 0) + 'px',
+            left: (this.cardPos ? this.cardPos.left : 0) + 'px',
+            // 还没量出坐标就先藏着，免得在左上角闪一下
+            visibility: this.cardPos ? 'visible' : 'hidden',
+          }
+        },
+      },
+      mounted() {
+        var headers = {}
+        // 和 settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
+        var token = localStorage.getItem('access_token')
+        if (token) headers['Authorization'] = 'Bearer ' + token
+
+        fetch(API_BASE + '/users/members', { headers: headers })
+          .then(function(res) { return res.json().catch(function() { return null }) })
+          .then(function(res) {
+            app.loaded = true
+            // 401/500 之类的业务码走的是 HTTP 200，fetch 不会 reject，只能自己判
+            if (!res || res.code !== 200) {
+              app.error = (res && res.msg) || '加载失败'
+              return
+            }
+            app.users = res.data || []
+          })
+          .catch(function() {
+            app.loaded = true
+            app.error = '加载失败'
+          })
+
+        // 点卡片以外的地方收起来。列表里那几行要排除掉 —— 点它们是"换一个人"，
+        // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开
+        document.addEventListener('mousedown', function(e) {
+          if (!app.cardUser) return
+          if (e.target.closest('.card') || e.target.closest('.user')) return
+          app.cardUser = null
+        })
+
+        // 卡片是 fixed 定位，不跟着列表滚。一滚它就跟原来那一行对不上了，直接收掉
+        document.getElementById('user-list').addEventListener('scroll', function() {
+          app.cardUser = null
+        })
+      },
+      methods: {
+        // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
+        displayName(user) {
+          return user.alias_name || user.name || ''
+        },
+
+        // 打开这个人的主页。本页是桌面里的一个 iframe 窗口，自己开不了桌面那套
+        // 窗口，只能把这件事交给父级（index/index.tp.php），那边有现成的 openApp()。
+        // 父级收到后按 url 去重，重复点同一个人只是把那个窗口叫到前面来。
+        openHomepage() {
+          var user = this.cardUser
+          if (!user) return
+
+          window.parent.postMessage({
+            type: 'open-app',
+            url: '/homepage/?user_id=' + encodeURIComponent(user.id),
+            icon: '👤',
+            name: (this.displayName(user) || '用户') + '的主页',
+          }, location.origin)
+        },
+
+        // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
+        toggleCard(user, e) {
+          if (this.cardUser && this.cardUser.id === user.id) {
+            this.cardUser = null
+            return
+          }
+
+          // currentTarget 只在事件派发期间有效，nextTick 之前先取出来
+          var row = e.currentTarget
+
+          this.cardUser = user
+          this.cardPos = null
+
+          this.$nextTick(function() {
+            var card = app.$refs.card
+            if (!card) return
+
+            var r = row.getBoundingClientRect()
+            var h = card.offsetHeight
+            var w = card.offsetWidth
+
+            // 竖直方向跟这一行居中对齐，再把整个卡片夹进视口（列表顶部/底部的行
+            // 靠这一下才不会把卡片顶出去）
+            var top = r.top + r.height / 2 - h / 2
+            top = Math.max(8, Math.min(top, window.innerHeight - h - 8))
+
+            // 往这一行的左边弹，留 10px 间隙；窗口太窄时兜底贴左缘
+            var left = Math.max(8, r.left - w - 10)
+
+            app.cardPos = { top: top, left: left }
+          })
+        },
+      },
+    }).mount('#app')
+  }
+</script>
+
+</html>

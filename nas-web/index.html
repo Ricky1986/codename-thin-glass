@@ -1093,29 +1093,31 @@
       // 设置页是"左标签 + 右面板"的表单,
       // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
       // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
-      { name: '视频', icon: '📽️', url: '/app/videos.html' },
-      { name: '文件库', icon: '🗄️', url: '/app/file.html' },
-      { name: '文档', icon: '📄', url: '/app/documents.html' },
-      { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
-      { name: '笔记', icon: '📒', url: '/app/note.html' },
+      { name: '设置', icon: '⚙️', url: '/settings/', width: 'min(760px, 72%)' },
+      // 应用都搬成了 nas-web 下的一个个目录(每个应用一个 <名字>/index.html),
+      // 所以地址是 /名字/ 这种目录形式,不再是后台那套 /app/名字.html。
+      { name: '视频', icon: '📽️', url: '/videos/' },
+      { name: '文件库', icon: '🗄️', url: '/file/' },
+      { name: '文档', icon: '📄', url: '/documents/' },
+      { name: '工作空间', icon: '🗂️', url: '/workspace/' },
+      { name: '笔记', icon: '📒', url: '/note/' },
       // 题库是"260px 侧栏 + 内容区"的框架,默认那点高度把四块压得太扁,
       // 宽度又白送出去一圈。这里拉高、收窄,四块才有正经的版面。
       // 宽度取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '题库', icon: '📚', url: '/app/tiku.html', width: 'min(1080px, 72%)', height: '92%' },
-      { name: 'Wiki', icon: '📖', url: '/app/wiki/index.html' },
-      { name: '可类云SE', icon: '🆑', url: '/app/se.html' },
-      { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
+      { name: '题库', icon: '📚', url: '/tiku/', width: 'min(1080px, 72%)', height: '92%' },
+      { name: 'Wiki', icon: '📖', url: '/wiki/' },
+      { name: '可类云SE', icon: '🆑', url: '/se/' },
+      { name: '贪吃蛇', icon: '🐍', url: '/snake/' },
       // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,
       // 内容全挤在中间一条竖线上,这里收窄到跟二维码本身差不多宽。
       // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
       // noMax / noResize:页面内容跟窗口一样宽是固定死的,放大和拉伸都只是把
       // 二维码周围的留白拉长,所以既不给最大化按钮,也不给右下角的拉伸点。
-      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)', noMax: true, noResize: true },
-      { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
-      { name: '全员', icon: '👥', url: '/app/members.html' },
-      { name: '广场', icon: '🎪', url: '/app/expo.html' },
-      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
+      { name: '二维码', icon: '📱', url: '/qrcode/', width: 'min(420px, 72%)', noMax: true, noResize: true },
+      { name: '我的主页', icon: '👤', url: '/homepage/' },
+      { name: '全员', icon: '👥', url: '/members/' },
+      { name: '广场', icon: '🎪', url: '/expo/' },
+      { name: '房间规划', icon: '📐', url: '/plan_your_room/' },
       // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/h5_audio/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
@@ -1180,7 +1182,7 @@
       div.tabIndex = 0;
       div.title = app.name + ' (' + app.url + ')';
       div.innerHTML = '<div class="icon">' + app.icon + '</div><div class="label">' + app.name + '</div>';
-      if (app.url === '/app/members.html') {
+      if (app.url === '/members/') {
         membersApp = app;
         membersLabel = div.querySelector('.label');
       }
