@@ -1283,9 +1283,14 @@
         //   其余 = 那个 tag 的名字
         // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
         filterTag: '',
-        // 用过的所有 tag（不含空），顶上那排筛选按钮和「标记」下拉都按它建。
-        // 跟模块勾选无关，是全量
+        // 用过的所有 tag（不含空），每项是 { tag, count }，顶上那排筛选按钮和
+        // 「标记」下拉都按它建。跟模块勾选无关，是全量 —— 按钮上写着 5，
+        // 勾完却只出来 3 道，那是自相矛盾
         tags: [],
+        // 顶上那排两头的数字：「未标记」和「全部」各有多少道题。这两项不是真标记
+        //（一个是 NULL，一个是所有），进不了上面的 tags，由 /tiku/tags 单独给
+        tagNone: 0,
+        tagAll: 0,
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
         // 由 /tiku/modules 单独给
         uncategorized: 0,
@@ -1605,19 +1610,20 @@
 
         // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
         // 靠的就是它
-        tagBar.appendChild(tagChip('未标记', ''))
+        tagBar.appendChild(tagChip('未标记', '', state.tagNone))
         state.tags.forEach(function(t) {
-          tagBar.appendChild(tagChip(t, t))
+          tagBar.appendChild(tagChip(t.tag, t.tag, t.count))
         })
-        tagBar.appendChild(tagChip('全部', null))
+        tagBar.appendChild(tagChip('全部', null, state.tagAll))
       }
 
-      function tagChip(text, value) {
+      function tagChip(text, value, count) {
         var btn = document.createElement('button')
         btn.type = 'button'
         // 亮不亮只看选中没选中
         btn.className = 'qb-tag' + (state.filterTag === value ? ' active' : '')
-        btn.textContent = text
+        // 名字后面缀上题数，「未标记(22)」这样
+        btn.textContent = text + '(' + count + ')'
         btn.addEventListener('click', function() {
           pickTag(value)
         })
@@ -1783,15 +1789,18 @@
       // 返回这条请求链：调用方要接着重取列表，串着走，别并发
       function getTags() {
         return req('GET', '/tiku/tags', null, '标记加载失败', function(data) {
-          state.tags = data || []
+          state.tags = (data && data.tags) || []
+          state.tagNone = (data && data.none) || 0
+          state.tagAll = (data && data.all) || 0
 
           // 正筛着的那个 tag 没了（刚把最后一题的这个标记改掉就是这情况）：退回「全部」。
           // 那个 && 顺带把空串（「未标记」，永远都在）挡在外面，别改成别的写法
           // 这里只管把筛子收回来，重取列表交给调用方接着做 —— 在这儿再发一个 getList
           // 的话两个请求撞一起，后回来的那个可能还带着过期的筛子
-          if (state.filterTag && state.tags.indexOf(state.filterTag) < 0) {
-            state.filterTag = null
-          }
+          var gone = state.filterTag && !state.tags.some(function(t) {
+            return t.tag === state.filterTag
+          })
+          if (gone) state.filterTag = null
 
           renderTagBar()
         })
@@ -2097,6 +2106,9 @@
           getList()
           // 左栏的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
           getModules()
+          // 顶上那排括号里的数也跟着动（新题一定没标记，是「未标记」和「全部」各 +1）。
+          // getTags 只管重画那排按钮、不重取列表，跟上面两个请求并发跑没关系
+          getTags()
         }).then(function() {
           // 请求失败时（断网、后端 500）上面那个回调不会跑，saving 得在这儿放下来。
           // 漏了的话保存按钮一直卡在「保存中…」，弹窗也关不掉
@@ -2114,11 +2126,13 @@
       function renderTagMenu() {
         tagMenu.innerHTML = ''
 
-        // 一条标记都没用过时上面是空的，菜单里就只剩「自定义…」那一行
+        // 一条标记都没用过时上面是空的，菜单里就只剩「自定义…」那一行。
+        // 只列名字不带题数：这是往当前这道题上贴标记的地方，挑的是「用哪个」，
+        // 不关心别人用过多少
         state.tags.forEach(function(t) {
-          tagMenu.appendChild(tagMenuItem(t, false, function() {
+          tagMenu.appendChild(tagMenuItem(t.tag, false, function() {
             closeTagMenu()
-            applyTag(t)
+            applyTag(t.tag)
           }))
         })
 

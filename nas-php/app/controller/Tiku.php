@@ -142,24 +142,47 @@ class Tiku extends BaseController
    * GET /tiku/tags
    * 当前用户用过的所有标记，给页面上那排 tag 筛选器建按钮用。
    *
-   * 只给名字，不给题数：筛选器上没人关心每个标记底下有几道题，多算一遍白算。
+   * 每项给名字 + 题数，按钮上显示成「熟悉(5)」。
+   * 数的是这个标记下的全部题，不按模块勾选筛：按钮上写着 5，勾完却只出来 3 道，
+   * 那是自相矛盾。也不按当前选中的标记筛 —— 筛子不筛自己。
    *
    * 不管模块勾选，拿的是全量 —— 筛选器要是跟着模块勾选变，勾一下少几个按钮、
    * 正筛着的那个还可能直接消失，那就不像个筛选器了。
+   *
+   * 另外单给两个数：none = 没标记的题数（对应「未标记」那一项），
+   * all = 全部题数（对应「全部」那一项）。这两项不是真标记，不能混进上面的清单。
    */
   public function tags()
   {
     $userId = get_current_user_id();
 
-    // 没标记的题存的是 NULL 不是空串（见下面 tag()），所以 whereNotNull 就够了
-    $data = Db::name('vb_tiku')
+    // 一次 GROUP BY 把每个标记的题数都取回来，比先取名字再逐个 count 少 N 次查询。
+    // tag 为 NULL 的那一组就是「未标记」：没标记的题存的是 NULL 不是空串（见 tag()）
+    $rows = Db::name('vb_tiku')
       ->where('user_id', $userId)
-      ->whereNotNull('tag')
-      ->distinct(true)
+      ->field(['tag', Db::raw('count(*) as cnt')])
+      ->group('tag')
       ->order('tag', 'asc')
-      ->column('tag');
+      ->select()
+      ->toArray();
 
-    return die_json(data: $data);
+    $tags = [];
+    $none = 0;
+    $all = 0;
+
+    foreach ($rows as $row) {
+      $count = intval($row['cnt']);
+      $all += $count;
+
+      // NULL 那一组排在最前（MySQL 的 ASC 就是这样），挑出来之后剩下的还是按名字排好的
+      if ($row['tag'] === null) {
+        $none = $count;
+      } else {
+        $tags[] = ['tag' => $row['tag'], 'count' => $count];
+      }
+    }
+
+    return die_json(data: ['tags' => $tags, 'none' => $none, 'all' => $all]);
   }
 
   /**
