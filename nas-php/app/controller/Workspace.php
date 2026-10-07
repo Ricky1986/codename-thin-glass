@@ -35,11 +35,24 @@ class Workspace extends BaseController
     $out = $maxBytes === null
       ? stream_get_contents($pipes[1])
       : stream_get_contents($pipes[1], $maxBytes);
+    $truncated = $maxBytes !== null && strlen($out) >= $maxBytes;
+
+    // 截断点可能落在多字节字符中间，回退到完整字符边界，否则 json_encode 会返回 false
+    while ($truncated && $out !== '' && !mb_check_encoding($out, 'UTF-8')) {
+      $out = substr($out, 0, -1);
+    }
+
     fclose($pipes[1]);
     $err = stream_get_contents($pipes[2]);
     fclose($pipes[2]);
+    $code = proc_close($p);
 
-    return [proc_close($p), $out, $err];
+    // 读满限额时 git 是被我们关管道逼停的（SIGPIPE，退出码 141），不是真失败
+    if ($truncated) {
+      $code = 0;
+    }
+
+    return [$code, $out, $err];
   }
 
   /**
