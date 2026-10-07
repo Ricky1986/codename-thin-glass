@@ -718,6 +718,8 @@
         list: [],
         currentNoteId: -1,
         currentContent: '',
+        // 上次保存（或刚打开）时的内容，用来判断编辑区是不是真的改过
+        savedContent: '',
         saveAble: false,
         currentIsPinned: false,
         currentIsStarred: false,
@@ -873,6 +875,7 @@
       create() {
         this.currentNoteId = -1
         this.currentContent = ''
+        this.savedContent = ''
         this.currentIsPinned = false
         this.currentIsStarred = false
         this.saveAble = false
@@ -885,13 +888,9 @@
 
       //检测输入区域变化
       ifChange() {
-        //不允许保存空内容
-        if (this.currentContent.trim() === '') {
-          this.saveAble = false
-          return
-        }
-
-        this.saveAble = true
+        // 方向键、Shift 这类不改内容的按键也会触发 keyup，
+        // 所以拿内容跟上次存下的比，真变了才点亮按钮
+        this.saveAble = this.currentContent !== this.savedContent && this.currentContent.trim() !== ''
       },
 
       //处理 textarea 里的 Tab / Shift+Tab
@@ -1047,6 +1046,7 @@
         this.saveAble = false
         this.currentNoteId = item.note_id
         this.currentContent = item.content
+        this.savedContent = item.content
         this.currentIsPinned = Number(item.is_pinned) === 1
         this.currentIsStarred = Number(item.is_starred) === 1
 
@@ -1179,6 +1179,7 @@
             that.currentNoteId = res.data.note_id
             that.getList()
             that.saveAble = false
+            that.savedContent = that.currentContent
 
             // 刚存下的这版也要出现在历史里
             if (that.showHistory) {
