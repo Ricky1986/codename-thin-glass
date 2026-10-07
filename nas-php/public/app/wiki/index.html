@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>题库框架</title>
   <!-- 按「顶栏两块 + 侧栏 + 内容区」四格摆：
-         #area_1  空着占位。宽 260px，跟下面的侧栏一样
+         #area_1  空着占位。宽 200px，跟下面的侧栏一样
          #area_2  「编辑」按钮
          #area_3  词条列表
          #area_4  选中那条的正文（点「编辑」时右边多出一块编辑区）
@@ -98,14 +98,14 @@
       padding: 20px;
     }
 
-    /* 顶栏最左那块，摆「Wiki」那个标题。固定 260px，跟下面侧栏(#area_3)一样宽 ——
+    /* 顶栏最左那块，摆「Wiki」那个标题。固定 200px，跟下面侧栏(#area_3)一样宽 ——
        所以右边 #area_2 的左边跟侧栏的右边缘齐平。
        那圈负 margin 是把它从顶栏的 padding 里拽出来贴到屏幕上：
        左边抵掉顶栏的 padding-left，顶栏自己又抵掉了 body 的 padding-left，所以左边缘 = 屏幕最左；
        上下两个 -20px 让它填满顶栏整条高度，上边缘就是屏幕最上 */
     .qb-toprow-left {
       flex: none;
-      width: 260px;
+      width: 200px;
       /* 里面放东西时离这一格左上角的距离（四块一块儿给的 20px） */
       padding: 20px;
       /* 字用大字、加粗，横竖都居中（这一格跟右边那块一样高，居中了就跟着对齐）。
@@ -118,7 +118,7 @@
       /* 就两个字，拉开一点。数值随意调 */
       letter-spacing: 2px;
       /* 右边缘一条竖线，跟 #area_3 那条、顶栏那条横线同一个灰。
-         宽度是 border-box 的，这 1px 从 260px 里吃 */
+         宽度是 border-box 的，这 1px 从 200px 里吃 */
       border-right: 1px solid var(--border-weak);
       /* 两块顶栏各画半条，加起来就是通栏的那条横线。
          两块一样高、下边缘又齐平，所以中间接得上，看不出是两段 */
@@ -201,13 +201,13 @@
        下边抵掉 body 的 padding-bottom —— 高度是钉死的，这条只让底边缘落在屏幕最下 */
     .qb-side {
       flex: none;
-      width: 260px;
+      width: 200px;
       height: calc(100vh - 75px);
       display: flex;
       flex-direction: column;
       gap: 12px;
       /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
-         这 1px 从 260px 里吃，不会把右边推开 */
+         这 1px 从 200px 里吃，不会把右边推开 */
       border-right: 1px solid var(--border-weak);
       margin: -20px 0 -20px -20px;
     }
@@ -367,7 +367,7 @@
         display: none;
       }
 
-      /* 横过来之后这一格得撑满整行，不能再钉着 260px；
+      /* 横过来之后这一格得撑满整行，不能再钉着 200px；
          高度也得放开 —— 钉死的那个 100vh 是给并排时用的，
          横过来之后再占满一整屏，下面那块就被顶到屏幕外面去了 */
       .qb-side {
