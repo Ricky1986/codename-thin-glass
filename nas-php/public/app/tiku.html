@@ -1267,13 +1267,13 @@
         showAnswer: false,
         // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每题一进来就是摊开的，
         // 单题那个「收起答案」照样能收（收完翻到下一题又按这个默认来）。
-        // 不存后端 —— 跟 tag 筛选一样，是这会儿想怎么看，不是个该记住的偏好
+        // 跟左栏勾选一样存在后端（public/json/tiku-options.json），下次打开还是它
         showAllAnswers: false,
 
         // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
         // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
         // 里面出现 0 = 勾了「默认」（没归模块的题）
-        // 勾中的这几个存在后端（public/json/tiku-filter.json），下次打开还是它们
+        // 勾中的这几个存在后端（public/json/tiku-options.json），下次打开还是它们
         modules: [],
         filterModuleIds: [],
 
@@ -1711,8 +1711,17 @@
 
       // ===== 取数 =====
 
+      // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 public/json/tiku-options.json。
+      // 得在取列表之前拿到：第一道题的答案摊不摊开是渲染时按它定的（见 setIndex），
+      // 慢一步回来就会先画个收着的，再跳一下
+      function getShowAll() {
+        return req('GET', '/tiku/showall', null, '开关状态加载失败', function(data) {
+          state.showAllAnswers = !!(data && data.value)
+        })
+      }
+
       // 上次在左栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
-      // 后端存在 public/json/tiku-filter.json。
+      // 后端存在 public/json/tiku-options.json。
       // 得先把它拿回来再取别的：题目是按勾选筛的（getList），先取就白筛一次
       function getPicked() {
         req('GET', '/tiku/filter', null, '勾选状态加载失败', function(data) {
@@ -1730,6 +1739,11 @@
       // 这一次没存上顶多下次打开重勾一遍，为此不让人继续筛题不值当
       function savePicked() {
         req('POST', '/tiku/filter', { module_id: state.filterModuleIds.join(',') }, '勾选状态没保存上')
+      }
+
+      // 同上。开关这一次没存上，下次打开还是老样子，不至于为它把人拦下来
+      function saveShowAll() {
+        req('POST', '/tiku/showall', { value: state.showAllAnswers ? 1 : 0 }, '开关状态没保存上')
       }
 
       function getModules() {
@@ -2206,6 +2220,8 @@
         state.showAllAnswers = allAnswerCheck.checked
         state.showAnswer = state.showAllAnswers
         renderMain()
+        // 拨一下就记一下，下次打开还是这个状态
+        saveShowAll()
       })
 
       prevBtn.addEventListener('click', prev)
@@ -2287,9 +2303,9 @@
         }
       })
 
-      // 先去取勾选，再由它带着取模块清单和题目（见 getPicked），那两个请求不再在这儿发。
+      // 先取开关，再取勾选，勾选那个带着取模块清单和题目（见 getPicked），后两个不再在这儿发。
       // 也不在这儿先 renderMain 画一遍空状态：勾过模块的人会先看到一闪「先在左边勾选模块」
-      getPicked()
+      getShowAll().then(getPicked)
     })()
   </script>
 </body>

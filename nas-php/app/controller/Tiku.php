@@ -386,56 +386,78 @@ class Tiku extends BaseController
   }
 
   /**
-   * 左栏勾了哪几个模块，存在 public/json/tiku-filter.json，形如：
-   *   { "1": [0, 3] }
-   * 外层 key 是 user_id，值是勾中的模块 id（0 = 左栏那个「默认」）。
+   * 题库页的那几项页面偏好，存在 public/json/tiku-options.json，形如：
+   *   { "1": { "modules": [0, 3], "show_all": true } }
+   * 外层 key 是 user_id，里面一个键一项偏好：
+   *   modules   左栏勾中的模块 id（0 = 左栏那个「默认」）
+   *   show_all  顶上「显示所有答案」开关开没开
    *
    * 跟视频页的连播开关（/videos/autonext）一个路子，按登录用户存：
-   * 换台设备登同一个账号，上次勾的还是勾着的。
+   * 换台设备登同一个账号，上次勾的、上次拨的还是那样。
    *
-   * 这是纯页面偏好，不属于题库数据：没有它页面照样能开，勾一遍就回来了，
-   * 所以不进库、不建表 —— 坏了重新勾一次的成本，比给它配一张表低得多。
+   * 这些是纯页面偏好，不属于题库数据：没有它页面照样能开，勾一遍拨一遍就回来了，
+   * 所以不进库、不建表 —— 坏了重设一次的成本，比给它们配一张表低得多。
+   * 也没按项拆成几个文件：拆开只是多几个文件要管，读的时候还得各读一遍。
    */
-  private function pickedFile(): string
+  private function optionsFile(): string
   {
-    return dirname(__DIR__, 2) . '/public/json/tiku-filter.json';
-  }
-
-  /** 文件不存在 / 内容坏了 / 解出来不是数组，一律当「没勾过」，不抛异常 */
-  private function readPicked(int $userId): array
-  {
-    $file = $this->pickedFile();
-    if (!is_file($file)) return [];
-
-    $data = json_decode((string) file_get_contents($file), true);
-    $ids = is_array($data) ? ($data[$userId] ?? []) : [];
-
-    return is_array($ids) ? array_values(array_map('intval', $ids)) : [];
+    return dirname(__DIR__, 2) . '/public/json/tiku-options.json';
   }
 
   /**
-   * 写回整个文件：里面是所有人的勾选，改自己那一条得先把别人的一起读出来。
+   * 读当前用户的整份选项。
+   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据，不抛异常：
+   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
+   */
+  private function readOptions(int $userId): array
+  {
+    $file = $this->optionsFile();
+    if (!is_file($file)) return [];
+
+    $data = json_decode((string) file_get_contents($file), true);
+    $mine = is_array($data) ? ($data[$userId] ?? []) : [];
+
+    return is_array($mine) ? $mine : [];
+  }
+
+  /**
+   * 把当前用户的几项偏好并进去、写回整个文件：里面是所有人的，改自己那几项
+   * 得先把别人的一起读出来，不然写回去就把别人的抹了。
+   *
+   * 值是 null 的那个键直接删掉 —— 关掉的开关、一个都没勾的勾选，不留 false 和 []：
+   * 没有这个键和「是空的」是同一个意思，多一种写法读的时候就得两头都防。
+   *
    * LOCK_EX 是防两个请求同时写时，后写的把先写的整个覆盖掉。
    */
-  private function writePicked(int $userId, array $ids): void
+  private function writeOptions(int $userId, array $patch): void
   {
-    $file = $this->pickedFile();
+    $file = $this->optionsFile();
 
-    $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
-    if (!is_array($data)) $data = [];
+    $all = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+    if (!is_array($all)) $all = [];
 
-    // 一个都没勾的人不留这一条：没有这条和空数组是同一个意思，不攒一堆 []
-    if ($ids) {
-      $data[$userId] = $ids;
+    $mine = is_array($all[$userId] ?? null) ? $all[$userId] : [];
+
+    foreach ($patch as $key => $value) {
+      if ($value === null) {
+        unset($mine[$key]);
+      } else {
+        $mine[$key] = $value;
+      }
+    }
+
+    // 一项都没设的人不留这一条：没有这条和空对象是同一个意思，不攒一堆 {}
+    if ($mine) {
+      $all[$userId] = $mine;
     } else {
-      unset($data[$userId]);
+      unset($all[$userId]);
     }
 
     // 外层转成对象再编码：php 的空数组会被 json_encode 成 []，
     // 文件形状就从 {} 变成 [] 了，读的人（和以后的自己）会以为存坏了
     file_put_contents(
       $file,
-      json_encode((object) $data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+      json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
       LOCK_EX
     );
   }
@@ -445,7 +467,7 @@ class Tiku extends BaseController
    * POST /tiku/filter          写，Body: { module_id: "0,3" }
    *
    * 读写合一个 action，靠请求方法区分（跟 /videos/autonext 一个走法）：
-   * 两件事操作的是同一份数据，拆成两个 URL 就得在两边各写一遍文件名和读文件那几行。
+   * 两件事操作的是同一份数据，拆成两个 URL 就得在两边各写一遍存哪一项和读那几行。
    *
    * module_id 的格式跟 /tiku/list 完全一样，逗号分隔的一串，空串 = 一个都没勾
    * （同样是 "0" 表示勾了「默认」那一栏）。页面勾选一变就存这串、拿这串去筛，
@@ -456,7 +478,10 @@ class Tiku extends BaseController
     $userId = get_current_user_id();
 
     if (!request()->isPost()) {
-      return die_json(data: ['module_id' => $this->readPicked($userId)]);
+      // 手改过文件也不怕：那一项不是数组就当没勾
+      $ids = $this->readOptions($userId)['modules'] ?? [];
+
+      return die_json(data: ['module_id' => is_array($ids) ? array_values(array_map('intval', $ids)) : []]);
     }
 
     $raw = trim((string) input('param.module_id', ''));
@@ -465,8 +490,32 @@ class Tiku extends BaseController
     // 「选择全部」点两下要不要重取）对不上。不排序 —— 勾选本身没有顺序的意思
     $ids = $raw === '' ? [] : array_values(array_unique(array_map('intval', explode(',', $raw))));
 
-    $this->writePicked($userId, $ids);
+    $this->writeOptions($userId, ['modules' => $ids ?: null]);
 
     return die_json(data: ['module_id' => $ids]);
+  }
+
+  /**
+   * GET  /tiku/showall           读，返回 { value: true|false }
+   * POST /tiku/showall           写，Body: { value: 1|0 }
+   *
+   * 顶上那个「显示所有答案」开关。读写合一个 action，靠请求方法区分
+   * （跟 /tiku/filter、/videos/autonext 一个走法）。
+   */
+  public function showall()
+  {
+    $userId = get_current_user_id();
+
+    if (!request()->isPost()) {
+      // 没记过的人就是没开
+      return die_json(data: ['value' => !empty($this->readOptions($userId)['show_all'])]);
+    }
+
+    $value = (bool) input('param.value');
+
+    // 关掉就是没这一项，不留 false
+    $this->writeOptions($userId, ['show_all' => $value ?: null]);
+
+    return die_json(data: ['value' => $value]);
   }
 }
