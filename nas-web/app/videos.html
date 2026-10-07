@@ -826,7 +826,7 @@
           data: { id: video.id },
           headers: this.tokenHeaders(),
           success: function (res) {
-            if (res.code === 401) return (window.location.href = '/login')
+            if (res.code === 401) return (window.location.href = '/login.html')
             if (res.code !== 200) return layui.layer.msg(res.msg)
 
             video.like_count = res.data.count
@@ -871,7 +871,7 @@
           data: { value: this.autoNext ? 0 : 1 },
           headers: this.tokenHeaders(),
           success: function (res) {
-            if (res.code === 401) return (window.location.href = '/login')
+            if (res.code === 401) return (window.location.href = '/login.html')
             if (res.code !== 200) return layui.layer.msg(res.msg)
 
             app.autoNext = !!res.data.value

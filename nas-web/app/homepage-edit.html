@@ -548,7 +548,7 @@
 
 <body>
 
-  <a class="editor-link" href="/homepage/">
+  <a class="editor-link" href="/app/homepage.html">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <path d="M16 17l5-5-5-5" />
@@ -882,7 +882,7 @@
           })
           .then(function(r) {
             if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
-            if (r.json.code === 401) return (window.location.href = '/login');
+            if (r.json.code === 401) return (window.location.href = '/login.html');
             if (r.json.code !== 200) return toast(r.json.msg);
             onOk(r.json.data);
           })
@@ -1152,7 +1152,7 @@
           })
           .then(function(r) {
             // die_json 的失败也是 HTTP 200，成不成只能看 code
-            if (r.code === 401) return (window.location.href = '/login');
+            if (r.code === 401) return (window.location.href = '/login.html');
             if (r.code !== 200) throw new Error(r.msg);
             state.items = r.data;
             renderList();

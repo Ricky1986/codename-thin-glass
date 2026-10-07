@@ -513,7 +513,7 @@
 
           window.parent.postMessage({
             type: 'open-app',
-            url: '/homepage/?user_id=' + encodeURIComponent(user.id),
+            url: '/app/homepage.html?user_id=' + encodeURIComponent(user.id),
             icon: '👤',
             name: (this.displayName(user) || '用户') + '的主页',
           }, location.origin)
