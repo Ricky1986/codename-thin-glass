@@ -320,6 +320,31 @@
       visibility: visible;
     }
 
+    /* 站点图标（vb_option.instance_icon，设置页「站点管理」tab 改的就是它）。
+       藏/放的规矩跟上面的站名一模一样：同一个接口一起回来，一起放出来，
+       不然会先闪一下那个 🪟 兜底再换成真图标。
+       用 visibility 而不是 display：留占位，图标出现时不会把站名挤着挪一下 */
+    #btn-start .brand-icon {
+      display: flex;
+      align-items: center;
+      visibility: hidden;
+    }
+
+    #btn-start .brand-icon.ready {
+      visibility: visible;
+    }
+
+    /* 库里配的是站内图片路径，渲染成 img，按按钮上那个 emoji 的字号对齐。
+       object-fit: contain —— 方图图标不一定，给死宽高总比让它自己撑变形稳。
+       圆角是给方图标的：站里配的多半是方形 logo，直角贴在任务栏上太硬 */
+    #btn-start .brand-icon img {
+      display: block;
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
     #tb-center {
       flex: 1;
       display: flex;
@@ -869,7 +894,7 @@
     <!-- 任务栏 -->
     <div id="taskbar">
       <!-- 站名由 JS 调 /desktop/loadInstanceName 取（见文件末尾），标签先留空 -->
-      <button class="tb-btn" id="btn-start" title="开始">🪟<span class="brand-text" id="brand-text"></span></button>
+      <button class="tb-btn" id="btn-start" title="开始"><span class="brand-icon" id="brand-icon">🪟</span><span class="brand-text" id="brand-text"></span></button>
       <div id="tb-center"></div>
       <!-- 桌面操作(原右键菜单)。放在流的末尾,钉在任务栏最右缘;
            搜索框是绝对定位的,给它让出了一个按钮位(见 #tb-search 那条) -->
@@ -1026,10 +1051,11 @@
       if (el) el.focus();
     }
 
-    // ===== 任务栏站名 =====
+    // ===== 任务栏站名 + 站点图标 =====
     // 库里没配 instance_name 时的兜底，沿用改版前写死在任务栏上的品牌文字
     var DEFAULT_INSTANCE_NAME = '可类云';
     var brandText = $('brand-text');
+    var brandIcon = $('brand-icon');
 
     function setInstanceName(v) {
       var name = String(v == null ? '' : v).trim() || DEFAULT_INSTANCE_NAME;
@@ -1039,23 +1065,50 @@
       brandText.classList.add('ready'); // 藏着的样式等这一步放出来，见 .brand-text 的 visibility
     }
 
-    // 站名存在 vb_option.instance_name，设置页的「站点管理」tab 改的就是它。
-    // 只在页面加载时取一次：它不常变，没必要轮询；改完由设置页那边 postMessage 推过来。
-    // 取不到就退回默认名，不弹提示 —— 任务栏少个名字不值得打断整个桌面。
+    // 站点图标存在 vb_option.instance_icon，值是一条站内图片路径（Manage::normalizeIcon
+    // 只让存站内路径，外链和引号那些在保存时就被挡掉了）。
+    // 空串 = 没配过，那就什么都不换，按钮上原来那个 🪟 留着当兜底 ——
+    // 跟站名的兜底是同一个规矩：库里给空，展示层才决定拿什么顶上。
+    function setInstanceIcon(v) {
+      var url = String(v == null ? '' : v).trim();
+
+      if (url) {
+        var img = document.createElement('img');
+        // 用 DOM 的 src 赋值而不是拼 innerHTML：这值虽然过了后端校验，
+        // 但它是从库里直接读出来的，不该当可信的 HTML 使
+        img.src = url;
+        img.alt = ''; // 图挂了就留白，别在旁边顶出一截 alt 文字把按钮撑变形
+        brandIcon.innerHTML = '';
+        brandIcon.appendChild(img);
+      }
+
+      brandIcon.classList.add('ready'); // 藏着的那份样式放出来，见 .brand-icon 的 visibility
+    }
+
+    // 站名和图标都存在 vb_option，设置页的「站点管理」tab 改的就是它们。
+    // 只在页面加载时取一次：它们不常变，没必要轮询；改完由设置页那边 postMessage 推过来。
+    // 取不到就退回默认名和兜底图标，不弹提示 —— 任务栏少个名字不值得打断整个桌面。
     (function() {
       var headers = {};
       // 和 public/app/settings.html 的 api() 同一套：token 放 localStorage，走 Authorization 头
       var token = localStorage.getItem('access_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
 
+      var fallback = function() {
+        setInstanceName('');
+        setInstanceIcon('');
+      };
+
       fetch('/desktop/loadInstanceName', { headers: headers })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
         // body 为空时 .json() 会抛错（json_encode 失败就是这种），一并兜住
         .then(function(res) { return res.json().catch(function() { return null; }); })
         .then(function(res) {
-          setInstanceName(res && res.code === 200 && res.data ? res.data.instance_name : '');
+          if (!res || res.code !== 200 || !res.data) { fallback(); return; }
+          setInstanceName(res.data.instance_name);
+          setInstanceIcon(res.data.instance_icon);
         })
-        .catch(function() { setInstanceName(''); });
+        .catch(fallback);
     })();
 
     // 设置页在 iframe 窗口里改完站名后推过来的（见 public/app/settings.html 的 save）。

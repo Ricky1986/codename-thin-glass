@@ -11,16 +11,25 @@ class Desktop extends BaseController
 
   /**
    * GET /desktop/loadInstanceName
-   * 任务栏开始按钮上的站名，取自 vb_option.instance_name（设置页「站点管理」tab 改的就是它）。
+   * 任务栏开始按钮上的站名和图标，取自 vb_option.instance_name / instance_icon
+   * （设置页「站点管理」tab 改的就是这两个）。
    *
-   * 只回库里的原值，空串也照样回：缺省名是展示层的事，前端拿不到时才退回默认，
-   * 这样「没配过」和「接口挂了」两种情况走的是同一条兜底分支，不用两边各写一份。
+   * 图标跟站名是同一样东西的两半，都在按钮上、都只在加载时取一次，所以走同一个
+   * 接口一起回：分成两个请求的话，按钮上那两半会各到各的，闪的时间都不一样。
+   * 方法名只提 Name 是改版前的遗留，现在它回的是整个站点的标识。
+   *
+   * 两个都只回库里的原值，空串也照样回：缺省值（默认名、兜底图标）是展示层的事，
+   * 前端拿不到时才退回，这样「没配过」和「接口挂了」两种情况走的是同一条兜底分支，
+   * 不用两边各写一份。
    */
   public function loadInstanceName()
   {
     get_current_user_id();
 
-    return die_json(data: ['instance_name' => option_value('instance_name')]);
+    return die_json(data: [
+      'instance_name' => option_value('instance_name'),
+      'instance_icon' => option_value('instance_icon'),
+    ]);
   }
 
   /**
