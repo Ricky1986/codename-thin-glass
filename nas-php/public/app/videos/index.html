@@ -90,16 +90,21 @@
       cursor:pointer;
       user-select:none;
       white-space:nowrap;
+      border-radius:8px;
+      padding:3px 10px;
+      transition:background-color .15s, color .15s;
     }
 
     .tabs .tab:hover{
       color:#fff;
+      background-color:rgba(255,255,255,.09);
     }
 
-    /* 选中和 hover 都是白色，靠字重区分开 */
+    /* 选中和 hover 都是白色 + 同一个底色，靠字重区分开 */
     .tabs .tab.active{
       color:#fff;
       font-weight:600;
+      background-color:rgba(255,255,255,.09);
     }
 
     /* 「我喜欢的」播放器左上角的返回叉，定位跟 .info 一个路子（absolute 盖在视频上） */
