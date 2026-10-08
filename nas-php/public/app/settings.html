@@ -238,8 +238,8 @@
       color: var(--danger);
     }
 
-    /* 值右边还挂按钮的行（账号系统）。包一层是因为 .kv 的 space-between
-       只认两个子元素，多一个按钮会把它顶到中间去 */
+    /* 值右边还挂按钮的行（账号系统、设备信息卡里的实例名）。包一层是因为
+       .kv 的 space-between 只认两个子元素，多一个按钮会把它顶到中间去 */
     .kv-act {
       flex: none;
       display: flex;
@@ -769,6 +769,12 @@
       padding: 6px 14px;
     }
 
+    /* 放输入框的弹窗。.dialog-body 默认那 6px 竖边距是给整行可点的 radio 留的，
+       换成 38px 高的 .ctl 就会顶到上下两条分隔线上 */
+    .dialog-body.text {
+      padding: 12px 14px;
+    }
+
     /* 选项整行可点，不用非得戳中那个小圆点 */
     .opt {
       display: flex;
@@ -809,16 +815,18 @@
   <div class="tabs">
     <!-- 默认停在这一页：active 同时标在按钮和 #panel-manage 上，
          两处必须一起改，否则会出现按钮和面板对不上的状态 -->
-    <button class="tab active" type="button" data-tab="manage">实例和网络</button>
+    <button class="tab active" type="button" data-tab="manage">网络与用户</button>
+    <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
+         和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
+    <button class="tab" type="button" data-tab="home">设备</button>
+    <button class="tab" type="button" data-tab="env">PaaS环境</button>
     <!-- 同「设备」那条：只是标签文字叫「存储」，data-tab 仍是 mount，
          它还是 #mount 这个 hash 和 panel-mount 这个 id 的来源 -->
     <button class="tab" type="button" data-tab="mount">存储</button>
-    <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
-         和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
-    <button class="tab" type="button" data-tab="home">设备与安全</button>
-    <button class="tab" type="button" data-tab="env">PaaS环境</button>
     <button class="tab" type="button" data-tab="database">数据库</button>
-    <button class="tab" type="button" data-tab="log">系统日志</button>
+    <!-- 标签文字改成「安全」，data-tab 仍是 log：它是 #log 这个 hash 和
+         panel-log 这个 id 的来源，动它要连着 JS 一起改 -->
+    <button class="tab" type="button" data-tab="log">安全</button>
   </div>
 
   <div class="panels">
@@ -829,7 +837,16 @@
         <div class="card">
           <div class="card-head">设备信息</div>
           <div class="card-body">
-            <div class="kv"><span>实例名</span><b>可类云</b></div>
+            <!-- 实例名这行是加载出来的，不是写死的：改了名还留着一个固定值
+                 就等于刷新一次打回原形。#instance-name 由站点管理那块脚本填。
+                 「编辑」也先置灰，等名字真读出来再由 renderName 放开 -->
+            <div class="kv">
+              <span>实例名</span>
+              <span class="kv-act">
+                <b id="instance-name">可类云</b>
+                <button class="btn-ghost" type="button" id="name-edit" disabled>编辑</button>
+              </span>
+            </div>
             <div class="kv"><span>实例地址</span><b>https://www.class4ever.com</b></div>
             <div class="kv"><span>实例负责人</span><b>张里琦</b></div>
 
@@ -846,33 +863,6 @@
             <div class="kv"><span>安全等级</span><b>普通</b></div>
           </div>
         </div>
-
-        <div class="card">
-          <div class="card-head">用户信息</div>
-          <div class="card-body">
-            <!-- 这张卡里唯一能改的一行，值由 JS 从 /account/load 填，
-                 这里写的是后端给的同一个默认值，接口没回来前也不至于空着 -->
-            <div class="kv">
-              <span>用户注册方式</span>
-              <span class="kv-act">
-                <b id="account-mode">开放注册</b>
-                <button class="btn-ghost" type="button" id="account-edit">修改</button>
-              </span>
-            </div>
-
-            <div class="divider"></div>
-
-            <div class="kv"><span>用户数</span><b>22</b></div>
-            <div class="kv"><span>用户文件数</span><b>22222</b></div>
-            <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <div class="panel active" id="panel-manage">
-      <div class="grid">
 
         <div class="card">
           <div class="card-head">实例管理</div>
@@ -912,6 +902,12 @@
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <div class="panel active" id="panel-manage">
+      <div class="grid">
+
         <div class="card">
           <div class="card-head">网络</div>
           <div class="card-body">
@@ -925,6 +921,27 @@
                 <p class="qr-hint">使用“可类云”app扫码以添加本实例</p>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">用户信息</div>
+          <div class="card-body">
+            <!-- 这张卡里唯一能改的一行，值由 JS 从 /account/load 填，
+                 这里写的是后端给的同一个默认值，接口没回来前也不至于空着 -->
+            <div class="kv">
+              <span>用户注册方式</span>
+              <span class="kv-act">
+                <b id="account-mode">开放注册</b>
+                <button class="btn-ghost" type="button" id="account-edit">修改</button>
+              </span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="kv"><span>用户数</span><b>22</b></div>
+            <div class="kv"><span>用户文件数</span><b>22222</b></div>
+            <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
           </div>
         </div>
 
@@ -1004,7 +1021,7 @@
       <div class="grid">
 
         <div class="card">
-          <div class="card-head">系统日志</div>
+          <div class="card-head">安全日志</div>
           <!-- 内容由 JS 动态生成（一条一行），这里只留容器 -->
           <div class="card-body" id="log-box"></div>
         </div>
@@ -1034,6 +1051,23 @@
       <div class="dialog-foot">
         <button class="btn-ghost" type="button" id="account-cancel">取消</button>
         <button class="btn-primary" type="button" id="account-ok">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 改实例名。设备信息卡上那行右边的「编辑」开它。同样放在 .panels 外面 -->
+  <div class="mask" id="name-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="name-title">
+      <div class="dialog-head" id="name-title">实例名</div>
+      <div class="dialog-body text">
+        <!-- maxlength 跟后端 Manage::NAME_MAX 和实例管理里那个输入框对齐 -->
+        <input id="name-input" class="ctl" maxlength="40" placeholder="例如：亚萨网盘">
+      </div>
+      <!-- 保存失败 / 登录过期的提示留在这儿，卡片上不另开一行 -->
+      <div class="dialog-msg" id="name-msg"></div>
+      <div class="dialog-foot">
+        <button class="btn-ghost" type="button" id="name-cancel">取消</button>
+        <button class="btn-primary" type="button" id="name-ok">保存</button>
       </div>
     </div>
   </div>
@@ -1072,12 +1106,14 @@
         history.replaceState(null, '', '#' + name);
       } catch (e) { }
 
-      // 站点管理面板第一次显示时才去请求，避免每次开设备页都白打一个请求。
+      // 每个面板第一次显示时才去请求，避免每次切 tab 都白打一串请求。
       // 用 typeof 判断是因为带 hash 直达时这块 <script> 会先跑完，
-      // 那时下面那块 <script> 还没解析，manageTabShown 还不存在
-      if (name === 'manage' && typeof manageTabShown === 'function') manageTabShown();
+      // 那时下面那块 <script> 还没解析，钩子还不存在。
+      // 注意钩子名跟着脚本走、不跟 tab 名走：站点管理那张卡在「设备」里，
+      // 所以它挂 home；用户信息卡在「网络与用户」里，挂 manage
+      if (name === 'home' && typeof manageTabShown === 'function') manageTabShown();
+      if (name === 'manage' && typeof accountTabShown === 'function') accountTabShown();
       if (name === 'mount' && typeof mountTabShown === 'function') mountTabShown();
-      if (name === 'home' && typeof homeTabShown === 'function') homeTabShown();
       if (name === 'env' && typeof envTabShown === 'function') envTabShown();
       if (name === 'database' && typeof databaseTabShown === 'function') databaseTabShown();
       if (name === 'log' && typeof logTabShown === 'function') logTabShown();
@@ -1115,13 +1151,22 @@
         return { ok: true, value: s }
       }
 
-      var panel = document.getElementById('panel-manage')
+      var panel = document.getElementById('panel-home')
       var box = document.getElementById('site-icon-box')
       var elName = document.getElementById('site-name')
       var elIcon = document.getElementById('site-icon')
       var elSave = document.getElementById('site-save')
       var elRetry = document.getElementById('site-retry')
       var elNotice = document.getElementById('site-notice')
+
+      // 设备信息卡里那行「实例名」和上面这个输入框是同一个值，见 renderName()
+      var elRowName = document.getElementById('instance-name')
+      var elNameEdit = document.getElementById('name-edit')
+      var nameMask = document.getElementById('name-mask')
+      var nameInput = document.getElementById('name-input')
+      var nameMsg = document.getElementById('name-msg')
+      var nameOk = document.getElementById('name-ok')
+      var nameCancel = document.getElementById('name-cancel')
 
       // 已落库快照，用来判断有没有真的改动
       var snapshot = { name: '', icon: '' }
@@ -1144,6 +1189,8 @@
       function notice(msg, bad) {
         elNotice.textContent = msg
         elNotice.classList.toggle('bad', !!bad)
+        // 弹窗开着时卡片那行提示被遮罩盖住了，同一句话得在弹窗里再写一份
+        if (!nameMask.hidden) nameMsg.textContent = msg
         clearTimeout(notice.timer)
         if (bad) return
         notice.timer = setTimeout(function () {
@@ -1168,6 +1215,14 @@
 
       function isActive() {
         return panel.classList.contains('active')
+      }
+
+      // 设备信息卡那行「实例名」。读不到就给占位符，别让 HTML 里那个默认值
+      // 冒充现状 —— 它可能早就被改成别的了。名字都不知道时「编辑」也一并置灰：
+      // 这时 snapshot.icon 还是空的，提交上去等于把图标刷掉（同 refreshSaveAble）
+      function renderName(name) {
+        elRowName.textContent = name || '—'
+        elNameEdit.disabled = !name
       }
 
       function clearWatchdog() {
@@ -1316,16 +1371,21 @@
           fail('读取失败')
         }).then(function () {
           loading = false
+          // 成功时用快照（后端归一化过的），失败时给占位符。放在这儿一处收口，
+          // 上面四条返回路径都覆盖到
+          renderName(ready ? snapshot.name : '')
           refreshSaveAble()
         })
       }
 
-      function save() {
+      // done(ok) 只有调用方传了才会有：改名弹窗靠它决定保存成功后关不关窗
+      function save(done) {
         // 直接拿按钮状态当唯一判据：Ctrl+S 能绕过点击，而 elSave.disabled
         // 已经把 !ready / saving / loading / 无改动都算进去了，
         // 在这里重写一遍条件迟早会和 refreshSaveAble 漂移
         if (elSave.disabled) return
 
+        var ok = false
         saving = true
         refreshSaveAble()
         elSave.textContent = '保存中...'
@@ -1348,6 +1408,8 @@
             elIcon.value = data.instance_icon || ''
             snapshot = { name: elName.value, icon: elIcon.value }
             updatePreview(elIcon.value)
+            renderName(snapshot.name)
+            ok = true
             notice('已保存')
             // 这一页通常开在桌面的 iframe 窗口里，任务栏那个站名在外层页面上，
             // 改完不通知它就得手动刷新才看得到。不在 iframe 里时 parent 就是自己，
@@ -1362,6 +1424,8 @@
           saving = false
           elSave.textContent = '保存'
           refreshSaveAble()
+          // 放在最后：上面每条路径都走得到，成败都得让调用方知道
+          if (done) done(ok)
         })
       }
 
@@ -1378,9 +1442,57 @@
       elSave.addEventListener('click', save)
       elRetry.addEventListener('click', load)
 
+      // ===== 改名弹窗 =====
+      // 它不自己发请求，而是把值写回站点管理那个输入框再借 save()：那边已经有
+      // ready 闸门（防「只传 name 把图标刷空」）、后端归一化回写、以及通知外层
+      // 任务栏那一下，另起一条保存路径迟早两边对不上
+      // 弹窗只有在实例名读出来之后才开得起来（renderName 管着那个按钮），
+      // 所以这里不用再防 snapshot 是空的
+      function nameOpen() {
+        nameInput.value = snapshot.name
+        nameMsg.textContent = ''
+        nameMask.hidden = false
+        nameInput.focus()
+        nameInput.select()
+      }
+
+      function nameClose() {
+        nameMask.hidden = true
+      }
+
+      elNameEdit.addEventListener('click', nameOpen)
+      nameCancel.addEventListener('click', nameClose)
+
+      nameOk.addEventListener('click', function () {
+        var v = (nameInput.value || '').trim()
+        if (v === '') { nameMsg.textContent = '实例名称不能为空'; return }
+        // 没改就没什么可存的，直接关掉
+        if (v === snapshot.name) { nameClose(); return }
+
+        elName.value = v
+        // 赋值不会触发 input 事件，不手动刷一次的话 elSave 还停在旧状态，
+        // 下面 save() 第一行就 return 了
+        refreshSaveAble()
+        save(function (ok) { if (ok) nameClose() })
+      })
+
+      nameMask.addEventListener('click', function (e) {
+        if (e.target === nameMask) nameClose()
+      })
+
       document.addEventListener('keydown', function (e) {
-        // 只在站点管理这页响应，别在设备/媒体页抢走 Ctrl+S
+        if (nameMask.hidden) return
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          nameClose()
+        }
+      })
+
+      document.addEventListener('keydown', function (e) {
+        // 只在站点管理这张卡所在的页响应，别在网络与用户/媒体页抢走 Ctrl+S
         if (!isActive()) return
+        // 弹窗开着时 Ctrl+S 要改的是当前输入框里的东西，不是背后那张表单
+        if (!nameMask.hidden) return
         if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
           e.preventDefault()
           save()
@@ -1394,11 +1506,9 @@
         load()
       }
 
-      // 补一次首屏加载。两种情况下上面那块 <script> 里的 selectTab 都指望不上：
-      // 1) 无 hash 进页面（含从 /manage 重定向过来）—— 走的是 HTML 上写死的
-      //    active，压根没调 selectTab
-      // 2) 带 #manage 直达 —— selectTab 确实跑了，但那会儿这个钩子还没定义，
-      //    钩子那次是空转的
+      // 补一次首屏加载：上面那块 <script> 里的 selectTab 跑的时候这个钩子还没
+      // 定义，带 #home 直达时它那次派发是空转的，得在这儿补上。
+      // 不带 hash 时页面默认停在「网络与用户」，这张卡等切过去再懒加载
       if (isActive()) window.manageTabShown()
     })()
   </script>
@@ -1762,7 +1872,8 @@
     })()
   </script>
 
-  <!-- 账号系统。设备与安全面板上唯一可改的一项，值存在 vb_option.account_mode -->
+  <!-- 账号系统。用户信息卡（在「网络与用户」面板里）上唯一可改的一项，
+       值存在 vb_option.account_mode -->
   <script>
     (function () {
       // 与控制器 Account::MODES 保持同一套取值
@@ -1774,7 +1885,7 @@
       var FORM_OPEN = '公有云(MCN)'
       var FORM_PRIVATE = '混合私有云'
 
-      var panel = document.getElementById('panel-home')
+      var panel = document.getElementById('panel-manage')
       var elMode = document.getElementById('account-mode')
       var elForm = document.getElementById('instance-form')
       var elEdit = document.getElementById('account-edit')
@@ -1914,12 +2025,12 @@
       })
 
       // 懒加载 + 重试：失败后 ready 仍是 false，切走再切回来自动重试一次
-      window.homeTabShown = function () {
+      window.accountTabShown = function () {
         if (ready || loading) return
         load()
       }
 
-      if (panel.classList.contains('active')) window.homeTabShown()
+      if (panel.classList.contains('active')) window.accountTabShown()
     })()
   </script>
 
