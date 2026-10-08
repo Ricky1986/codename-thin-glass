@@ -1413,9 +1413,12 @@
 
       var off = (winCount++ % 8) * 28; // 初始位置的级联偏移
 
+      // 打开时给地址挂一个时间戳,让这次加载不撞浏览器缓存
+      var content = url + (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+
       var index = layer.open({
         type: 2,
-        content: url,
+        content: content,
         title: app.icon + ' ' + app.name,
         // 必须显式给 area:type 2 的默认值只按 iframe 内容算高度,宽度会塌成 0
         area: [app.width || '72%', app.height || '74%'],
