@@ -38,9 +38,9 @@ SQL;
     $data = Db::query($sql, ['id' => (int)$id])[0];
 
     if ($beJson) {
-      //有人点开看，先按这一版正文把自己那行的 relationship 对齐。
-      //不放保存时做：链接认的是「此刻库里的词条名」，别人改了名、删了词条，
-      //攒着等下次有人来看再重算，比存的时候算一遍更准
+      //有人点开看，再按这一版正文把自己那行的 relationship 对齐一次。
+      //存的时候已经算过（见 save2），这儿的用处是补上那之后的变化：
+      //别人改了名、删了词条，存的那次就对不上了，等下次有人来看再重算
       $this->refreshRelationship((int)$id, $data['content']);
 
       //走到这儿就是真有人点开看了，记一条浏览。
@@ -161,7 +161,9 @@ SQL;
     Db::name('vb_wiki')
       ->insert($data);
 
-    //relationship 这儿不动：存的时候算出来也是放着，等真有人点开看再对齐（见 getDetail）
+    //存的时候也算一遍，别等到下次有人点开才更新。
+    //放在名字写回之后：linkIds 认的是库里此刻的词条名，改名那条得先落库
+    $this->refreshRelationship($id, $content);
 
     //新建的那条前端得拿着 id 才能接着编辑（改名、再存），回给它
     die_json(200, 'success', ['id' => $id]);
