@@ -477,6 +477,12 @@
       color: var(--muted);
     }
 
+    /* 说明里要强调的词。别的 .bad 都限定在具体组件上（.notice.bad 等），
+       这里单独给 .hint 一套 */
+    .hint .bad {
+      color: var(--danger);
+    }
+
     .bar {
       display: flex;
       align-items: center;
@@ -775,6 +781,11 @@
       padding: 12px 14px;
     }
 
+    /* 输入框底下那行说明比 .hint 默认的 6px 再松一点，不然贴着输入框 */
+    .dialog-body .hint {
+      margin-top: 16px;
+    }
+
     /* 选项整行可点，不用非得戳中那个小圆点 */
     .opt {
       display: flex;
@@ -839,12 +850,12 @@
           <div class="card-body">
             <!-- 实例名这行是加载出来的，不是写死的：改了名还留着一个固定值
                  就等于刷新一次打回原形。#instance-name 由站点管理那块脚本填。
-                 「编辑」也先置灰，等名字真读出来再由 renderName 放开 -->
+                 「修改」也先置灰，等名字真读出来再由 renderName 放开 -->
             <div class="kv">
               <span>实例名</span>
               <span class="kv-act">
                 <b id="instance-name">可类云</b>
-                <button class="btn-ghost" type="button" id="name-edit" disabled>编辑</button>
+                <button class="btn-ghost" type="button" id="name-edit" disabled>修改</button>
               </span>
             </div>
             <div class="kv"><span>实例地址</span><b>https://www.class4ever.com</b></div>
@@ -1052,13 +1063,14 @@
     </div>
   </div>
 
-  <!-- 改实例名。设备信息卡上那行右边的「编辑」开它。同样放在 .panels 外面 -->
+  <!-- 改实例名。设备信息卡上那行右边的「修改」开它。同样放在 .panels 外面 -->
   <div class="mask" id="name-mask" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="name-title">
-      <div class="dialog-head" id="name-title">实例名</div>
+      <div class="dialog-head" id="name-title">修改实例名</div>
       <div class="dialog-body text">
         <!-- maxlength 跟后端 Manage::NAME_MAX 和实例管理里那个输入框对齐 -->
         <input id="name-input" class="ctl" maxlength="40" placeholder="例如：亚萨网盘">
+        <div class="hint">“实例名”将影响<span class="bad">全站用户</span>，显示在<span class="bad">任务栏</span>和 <span class="bad">App</span> 等位置</div>
       </div>
       <!-- 保存失败 / 登录过期的提示留在这儿，卡片上不另开一行 -->
       <div class="dialog-msg" id="name-msg"></div>
@@ -1218,7 +1230,7 @@
       }
 
       // 设备信息卡那行「实例名」。读不到就给占位符，别让 HTML 里那个默认值
-      // 冒充现状 —— 它可能早就被改成别的了。名字都不知道时「编辑」也一并置灰：
+      // 冒充现状 —— 它可能早就被改成别的了。名字都不知道时「修改」也一并置灰：
       // 这时 snapshot.icon 还是空的，提交上去等于把图标刷掉（同 refreshSaveAble）
       function renderName(name) {
         elRowName.textContent = name || '—'
