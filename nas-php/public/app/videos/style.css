@@ -2,7 +2,7 @@
       /* 左侧按钮栏宽度; 视频从这一栏右边开始, 按钮不再压在画面上 */
       --nav-width: 160px;
       /* 视频与页面右侧的留白 */
-      --video-gap-right: 10px;
+      --video-gap-right: 12px;
       /* 上留白 + 下留白 之和; index.html 用它计算每次滚动的位移, 必须等于两者相加 */
       --video-margin-bottom: 20px;
     }
