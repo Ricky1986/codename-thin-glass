@@ -38,6 +38,16 @@
       color:#fff;
     }
 
+    /* 「快捷键」是入口, 但不跟连播一起变亮 —— 它自己的 hover 单独管 */
+    .auto-next .shortcut-tip{
+      color:rgba(255,255,255,.3);
+      cursor:pointer;
+    }
+
+    .auto-next .shortcut-tip:hover{
+      color:#fff;
+    }
+
     /* 拨动开关 */
     .auto-next .switch{
       position:relative;
@@ -325,6 +335,8 @@
     <!-- 连播开关: 钉在左栏底部。
          必须放在 .nav-control 外面 —— 那个容器有 transform, 会变成 fixed 的定位基准 -->
     <div class="auto-next" v-show="!showGrid && infoVisible" :class="{active:autoNext}" @click="toggleAutoNext">
+      <!-- 只是个提示, 点它不该拨动旁边的连播开关 -->
+      <span class="shortcut-tip" v-show="isActive" @click.stop="shortcutVisible = true">快捷键</span>
       <span>连播</span>
       <span class="switch"></span>
     </div>
@@ -484,6 +496,25 @@
         </div>
       </div>
     </div>
+
+    <!-- 快捷键说明。复用 .info-panel 那套壳 -->
+    <div class="info-mask" v-if="shortcutVisible" @click.self="shortcutVisible = false">
+      <div class="info-panel">
+        <div class="info-head">
+          <span class="info-title">快捷键</span>
+          <i class="fas fa-times" @click="shortcutVisible = false"></i>
+        </div>
+
+        <div class="info-row">
+          <span class="info-key">↑</span>
+          <span class="info-val">上翻：播上一个</span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">↓</span>
+          <span class="info-val">下翻：播下一个</span>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
@@ -502,8 +533,10 @@
       view: 'all', //当前视图: all=全部视频播放器, liked=我喜欢的卡片列表, likedPlayer=我喜欢的播放器
       infoVideo: null, //正在弹信息框的那个视频, null=没弹
       listVisible: false, //播放列表弹窗开着没
+      shortcutVisible: false, //快捷键说明弹窗开着没
       favorite: false,
       infoVisible: true,
+      isActive: false, //焦点在不在这份文档里; 桌面上可能有好几个窗口, 最前面的不一定是在用的那个
       fit: false,
       autoNext: false, //连播: 播完自动播放下一个
       delayTime: 300, //视频切换后等待时间
@@ -573,6 +606,16 @@
       this.getAutoNext()
 
       document.addEventListener('keydown', this.handleKeydown)
+
+      //「当前窗口」按焦点算, 不按 z 序 —— 窗口可以压在最前面, 而用户正在点开始菜单
+      //或别的窗口, 那时候焦点不在这份文档里
+      this.syncActive()
+      window.addEventListener('focus', this.syncActive)
+      window.addEventListener('blur', this.syncActive)
+    },
+    beforeDestroy() {
+      window.removeEventListener('focus', this.syncActive)
+      window.removeEventListener('blur', this.syncActive)
     },
     methods: {
       // 日期格式处理
@@ -696,9 +739,15 @@
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
         //弹窗开着时方向键留给弹窗自己(滚播放列表)
-        if (this.listVisible || this.infoVideo) return
+        if (this.listVisible || this.infoVideo || this.shortcutVisible) return
 
         this.step(event.key === 'ArrowDown' ? 1 : -1)
+      },
+
+      //焦点进出本窗口时同步一下。
+      //用事件类型判断, 不查 document.hasFocus(): blur 触发时它未必已经翻成 false
+      syncActive(event) {
+        this.isActive = event && event.type === 'blur' ? false : document.hasFocus()
       },
 
       //翻一个视频: direction 1=下一个, -1=上一个
