@@ -7,6 +7,9 @@
   <title>设置</title>
   <!-- 原来指向 /static/js/qrcanvas.js，该文件不存在(404)，二维码一直是空的；与 qrcode 页统一走 CDN -->
   <script src="//cdn.jsdelivr.net/npm/qrcanvas@3"></script>
+  <!-- layui 的地址和版本跟 view/index/index.html 保持一致 -->
+  <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
+  <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
   <style>
     /* 与 public/app/note.html 共用一套 token，两页在同一个桌面里观感一致 */
     :root {
@@ -283,15 +286,11 @@
       color: var(--faint);
     }
 
-    .link {
+    /* 只读的地址。不做成超链接：这个地址就是当前页面本身，
+       点开只会再开一个一样的窗口 */
+    .addr {
       font-size: 13px;
-      color: var(--accent);
-      text-decoration: none;
       word-break: break-all;
-    }
-
-    .link:hover {
-      text-decoration: underline;
     }
 
     .qr {
@@ -877,7 +876,8 @@
                 <button class="btn-ghost" type="button" id="name-edit" disabled>修改</button>
               </span>
             </div>
-            <div class="kv"><span>实例地址</span><b>https://www.class4ever.com</b></div>
+            <!-- 值由 JS 填，同网络卡那张的本实例地址 -->
+            <div class="kv"><span>实例地址</span><b class="addr" id="instance-url"></b></div>
             <div class="kv"><span>实例负责人</span><b>张里琦</b></div>
 
             <div class="divider"></div>
@@ -946,7 +946,8 @@
             <div class="net">
               <div class="net-info">
                 <span class="net-label">本实例地址</span>
-                <a class="link" id="site-url" target="_blank" rel="noopener"></a>
+                <span class="addr" id="site-url"></span>
+                <button class="btn-ghost" type="button" id="url-copy">复制</button>
               </div>
               <div class="qr">
                 <div id="qrcode"></div>
@@ -1110,9 +1111,47 @@
     // location.origin 同样是 scheme://host[:port]，换 IP、换端口、走域名访问都不用改代码。
     var siteUrl = location.origin;
 
-    var siteLink = document.getElementById('site-url');
-    siteLink.href = siteUrl;
-    siteLink.textContent = siteUrl;
+    document.getElementById('site-url').textContent = siteUrl;
+    // 设备信息卡那行「实例地址」跟上面是同一个地址、同一个来源
+    document.getElementById('instance-url').textContent = siteUrl;
+
+    var elCopy = document.getElementById('url-copy');
+
+    // 页面可能跑在 http 下（navigator.clipboard 只在安全上下文里才有），
+    // 所以留着临时 textarea + execCommand 这条兜底路，同 public/app/note.html
+    function copySiteUrl() {
+      function fallback() {
+        var el = document.createElement('textarea');
+        el.value = siteUrl;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(siteUrl).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    // layer 拿来弹「已复制」。CDN 上这个是 all-in-one 构建，不能写
+    // layui.use(['layer'], ...)，无参形式才是让 layui 把内置模块交给回调
+    // —— 同 view/index/index.html 末尾那段
+    var layer = null;
+    if (window.layui) {
+      layui.use(function () { layer = layui.layer; });
+    }
+
+    elCopy.addEventListener('click', function () {
+      copySiteUrl();
+      // layui 没加载出来时静默：复制本身已经生效了，不值得为提示再报一次错
+      if (layer) layer.msg('已复制');
+    });
 
     // qrcanvas 来自 CDN，加载失败时它是 undefined。不做判断的话这里抛的
     // ReferenceError 会把同一块 <script> 里下面那段标签切换逻辑一起带走，
