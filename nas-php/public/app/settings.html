@@ -816,11 +816,11 @@
     <!-- 默认停在这一页：active 同时标在按钮和 #panel-manage 上，
          两处必须一起改，否则会出现按钮和面板对不上的状态 -->
     <button class="tab active" type="button" data-tab="manage">网络与用户</button>
-    <!-- 标签文字改成「设备」，data-tab 仍是 home：它同时是 #home 这个 hash
+    <!-- 标签文字改成「设备与实例」，data-tab 仍是 home：它同时是 #home 这个 hash
          和 panel-home 这个 id 的来源，动它要连着 JS 一起改 -->
-    <button class="tab" type="button" data-tab="home">设备</button>
+    <button class="tab" type="button" data-tab="home">设备与实例</button>
     <button class="tab" type="button" data-tab="env">PaaS环境</button>
-    <!-- 同「设备」那条：只是标签文字叫「存储」，data-tab 仍是 mount，
+    <!-- 同「设备与实例」那条：只是标签文字叫「存储」，data-tab 仍是 mount，
          它还是 #mount 这个 hash 和 panel-mount 这个 id 的来源 -->
     <button class="tab" type="button" data-tab="mount">存储</button>
     <button class="tab" type="button" data-tab="database">数据库</button>
@@ -868,11 +868,8 @@
           <div class="card-head">实例管理</div>
           <div class="card-body">
 
-            <div class="field">
-              <label class="label" for="site-name">实例名称</label>
-              <input id="site-name" class="ctl" maxlength="40" placeholder="例如：亚萨网盘">
-            </div>
-
+            <!-- 实例名不在这儿改：它在设备信息卡那行的弹窗里。
+                 /manage/save 是 name+icon 一起写的，名字由那块脚本带着一起提交 -->
             <div class="field">
               <label class="label" for="site-icon">实例图标</label>
               <div class="form-row">
@@ -892,7 +889,7 @@
             <div class="bar">
               <button class="btn-primary" type="button" id="site-save" disabled>保存</button>
               <!-- 读取失败时才出现。桌面标题栏那个刷新按钮走的是
-                   frame.getAttribute('src')，会把窗口甩回「设备」tab，不能当重试用 -->
+                   frame.getAttribute('src')，会把窗口甩回「设备与实例」tab，不能当重试用 -->
               <button class="btn-ghost" type="button" id="site-retry" hidden>重试</button>
               <!-- 这个 iframe 的 sandbox 没有 allow-modals，alert() 会被静默拦掉，
                    所以提示统一走这一行文字 -->
@@ -1109,7 +1106,7 @@
       // 每个面板第一次显示时才去请求，避免每次切 tab 都白打一串请求。
       // 用 typeof 判断是因为带 hash 直达时这块 <script> 会先跑完，
       // 那时下面那块 <script> 还没解析，钩子还不存在。
-      // 注意钩子名跟着脚本走、不跟 tab 名走：站点管理那张卡在「设备」里，
+      // 注意钩子名跟着脚本走、不跟 tab 名走：站点管理那张卡在「设备与实例」里，
       // 所以它挂 home；用户信息卡在「网络与用户」里，挂 manage
       if (name === 'home' && typeof manageTabShown === 'function') manageTabShown();
       if (name === 'manage' && typeof accountTabShown === 'function') accountTabShown();
@@ -1153,7 +1150,6 @@
 
       var panel = document.getElementById('panel-home')
       var box = document.getElementById('site-icon-box')
-      var elName = document.getElementById('site-name')
       var elIcon = document.getElementById('site-icon')
       var elSave = document.getElementById('site-save')
       var elRetry = document.getElementById('site-retry')
@@ -1201,14 +1197,18 @@
         }, 3000)
       }
 
-      // 用 trim 后的值比对，否则多打一个空格按钮就亮了，保存完还不变回去
-      function curName() { return (elName.value || '').trim() }
+      // 图标用 trim 后的值比对，否则多打一个空格按钮就亮了，保存完还不变回去。
+      // 名字没有输入框可比了（在设备信息卡的弹窗里改），所以只存一个值：
+      // 它要么是后端回写的，要么是弹窗刚写进来的，两边都已经 trim 过
+      var nameValue = ''
+
+      function curName() { return nameValue }
       function curIcon() { return (elIcon.value || '').trim() }
 
       function refreshSaveAble() {
         // ready 这道闸门不能省：load 没成功时 snapshot 是 {name:'',icon:''}，
-        // 用户随便填个名字就能点保存，而 /manage/save 是「两个 key 一起写」，
-        // 提交上去等于把站点图标刷成空值 —— 静默的破坏性操作
+        // 用户随便填个图标就能点保存，而 /manage/save 是「两个 key 一起写」，
+        // 提交上去等于把站点名称刷成空值 —— 静默的破坏性操作
         elSave.disabled = !ready || saving || loading ||
           (curName() === snapshot.name && curIcon() === snapshot.icon)
       }
@@ -1335,7 +1335,7 @@
       }
 
       // 失败时给出面板内可点的重试，而不是让用户去点桌面标题栏的刷新 ——
-      // 那个按钮走的是 frame.getAttribute('src')，会把窗口甩回「设备」tab
+      // 那个按钮走的是 frame.getAttribute('src')，会把窗口甩回「设备与实例」tab
       function fail(msg) {
         notice(msg + '，请点「重试」', true)
         elRetry.hidden = false
@@ -1352,9 +1352,9 @@
           if (!res) { fail('读取失败'); return }
           if (res.code === 200) {
             var data = res.data || {}
-            elName.value = data.instance_name || ''
+            nameValue = data.instance_name || ''
             elIcon.value = data.instance_icon || ''
-            snapshot = { name: elName.value, icon: elIcon.value }
+            snapshot = { name: nameValue, icon: elIcon.value }
             updatePreview(elIcon.value)
             ready = true
             // 清掉上一次的错误提示（盖掉它就不会自己回退了）
@@ -1404,9 +1404,9 @@
             // 用后端回写的值覆盖输入框：后端会 trim 并归一化图标路径，
             // 不同步的话按钮会一直卡在「有改动」
             var data = res.data || {}
-            elName.value = data.instance_name || ''
+            nameValue = data.instance_name || ''
             elIcon.value = data.instance_icon || ''
-            snapshot = { name: elName.value, icon: elIcon.value }
+            snapshot = { name: nameValue, icon: elIcon.value }
             updatePreview(elIcon.value)
             renderName(snapshot.name)
             ok = true
@@ -1414,7 +1414,7 @@
             // 这一页通常开在桌面的 iframe 窗口里，任务栏那个站名在外层页面上，
             // 改完不通知它就得手动刷新才看得到。不在 iframe 里时 parent 就是自己，
             // 发过去没人接，也无副作用
-            window.parent.postMessage({ type: 'instance-name', value: elName.value }, location.origin)
+            window.parent.postMessage({ type: 'instance-name', value: nameValue }, location.origin)
             return
           }
           notice(res.code === 401 ? '登录已过期，请重新登录后再试' : (res.msg || '保存失败'), true)
@@ -1430,8 +1430,6 @@
       }
 
       // ===== 事件 =====
-      elName.addEventListener('input', refreshSaveAble)
-
       elIcon.addEventListener('input', function () {
         refreshSaveAble()
         // 每敲一个字就换 src 会打出一串无效请求，所以防抖 300ms
@@ -1469,9 +1467,9 @@
         // 没改就没什么可存的，直接关掉
         if (v === snapshot.name) { nameClose(); return }
 
-        elName.value = v
-        // 赋值不会触发 input 事件，不手动刷一次的话 elSave 还停在旧状态，
-        // 下面 save() 第一行就 return 了
+        nameValue = v
+        // 图标没动，但 elSave 比较的是 name+icon 两个值，得手动刷一次，
+        // 否则它停在「无改动」上，下面 save() 第一行就 return 了
         refreshSaveAble()
         save(function (ok) { if (ok) nameClose() })
       })
