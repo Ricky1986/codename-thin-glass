@@ -274,6 +274,8 @@
     }
 
     .liked-thumb{
+      /* 心贴在截图里，所以截图自己当定位参考 */
+      position:relative;
       width:100%;
       aspect-ratio:16 / 9;
       background-size:cover;
@@ -284,7 +286,7 @@
     }
 
     .liked-title{
-      margin-top:6px;
+      margin-top:10px;
       font-size:13px;
       line-height:1.4;
       color:#fff;
@@ -295,21 +297,22 @@
       overflow:hidden;
     }
 
-    .liked-meta{
-      margin-top:3px;
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      font-size:12px;
-      color:rgba(255,255,255,.3);
-    }
-
     /* 能出现在这个列表里的都是点过喜欢的，所以心是红的，和播放器里一致 */
+    /* 贴在截图内部左下角 */
     .liked-count{
+      position:absolute;
+      left:8px;
+      bottom:0;
       display:flex;
       align-items:center;
       gap:3px;
       color:#fe2c55;
+      /* 数字加粗; 心是字体图标, 加粗会跟着变糊, 所以挡回去 */
+      font-weight:600;
+    }
+
+    .liked-count i{
+      font-weight:400;
     }
   </style>
 </head>
@@ -427,14 +430,12 @@
       <div class="liked-grid">
         <div class="liked-card" v-for="video in likedList" :key="video.id" @click="playFromList(video)">
           <div class="liked-thumb"
-            :style="`background-image: url('${video.uri}?x-oss-process=video/snapshot,t_50000,m_fast')`"></div>
-          <div class="liked-title">{{ video.title }}</div>
-          <div class="liked-meta">
-            <span>{{ video.metadata.author ? '#' + video.metadata.author : '' }}</span>
+            :style="`background-image: url('${video.uri}?x-oss-process=video/snapshot,t_50000,m_fast')`">
             <span class="liked-count">
               <i class="layui-icon layui-icon-heart-fill"></i>{{ video.like_count }}
             </span>
           </div>
+          <div class="liked-title">{{ video.title }}</div>
         </div>
       </div>
     </div>
