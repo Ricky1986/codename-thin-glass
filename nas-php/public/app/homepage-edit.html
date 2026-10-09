@@ -482,6 +482,19 @@
       font-size: 12px;
     }
 
+    /* 冷静期那句里的解锁日期，用告警色 */
+    .hint .hint-warn {
+      color: var(--danger);
+    }
+
+    /* 冷静期没满时用户名框也灰掉。:disabled 的浏览器默认色被上面那条 color 盖掉了，
+       不自己画一笔的话看着跟能改一模一样。跟 .btn:disabled 一个做法。
+       只点这个框：公开年龄那颗勾选框也常驻 disabled，不该跟着淡 */
+    #f-username-input:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
     /* 排除勾选框：它不该吃这套宽 100%、7px 内边距的框样式 */
     input:not([type="checkbox"]),
     select,
@@ -963,8 +976,8 @@
       <div class="dlg-hd" id="user-dlg-hd">修改用户名</div>
       <div class="dlg-bd">
         <label class="field"><span>用户名</span><input type="text" id="f-username-input" placeholder="ricky"></label>
-        <!-- 改名冷静期天数取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS，开框前按接口给的值填，
-             没配（0）就整句藏掉 -->
+        <!-- 改名冷静期。天数取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS，还锁着的话后端
+             再给一个解锁那天，两句拼成一行；没配冷静期就整句藏掉 -->
         <p class="hint" id="user-cooldown-hint" hidden></p>
       </div>
       <div class="dlg-ft">
@@ -1914,7 +1927,7 @@
         accountFields.username.textContent = data.username;
         // ID 是主键，只显示不改
         accountFields.userId.textContent = data.id;
-        fillCooldownHint(data.username_cooldown_days);
+        fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
       });
 
       // ===== 改名弹窗 =====
@@ -1923,21 +1936,49 @@
       var userNameEdit = document.getElementById('f-username-input');
       var userNameHint = document.getElementById('user-cooldown-hint');
 
-      // 冷静期几天是后端按 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS 给的，没配就是 0，
-      // 那就不限次，这句提示整个藏掉（「每0天只能修改1次」不成话）
-      function fillCooldownHint(days) {
+      // 这两句都由后端算：天数按 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS，
+      // 还没满冷静期的话再给一个解锁那天（Y年n月j日），两句接成一行。
+      //
+      // 天数没配（0）就是不限次，整句藏掉 ——「每0天只能修改1次」不成话。
+      // 后端那边没配冷静期就不会给解锁时间，所以「有解锁时间但没天数」这种半截情况不会有
+      function fillCooldownHint(days, unlockAt) {
         var n = parseInt(days, 10) || 0;
-        userNameHint.hidden = n <= 0;
-        userNameHint.textContent = n > 0 ? '每' + n + '天只能修改1次' : '';
+        var text = n > 0 ? '每' + n + '天只能修改1次' : '';
+
+        userNameHint.hidden = !text;
+        userNameHint.textContent = text;
+
+        // 解锁那句单独用告警色，得拆成 span，不能跟前面那句一起 textContent 塞进去
+        if (text && unlockAt) {
+          userNameHint.appendChild(document.createTextNode(', '));
+
+          var warn = document.createElement('span');
+          warn.className = 'hint-warn';
+          warn.textContent = unlockAt + '后可修改';
+          userNameHint.appendChild(warn);
+        }
+
+        // 有解锁时间就是还没到能改的时候，名字一个字没动也改不了（后端一样会拦），
+        // 保存按钮跟着灰掉
+        userNameLocked = !!unlockAt;
+        syncUserNameSave();
       }
 
       var userNameSave = userNameMask.querySelector('[data-uact="save"]');
       var userNameSaving = false;
+      var userNameLocked = false;
+
+      // 按钮灰不灰由这两件事定，分开管：提交完了要把 saving 放下来，
+      // 但冷静期没满的话不能跟着一起放开。输入框只看冷静期这一头
+      function syncUserNameSave() {
+        userNameSave.disabled = userNameSaving || userNameLocked;
+        userNameEdit.disabled = userNameLocked;
+      }
 
       // 提交中：按钮换成「保存中…」并锁住，跟别的弹窗一个做法
       function setUserNameSaving(on) {
         userNameSaving = on;
-        userNameSave.disabled = on;
+        syncUserNameSave();
         userNameSave.textContent = on ? '保存中…' : '保存';
       }
 
@@ -1953,8 +1994,11 @@
         userNameEdit.value = accountFields.username.textContent;
         setUserNameSaving(false);
         userNameMask.hidden = false;
-        userNameEdit.focus();
-        userNameEdit.select();
+        // 灰着的时候不给焦点、不选中：反正也改不了
+        if (!userNameEdit.disabled) {
+          userNameEdit.focus();
+          userNameEdit.select();
+        }
       });
 
       function saveUserName() {
@@ -1967,6 +2011,8 @@
         }, '保存失败', function(data) {
           // 回填成后端认可的那份（它 trim 过）
           accountFields.username.textContent = data.username;
+          // 这一改就进了冷静期，提示跟着换成解锁那天，下次开框才对得上
+          fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
           // 得先把 saving 放下来，否则下面 closeUserName() 会被它自己那句
           // 「正在提交就先别关」挡掉，弹窗关不上
           setUserNameSaving(false);

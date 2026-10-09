@@ -674,7 +674,7 @@ class Profile extends BaseController
   private const USERNAME_PATTERN = '/^[A-Za-z0-9-]*$/';
 
   /**
-   * GET  /profile/account   读，返回 { id, username, username_cooldown_days }
+   * GET  /profile/account   读，返回 { id, username, username_cooldown_days, username_unlock_at }
    * POST /profile/account   写，Body: username
    *
    * 两项也都是 vb_user 自己的列：
@@ -683,6 +683,9 @@ class Profile extends BaseController
    *
    * 读的多带一个 username_cooldown_days：改名弹窗上那句「每几天只能改一次」要按它拼，
    * 写死在页面上就会跟库里的配置对不上。没配就是 0，页面那边据此把那句话藏掉。
+   *
+   * 还多带一个 username_unlock_at：上次改名还没满冷静期的话，这里是解锁那天（Y年n月j日，
+   * 跟 saveAccount() 报错时一个格式），弹窗拿它多提示一句「X后可修改」；能改了就是空串。
    *
    * 用户名的规矩：最多 63 个字符（下面那个常量），再合 usernameError() 那三条 ——
    * 字母数字连字符、不能纯数字、不能拿连字符打头收尾。留空不算违规，那是「没设过」。
@@ -715,11 +718,16 @@ class Profile extends BaseController
       return die_json(code: 404, msg: '用户不存在');
     }
 
+    $cooldownDays = $this->usernameChangeCooldownDays();
+    $unlockAt     = $this->usernameChangeUnlockAt((int) $user['id'], $cooldownDays);
+
     return die_json(data: [
       'id'       => (int) $user['id'],
       'username' => (string) $user['username'],
       // 页面拿它拼那句冷静期提示，不写死在天数上
-      'username_cooldown_days' => $this->usernameChangeCooldownDays(),
+      'username_cooldown_days' => $cooldownDays,
+      // 还没到能改的时候就是那天（跟 saveAccount() 报错时一个格式），能改了就是空串
+      'username_unlock_at'     => $unlockAt ? date('Y年n月j日', $unlockAt) : '',
     ]);
   }
 
@@ -772,10 +780,17 @@ class Profile extends BaseController
       $this->recordUsername($userId, $username);
     }
 
-    // 回的是写完之后那一份，跟 GET 一个样
+    // 回的是写完之后那一份，跟 GET 一个样。冷静期那两项也带上：
+    // 刚改完名的人这一下就进了冷静期，弹窗再开时得提示得出来，
+    // 不然还按开页面时那份显示，看着像是随时能再改
+    $cooldownDays = $this->usernameChangeCooldownDays();
+    $unlockAt     = $this->usernameChangeUnlockAt($userId, $cooldownDays);
+
     return die_json(data: [
       'id'       => $userId,
       'username' => $username,
+      'username_cooldown_days' => $cooldownDays,
+      'username_unlock_at'     => $unlockAt ? date('Y年n月j日', $unlockAt) : '',
     ]);
   }
 
