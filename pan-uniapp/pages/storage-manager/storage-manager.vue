@@ -140,7 +140,7 @@ async function handleInit() {
         url: 'localhost',
         logo: '',
         access_token: '1',
-        alias_name: '',
+        username: '',
         mobile: '',
       },
     ]))

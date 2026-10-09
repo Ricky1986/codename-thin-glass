@@ -22,14 +22,14 @@ class Users extends BaseController
    *
    * 白名单取列，不用 select *：vb_user 上有 sms_password / mobile，
    * 一个是验证码、一个是手机号，都不是该发到每个登录用户浏览器里的东西。
-   * 展示名 = alias_name（登录接口返回的就是它），没设过才退回 name。
+   * 展示名 = username（登录接口返回的就是它），没设过才退回 display_name。
    */
   function members()
   {
     get_current_user_id();
 
     $users = Db::name('vb_user')
-      ->field('id,alias_name,name')
+      ->field('id,username,display_name')
       ->order('id', 'asc')
       ->select()
       ->toArray();
@@ -59,7 +59,7 @@ class Users extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('id,alias_name,name,dist_id,avatar,sign')
+      ->field('id,username,display_name,dist_id,avatar,sign')
       ->where('id', $userId)
       ->find();
 

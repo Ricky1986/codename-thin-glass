@@ -99,7 +99,7 @@ function db_info(): array
 /**
  * 往 vb_system_log 记一条「用户X将“某设置”修改为Y」。
  *
- * 日志里的用户名 = alias_name，没设过才退回 name，同 Users::members 的展示名规则；
+ * 日志里的用户名 = username，没设过才退回 display_name，同 Users::members 的展示名规则；
  * 都取不到就用 #id 顶上，免得写成「用户将…」，等于没记是谁。
  *
  * 失败只 trace 不抛：调用方都是在校验通过、设置已经写完之后才来记日志的。
@@ -111,10 +111,10 @@ function system_log(int $userId, string $label, string $value): void
     try {
         $row = Db::name('vb_user')
             ->where('id', $userId)
-            ->field('alias_name,name')
+            ->field('username,display_name')
             ->find();
 
-        $name = $row ? trim((string) ($row['alias_name'] ?: $row['name'])) : '';
+        $name = $row ? trim((string) ($row['username'] ?: $row['display_name'])) : '';
         if ($name === '') {
             $name = '#' . $userId;
         }

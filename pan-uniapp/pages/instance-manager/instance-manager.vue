@@ -7,7 +7,7 @@ interface Instance {
   url: string
   logo: string
   access_token: string
-  alias_name: string
+  username: string
   mobile: string
 }
 
@@ -28,8 +28,8 @@ function loadList(): Instance[] {
     if (raw) return JSON.parse(raw)
   } catch {}
   const defaults = [
-    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1', alias_name: '', mobile: '' },
-    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '', alias_name: '', mobile: '' },
+    { id: 1, name: '本机', url: 'localhost', logo: '', access_token: '1', username: '', mobile: '' },
+    { id: 2, name: '可类云', url: 'http://192.168.31.157:8000', logo: '', access_token: '', username: '', mobile: '' },
   ]
   saveList(defaults)
   return defaults
@@ -277,7 +277,7 @@ function handleSelect(inst: Instance) {
           <view class="inst-name-row">
             <text class="inst-name">{{ inst.name }}</text>
             <text v-if="inst.url !== 'localhost'" class="login-status" :class="inst.access_token ? 'logged-in' : 'logged-out'">
-              {{ !inst.access_token ? '未登录' : (inst.alias_name ? '@' + inst.alias_name : '登录为' + maskMobile(inst.mobile)) }}
+              {{ !inst.access_token ? '未登录' : (inst.username ? '@' + inst.username : '登录为' + maskMobile(inst.mobile)) }}
             </text>
           </view>
           <text v-if="inst.url" class="inst-url">{{ inst.url }}</text>

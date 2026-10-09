@@ -398,11 +398,11 @@
     </div>
     <div class="card-row">
       <span class="k">昵称</span>
-      <span class="v">{{ cardUser.alias_name || '—' }}</span>
+      <span class="v">{{ cardUser.username || '—' }}</span>
     </div>
     <div class="card-row">
       <span class="k">姓名</span>
-      <span class="v">{{ cardUser.name || '—' }}</span>
+      <span class="v">{{ cardUser.display_name || '—' }}</span>
     </div>
     <div class="card-row">
       <span class="k">ID</span>
@@ -497,9 +497,9 @@
         })
       },
       methods: {
-        // 展示名：alias_name 是用户在用的那个（登录接口返回的就是它），没设过才退回 name
+        // 展示名：username 是用户在用的那个（登录接口返回的就是它），没设过才退回 display_name
         displayName(user) {
-          return user.alias_name || user.name || ''
+          return user.username || user.display_name || ''
         },
 
         // 打开这个人的主页。本页是桌面里的一个 iframe 窗口，自己开不了桌面那套
