@@ -576,8 +576,7 @@
   function cellStyle(count) {
     const t = count / maxCount; // 0 ~ 1
     const h = (150 - 20 * t).toFixed(1);
-    const raw = 17 + 43 * t;
-    const l = (raw >= 54 ? 60 : raw).toFixed(1); // 54% 以上一律顶到 60%
+    const l = (17 + 43 * t).toFixed(1);
     return `background: hsl(${h} 65% ${l}%);`
          + ` border-color: hsl(${h} 65% ${l}% / 0.6);`;
   }
