@@ -1857,12 +1857,39 @@
     // 那一项从 APPS 里现取,url 和窗口宽度跟应用列表共用一份配置,不另写一遍
     var userName = document.createElement('div');
     userName.className = 'sm-user';
-    userName.innerHTML = '<img class="sm-avatar" src="/static/ricky.jpg" alt="张里琦"><span>张里琦</span>';
+    // 头像先摆 0.jpg（没传过头像的人就是它），跟 app/homepage.html 的资料头一个规矩。
+    // 名字不写死：谁登录就显示谁，等下面那次请求回来再填上
+    userName.innerHTML = '<img class="sm-avatar" src="/avatar/0.jpg" alt=""><span></span>';
     userName.addEventListener('click', function() {
       toggleStartMenu(false);
       openApp(APPS.filter(function(a) { return a.name === '我的主页'; })[0]);
     });
     foot.appendChild(userName);
+
+    // 头像和名字取自 vb_user（avatar 存的是 public/avatar/ 下的文件名，名字是 display_name），
+    // 读接口是 /users/info，和 app/homepage.html 读资料头用的是同一个。
+    // 取不到就保持 HTML 里那样：头像还是 0.jpg，名字空着 —— 开始菜单少个名字不值得
+    // 弹提示打断桌面
+    (function() {
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      var avatarBox = userName.querySelector('.sm-avatar');
+      var nameBox = userName.querySelector('span');
+
+      fetch('/users/info', { headers: { 'Authorization': 'Bearer ' + token } })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错，一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          if (!res || res.code !== 200 || !res.data) return;
+          // 空（没传过）就用 0.jpg，也就是 HTML 里本来就摆着的那张，不动它
+          if (res.data.avatar) avatarBox.src = '/avatar/' + res.data.avatar;
+          // 没设过名字就是空串，名字那截空着（同 homepage.html 的做法）
+          nameBox.textContent = res.data.display_name || '';
+        })
+        .catch(function() {});
+    })();
 
     // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
     // ——清掉 localStorage 的 access_token 再跳登录页(那边靠它判断是否已登录)
