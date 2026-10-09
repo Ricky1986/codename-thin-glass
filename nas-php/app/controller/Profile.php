@@ -23,6 +23,10 @@ use think\facade\Db;
  *
  * 账号（username 可改、id 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
  *
+ * 另有 GET /profile/info：把当前用户在 vb_user_info 上的整行原样吐出来（id、user_id 除外），
+ * 编辑器右下角那颗「原始数据」按钮用，只读；POST /profile/saveSnapshot 把同一份存进
+ * vb_user_snapshot 留档。
+ *
  * 页面本身都是纯静态文件，不经过这里：
  *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
  *   public/app/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
@@ -61,6 +65,81 @@ class Profile extends BaseController
   public function residence()
   {
     return $this->loadList('residence');
+  }
+
+  /**
+   * GET /profile/info
+   * 当前登录用户在 vb_user_info 上那一整行，原样返回，id 和 user_id 去掉。
+   *
+   * 编辑器右下角那颗「原始数据」按钮拿它整份摊开给人看，图的是能一眼瞅见库里
+   * 这几列到底存的什么，所以除了那两个主键什么都不过滤、不解析：
+   * json 那几列就是它们本来的字符串。
+   *
+   * 认的只有当前登录用户，URL 上带了 user_id 也不认（跟几个写接口一个规矩）。
+   * 这行还没建过（注册流程不建，第一次写才有）就当空对象回，页面上是「{}」，不是加载失败。
+   */
+  public function info()
+  {
+    // 未登录 / token 无效会在这里 die_json(401) 终止
+    $userId = get_current_user_id();
+
+    return die_json(data: $this->infoRow($userId));
+  }
+
+  /**
+   * POST /profile/saveSnapshot
+   * 把 /profile/info 那一份存进 vb_user_snapshot 留个档。
+   *
+   * 快照是这儿现读一遍再存的，不收前端传来的那份：页面上摊着的那份可能是几分钟前
+   * 拉的，现读的才是此刻库里的样子；也省得一个写接口照单全收客户端塞来的任意 JSON。
+   * 所以这个接口没有 body。
+   *
+   * 这行还没建过也照样存一份空快照 —— 空也是那一刻的真样子，比什么都不留强。
+   */
+  public function saveSnapshot()
+  {
+    // 显式注册的 Route::post 拦不住 GET，同 saveList
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '该接口仅支持 POST');
+    }
+
+    $userId = get_current_user_id();
+
+    $json = json_encode($this->infoRow($userId), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+      return die_json(code: 500, msg: '快照序列化失败');
+    }
+
+    // snapshot 那列是 json 类型，直接喂字符串，让 MySQL 自己校验
+    $id = Db::name('vb_user_snapshot')->insertGetId([
+      'user_id'     => $userId,
+      'snapshot'    => $json,
+      'create_time' => time(),
+    ]);
+
+    return die_json(data: ['id' => $id]);
+  }
+
+  /**
+   * 取某个用户在 vb_user_info 上那一行，去掉两个主键。
+   *
+   * 没这行就是空数组。info 和 saveSnapshot 共用：摊在页面上的那份和存进快照的那份
+   * 必须是同一个东西，不然「看到的」和「存下的」两回事。
+   */
+  private function infoRow(int $userId): array
+  {
+    $row = Db::name('vb_user_info')
+      ->where('user_id', $userId)
+      ->find();
+
+    if (!$row) {
+      return [];
+    }
+
+    // 两个主键不摆出来：这行就是「当前用户那一行」，编号没有可看的
+    unset($row['id'], $row['user_id']);
+
+    return $row;
   }
 
   /**

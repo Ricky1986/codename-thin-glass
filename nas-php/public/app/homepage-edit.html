@@ -92,6 +92,14 @@
       border-color: var(--accent);
     }
 
+    /* 右下角那颗悬浮的「原始数据」。位置之外全交给 .btn，跟页面上的按钮一个样 */
+    .raw-btn {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10;
+    }
+
     /* ---------- 卡片（跟 homepage.html 一套） ---------- */
     .panel {
       position: relative;
@@ -362,6 +370,18 @@
       flex: 1;
     }
 
+    /* 摊开的那一整行原始数据。json 里的值可能很长，让它自己折行，
+       别撑出横向滚动条；pre 默认那圈外边距也去掉 */
+    .raw-json {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--ink-2);
+    }
+
     .field {
       display: block;
     }
@@ -403,9 +423,10 @@
       gap: 12px;
     }
 
-    /* 一项一行：基本资料那四栏挨着往下排。复用 .fields 的 12px 行距，只把两列改成一列 */
+    /* 一项一行：基本资料那四栏挨着往下排。只把两列改成一列，行距比 .fields 的 12px 松一点 */
     .fields-1col {
       grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
     }
 
     /* 性别和生日并排一行。外面那层 .fields-1col 只有一列，想让它俩同行就得自己再套一层栅格。
@@ -1004,6 +1025,25 @@
     </div>
   </div>
 
+  <!-- 右下角那颗悬浮的「原始数据」：把当前用户在 vb_user_info 上的那一整行摊开看看。
+       只读，除了取数不发任何写请求 -->
+  <button class="btn raw-btn" type="button" id="raw-btn">原始数据</button>
+
+  <!-- 上面那颗按钮摊开的东西。纯展示，一颗按钮都没有，点框外或按 Esc 就收 -->
+  <div class="mask" id="raw-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="raw-hd">
+      <div class="dlg-hd" id="raw-hd">vb_user_info 原始数据</div>
+      <div class="dlg-bd">
+        <pre class="raw-json" id="raw-json"></pre>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-rawact="save">保存快照</button>
+        <button type="button" class="btn" data-rawact="close">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -1136,6 +1176,45 @@
         // 先收框再干活：连点两下「确认」也就只走一次
         closeConfirm();
         if (btn && btn.getAttribute('data-cfact') === 'ok' && run) run();
+      });
+
+      // ===== 原始数据 =====
+      // 右下角那颗按钮：拉当前用户在 vb_user_info 上的整行（两个主键接口那边已经去掉），
+      // 格式化后摊在框里。面儿上是给人看的，唯一会写库的是框里那颗「保存快照」
+      var rawBtn = document.getElementById('raw-btn');
+      var rawMask = document.getElementById('raw-mask');
+      var rawJson = document.getElementById('raw-json');
+      var rawClose = rawMask.querySelector('[data-rawact="close"]');
+      var rawSave = rawMask.querySelector('[data-rawact="save"]');
+
+      rawBtn.addEventListener('click', function() {
+        req('GET', '/profile/info', null, '读取原始数据失败', function(data) {
+          // 缩进着打，不然整行挤成一坨没法看
+          rawJson.textContent = JSON.stringify(data, null, 2);
+          rawMask.hidden = false;
+        });
+      });
+
+      // 快照由后端现读一遍再存，这儿不用把摊着的这份传过去
+      rawSave.addEventListener('click', function() {
+        rawSave.disabled = true;
+
+        req('POST', '/profile/saveSnapshot', null, '保存快照失败', function() {
+          toast('已保存快照');
+        }).then(function() {
+          rawSave.disabled = false;
+        });
+      });
+
+      rawMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-rawact]');
+
+        // 点框外面＝收起来；框里的按钮只有「关闭」收，「保存快照」不关，
+        // 存完那份还摊着，能接着看
+        if (btn && btn !== rawClose) return;
+        if (!btn && e.target !== rawMask) return;
+
+        rawMask.hidden = true;
       });
 
       // ===== 列表编辑器 =====
@@ -2143,11 +2222,12 @@
 
       // ===== Esc =====
 
-      // 只关确认框；编辑弹窗不吃 Esc（只能按「取消」或「保存」走）
+      // 确认框和原始数据框吃 Esc；编辑弹窗不吃（只能按「取消」或「保存」走）
       document.addEventListener('keydown', function(e) {
         if (e.key !== 'Escape') return;
 
         if (!confirmMask.hidden) return closeConfirm();
+        if (!rawMask.hidden) rawMask.hidden = true;
       });
     })();
   </script>

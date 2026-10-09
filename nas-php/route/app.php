@@ -60,3 +60,4 @@ Route::get('file/refreshTotal', 'File/refreshTotal');
 Route::post('profile/saveJobs', 'Profile/saveJobs');
 Route::post('profile/saveEducation', 'Profile/saveEducation');
 Route::post('profile/saveResidence', 'Profile/saveResidence');
+Route::post('profile/saveSnapshot', 'Profile/saveSnapshot');
