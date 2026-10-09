@@ -674,12 +674,15 @@ class Profile extends BaseController
   private const USERNAME_PATTERN = '/^[A-Za-z0-9-]*$/';
 
   /**
-   * GET  /profile/account   读，返回 { id, username }
+   * GET  /profile/account   读，返回 { id, username, username_cooldown_days }
    * POST /profile/account   写，Body: username
    *
    * 两项也都是 vb_user 自己的列：
    *   id        主键，只读。username 没设过时主页资料头显示的就是它
    *   username  展示名，可以留空。空着就是「没设过」，资料头那儿同样退回 id
+   *
+   * 读的多带一个 username_cooldown_days：改名弹窗上那句「每几天只能改一次」要按它拼，
+   * 写死在页面上就会跟库里的配置对不上。没配就是 0，页面那边据此把那句话藏掉。
    *
    * 用户名的规矩：最多 63 个字符（下面那个常量），再合 usernameError() 那三条 ——
    * 字母数字连字符、不能纯数字、不能拿连字符打头收尾。留空不算违规，那是「没设过」。
@@ -715,6 +718,8 @@ class Profile extends BaseController
     return die_json(data: [
       'id'       => (int) $user['id'],
       'username' => (string) $user['username'],
+      // 页面拿它拼那句冷静期提示，不写死在天数上
+      'username_cooldown_days' => $this->usernameChangeCooldownDays(),
     ]);
   }
 

@@ -963,8 +963,9 @@
       <div class="dlg-hd" id="user-dlg-hd">修改用户名</div>
       <div class="dlg-bd">
         <label class="field"><span>用户名</span><input type="text" id="f-username-input" placeholder="ricky"></label>
-        <!-- 改名有冷却期，先只写在界面上 -->
-        <p class="hint">每180天只能修改1次</p>
+        <!-- 改名冷静期天数取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS，开框前按接口给的值填，
+             没配（0）就整句藏掉 -->
+        <p class="hint" id="user-cooldown-hint" hidden></p>
       </div>
       <div class="dlg-ft">
         <span class="spacer"></span>
@@ -1913,12 +1914,23 @@
         accountFields.username.textContent = data.username;
         // ID 是主键，只显示不改
         accountFields.userId.textContent = data.id;
+        fillCooldownHint(data.username_cooldown_days);
       });
 
       // ===== 改名弹窗 =====
 
       var userNameMask = document.getElementById('user-mask');
       var userNameEdit = document.getElementById('f-username-input');
+      var userNameHint = document.getElementById('user-cooldown-hint');
+
+      // 冷静期几天是后端按 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS 给的，没配就是 0，
+      // 那就不限次，这句提示整个藏掉（「每0天只能修改1次」不成话）
+      function fillCooldownHint(days) {
+        var n = parseInt(days, 10) || 0;
+        userNameHint.hidden = n <= 0;
+        userNameHint.textContent = n > 0 ? '每' + n + '天只能修改1次' : '';
+      }
+
       var userNameSave = userNameMask.querySelector('[data-uact="save"]');
       var userNameSaving = false;
 
