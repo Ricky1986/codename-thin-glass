@@ -485,6 +485,39 @@
       border-color: var(--accent);
     }
 
+    /* 头像那一栏：左边是当前那张（选中新文件时先换成新图的本地预览），
+       右边是选文件的框 */
+    .avatar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar-preview {
+      /* block：img 默认是行内的，底下会多出一条基线留的空 */
+      display: block;
+      flex: none;
+      width: 56px;
+      height: 56px;
+      border: 1px solid var(--line-2);
+      border-radius: 50%;
+      background: var(--raise);
+      object-fit: cover;
+    }
+
+    /* 图包在 label[for] 里，光标得像能点 */
+    .avatar-row label {
+      flex: none;
+      cursor: pointer;
+    }
+
+    /* 框吃掉图剩下的宽度。min-width 得归零：不然窄屏下文件框那点
+       最小内容宽会把整行撑出去 */
+    .avatar-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
     /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
        中间那格必须是 auto 而不是 1fr，不然「年」会被拉得很开、离框老远 */
     .ym {
@@ -572,12 +605,23 @@
             <div class="card-hd" id="basic-hd">基本资料</div>
             <div class="card-bd">
               <div class="fields fields-1col">
-                <label class="field"><span>头像</span><input type="file" id="f-avatar" accept="image/*"></label>
+                <!-- 头像这个 field 不是 label：里面两个控件，套成 label 的话
+                     点标题也会弹文件框。图另包一层 label[for] —— 点头像就是点文件框。
+                     图是给已有值看的：文件框填不进库里那个文件名，只能摆一张在旁边 -->
+                <div class="field"><span>头像</span>
+                  <div class="avatar-row">
+                    <label for="f-avatar"><img class="avatar-preview" id="f-avatar-preview" src="/avatar/0.jpg" alt="" width="56" height="56"></label>
+                    <input type="file" id="f-avatar" accept="image/*">
+                  </div>
+                </div>
                 <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
+                <label class="field"><span>签名</span><input type="text" id="f-sign" placeholder="做汉堡，送餐，做咖啡，写代码，装软件"></label>
                 <label class="field"><span>性别</span>
+                  <!-- 值是 0/1/2：库里 sex 是 tinyint，0 是没填过（现在所有人都是它） -->
                   <select id="f-gender">
-                    <option>男</option>
-                    <option>女</option>
+                    <option value="0">未填</option>
+                    <option value="1">男</option>
+                    <option value="2">女</option>
                   </select>
                 </label>
                 <label class="field"><span>生日</span><input type="date" id="f-birthday"></label>
@@ -605,7 +649,7 @@
               <div class="setting">
                 <span>「听过的音频」的公开范围</span>
                 <!-- 五条公开范围的 select 都带 value：下面那段 JS 按值判。
-                     别的下拉（性别、学历）没人读值，照旧拿文字当值 -->
+                     学历那条没人读值，照旧拿文字当值 -->
                 <select id="f-audio-scope">
                   <option value="instance">本实例:可类云</option>
                   <option value="private">不公开</option>
@@ -858,7 +902,11 @@
           opts.headers['Authorization'] = 'Bearer ' + token;
         }
 
-        if (data) {
+        if (data instanceof FormData) {
+          // 带文件的（头像）走 multipart。Content-Type 不能自己设：
+          // 得让浏览器把 boundary 一起写上，手写的那个后端解不出来
+          opts.body = data;
+        } else if (data) {
           // 后端用 input('param.xxx') 取值，普通表单编码就够
           opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
           opts.body = new URLSearchParams(data).toString();
@@ -1600,6 +1648,96 @@
         el.addEventListener('input', function() {
           el.value = el.value.replace(/\D/g, '').slice(0, 4);
         });
+      });
+
+      // ===== 基本资料 =====
+      // 名字 / 性别 / 生日 / 头像四项一起读写（GET|POST /profile/basic）。
+      // 跟别的卡片不一样：这四项不是 vb_user_info 上那几列 json，是 vb_user 自己的列
+
+      var basicInputs = {
+        avatar: document.getElementById('f-avatar'),
+        preview: document.getElementById('f-avatar-preview'),
+        name: document.getElementById('f-name'),
+        sign: document.getElementById('f-sign'),
+        gender: document.getElementById('f-gender'),
+        birthday: document.getElementById('f-birthday')
+      };
+
+      var basicSave = document.getElementById('basic-save');
+
+      // 选中的文件先本地预览一份，还没发出去就能看见换的是哪张。
+      // object URL 得自己撤：每选一次都新生成一个，不撤就一直挂在内存里
+      var previewUrl = '';
+
+      basicInputs.avatar.addEventListener('change', function() {
+        var file = basicInputs.avatar.files[0];
+        if (!file) return;
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        basicInputs.preview.src = previewUrl;
+      });
+
+      // 提交中：按钮换成「保存中…」并锁住（锁住之后浏览器就不再派发 click 了）
+      function setBasicSaving(on) {
+        basicSave.disabled = on;
+        basicSave.textContent = on ? '保存中…' : '保存';
+      }
+
+      basicSave.addEventListener('click', function() {
+        // 名字必填，后端也挡一道，这儿先拦下来省一次往返
+        if (!basicInputs.name.value.trim()) return toast('名字不能为空');
+
+        // 按下去就整份覆盖了，跟别的卡片一个规矩：先问一句
+        openConfirm({
+          title: '保存',
+          text: '保存基本资料的修改？',
+          okText: '确认保存',
+          onOk: function() {
+            var fd = new FormData();
+            fd.append('display_name', basicInputs.name.value.trim());
+            fd.append('sign', basicInputs.sign.value.trim());
+            fd.append('sex', basicInputs.gender.value);
+            fd.append('birthday', basicInputs.birthday.value);
+
+            // 没选新文件就不带这个键，后端那边就不动 avatar 那一列
+            var file = basicInputs.avatar.files[0];
+            if (file) fd.append('avatar', file);
+
+            setBasicSaving(true);
+
+            req('POST', '/profile/basic', fd, '保存失败', function(data) {
+              // 存完把选中的清掉，预览换成服务端那张。文件名多半没变（还是 1.jpg），
+              // 加个时间戳免得显示缓存里那张旧的
+              if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = '';
+              }
+              basicInputs.avatar.value = '';
+              basicInputs.preview.src = '/avatar/' + (data.avatar || '0.jpg') + '?t=' + Date.now();
+
+              // 名字回填成后端认可的那份（它 trim 过）
+              basicInputs.name.value = data.display_name;
+
+              toast('已保存');
+            }).then(function() {
+              setBasicSaving(false);
+            });
+          }
+        });
+      });
+
+      // 进来先把库里那份填上。接口挂了就留着空框，跟三个列表那边一样
+      req('GET', '/profile/basic', null, '基本资料加载失败', function(data) {
+        basicInputs.name.value = data.display_name;
+        // 没写过就是空串，框跟着空着
+        basicInputs.sign.value = data.sign;
+        // 0 / 1 / 2 对上页面上三条 option 的 value
+        basicInputs.gender.value = String(data.sex);
+        // 没填过就是空串，日期框跟着空着
+        basicInputs.birthday.value = data.birthday;
+        // 没传过头像就保持 HTML 里那个 0.jpg，不动
+        if (data.avatar) basicInputs.preview.src = '/avatar/' + data.avatar;
       });
 
       // ===== 标签页 =====

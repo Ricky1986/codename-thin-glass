@@ -18,6 +18,9 @@ use think\facade\Db;
  * 另有 profile_scopes 一列（也在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
  * 工作经历 / 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
  *
+ * 基本资料（名字 / 性别 / 生日 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
+ * 读写是 GET|POST /profile/basic，头像那个是文件上传。
+ *
  * 页面本身都是纯静态文件，不经过这里：
  *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
  *   public/app/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
@@ -470,5 +473,185 @@ class Profile extends BaseController
     }
 
     return $scopes;
+  }
+
+  // ===== 基本资料 =====
+
+  /** 只认这三个值：0 未填 / 1 男 / 2 女，跟页面上那条下拉的三项一一对应 */
+  private const SEX_VALUES = [0, 1, 2];
+
+  /** 头像只认这几种图片，落盘时按这个白名单起扩展名 */
+  private const AVATAR_EXTS = ['jpg', 'png', 'gif', 'webp'];
+
+  /** 头像大小上限，超了不收 */
+  private const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+  /**
+   * GET  /profile/basic   读，返回 { display_name, sign, sex, birthday, avatar }
+   * POST /profile/basic   写，Body: display_name / sign / sex / birthday / avatar（文件，可以不传）
+   *
+   * 这几项是 vb_user 自己的列，不在 vb_user_info 上：
+   *   display_name  名字
+   *   sign          签名，没写就是空串（跟 Users::info 那边一样）
+   *   sex           性别，0 未填 / 1 男 / 2 女
+   *   birthday      date，没填是 null
+   *   avatar        public/avatar/ 下的文件名（1.jpg），没传过是 null，由页面退回 0.jpg
+   *
+   * 写成一条 GET 一条 POST 共用一个 action，跟 scopes() 一个做法：都是单词，
+   * 自动路由就认得，不用往 route/app.php 里加。
+   *
+   * 读谁的：URL 上带 user_id 就是那个人，不带就退回当前登录用户，跟别的读接口一个规矩。
+   * 写的一律是当前登录用户（头像按 id 起名，更得是自己那个）。
+   */
+  public function basic()
+  {
+    if (request()->isPost()) {
+      return $this->saveBasic();
+    }
+
+    $user = Db::name('vb_user')
+      ->field('display_name,sign,sex,birthday,avatar')
+      ->where('id', $this->readUserId())
+      ->find();
+
+    // 查不到就直说，跟 Users::info 一个规矩
+    if (!$user) {
+      return die_json(code: 404, msg: '用户不存在');
+    }
+
+    return die_json(data: $this->basicOf($user));
+  }
+
+  /**
+   * POST /profile/basic 那半边：校验、收头像、写 vb_user。
+   *
+   * 跟别的写接口一样，先自己挡 GET —— 自动路由没有 405 机制，
+   * 不挡的话 GET /profile/basic?display_name=x 一样会把库写掉。
+   */
+  private function saveBasic()
+  {
+    $userId = get_current_user_id();
+
+    // 名字必填：主页顶部那行大字就是它，空着整页没人认得是谁
+    $name = trim((string) input('param.display_name', ''));
+    if ($name === '') {
+      return die_json(code: 400, msg: '名字不能为空');
+    }
+
+    $sex = (int) input('param.sex', 0);
+    if (!in_array($sex, self::SEX_VALUES, true)) {
+      return die_json(code: 400, msg: '性别只能是 0（未填）/ 1（男）/ 2（女）');
+    }
+
+    // 生日可以留空（= 没填）。填了就得是真实存在的日期：checkdate 会把
+    // 1995-02-31 这种挡在外面，光看格式（4-2-2 位数字）挡不住
+    $birthday = trim((string) input('param.birthday', ''));
+    if ($birthday !== '') {
+      $d = array_map('intval', explode('-', $birthday));
+      if (count($d) !== 3 || !checkdate($d[1], $d[2], $d[0])) {
+        return die_json(code: 400, msg: '生日要写成 1995-03-02 这样的日期');
+      }
+    }
+
+    $row = [
+      'display_name' => $name,
+      // 签名可以空着。没写过就是空串，跟 Users::info 回来的一致
+      'sign'         => trim((string) input('param.sign', '')),
+      'sex'          => $sex,
+      'birthday'     => $birthday === '' ? null : $birthday,
+    ];
+
+    // 头像没选就不动这一列：留着库里原来那个文件名。
+    // 图片超过 php.ini 的 upload_max_filesize 时，框架在 request()->file() 里
+    // 就抛了（抛的还是句英文），拦下来给句人话
+    try {
+      $file = request()->file('avatar');
+    } catch (\Throwable $e) {
+      trace('avatar upload rejected: ' . $e->getMessage(), 'error');
+
+      return die_json(code: 400, msg: '头像上传失败，图片别超过 ' . (self::AVATAR_MAX_BYTES / 1024 / 1024) . 'MB');
+    }
+
+    if ($file) {
+      $row['avatar'] = $this->saveAvatar($file, $userId);
+    }
+
+    Db::name('vb_user')->where('id', $userId)->update($row);
+
+    // 回的是写完之后那一份，跟 GET 一个样：头像换了名、生日空着这些
+    // 都让页面从库里读，不用自己猜
+    return die_json(data: $this->basicOf(
+      Db::name('vb_user')
+        ->field('display_name,sign,sex,birthday,avatar')
+        ->where('id', $userId)
+        ->find()
+    ));
+  }
+
+  /**
+   * vb_user 上那几列 -> 接口要的形状。
+   *
+   * birthday 拿前十个字：date 列取出来是 '1995-03-02'，但框架按 datetime_format
+   * 转过之后可能是 '1995-03-02 00:00:00'，<input type="date"> 只认前者。
+   * 没填（null）给空串，页面就是空框。
+   *
+   * @param array<string, mixed>|null $user
+   */
+  private function basicOf(?array $user): array
+  {
+    return [
+      'display_name' => (string) ($user['display_name'] ?? ''),
+      'sign'         => (string) ($user['sign'] ?? ''),
+      'sex'          => (int) ($user['sex'] ?? 0),
+      'birthday'     => substr((string) ($user['birthday'] ?? ''), 0, 10),
+      'avatar'       => (string) ($user['avatar'] ?? ''),
+    ];
+  }
+
+  /**
+   * 把上传的头像落到 public/avatar/，返回该写进 vb_user.avatar 的文件名。
+   *
+   * 文件名按 user_id 起（1.jpg），跟盘上原来那张一个规矩：同一个人换头像就覆盖
+   * 同一个名字，不会攒下一堆没人引用的文件。代价是换了格式（jpg 换 png）时
+   * 旧的那张留在盘上，这个不管。
+   *
+   * 校验不过就 die_json(400)、挪不过去就 die_json(500)，都不返回。
+   * 光看扩展名不够 —— 那是客户端说了算的，所以再过一遍 getimagesize 看内容。
+   *
+   * @param  \think\file\UploadedFile $file
+   * @return string 文件名，不含 public/avatar/ 这一段
+   */
+  private function saveAvatar($file, int $userId): string
+  {
+    // 手机上拍的照多半叫 .jpeg，归一成 jpg，免得同一个人两种扩展名各留一张
+    $ext = strtolower($file->getOriginalExtension());
+    if ($ext === 'jpeg') {
+      $ext = 'jpg';
+    }
+
+    if (!in_array($ext, self::AVATAR_EXTS, true)) {
+      die_json(code: 400, msg: '头像只能是 ' . implode(' / ', self::AVATAR_EXTS) . ' 图片');
+    }
+
+    if ($file->getSize() > self::AVATAR_MAX_BYTES) {
+      die_json(code: 400, msg: '头像不能超过 ' . (self::AVATAR_MAX_BYTES / 1024 / 1024) . 'MB');
+    }
+
+    if (@getimagesize($file->getRealPath()) === false) {
+      die_json(code: 400, msg: '这个文件不是图片');
+    }
+
+    $name = $userId . '.' . $ext;
+
+    try {
+      // 同名直接覆盖：public/avatar/ 下那些静态图就是按 id 起的名
+      $file->move(public_path('avatar'), $name);
+    } catch (\Throwable $e) {
+      trace('saveAvatar failed: ' . $e->getMessage(), 'error');
+
+      die_json(code: 500, msg: '头像保存失败');
+    }
+
+    return $name;
   }
 }
