@@ -441,12 +441,8 @@
     }
 
     /* 得从上面那条 select 宽 100% 里逃出来：撑满整行的话它会跑到标题底下去，
-       跟这条「标题在左、框在右」的排法正好拧着。
-       账号那行的用户名是个 input，同一个理由，一起管。
-       选择器得跟下面那条全局的 input 规则一样带上 :not(...)：光写 `.setting > input`
-       的话两条特异性一样（0,1,1），而全局那条在后面，平局它赢，框又被撑满整行 */
-    .setting > select,
-    .setting > input:not([type="checkbox"]) {
+       跟这条「标题在左、框在右」的排法正好拧着 */
+    .setting > select {
       width: auto;
       min-width: 180px;
     }
@@ -464,6 +460,18 @@
     .setting-left > span:first-child {
       flex: none;
       width: 3.5em;
+    }
+
+    /* 用户名右边那颗「修改」。就一个词，不该是一颗整高的按钮，
+       尺寸照着列表里那对「编辑/删除」来（.entry-btns button） */
+    #username-edit {
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    #username-edit:hover {
+      color: var(--ink);
     }
 
     /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
@@ -845,8 +853,9 @@
 
         <section class="tab-panel" id="tab-account" role="tabpanel" aria-labelledby="tab-btn-account" tabindex="0" hidden>
           <!-- 这张卡没有标题栏：里面就两行，再写一遍「账号」跟标签栏撞脸。
-               用户名能改，ID 是主键、只能看，所以 ID 那行是纯文字不是框 ——
-               做成只读的框会让人以为它也能改 -->
+               两行都只能看不能改，所以都是纯文字、没有框 ——
+               做成只读的框会让人以为它也能改。
+               改名走用户名右边那颗「修改」弹出来的框，所以卡底下没有「保存」 -->
           <div class="panel">
             <div class="card-bd">
               <div class="setting setting-left">
@@ -855,11 +864,9 @@
               </div>
               <div class="setting setting-left">
                 <span>用户名</span>
-                <input type="text" id="f-username" placeholder="ricky">
+                <span id="f-username"></span>
+                <button type="button" class="btn" id="username-edit">修改</button>
               </div>
-            </div>
-            <div class="card-ft">
-              <button class="btn btn-primary" type="button" id="account-save">保存</button>
             </div>
           </div>
         </section>
@@ -946,6 +953,24 @@
         </div>
       </div>
       <div class="dlg-ft"></div>
+    </div>
+  </div>
+
+  <!-- 改名弹窗。账号那行是纯文字，改名得点「修改」开这个框。
+       跟别的编辑弹窗一样不吃 Esc，只能按「取消」或「保存」走 -->
+  <div class="mask" id="user-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true" aria-labelledby="user-dlg-hd">
+      <div class="dlg-hd" id="user-dlg-hd">修改用户名</div>
+      <div class="dlg-bd">
+        <label class="field"><span>用户名</span><input type="text" id="f-username-input" placeholder="ricky"></label>
+        <!-- 改名有冷却期，先只写在界面上 -->
+        <p class="hint">每180天只能修改1次</p>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-uact="cancel">取消</button>
+        <button type="button" class="btn btn-primary" data-uact="save">保存</button>
+      </div>
     </div>
   </div>
 
@@ -1875,48 +1900,83 @@
       });
 
       // ===== 账号 =====
-      // 用户名可改、ID 只读，两项都是 vb_user 自己的列（GET|POST /profile/account）。
+      // 用户名和 ID 都是 vb_user 自己的列，这一页两行都只读（GET /profile/account）。
+      // 改名在下面那个弹窗里，保存也就跟着挪过去了，卡底下那颗「保存」没用了，去掉了
 
-      var accountInputs = {
+      var accountFields = {
         username: document.getElementById('f-username'),
         userId: document.getElementById('f-user-id')
       };
 
-      var accountSave = document.getElementById('account-save');
-
-      // 提交中：按钮换成「保存中…」并锁住，跟基本资料那个保存一个做法
-      function setAccountSaving(on) {
-        accountSave.disabled = on;
-        accountSave.textContent = on ? '保存中…' : '保存';
-      }
-
-      accountSave.addEventListener('click', function() {
-        // 按下去就覆盖了，跟别的卡片一个规矩：先问一句
-        openConfirm({
-          title: '保存',
-          text: '保存账号的修改？',
-          okText: '确认保存',
-          onOk: function() {
-            setAccountSaving(true);
-
-            req('POST', '/profile/account', {
-              username: accountInputs.username.value.trim()
-            }, '保存失败', function(data) {
-              // 回填成后端认可的那份（它 trim 过）
-              accountInputs.username.value = data.username;
-              toast('已保存');
-            }).then(function() {
-              setAccountSaving(false);
-            });
-          }
-        });
+      // 进来先把库里那份填上。接口挂了就留着空行，跟别的卡片那边一样
+      req('GET', '/profile/account', null, '账号信息加载失败', function(data) {
+        accountFields.username.textContent = data.username;
+        // ID 是主键，只显示不改
+        accountFields.userId.textContent = data.id;
       });
 
-      // 进来先把库里那份填上。接口挂了就留着空框，跟别的卡片那边一样
-      req('GET', '/profile/account', null, '账号信息加载失败', function(data) {
-        accountInputs.username.value = data.username;
-        // ID 是主键，只显示不改
-        accountInputs.userId.textContent = data.id;
+      // ===== 改名弹窗 =====
+
+      var userNameMask = document.getElementById('user-mask');
+      var userNameEdit = document.getElementById('f-username-input');
+      var userNameSave = userNameMask.querySelector('[data-uact="save"]');
+      var userNameSaving = false;
+
+      // 提交中：按钮换成「保存中…」并锁住，跟别的弹窗一个做法
+      function setUserNameSaving(on) {
+        userNameSaving = on;
+        userNameSave.disabled = on;
+        userNameSave.textContent = on ? '保存中…' : '保存';
+      }
+
+      function closeUserName() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新哪儿
+        if (userNameSaving) return;
+        userNameMask.hidden = true;
+      }
+
+      // 开框时把当前那个名字填进去：改名多半是在原名上修修补补，
+      // 连内容一起选中，想整个换掉就是一键
+      document.getElementById('username-edit').addEventListener('click', function() {
+        userNameEdit.value = accountFields.username.textContent;
+        setUserNameSaving(false);
+        userNameMask.hidden = false;
+        userNameEdit.focus();
+        userNameEdit.select();
+      });
+
+      function saveUserName() {
+        if (userNameSaving) return;
+
+        setUserNameSaving(true);
+
+        req('POST', '/profile/account', {
+          username: userNameEdit.value.trim()
+        }, '保存失败', function(data) {
+          // 回填成后端认可的那份（它 trim 过）
+          accountFields.username.textContent = data.username;
+          // 得先把 saving 放下来，否则下面 closeUserName() 会被它自己那句
+          // 「正在提交就先别关」挡掉，弹窗关不上
+          setUserNameSaving(false);
+          closeUserName();
+          toast('已保存');
+        }).then(function() {
+          // 失败时上面那个回调不跑，saving 得在这儿放下来，
+          // 不然框一直卡在「保存中…」且关不掉
+          setUserNameSaving(false);
+        });
+      }
+
+      userNameMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-uact]');
+
+        // 点框外面＝不改了，跟确认框一个规矩
+        if (!btn && e.target !== userNameMask) return;
+
+        // 底下就「取消」和「保存」两颗，不是保存就是关掉
+        if (btn && btn.getAttribute('data-uact') === 'save') return saveUserName();
+
+        closeUserName();
       });
 
       // ===== 标签页 =====

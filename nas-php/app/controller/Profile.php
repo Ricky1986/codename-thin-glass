@@ -667,8 +667,11 @@ class Profile extends BaseController
 
   // ===== 账号 =====
 
-  /** username 是 varchar(255)，超了 MySQL 严格模式会直接报错，先在这儿挡下来 */
-  private const USERNAME_MAX_LEN = 255;
+  /** 用户名最多 63 个字符。列是 varchar(255) 装得下，这是另定的规矩 */
+  private const USERNAME_MAX_LEN = 63;
+
+  /** 用户名只收字母、数字、连字符。中文、空格、下划线这些都不行 */
+  private const USERNAME_PATTERN = '/^[A-Za-z0-9-]*$/';
 
   /**
    * GET  /profile/account   读，返回 { id, username }
@@ -678,8 +681,14 @@ class Profile extends BaseController
    *   id        主键，只读。username 没设过时主页资料头显示的就是它
    *   username  展示名，可以留空。空着就是「没设过」，资料头那儿同样退回 id
    *
-   * 库里 username 上没有唯一索引，这儿也不查重：它不参与登录（登录认手机号），
-   * 重了只是两个人的主页上写着同一个名字，不是该由这个接口挡下来的事。
+   * 用户名的规矩：最多 63 个字符（下面那个常量），再合 usernameError() 那三条 ——
+   * 字母数字连字符、不能纯数字、不能拿连字符打头收尾。留空不算违规，那是「没设过」。
+   *
+   * 名字是占住的：vb_user.username 上有唯一约束，写之前先自己查一遍挡掉（不查就是撞库回 500）；
+   * 进过 vb_user_username_history 的名字归第一个人，之后库里没人叫也还是要不到。
+   *
+   * 改名还有冷静期，天数取 vb_option.username_change_period_day（没配就不限，见 saveAccount()）。
+   * 值没变的保存不算改名、不拦。
    *
    * 写成一条 GET 一条 POST 共用一个 action，跟 scopes() / basic() 一个做法：都是单词，
    * 自动路由就认得，不用往 route/app.php 里加。
@@ -722,17 +731,176 @@ class Profile extends BaseController
     // 可以留空：空着就是「没设过」，主页资料头那边退回显示 id
     $username = trim((string) input('param.username', ''));
 
-    // 按字数算不按字节：这一列是 utf8mb4，255 是字符数，中文一个字占三个字节
+    // 按字符数算不按字节（所以用 mb_ 那套）：规矩说的是「63 个字符」
     if (mb_strlen($username) > self::USERNAME_MAX_LEN) {
-      return die_json(code: 400, msg: '用户名不能超过 ' . self::USERNAME_MAX_LEN . ' 个字');
+      return die_json(code: 400, msg: '用户名不能超过 ' . self::USERNAME_MAX_LEN . ' 个字符');
+    }
+
+    $err = $this->usernameError($username);
+    if ($err) {
+      return die_json(code: 400, msg: $err);
+    }
+
+    // 两次改名之间要隔 vb_option.username_change_period_day 天，没配这个 option 就不限。
+    // 值没变的保存（点开弹窗什么都没改就按保存）不算改名，放过去 —— 那种保存只是刷新
+    // change_time，拦了就成了「一存就锁死」
+    if ($username !== $this->currentUsername($userId)) {
+      $cooldownDays = $this->usernameChangeCooldownDays();
+      $unlockAt     = $this->usernameChangeUnlockAt($userId, $cooldownDays);
+
+      if ($unlockAt) {
+        return die_json(code: 400, msg: '用户名 ' . $cooldownDays . ' 天内只能改 1 次，'
+          . date('Y年n月j日', $unlockAt) . '后可修改');
+      }
+    }
+
+    // 名字被别人占着就改不过去。得挡在下面 update 之前：
+    // 先改了 vb_user 再回错，库就已经被动过了
+    if ($username !== '' && $this->usernameTakenByOther($userId, $username)) {
+      return die_json(code: 400, msg: '用户名被占用');
     }
 
     Db::name('vb_user')->where('id', $userId)->update(['username' => $username]);
+
+    // 存下了才记一笔。空的不记：那是「没设过」，不是用过的名字
+    if ($username !== '') {
+      $this->recordUsername($userId, $username);
+    }
 
     // 回的是写完之后那一份，跟 GET 一个样
     return die_json(data: [
       'id'       => $userId,
       'username' => $username,
     ]);
+  }
+
+  /** 当前用户在 vb_user 上现在挂着的名字。没设过就是空串，跟别处的口径一致 */
+  private function currentUsername(int $userId): string
+  {
+    return (string) Db::name('vb_user')->where('id', $userId)->value('username');
+  }
+
+  /**
+   * 两次改名中间隔多少天，取 vb_option.username_change_period_day。
+   *
+   * 没配就是不限制：那行没有、value 空着、或写了个不是正整数的，取出来都是 0 或负数，
+   * 下面算出来的解锁时刻在过去，等于放行。一天按 86400 秒算，不按自然日。
+   */
+  private function usernameChangeCooldownDays(): int
+  {
+    return (int) option_value('username_change_period_day');
+  }
+
+  /**
+   * 冷静期什么时候解 —— 现在就能改返回 null，还锁着返回能改的那一刻的时间戳（拿来报给用户）。
+   *
+   * 看 history 里当前用户所有行的最大 change_time，那就是他上一次保存名字的时刻：
+   * 改过几次就有几行，只有最新那行的时间有意义。
+   *
+   * 一行都没有（名字还没设过）就返回 null —— 头一次起名不该被自己的历史挡住。
+   */
+  private function usernameChangeUnlockAt(int $userId, int $cooldownDays): ?int
+  {
+    $last = Db::name('vb_user_username_history')
+      ->where('user_id', $userId)
+      ->max('change_time');
+
+    if (!$last) {
+      return null;
+    }
+
+    $unlockAt = (int) $last + $cooldownDays * 86400;
+
+    return $unlockAt > time() ? $unlockAt : null;
+  }
+
+  /**
+   * 这个名字别人占着吗 —— 现在有人在用，或者以前用过、记在 history 里。
+   *
+   * 两条都得问，缺一条就漏：
+   *   vb_user     username 上有唯一约束，不先问就是 update 撞库、回 500
+   *   history     名字一进这张表就归第一个人，库里眼下没人叫也算被人占了
+   *
+   * 调用方得在写 vb_user 之前问，问出 true 整个别写。
+   * username 上都是唯一索引，最多一行，find() 够了。
+   */
+  private function usernameTakenByOther(int $userId, string $username): bool
+  {
+    $taken = Db::name('vb_user')
+      ->where('username', $username)
+      ->where('id', '<>', $userId)
+      ->find();
+
+    if ($taken) {
+      return true;
+    }
+
+    $row = Db::name('vb_user_username_history')
+      ->where('username', $username)
+      ->find();
+
+    return $row && (int) $row['user_id'] !== $userId;
+  }
+
+  /**
+   * 把这次存下的用户名记进 vb_user_username_history：谁用的、什么时候开始的。
+   *
+   * 一个名字一行，username 上有唯一索引，所以先查再插，不能直接 insert。
+   * 已经有的行必然是自己那行（别人的上面已经挡掉了），只把 change_time 顶到这次保存：
+   * 每次保存都刷新它，同名反复保存也刷新。
+   *
+   * create_time 只在头一次落库时写，之后不动。
+   */
+  private function recordUsername(int $userId, string $username): void
+  {
+    $now = time();
+
+    $exists = Db::name('vb_user_username_history')
+      ->where('username', $username)
+      ->find();
+
+    if ($exists) {
+      Db::name('vb_user_username_history')
+        ->where('username', $username)
+        ->update(['change_time' => $now]);
+
+      return;
+    }
+
+    Db::name('vb_user_username_history')->insert([
+      'username'    => $username,
+      'user_id'     => $userId,
+      'create_time' => $now,
+      'change_time' => $now,
+    ]);
+  }
+
+  /**
+   * 用户名的三条规矩，合规则返回 null，不合规返回该提示的那句话。
+   *
+   * 前端弹窗自己一个字都不判，原样发过来：不合规时 toast 出来的就是这儿回的话，
+   * 弹窗不关，改完再存一次就是。
+   * 留空不算违规——空着就是「没设过」，主页资料头那边会退回显示 id。
+   */
+  private function usernameError(string $username): ?string
+  {
+    if ($username === '') {
+      return null;
+    }
+
+    if (!preg_match(self::USERNAME_PATTERN, $username)) {
+      return '用户名只能用字母、数字和连字符 -';
+    }
+
+    // 纯数字的名字像个 id，跟主页上到处显示的 id 混起来分不清
+    if (preg_match('/^[0-9]+$/', $username)) {
+      return '用户名不能是纯数字';
+    }
+
+    if ($username[0] === '-' || substr($username, -1) === '-') {
+      return '用户名不能以连字符开头或结尾';
+    }
+
+    return null;
   }
 }
