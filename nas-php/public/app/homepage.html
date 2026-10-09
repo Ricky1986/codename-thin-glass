@@ -586,8 +586,8 @@
         </div>
         <div class="tags">
           <!-- 性别（vb_user.sex）跟年龄（vb_user.birthday 算出来的，不是用户填的）
-               合成这一条，由下面那段 JS 填。两截都没填就整条收起来 —— 空着也是
-               个带边框底色的小圆点 -->
+               合成这一条，由下面那段 JS 填。年龄还得「公开年龄」开着才露。
+               两截都没填就整条收起来 —— 空着也是个带边框底色的小圆点 -->
           <span class="tag" id="tag-sex-age" hidden></span>
           <span class="tag">北京城市学院</span>
           <span class="tag">获赞: 222</span>
@@ -884,8 +884,10 @@
           var sex = Number(user.sex);
           var sexText = sex === 1 ? '♂️男' : (sex === 2 ? '♀️女' : '');
 
-          // 年龄由生日算出来，用户填不了它，所以生日空着就是没年龄可显示
-          var ageText = ageTextOf(String(user.birthday || ''));
+          // 年龄由生日算出来，用户填不了它，所以生日空着就是没年龄可显示。
+          // 另外还得「公开年龄」开着（age_is_public=1）才露 —— 0 是默认值，
+          // 没动过那个勾选框的人都是它
+          var ageText = Number(user.age_is_public) === 1 ? ageTextOf(String(user.birthday || '')) : '';
 
           // 两截拼一条，「·」只在两截都有的时候出来；都没有就整条收起来
           sexAgeBox.textContent = sexText + (sexText && ageText ? '·' : '') + ageText;

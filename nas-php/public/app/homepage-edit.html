@@ -408,6 +408,21 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
+    /* 性别和生日并排一行。外面那层 .fields-1col 只有一列，想让它俩同行就得自己再套一层栅格。
+       没直接套 .fields：`.field + .fields` 会给它加 12px margin-top，跟外层的 gap 叠成 24px */
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* 手机上并排放不下——日期框最小 180px，右边还站着一个「公开年龄」——退回上下两行 */
+    @media (max-width: 640px) {
+      .field-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
     /* 一行一条设置：左边写这项是什么，右边的下拉选公开范围。
        「喜欢的公开范围」跟「名字 / 生日」不是一回事：那几栏标题在上、框在下，
        这条是标题在左、框在右，所以另起一套，不套 .field */
@@ -561,12 +576,20 @@
       outline-offset: 2px;
     }
 
-    /* 生日那个日期框不撑满整行。别的框是往里敲字，越长越好；日期框只要装得下
-       「2026/10/09」再加那颗日历按钮就行，撑满整行时按钮会被顶到卡片另一头。
+    /* 生日那个日期框要宽一些：跟性别并排，它只占半行，撑到头也不会像满行时那样把日历按钮
+       顶到卡片另一头，右边始终跟着「公开年龄」。min-width 是兜底，窄屏退回上下排时别缩得太窄。
        宽度只给这一个控件，全局那条 width: 100% 不动 —— 名字、签名还得是满宽 */
     #f-birthday {
+      flex: 1 1 auto;
       width: auto;
       min-width: 180px;
+      height: 38px;
+    }
+
+    /* 这两个框并排，得一样高：默认高度是 padding 撑出来的，下拉比日期框矮一截，
+       所以俩都写死同一个数。要高要矮改这两处 */
+    #f-gender {
+      height: 38px;
     }
 
     /* 生日那一行：日期框在左、「公开年龄」的勾选框在右。得有个 flex 容器兜着 ——
@@ -675,22 +698,25 @@
                 </label>
                 <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
                 <label class="field"><span>签名</span><input type="text" id="f-sign" placeholder="做汉堡，送餐，做咖啡，写代码，装软件"></label>
-                <label class="field"><span>性别</span>
-                  <!-- 值是 0/1/2：库里 sex 是 tinyint，0 是没填过（现在所有人都是它） -->
-                  <select id="f-gender">
-                    <option value="0">未填</option>
-                    <option value="1">男</option>
-                    <option value="2">女</option>
-                  </select>
-                </label>
-                <!-- 生日这一栏不是 label：一个 label 套两个控件，点标题只会聚焦到日期框上
-                     （跟工作经历弹窗里那两栏年月一个道理）。
-                     公开年龄跟日期框同一行，紧跟在它右边 -->
-                <div class="field"><span>生日</span>
-                  <div class="birthday-row">
-                    <input type="date" id="f-birthday">
-                    <!-- 生日空着就没有年龄可公开，所以默认禁用，由下面 syncAgePublic() 开关 -->
-                    <label class="now"><input type="checkbox" id="f-age-public" disabled>公开年龄</label>
+                <!-- 性别和生日同一行，所以这两个 .field 另套一层 .field-row -->
+                <div class="field-row">
+                  <label class="field"><span>性别</span>
+                    <!-- 值是 0/1/2：库里 sex 是 tinyint，0 是没填过（现在所有人都是它） -->
+                    <select id="f-gender">
+                      <option value="0">未填</option>
+                      <option value="1">男</option>
+                      <option value="2">女</option>
+                    </select>
+                  </label>
+                  <!-- 生日这一栏不是 label：一个 label 套两个控件，点标题只会聚焦到日期框上
+                       （跟工作经历弹窗里那两栏年月一个道理）。
+                       公开年龄跟日期框同一行，紧跟在它右边 -->
+                  <div class="field"><span>生日</span>
+                    <div class="birthday-row">
+                      <input type="date" id="f-birthday">
+                      <!-- 生日空着就没有年龄可公开，所以默认禁用，由下面 syncAgePublic() 开关 -->
+                      <label class="now"><input type="checkbox" id="f-age-public" disabled>公开年龄</label>
+                    </div>
                   </div>
                 </div>
               </div>

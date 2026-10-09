@@ -51,6 +51,8 @@ class Users extends BaseController
    * sign 是签名，没写就是空的。
    * sex 是性别（0 未填 / 1 男 / 2 女），主页顶部那条徽章按它显示。
    * birthday 是生日，date 列没填是 null；主页拿它算年龄，空着就不显示年龄。
+   * age_is_public 是「公开年龄」那个开关，0 不公开 / 1 公开：0 的时候生日照给，
+   * 由页面不显示年龄。跟编辑页那个勾选框是同一列。
    * dist_id 现在页面上没人用了，留着是怕仓库外的调用方还在读。
    */
   function info()
@@ -63,7 +65,7 @@ class Users extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('id,username,display_name,dist_id,avatar,sign,sex,birthday')
+      ->field('id,username,display_name,dist_id,avatar,sign,sex,birthday,age_is_public')
       ->where('id', $userId)
       ->find();
 
