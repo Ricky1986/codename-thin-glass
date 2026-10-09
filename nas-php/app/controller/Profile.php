@@ -21,6 +21,8 @@ use think\facade\Db;
  * 基本资料（名字 / 性别 / 生日 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
  * 读写是 GET|POST /profile/basic，头像那个是文件上传。
  *
+ * 账号（username 可改、id 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
+ *
  * 页面本身都是纯静态文件，不经过这里：
  *   public/app/homepage.html   展示，自己 fetch 上面那三个读接口
  *   public/app/homepage-edit.html  编辑，读同一批接口，保存走那三个写接口
@@ -653,5 +655,76 @@ class Profile extends BaseController
     }
 
     return $name;
+  }
+
+  // ===== 账号 =====
+
+  /** username 是 varchar(255)，超了 MySQL 严格模式会直接报错，先在这儿挡下来 */
+  private const USERNAME_MAX_LEN = 255;
+
+  /**
+   * GET  /profile/account   读，返回 { id, username }
+   * POST /profile/account   写，Body: username
+   *
+   * 两项也都是 vb_user 自己的列：
+   *   id        主键，只读。username 没设过时主页资料头显示的就是它
+   *   username  展示名，可以留空。空着就是「没设过」，资料头那儿同样退回 id
+   *
+   * 库里 username 上没有唯一索引，这儿也不查重：它不参与登录（登录认手机号），
+   * 重了只是两个人的主页上写着同一个名字，不是该由这个接口挡下来的事。
+   *
+   * 写成一条 GET 一条 POST 共用一个 action，跟 scopes() / basic() 一个做法：都是单词，
+   * 自动路由就认得，不用往 route/app.php 里加。
+   *
+   * 读谁的：URL 上带 user_id 就是那个人，不带就退回当前登录用户，跟别的读接口一个规矩。
+   * 写的一律是当前登录用户。
+   */
+  public function account()
+  {
+    if (request()->isPost()) {
+      return $this->saveAccount();
+    }
+
+    $user = Db::name('vb_user')
+      ->field('id,username')
+      ->where('id', $this->readUserId())
+      ->find();
+
+    // 查不到就直说，跟 basic() 一个规矩
+    if (!$user) {
+      return die_json(code: 404, msg: '用户不存在');
+    }
+
+    return die_json(data: [
+      'id'       => (int) $user['id'],
+      'username' => (string) $user['username'],
+    ]);
+  }
+
+  /**
+   * POST /profile/account 那半边：校验、写 vb_user。
+   *
+   * 跟别的写接口一样，先自己挡 GET —— 自动路由没有 405 机制，
+   * 不挡的话 GET /profile/account?username=x 一样会把库写掉。
+   */
+  private function saveAccount()
+  {
+    $userId = get_current_user_id();
+
+    // 可以留空：空着就是「没设过」，主页资料头那边退回显示 id
+    $username = trim((string) input('param.username', ''));
+
+    // 按字数算不按字节：这一列是 utf8mb4，255 是字符数，中文一个字占三个字节
+    if (mb_strlen($username) > self::USERNAME_MAX_LEN) {
+      return die_json(code: 400, msg: '用户名不能超过 ' . self::USERNAME_MAX_LEN . ' 个字');
+    }
+
+    Db::name('vb_user')->where('id', $userId)->update(['username' => $username]);
+
+    // 回的是写完之后那一份，跟 GET 一个样
+    return die_json(data: [
+      'id'       => $userId,
+      'username' => $username,
+    ]);
   }
 }

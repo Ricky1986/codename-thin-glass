@@ -426,10 +426,29 @@
     }
 
     /* 得从上面那条 select 宽 100% 里逃出来：撑满整行的话它会跑到标题底下去，
-       跟这条「标题在左、框在右」的排法正好拧着 */
-    .setting > select {
+       跟这条「标题在左、框在右」的排法正好拧着。
+       账号那行的用户名是个 input，同一个理由，一起管。
+       选择器得跟下面那条全局的 input 规则一样带上 :not(...)：光写 `.setting > input`
+       的话两条特异性一样（0,1,1），而全局那条在后面，平局它赢，框又被撑满整行 */
+    .setting > select,
+    .setting > input:not([type="checkbox"]) {
       width: auto;
       min-width: 180px;
+    }
+
+    /* 账号那两行：标题和值挨着排在左边，不把值推到最右边去。
+       别的 .setting 是「标题在左、框在右」，那几行右边是一排一样宽的 select，
+       推齐才好看；这儿两行右边一个框一个字，推齐只是中间空一大段 */
+    .setting-left {
+      justify-content: flex-start;
+    }
+
+    /* 账号那两行的标题定宽：两行各按自己内容排的话，「ID」和「用户名」不一样宽，
+       右边的值就一前一后对不齐。3.5em 是「用户名」三个全角字（3em）再加半个字余量，
+       字体差一点也不会折行 */
+    .setting-left > span:first-child {
+      flex: none;
+      width: 3.5em;
     }
 
     /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
@@ -621,6 +640,7 @@
         <button class="tab" role="tab" id="tab-btn-jobs" aria-controls="tab-jobs" aria-selected="false" tabindex="-1">工作经历</button>
         <button class="tab" role="tab" id="tab-btn-edu" aria-controls="tab-edu" aria-selected="false" tabindex="-1">教育经历</button>
         <button class="tab" role="tab" id="tab-btn-res" aria-controls="tab-res" aria-selected="false" tabindex="-1">居住历史</button>
+        <button class="tab" role="tab" id="tab-btn-account" aria-controls="tab-account" aria-selected="false" tabindex="-1">账号</button>
       </div>
 
       <div class="tabs-body">
@@ -769,6 +789,27 @@
               <button class="btn" type="button" id="res-add">+ 新增一条</button>
             </div>
             <div class="card-bd" id="res-list"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-account" role="tabpanel" aria-labelledby="tab-btn-account" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就两行，再写一遍「账号」跟标签栏撞脸。
+               用户名能改，ID 是主键、只能看，所以 ID 那行是纯文字不是框 ——
+               做成只读的框会让人以为它也能改 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting setting-left">
+                <span>ID</span>
+                <span id="f-user-id"></span>
+              </div>
+              <div class="setting setting-left">
+                <span>用户名</span>
+                <input type="text" id="f-username" placeholder="ricky">
+              </div>
+            </div>
+            <div class="card-ft">
+              <button class="btn btn-primary" type="button" id="account-save">保存</button>
+            </div>
           </div>
         </section>
       </div>
@@ -1761,6 +1802,51 @@
         basicInputs.birthday.value = data.birthday;
         // 没传过头像就保持 HTML 里那个 0.jpg，不动
         if (data.avatar) basicInputs.preview.src = '/avatar/' + data.avatar;
+      });
+
+      // ===== 账号 =====
+      // 用户名可改、ID 只读，两项都是 vb_user 自己的列（GET|POST /profile/account）。
+
+      var accountInputs = {
+        username: document.getElementById('f-username'),
+        userId: document.getElementById('f-user-id')
+      };
+
+      var accountSave = document.getElementById('account-save');
+
+      // 提交中：按钮换成「保存中…」并锁住，跟基本资料那个保存一个做法
+      function setAccountSaving(on) {
+        accountSave.disabled = on;
+        accountSave.textContent = on ? '保存中…' : '保存';
+      }
+
+      accountSave.addEventListener('click', function() {
+        // 按下去就覆盖了，跟别的卡片一个规矩：先问一句
+        openConfirm({
+          title: '保存',
+          text: '保存账号的修改？',
+          okText: '确认保存',
+          onOk: function() {
+            setAccountSaving(true);
+
+            req('POST', '/profile/account', {
+              username: accountInputs.username.value.trim()
+            }, '保存失败', function(data) {
+              // 回填成后端认可的那份（它 trim 过）
+              accountInputs.username.value = data.username;
+              toast('已保存');
+            }).then(function() {
+              setAccountSaving(false);
+            });
+          }
+        });
+      });
+
+      // 进来先把库里那份填上。接口挂了就留着空框，跟别的卡片那边一样
+      req('GET', '/profile/account', null, '账号信息加载失败', function(data) {
+        accountInputs.username.value = data.username;
+        // ID 是主键，只显示不改
+        accountInputs.userId.textContent = data.id;
       });
 
       // ===== 标签页 =====
