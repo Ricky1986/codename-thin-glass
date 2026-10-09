@@ -45,6 +45,7 @@ Route::get('env/load', 'Env/load');
 Route::get('database/load', 'Database/load');
 Route::get('log/load', 'Log/load');
 
+Route::get('workspace/repo', 'Workspace/repo');
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
 

@@ -302,6 +302,65 @@ class Workspace extends BaseController
   }
 
   /**
+   * GET /workspace/repo?name=thin-glass
+   * 单个仓库的概况：当前分支、提交总数、最近一次提交、远程地址。
+   *
+   * 和 commit() 一样按名字在配置里查，绝不拿用户输入直接当路径用。
+   * 和 day()/commit() 一样不要求登录，所以远程地址是对外可读的。
+   */
+  public function repo()
+  {
+    $repoName = trim((string)input('param.name', ''));
+
+    $target = null;
+    foreach ($this->repos() as $repo) {
+      if ($repo['name'] === $repoName) {
+        $target = $repo;
+        break;
+      }
+    }
+    if ($target === null) {
+      return die_json(404, '仓库不存在');
+    }
+
+    // 远程地址。每行是 "<名字>\t<地址> (fetch|push)"，同一个名字的两行合并成一条
+    [$rc, $raw, $err] = $this->git($target['path'], ['remote', '-v']);
+    if ($rc !== 0) {
+      trace("Workspace: 仓库 {$target['name']} 信息读取失败 - " . trim($err), 'error');
+      return die_json(data: ['name' => $target['name'], 'ok' => false]);
+    }
+
+    $byName = [];
+    foreach (explode("\n", trim($raw)) as $line) {
+      if (preg_match('/^(\S+)\s+(\S+)\s+\((fetch|push)\)$/', trim($line), $m)) {
+        $byName[$m[1]][$m[3]] = $m[2];
+      }
+    }
+    $remotes = [];
+    foreach ($byName as $name => $urls) {
+      $remotes[] = [
+        'name'  => $name,
+        'fetch' => $urls['fetch'] ?? '',
+        'push'  => $urls['push'] ?? '',
+      ];
+    }
+
+    // 游离 HEAD 时 rev-parse 返回字面量 "HEAD"；空仓库三项都会失败，留空即可
+    [$rcB, $branch] = $this->git($target['path'], ['rev-parse', '--abbrev-ref', 'HEAD']);
+    [$rcC, $count]  = $this->git($target['path'], ['rev-list', '--count', 'HEAD']);
+    [$rcL, $last]   = $this->git($target['path'], ['log', '-1', '--format=%ad', '--date=short']);
+
+    return die_json(data: [
+      'name'    => $target['name'],
+      'ok'      => true,
+      'branch'  => $rcB === 0 ? trim($branch) : '',
+      'count'   => $rcC === 0 ? (int)trim($count) : 0,
+      'last'    => $rcL === 0 ? trim($last) : '',
+      'remotes' => $remotes,
+    ]);
+  }
+
+  /**
    * GET /workspace/day?date=2026-08-05
    * 某一天的提交明细
    */

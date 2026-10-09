@@ -98,6 +98,7 @@
     gap: 3px;
     padding: 9px 0;
     border-bottom: 1px solid #21262d;
+    cursor: pointer;
   }
 
   .repo-item:first-child {
@@ -117,6 +118,8 @@
     color: #e6edf3;
     word-break: break-all;
   }
+
+  .repo-item:hover .repo-name { color: #58a6ff; }
 
   /* 状态圆点：绿=正常，红=读取失败 */
   .repo-dot {
@@ -418,6 +421,40 @@
     padding: 16px 20px 20px;
   }
 
+  /* 仓库信息模态框里的键值行 */
+  .info-row {
+    display: flex;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid #21262d;
+    font-size: 12px;
+  }
+
+  .info-row:first-child { padding-top: 0; }
+  .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .info-key {
+    flex: none;
+    width: 64px;
+    color: #8b949e;
+  }
+
+  .info-val {
+    flex: 1;
+    color: #e6edf3;
+    word-break: break-all;
+  }
+
+  .info-val code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #58a6ff;
+  }
+
+  /* 仓库信息只有几行，模态框收窄才不像个空盒子 */
+  .modal-mask.narrow .modal { max-width: 520px; }
+
+  .muted { color: #8b949e; }
+
   /* diff */
   .diff-file {
     border: 1px solid #30363d;
@@ -678,6 +715,7 @@
   }
 
   async function openCommit(c) {
+    modal.classList.remove('narrow');
     modal.style.display = 'flex';
     $subject.textContent = c.subject || '(无主题)';
     $meta.innerHTML = `<code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}`;
@@ -700,6 +738,54 @@
     }
   }
 
+  // ── 仓库信息模态框 ───────────────────────────────
+  function remoteRows(remotes) {
+    if (!remotes.length) {
+      return `<div class="info-row"><span class="info-key">远程</span>`
+           + `<span class="info-val muted">未配置</span></div>`;
+    }
+
+    return remotes.map(r => {
+      // fetch 和 push 绝大多数时候是同一个地址，不一样才多列一行
+      const extra = r.push && r.push !== r.fetch
+        ? `<br><span class="muted">push</span> ${esc(r.push)}`
+        : '';
+      return `<div class="info-row"><span class="info-key">远程</span>`
+           + `<span class="info-val"><code>${esc(r.name)}</code> ${esc(r.fetch)}${extra}</span></div>`;
+    }).join('');
+  }
+
+  async function openRepo(name) {
+    modal.classList.add('narrow');
+    modal.style.display = 'flex';
+    $subject.textContent = name;
+    $meta.innerHTML = '';
+    $body.innerHTML = '<div class="diff-note">加载中…</div>';
+
+    try {
+      const res = await fetch('/workspace/repo?name=' + encodeURIComponent(name));
+      const json = await res.json();
+      if (json.code !== 200) throw new Error(json.msg || '加载失败');
+
+      const d = json.data;
+      if (!d.ok) {
+        $body.innerHTML = '<div class="diff-note error">读取失败，详见 runtime 日志</div>';
+        return;
+      }
+
+      $body.innerHTML = `
+        <div class="info-row"><span class="info-key">当前分支</span>
+          <span class="info-val">${d.branch ? esc(d.branch) : '游离 HEAD'}</span></div>
+        <div class="info-row"><span class="info-key">提交总数</span>
+          <span class="info-val">${d.count} 次</span></div>
+        <div class="info-row"><span class="info-key">最近提交</span>
+          <span class="info-val">${d.last ? esc(d.last) : '—'}</span></div>
+        ${remoteRows(d.remotes)}`;
+    } catch (e) {
+      $body.innerHTML = `<div class="diff-note error">${esc(e.message)}</div>`;
+    }
+  }
+
   // ── 仓库面板 ────────────────────────────────────
   (async function renderRepos() {
     try {
@@ -710,12 +796,18 @@
 
       document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
       document.getElementById('repo-list').innerHTML = list.map(r => `
-        <li class="repo-item${r.ok ? '' : ' error'}">
+        <li class="repo-item${r.ok ? '' : ' error'}" data-repo="${esc(r.name)}">
           <span class="repo-name"><span class="repo-dot"></span>${esc(r.name)}</span>
           <span class="repo-meta">${r.ok
             ? `${r.count} 次提交${r.last ? ' · 最近 ' + esc(r.last) : ''}`
             : '读取失败，详见 runtime 日志'}</span>
         </li>`).join('');
+
+      // 点整行都算，不限名字那几个字
+      document.getElementById('repo-list').addEventListener('click', e => {
+        const li = e.target.closest('.repo-item');
+        if (li) openRepo(li.dataset.repo);
+      });
 
       document.getElementById('repo-panel').style.display = 'block';
     } catch (e) {
