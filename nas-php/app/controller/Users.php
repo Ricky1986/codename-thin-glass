@@ -23,13 +23,14 @@ class Users extends BaseController
    * 白名单取列，不用 select *：vb_user 上有 sms_password / mobile，
    * 一个是验证码、一个是手机号，都不是该发到每个登录用户浏览器里的东西。
    * 展示名 = username（登录接口返回的就是它），没设过才退回 display_name。
+   * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
    */
   function members()
   {
     get_current_user_id();
 
     $users = Db::name('vb_user')
-      ->field('id,username,display_name')
+      ->field('id,username,display_name,avatar')
       ->order('id', 'asc')
       ->select()
       ->toArray();

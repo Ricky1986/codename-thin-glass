@@ -188,33 +188,14 @@
       background: var(--panel-hover);
     }
 
-    /* 首字母头像。底色不在这里轮换（见下面 .user:nth-child），卡片上的头像
-       不带行号，用这一档底色，所以这条不能挂在 .user 上 */
+    /* 用户头像，图在 /avatar/ 下 */
     .avatar {
       flex: none;
       width: 26px;
       height: 26px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       border-radius: 50%;
-      background: #3d5a8a;
-      color: #fff;
-      font-size: 12px;
-      line-height: 1;
-      user-select: none;
-    }
-
-    .user:nth-child(4n+2) .avatar {
-      background: #4a7a5e;
-    }
-
-    .user:nth-child(4n+3) .avatar {
-      background: #8a5f4a;
-    }
-
-    .user:nth-child(4n+4) .avatar {
-      background: #6b4a8a;
+      object-fit: cover;
+      background: var(--panel-hover);
     }
 
     .user .name {
@@ -262,7 +243,6 @@
     .card .avatar {
       width: 44px;
       height: 44px;
-      font-size: 18px;
     }
 
     .card-title {
@@ -376,7 +356,7 @@
 
       <div id="user-list">
         <div class="user" v-for="user in users" :key="user.id" @click="toggleCard(user, $event)">
-          <span class="avatar">{{ displayName(user).charAt(0) }}</span>
+          <img class="avatar" :src="avatarSrc(user)" alt="">
           <span class="name">{{ user.display_name }}</span>
         </div>
         <div class="empty" v-if="!users.length">{{ emptyText }}</div>
@@ -392,8 +372,8 @@
        不藏的话第一帧会在屏幕左上角闪一下 -->
   <div class="card" v-if="cardUser" ref="card" :style="cardStyle">
     <div class="card-head">
-      <span class="avatar">{{ displayName(cardUser).charAt(0) }}</span>
-      <span class="card-title">{{ displayName(cardUser) }}</span>
+      <img class="avatar" :src="avatarSrc(cardUser)" alt="">
+      <span class="card-title">{{ cardUser.display_name }}</span>
       <i class="card-close" title="关闭" @click="cardUser = null">✕</i>
     </div>
     <div class="card-row">
@@ -493,9 +473,9 @@
         })
       },
       methods: {
-        // 展示名：username 是用户在用的那个（登录接口返回的就是它），没设过才退回 display_name
-        displayName(user) {
-          return user.username || user.display_name || ''
+        // 头像：avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg
+        avatarSrc(user) {
+          return '/avatar/' + (user.avatar || '0.jpg')
         },
 
         // 打开这个人的主页。本页是桌面里的一个 iframe 窗口，自己开不了桌面那套
@@ -509,7 +489,7 @@
             type: 'open-app',
             url: '/app/homepage.html?user_id=' + encodeURIComponent(user.id),
             icon: '👤',
-            name: (this.displayName(user) || '用户') + '的主页',
+            name: (user.display_name || '用户') + '的主页',
           }, location.origin)
         },
 
