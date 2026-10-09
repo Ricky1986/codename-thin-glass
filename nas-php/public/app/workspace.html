@@ -224,11 +224,7 @@
     border-radius: 3px;
   }
 
-  .cell[data-level="0"] { background: #161b22; border-color: rgba(48, 54, 61, 0.4); }
-  .cell[data-level="1"] { background: #0e4429; border-color: rgba(14, 68, 41, 0.6); }
-  .cell[data-level="2"] { background: #006d32; border-color: rgba(0, 109, 50, 0.6); }
-  .cell[data-level="3"] { background: #26a641; border-color: rgba(38, 166, 65, 0.6); }
-  .cell[data-level="4"] { background: #39d353; border-color: rgba(57, 211, 83, 0.6); }
+  /* 有提交的格子颜色由 JS 按提交数连续算出来，写在内联样式上，没有分级 */
 
   /* Tooltip */
   .tooltip {
@@ -261,8 +257,12 @@
     color: #8b949e;
   }
 
-  .legend .cell { width: 12px; height: 12px; cursor: default; }
-  .legend .cell:hover { transform: none; outline: none; }
+  .legend .ramp {
+    width: 88px;
+    height: 12px;
+    border-radius: 3px;
+    background: linear-gradient(to right, hsl(150 65% 16%), hsl(130 65% 58%));
+  }
 
   .cell.selected {
     transform: scale(1.3);
@@ -501,11 +501,7 @@
         </div>
         <div class="legend">
           <span>少</span>
-          <div class="cell" data-level="0"></div>
-          <div class="cell" data-level="1"></div>
-          <div class="cell" data-level="2"></div>
-          <div class="cell" data-level="3"></div>
-          <div class="cell" data-level="4"></div>
+          <div class="ramp"></div>
           <span>多</span>
         </div>
       </div>
@@ -574,13 +570,16 @@
   const totalDays = Math.floor((end - start) / MS_PER_DAY) + 1;
   const weeks = Math.ceil(totalDays / 7);
 
-  // ── level from count ───────────────────────────
-  function getLevel(count) {
-    if (!count || count === 0) return 0;
-    if (count <= 1) return 1;
-    if (count <= 3) return 2;
-    if (count <= 6) return 3;
-    return 4;
+  // ── color from count ───────────────────────────
+  // 颜色按提交数连续取值，不再分等级。用对数缩放，否则 1 次提交
+  // 相对最多的那几十次会暗到几乎看不见。
+  const maxCount = Math.max(1, ...Object.values(dataMap));
+  function cellStyle(count) {
+    const t = Math.log(1 + count) / Math.log(1 + maxCount); // 0 ~ 1
+    const h = (150 - 20 * t).toFixed(1);
+    const l = (16 + 42 * t).toFixed(1);
+    return `background: hsl(${h} 65% ${l}%);`
+         + ` border-color: hsl(${h} 65% ${l}% / 0.6);`;
   }
 
   // ── format date ─────────────────────────────────
@@ -772,11 +771,10 @@
       // 未来日期不显示数据，但保留空位
       const isFuture = d > today;
       const count = isFuture ? 0 : (dataMap[key] || 0);
-      const level = isFuture ? 0 : getLevel(count);
 
       const cell = document.createElement('div');
       cell.className = 'cell' + (isFuture ? ' future' : '');
-      cell.dataset.level = level;
+      if (count > 0) cell.style.cssText = cellStyle(count);
       cell.dataset.date = key;
       cell.dataset.count = count;
 
