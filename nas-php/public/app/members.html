@@ -377,7 +377,7 @@
       <div id="user-list">
         <div class="user" v-for="user in users" :key="user.id" @click="toggleCard(user, $event)">
           <span class="avatar">{{ displayName(user).charAt(0) }}</span>
-          <span class="name">{{ displayName(user) }}</span>
+          <span class="name">{{ user.display_name }}</span>
         </div>
         <div class="empty" v-if="!users.length">{{ emptyText }}</div>
       </div>
@@ -397,16 +397,12 @@
       <i class="card-close" title="关闭" @click="cardUser = null">✕</i>
     </div>
     <div class="card-row">
-      <span class="k">昵称</span>
-      <span class="v">{{ cardUser.username || '—' }}</span>
-    </div>
-    <div class="card-row">
-      <span class="k">姓名</span>
+      <span class="k">名字</span>
       <span class="v">{{ cardUser.display_name || '—' }}</span>
     </div>
     <div class="card-row">
       <span class="k">ID</span>
-      <span class="v">{{ cardUser.id }}</span>
+      <span class="v">{{ cardUser.username || cardUser.id }}</span>
     </div>
     <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
   </div>
