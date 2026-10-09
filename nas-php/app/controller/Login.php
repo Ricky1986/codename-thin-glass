@@ -32,12 +32,26 @@ class Login extends BaseController
     // 生成4位随机数字验证码
     $smsPassword = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
 
-    Db::name('vb_user')
-      ->where('id', $user['id'])
-      ->update([
-        'sms_password' => $smsPassword,
-        'sms_password_create_at' => time(),
-      ]);
+    // 验证码存在 vb_user_sms_password，一个用户一行，没有就插一条
+    $sms = Db::name('vb_user_sms_password')
+      ->where('user_id', $user['id'])
+      ->find();
+
+    if ($sms) {
+      Db::name('vb_user_sms_password')
+        ->where('id', $sms['id'])
+        ->update([
+          'sms_password' => $smsPassword,
+          'create_time' => time(),
+        ]);
+    } else {
+      Db::name('vb_user_sms_password')
+        ->insert([
+          'user_id' => $user['id'],
+          'sms_password' => $smsPassword,
+          'create_time' => time(),
+        ]);
+    }
 
     die_json(code: 200, msg: '验证码已发送', data: [
       'user_id' => $user['id'],
@@ -61,36 +75,37 @@ class Login extends BaseController
       die_json(code: 400, msg: '用户不存在');
     }
 
+    $sms = Db::name('vb_user_sms_password')
+      ->where('user_id', $user['id'])
+      ->find();
+
     // TODO: 测试用万能验证码，将来删掉
     $isTestCode = ($code === '9527');
 
     if (!$isTestCode) {
-      if (empty($user['sms_password']) || empty($user['sms_password_create_at'])) {
+      if (empty($sms['sms_password']) || empty($sms['create_time'])) {
         die_json(code: 400, msg: '请先获取验证码');
       }
 
       // 验证码有效期 5 分钟
-      if (time() - $user['sms_password_create_at'] > 300) {
+      if (time() - $sms['create_time'] > 300) {
         die_json(code: 400, msg: '验证码已过期，请重新获取');
       }
 
-      if ($user['sms_password'] !== $code) {
+      if ($sms['sms_password'] !== $code) {
         die_json(code: 400, msg: '验证码错误');
       }
 
       // 验证成功，清除验证码
-      Db::name('vb_user')
-        ->where('id', $user['id'])
-        ->update([
-          'sms_password' => '',
-          'sms_password_create_at' => 0,
-        ]);
+      Db::name('vb_user_sms_password')
+        ->where('id', $sms['id'])
+        ->delete();
     }
 
     // 生成唯一 access_token
     $accessToken = bin2hex(random_bytes(32));
 
-    Db::name('vb_access_token')
+    Db::name('vb_user_access_token')
       ->insert([
         'access_token' => $accessToken,
         'user_id' => $user['id'],

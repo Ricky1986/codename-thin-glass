@@ -25,7 +25,7 @@ function get_current_user_id(): int
     if (!$token) {
         die_json(401, '未登录，请先登录');
     }
-    $row = Db::name('vb_access_token')->where('access_token', $token)->find();
+    $row = Db::name('vb_user_access_token')->where('access_token', $token)->find();
     if (!$row) {
         die_json(401, 'token无效，请重新登录');
     }

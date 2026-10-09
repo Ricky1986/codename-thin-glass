@@ -20,8 +20,8 @@ class Users extends BaseController
    * GET /users/members
    * 全员列表，供 public/app/members.html 渲染。
    *
-   * 白名单取列，不用 select *：vb_user 上有 sms_password / mobile，
-   * 一个是验证码、一个是手机号，都不是该发到每个登录用户浏览器里的东西。
+   * 白名单取列，不用 select *：vb_user 上有 mobile 是手机号，
+   * 不是该发到每个登录用户浏览器里的东西。
    * 展示名 = username（登录接口返回的就是它），没设过才退回 display_name。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
    */
@@ -45,8 +45,8 @@ class Users extends BaseController
    * URL 上带 user_id 就是那个人（/app/homepage.html?user_id=2），
    * 不带就是当前登录用户。
    *
-   * 跟 members() 一个规矩，白名单取列：mobile 是手机号、sms_password 是验证码，
-   * 不是该发到浏览器里的东西。id 要发 —— 页面上右上角那行「ID:」就是它。
+   * 跟 members() 一个规矩，白名单取列：mobile 是手机号，
+   * 不是该发到浏览器里的东西。验证码在 vb_user_sms_password 表，本来就不在这个查询里。id 要发 —— 页面上右上角那行「ID:」就是它。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
    * sign 是签名，没写就是空的。
    * sex 是性别（0 未填 / 1 男 / 2 女），主页顶部那条徽章按它显示。

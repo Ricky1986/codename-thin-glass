@@ -771,7 +771,7 @@ class Profile extends BaseController
    * 字母数字连字符、不能纯数字、不能拿连字符打头收尾。留空不算违规，那是「没设过」。
    *
    * 名字是占住的：vb_user.username 上有唯一约束，写之前先自己查一遍挡掉（不查就是撞库回 500）；
-   * 进过 vb_user_username_history 的名字归第一个人，之后库里没人叫也还是要不到。
+   * 进过 vb_user_username_record 的名字归第一个人，之后库里没人叫也还是要不到。
    *
    * 改名还有冷静期，天数取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS（没配就不限，见 saveAccount()）。
    * 值没变的保存不算改名、不拦。
@@ -896,14 +896,14 @@ class Profile extends BaseController
   /**
    * 冷静期什么时候解 —— 现在就能改返回 null，还锁着返回能改的那一刻的时间戳（拿来报给用户）。
    *
-   * 看 history 里当前用户所有行的最大 change_time，那就是他上一次保存名字的时刻：
+   * 看 record 里当前用户所有行的最大 change_time，那就是他上一次保存名字的时刻：
    * 改过几次就有几行，只有最新那行的时间有意义。
    *
    * 一行都没有（名字还没设过）就返回 null —— 头一次起名不该被自己的历史挡住。
    */
   private function usernameChangeUnlockAt(int $userId, int $cooldownDays): ?int
   {
-    $last = Db::name('vb_user_username_history')
+    $last = Db::name('vb_user_username_record')
       ->where('user_id', $userId)
       ->max('change_time');
 
@@ -917,11 +917,11 @@ class Profile extends BaseController
   }
 
   /**
-   * 这个名字别人占着吗 —— 现在有人在用，或者以前用过、记在 history 里。
+   * 这个名字别人占着吗 —— 现在有人在用，或者以前用过、记在 record 里。
    *
    * 两条都得问，缺一条就漏：
    *   vb_user     username 上有唯一约束，不先问就是 update 撞库、回 500
-   *   history     名字一进这张表就归第一个人，库里眼下没人叫也算被人占了
+   *   record      名字一进这张表就归第一个人，库里眼下没人叫也算被人占了
    *
    * 调用方得在写 vb_user 之前问，问出 true 整个别写。
    * username 上都是唯一索引，最多一行，find() 够了。
@@ -937,7 +937,7 @@ class Profile extends BaseController
       return true;
     }
 
-    $row = Db::name('vb_user_username_history')
+    $row = Db::name('vb_user_username_record')
       ->where('username', $username)
       ->find();
 
@@ -945,7 +945,7 @@ class Profile extends BaseController
   }
 
   /**
-   * 把这次存下的用户名记进 vb_user_username_history：谁用的、什么时候开始的。
+   * 把这次存下的用户名记进 vb_user_username_record：谁用的、什么时候开始的。
    *
    * 一个名字一行，username 上有唯一索引，所以先查再插，不能直接 insert。
    * 已经有的行必然是自己那行（别人的上面已经挡掉了），只把 change_time 顶到这次保存：
@@ -957,19 +957,19 @@ class Profile extends BaseController
   {
     $now = time();
 
-    $exists = Db::name('vb_user_username_history')
+    $exists = Db::name('vb_user_username_record')
       ->where('username', $username)
       ->find();
 
     if ($exists) {
-      Db::name('vb_user_username_history')
+      Db::name('vb_user_username_record')
         ->where('username', $username)
         ->update(['change_time' => $now]);
 
       return;
     }
 
-    Db::name('vb_user_username_history')->insert([
+    Db::name('vb_user_username_record')->insert([
       'username'    => $username,
       'user_id'     => $userId,
       'create_time' => $now,
