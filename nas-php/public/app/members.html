@@ -311,6 +311,61 @@
       background: #3f6fcc;
     }
 
+    /* 并排的两个按钮：平分宽度 */
+    .card-btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .card-btn-row .card-btn {
+      flex: 1;
+      width: auto;
+    }
+
+    /* ===== 提示弹窗 =====
+       这页引的 layui v2.6.4 里 layer 是坏的（layer.msg() 都不生成元素），
+       所以照 wiki/index.html 的做法自己搭一块：铺满屏幕的遮罩 + 中间一个面板，
+       配色和 .card 同一套。显隐走 v-if（见 modalText） */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 6, 10, .66);
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 320px;
+      padding: 20px 22px 16px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
+    }
+
+    .modal-text {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .modal-btns {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* 弹窗里那颗按钮沿用 .card-btn 的样子，只是按内容宽 */
+    .modal-btns .card-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 7px 22px;
+    }
+
     /* 滚动条 */
     ::-webkit-scrollbar {
       width: 8px;
@@ -381,6 +436,21 @@
       <span class="v">{{ cardUser.username || cardUser.id }}</span>
     </div>
     <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
+    <div class="card-btn-row">
+      <button class="card-btn" type="button" @click="showDisableTip">禁用</button>
+      <button class="card-btn" type="button">删除</button>
+    </div>
+  </div>
+
+  <!-- 提示弹窗。装了要说的那句话就显示，点了就清空收起来 -->
+  <div class="modal-mask" v-if="modalText" @click.self="modalText = ''">
+    <div class="modal-box">
+      <p class="modal-text">{{ modalText }}</p>
+
+      <div class="modal-btns">
+        <button class="card-btn" type="button" @click="modalText = ''">知道了</button>
+      </div>
+    </div>
   </div>
 
 
@@ -416,6 +486,7 @@
           error: '',
           cardUser: null, // 卡片正开着的那个人，null = 没开
           cardPos: null, // 卡片坐标，渲染完量出来才有值（见 toggleCard）
+          modalText: '', // 提示弹窗里那句话，空 = 不显示
         }
       },
       computed: {
@@ -456,10 +527,12 @@
           })
 
         // 点卡片以外的地方收起来。列表里那几行要排除掉 —— 点它们是"换一个人"，
-        // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开
+        // 交给 toggleCard 处理；这里一并关掉的话，同一次点击会先关再开。
+        // 弹窗那层也算"卡片以外"的话，点"知道了"会连卡片一起收掉，所以一并排除
         document.addEventListener('mousedown', function(e) {
           if (!app.cardUser) return
           if (e.target.closest('.card') || e.target.closest('.user')) return
+          if (e.target.closest('.modal-mask')) return
           app.cardUser = null
         })
 
@@ -487,6 +560,11 @@
             icon: '👤',
             name: (user.display_name || '用户') + '的主页',
           }, location.origin)
+        },
+
+        // 禁用按钮：先只说清楚后果，功能还没接
+        showDisableTip() {
+          this.modalText = '禁用后，该用户将无法登录，但仍出现在用户列表中'
         },
 
         // 点列表里的一行：开卡片；点的是已经开着的那行就收起来
