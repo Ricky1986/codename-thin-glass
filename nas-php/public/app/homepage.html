@@ -571,9 +571,9 @@
 
   <div class="wrap">
 
-    <!-- 资料头。名字 / 分布式ID / 头像 由 /users/info 按 user_id 填进来；
-         头衔、标签、签名是写死的，所有用户看到的都一样。
-         头像先摆 0.jpg（没传过头像的人就是它），有 avatar 的再换掉 -->
+    <!-- 资料头。名字 / 分布式ID / 头像 / 签名 由 /users/info 按 user_id 填进来；
+         头衔、标签是写死的，所有用户看到的都一样。
+         头像先摆 0.jpg（没传过头像的人就是它），签名空着等数据 -->
     <section class="panel profile">
       <div class="dist-id" id="dist-id"></div>
 
@@ -591,7 +591,7 @@
         </div>
       </div>
 
-      <div class="signature">你若信, 就必看见神的荣耀</div>
+      <div class="signature" id="signature"></div>
 
       <!-- 做汉堡，送餐，做咖啡，写代码，装软件 -->
     </section>
@@ -829,12 +829,13 @@
       return getJson(withUser(url));
     }
 
-    // 资料头：读 /users/info 填名字、分布式ID、头像。
-    // 头衔、标签、签名都写死在 HTML 里，不分用户，这里不管
+    // 资料头：读 /users/info 填名字、分布式ID、头像、签名。
+    // 头衔、标签都写死在 HTML 里，不分用户，这里不管
     (function() {
       var nameBox = document.getElementById('name');
       var distBox = document.getElementById('dist-id');
       var avatarBox = document.getElementById('avatar');
+      var signBox = document.getElementById('signature');
 
       getList('/users/info')
         .then(function(user) {
@@ -844,6 +845,8 @@
           // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg。
           // 读不到也保持 HTML 里那个 0.jpg，不动
           if (user.avatar) avatarBox.src = '/avatar/' + user.avatar;
+          // 签名没写就是空串，那行字空着
+          signBox.textContent = user.sign || '';
         })
         .catch(function(err) {
           // 用户不存在 / 加载失败：名字那行换成提示，别留一片空白让人以为是加载中

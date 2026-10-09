@@ -47,6 +47,7 @@ class Users extends BaseController
    * 跟 members() 一个规矩，白名单取列：mobile 是手机号、sms_password 是验证码，
    * 不是该发到浏览器里的东西。dist_id 倒是要发 —— 页面上那行「分布式ID」就是它。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
+   * sign 是签名，没写就是空的。
    */
   function info()
   {
@@ -58,7 +59,7 @@ class Users extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('id,alias_name,name,dist_id,avatar')
+      ->field('id,alias_name,name,dist_id,avatar,sign')
       ->where('id', $userId)
       ->find();
 
