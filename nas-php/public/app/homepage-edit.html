@@ -561,6 +561,22 @@
       outline-offset: 2px;
     }
 
+    /* 生日那个日期框不撑满整行。别的框是往里敲字，越长越好；日期框只要装得下
+       「2026/10/09」再加那颗日历按钮就行，撑满整行时按钮会被顶到卡片另一头。
+       宽度只给这一个控件，全局那条 width: 100% 不动 —— 名字、签名还得是满宽 */
+    #f-birthday {
+      width: auto;
+      min-width: 180px;
+    }
+
+    /* 生日那一行：日期框在左、「公开年龄」的勾选框在右。得有个 flex 容器兜着 ——
+       「公开年龄」那个 label 自己是 flex（.now），直接摆会另起一行 */
+    .birthday-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
     /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
        中间那格必须是 auto 而不是 1fr，不然「年」会被拉得很开、离框老远 */
     .ym {
@@ -667,7 +683,16 @@
                     <option value="2">女</option>
                   </select>
                 </label>
-                <label class="field"><span>生日</span><input type="date" id="f-birthday"></label>
+                <!-- 生日这一栏不是 label：一个 label 套两个控件，点标题只会聚焦到日期框上
+                     （跟工作经历弹窗里那两栏年月一个道理）。
+                     公开年龄跟日期框同一行，紧跟在它右边 -->
+                <div class="field"><span>生日</span>
+                  <div class="birthday-row">
+                    <input type="date" id="f-birthday">
+                    <!-- 生日空着就没有年龄可公开，所以默认禁用，由下面 syncAgePublic() 开关 -->
+                    <label class="now"><input type="checkbox" id="f-age-public" disabled>公开年龄</label>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="card-ft">
@@ -1715,8 +1740,8 @@
       });
 
       // ===== 基本资料 =====
-      // 名字 / 性别 / 生日 / 头像四项一起读写（GET|POST /profile/basic）。
-      // 跟别的卡片不一样：这四项不是 vb_user_info 上那几列 json，是 vb_user 自己的列
+      // 名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像一起读写（GET|POST /profile/basic）。
+      // 跟别的卡片不一样：这几项不是 vb_user_info 上那几列 json，是 vb_user 自己的列
 
       var basicInputs = {
         avatar: document.getElementById('f-avatar'),
@@ -1724,7 +1749,8 @@
         name: document.getElementById('f-name'),
         sign: document.getElementById('f-sign'),
         gender: document.getElementById('f-gender'),
-        birthday: document.getElementById('f-birthday')
+        birthday: document.getElementById('f-birthday'),
+        agePublic: document.getElementById('f-age-public')
       };
 
       var basicSave = document.getElementById('basic-save');
@@ -1741,6 +1767,18 @@
         previewUrl = URL.createObjectURL(file);
         basicInputs.preview.src = previewUrl;
       });
+
+      // 生日空着就没有年龄可公开：勾选框置灰，而且必须是「未勾选」。
+      // 置灰还留着一个勾，用户点不动也去不掉，那块状态就是假的。
+      // 日期框给不出半个日期，value 非空就是有效值
+      function syncAgePublic() {
+        var hasBirthday = !!basicInputs.birthday.value;
+
+        basicInputs.agePublic.disabled = !hasBirthday;
+        if (!hasBirthday) basicInputs.agePublic.checked = false;
+      }
+
+      basicInputs.birthday.addEventListener('input', syncAgePublic);
 
       // 提交中：按钮换成「保存中…」并锁住（锁住之后浏览器就不再派发 click 了）
       function setBasicSaving(on) {
@@ -1763,6 +1801,8 @@
             fd.append('sign', basicInputs.sign.value.trim());
             fd.append('sex', basicInputs.gender.value);
             fd.append('birthday', basicInputs.birthday.value);
+            // 勾选框后端认 0 / 1 两个值，不勾就是 0（跟 sex 一样交字符串）
+            fd.append('age_is_public', basicInputs.agePublic.checked ? '1' : '0');
 
             // 没选新文件就不带这个键，后端那边就不动 avatar 那一列
             var file = basicInputs.avatar.files[0];
@@ -1800,6 +1840,10 @@
         basicInputs.gender.value = String(data.sex);
         // 没填过就是空串，日期框跟着空着
         basicInputs.birthday.value = data.birthday;
+        // 0 / 1，后端给的是数字，别拿字符串判（'0' 是真值）
+        basicInputs.agePublic.checked = !!data.age_is_public;
+        // 生日填过才让勾「公开年龄」，HTML 里那个默认禁用要按库里的值重算一遍
+        syncAgePublic();
         // 没传过头像就保持 HTML 里那个 0.jpg，不动
         if (data.avatar) basicInputs.preview.src = '/avatar/' + data.avatar;
       });

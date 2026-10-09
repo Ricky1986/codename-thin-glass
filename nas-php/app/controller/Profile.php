@@ -18,7 +18,7 @@ use think\facade\Db;
  * 另有 profile_scopes 一列（也在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
  * 工作经历 / 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
  *
- * 基本资料（名字 / 性别 / 生日 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
+ * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
  * 读写是 GET|POST /profile/basic，头像那个是文件上传。
  *
  * 账号（username 可改、id 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
@@ -489,15 +489,17 @@ class Profile extends BaseController
   private const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
   /**
-   * GET  /profile/basic   读，返回 { display_name, sign, sex, birthday, avatar }
-   * POST /profile/basic   写，Body: display_name / sign / sex / birthday / avatar（文件，可以不传）
+   * GET  /profile/basic   读，返回 { display_name, sign, sex, birthday, age_is_public, avatar }
+   * POST /profile/basic   写，Body: display_name / sign / sex / birthday / age_is_public / avatar（文件，可以不传）
    *
    * 这几项是 vb_user 自己的列，不在 vb_user_info 上：
-   *   display_name  名字
-   *   sign          签名，没写就是空串（跟 Users::info 那边一样）
-   *   sex           性别，0 未填 / 1 男 / 2 女
-   *   birthday      date，没填是 null
-   *   avatar        public/avatar/ 下的文件名（1.jpg），没传过是 null，由页面退回 0.jpg
+   *   display_name   名字
+   *   sign           签名，没写就是空串（跟 Users::info 那边一样）
+   *   sex            性别，0 未填 / 1 男 / 2 女
+   *   birthday       date，没填是 null
+   *   age_is_public  公开年龄，0 不公开 / 1 公开。年龄是生日算出来的，不由用户填，
+   *                  这一列管的只是「主页上露不露」
+   *   avatar         public/avatar/ 下的文件名（1.jpg），没传过是 null，由页面退回 0.jpg
    *
    * 写成一条 GET 一条 POST 共用一个 action，跟 scopes() 一个做法：都是单词，
    * 自动路由就认得，不用往 route/app.php 里加。
@@ -512,7 +514,7 @@ class Profile extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('display_name,sign,sex,birthday,avatar')
+      ->field('display_name,sign,sex,birthday,avatar,age_is_public')
       ->where('id', $this->readUserId())
       ->find();
 
@@ -556,11 +558,15 @@ class Profile extends BaseController
     }
 
     $row = [
-      'display_name' => $name,
+      'display_name'  => $name,
       // 签名可以空着。没写过就是空串，跟 Users::info 回来的一致
-      'sign'         => trim((string) input('param.sign', '')),
-      'sex'          => $sex,
-      'birthday'     => $birthday === '' ? null : $birthday,
+      'sign'          => trim((string) input('param.sign', '')),
+      'sex'           => $sex,
+      'birthday'      => $birthday === '' ? null : $birthday,
+      // 页面上那个勾选框交的是 "1" / "0"（没勾也照样带这个字段）。
+      // 认不出就是 0：这个开关只有「公开 / 不公开」，没有填错这一说，
+      // 不值得为它弹一句提示
+      'age_is_public' => input('param.age_is_public', '0') === '1' ? 1 : 0,
     ];
 
     // 头像没选就不动这一列：留着库里原来那个文件名。
@@ -584,7 +590,7 @@ class Profile extends BaseController
     // 都让页面从库里读，不用自己猜
     return die_json(data: $this->basicOf(
       Db::name('vb_user')
-        ->field('display_name,sign,sex,birthday,avatar')
+        ->field('display_name,sign,sex,birthday,avatar,age_is_public')
         ->where('id', $userId)
         ->find()
     ));
@@ -602,11 +608,13 @@ class Profile extends BaseController
   private function basicOf(?array $user): array
   {
     return [
-      'display_name' => (string) ($user['display_name'] ?? ''),
-      'sign'         => (string) ($user['sign'] ?? ''),
-      'sex'          => (int) ($user['sex'] ?? 0),
-      'birthday'     => substr((string) ($user['birthday'] ?? ''), 0, 10),
-      'avatar'       => (string) ($user['avatar'] ?? ''),
+      'display_name'  => (string) ($user['display_name'] ?? ''),
+      'sign'          => (string) ($user['sign'] ?? ''),
+      'sex'           => (int) ($user['sex'] ?? 0),
+      'birthday'      => substr((string) ($user['birthday'] ?? ''), 0, 10),
+      // 0 / 1。转成 int 再给页面：字符串 '0' 在那边是真值，勾选框会一直勾着
+      'age_is_public' => (int) ($user['age_is_public'] ?? 0),
+      'avatar'        => (string) ($user['avatar'] ?? ''),
     ];
   }
 

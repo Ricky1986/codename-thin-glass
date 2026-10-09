@@ -571,8 +571,8 @@
 
   <div class="wrap">
 
-    <!-- 资料头。名字 / ID / 头像 / 签名 由 /users/info 按 user_id 填进来；
-         头衔、标签是写死的，所有用户看到的都一样。
+    <!-- 资料头。名字 / ID / 头像 / 签名 / 性别 / 年龄 由 /users/info 按 user_id 填进来；
+         头衔、学校、获赞是写死的，所有用户看到的都一样。
          头像先摆 0.jpg（没传过头像的人就是它），签名空着等数据 -->
     <section class="panel profile">
       <div class="dist-id" id="dist-id"></div>
@@ -585,7 +585,10 @@
           可类云 业务拓展专员
         </div>
         <div class="tags">
-          <span class="tag">♂️男·40岁</span>
+          <!-- 性别（vb_user.sex）跟年龄（vb_user.birthday 算出来的，不是用户填的）
+               合成这一条，由下面那段 JS 填。两截都没填就整条收起来 —— 空着也是
+               个带边框底色的小圆点 -->
+          <span class="tag" id="tag-sex-age" hidden></span>
           <span class="tag">北京城市学院</span>
           <span class="tag">获赞: 222</span>
         </div>
@@ -829,13 +832,34 @@
       return getJson(withUser(url));
     }
 
-    // 资料头：读 /users/info 填名字、ID、头像、签名。
-    // 头衔、标签都写死在 HTML 里，不分用户，这里不管
+    // 资料头：读 /users/info 填名字、ID、头像、签名、性别年龄。
+    // 头衔、学校、获赞都写死在 HTML 里，不分用户，这里不管
     (function() {
       var nameBox = document.getElementById('name');
       var distBox = document.getElementById('dist-id');
       var avatarBox = document.getElementById('avatar');
       var signBox = document.getElementById('signature');
+      var sexAgeBox = document.getElementById('tag-sex-age');
+
+      // 'YYYY-MM-DD'（库里是 date 列，取出来可能是 '1995-03-02 00:00:00'，
+      // 后面的时分秒不管）-> 周岁；认不出来给 0，调用方拿它当「没有年龄」。
+      //
+      // 不建 Date 对象：new Date('1995-03-02') 是按 UTC 零点解的，
+      // 在 UTC- 的时区里本地那侧会退回 3 月 1 日，生日当天能少算一岁。
+      // 光比年月日的数字就没这问题
+      function ageOf(birthday) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday);
+        if (!m) return 0;
+
+        var today = new Date();
+        var month = today.getMonth() + 1;
+        var day = today.getDate();
+        var age = today.getFullYear() - Number(m[1]);
+        // 今年的生日还没到（月份小，或同月但日子还没到）就减一岁
+        if (month < Number(m[2]) || (month === Number(m[2]) && day < Number(m[3]))) age--;
+
+        return age;
+      }
 
       getList('/users/info')
         .then(function(user) {
@@ -847,6 +871,19 @@
           if (user.avatar) avatarBox.src = '/avatar/' + user.avatar;
           // 签名没写就是空串，那行字空着
           signBox.textContent = user.sign || '';
+
+          // 性别：1 男 / 2 女，0（没填）不给这截。Number() 兜一下：
+          // tinyint 出库可能是数字也可能是字符串
+          var sex = Number(user.sex);
+          var sexText = sex === 1 ? '♂️男' : (sex === 2 ? '♀️女' : '');
+
+          // 年龄由生日算出来，用户填不了它，所以生日空着就是没年龄可显示
+          var age = ageOf(String(user.birthday || ''));
+          var ageText = age > 0 ? age + '岁' : '';
+
+          // 两截拼一条，「·」只在两截都有的时候出来；都没有就整条收起来
+          sexAgeBox.textContent = sexText + (sexText && ageText ? '·' : '') + ageText;
+          sexAgeBox.hidden = !sexAgeBox.textContent;
         })
         .catch(function(err) {
           // 用户不存在 / 加载失败：名字那行换成提示，别留一片空白让人以为是加载中

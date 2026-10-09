@@ -49,6 +49,8 @@ class Users extends BaseController
    * 不是该发到浏览器里的东西。id 要发 —— 页面上右上角那行「ID:」就是它。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
    * sign 是签名，没写就是空的。
+   * sex 是性别（0 未填 / 1 男 / 2 女），主页顶部那条徽章按它显示。
+   * birthday 是生日，date 列没填是 null；主页拿它算年龄，空着就不显示年龄。
    * dist_id 现在页面上没人用了，留着是怕仓库外的调用方还在读。
    */
   function info()
@@ -61,7 +63,7 @@ class Users extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('id,username,display_name,dist_id,avatar,sign')
+      ->field('id,username,display_name,dist_id,avatar,sign,sex,birthday')
       ->where('id', $userId)
       ->find();
 
