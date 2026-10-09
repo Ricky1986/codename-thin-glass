@@ -485,37 +485,61 @@
       border-color: var(--accent);
     }
 
-    /* 头像那一栏：左边是当前那张（选中新文件时先换成新图的本地预览），
-       右边是选文件的框 */
-    .avatar-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    /* 头像那一栏：上面一张当前头像、下面一句「点击修改头像」，没有标题。
+       文件框本身摊在整块上、全透明，「选择文件」那个框就看不见了 ——
+       比 display:none 强的是键盘还 Tab 得到它，屏幕阅读器也认得出这是个上传控件。
+
+       96px 跟主页那张卡片上的头像一样大：编辑器里看见多大，主页上就多大。
+       宽度只写在这一条上，图按 aspect-ratio 自己成方，文件框撑满整块。
+
+       margin: 0 auto 让这一块居中：它是个定宽的 grid 项，两边的 auto 把空出来的格吃掉 */
+    .avatar-pick {
+      position: relative;
+      display: block;
+      width: 96px;
+      margin: 0 auto;
+      cursor: pointer;
     }
 
     .avatar-preview {
       /* block：img 默认是行内的，底下会多出一条基线留的空 */
       display: block;
-      flex: none;
-      width: 56px;
-      height: 56px;
+      width: 100%;
+      /* 方图：宽度定了高度自己跟上来，不用再抄一遍那个 96px */
+      aspect-ratio: 1;
       border: 1px solid var(--line-2);
       border-radius: 50%;
       background: var(--raise);
       object-fit: cover;
     }
 
-    /* 图包在 label[for] 里，光标得像能点 */
-    .avatar-row label {
-      flex: none;
+    .avatar-tip {
+      display: block;
+      margin-top: 4px;
+      color: var(--ink-3);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    /* 这几条是拿回全局那条 input 规则给的东西：宽 100%、7px 内边距、
+       深色底加边框 —— 摊平在整块上就不该再有边框和底色。
+       inset: 0 盖住的是图加底下那句话，所以点哪儿都是选文件 */
+    .avatar-pick input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
       cursor: pointer;
     }
 
-    /* 框吃掉图剩下的宽度。min-width 得归零：不然窄屏下文件框那点
-       最小内容宽会把整行撑出去 */
-    .avatar-row input {
-      flex: 1;
-      min-width: 0;
+    /* 键盘 Tab 过来时圈画在图上：input 自己是透明的，它那个 outline 看不见 */
+    .avatar-pick:focus-within .avatar-preview {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
     }
 
     /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
@@ -605,15 +629,14 @@
             <div class="card-hd" id="basic-hd">基本资料</div>
             <div class="card-bd">
               <div class="fields fields-1col">
-                <!-- 头像这个 field 不是 label：里面两个控件，套成 label 的话
-                     点标题也会弹文件框。图另包一层 label[for] —— 点头像就是点文件框。
-                     图是给已有值看的：文件框填不进库里那个文件名，只能摆一张在旁边 -->
-                <div class="field"><span>头像</span>
-                  <div class="avatar-row">
-                    <label for="f-avatar"><img class="avatar-preview" id="f-avatar-preview" src="/avatar/0.jpg" alt="" width="56" height="56"></label>
-                    <input type="file" id="f-avatar" accept="image/*">
-                  </div>
-                </div>
+                <!-- 头像这一栏没有标题：就一张能点的头像，下面跟一句说明。
+                     文件框摊在整块上（见样式），点哪儿都是选文件。
+                     alt 留空：底下那句「点击修改头像」才是屏幕阅读器念的名字 -->
+                <label class="avatar-pick">
+                  <img class="avatar-preview" id="f-avatar-preview" src="/avatar/0.jpg" alt="">
+                  <span class="avatar-tip">点击修改头像</span>
+                  <input type="file" id="f-avatar" accept="image/*">
+                </label>
                 <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
                 <label class="field"><span>签名</span><input type="text" id="f-sign" placeholder="做汉堡，送餐，做咖啡，写代码，装软件"></label>
                 <label class="field"><span>性别</span>
