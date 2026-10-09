@@ -687,7 +687,7 @@ class Profile extends BaseController
    * 名字是占住的：vb_user.username 上有唯一约束，写之前先自己查一遍挡掉（不查就是撞库回 500）；
    * 进过 vb_user_username_history 的名字归第一个人，之后库里没人叫也还是要不到。
    *
-   * 改名还有冷静期，天数取 vb_option.username_change_period_day（没配就不限，见 saveAccount()）。
+   * 改名还有冷静期，天数取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS（没配就不限，见 saveAccount()）。
    * 值没变的保存不算改名、不拦。
    *
    * 写成一条 GET 一条 POST 共用一个 action，跟 scopes() / basic() 一个做法：都是单词，
@@ -741,7 +741,7 @@ class Profile extends BaseController
       return die_json(code: 400, msg: $err);
     }
 
-    // 两次改名之间要隔 vb_option.username_change_period_day 天，没配这个 option 就不限。
+    // 两次改名之间要隔 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS 天，没配这个 option 就不限。
     // 值没变的保存（点开弹窗什么都没改就按保存）不算改名，放过去 —— 那种保存只是刷新
     // change_time，拦了就成了「一存就锁死」
     if ($username !== $this->currentUsername($userId)) {
@@ -781,14 +781,14 @@ class Profile extends BaseController
   }
 
   /**
-   * 两次改名中间隔多少天，取 vb_option.username_change_period_day。
+   * 两次改名中间隔多少天，取 vb_option.USERNAME_CHANGE_COOLDOWN_DAYS。
    *
    * 没配就是不限制：那行没有、value 空着、或写了个不是正整数的，取出来都是 0 或负数，
    * 下面算出来的解锁时刻在过去，等于放行。一天按 86400 秒算，不按自然日。
    */
   private function usernameChangeCooldownDays(): int
   {
-    return (int) option_value('username_change_period_day');
+    return (int) option_value('USERNAME_CHANGE_COOLDOWN_DAYS');
   }
 
   /**
