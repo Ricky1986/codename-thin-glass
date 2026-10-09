@@ -261,7 +261,7 @@
     width: 88px;
     height: 12px;
     border-radius: 3px;
-    background: linear-gradient(to right, hsl(150 65% 10%), hsl(130 65% 58%));
+    background: linear-gradient(to right, hsl(150 65% 17%), hsl(130 65% 60%));
   }
 
   .cell.selected {
@@ -571,13 +571,13 @@
   const weeks = Math.ceil(totalDays / 7);
 
   // ── color from count ───────────────────────────
-  // 颜色按提交数连续取值，不再分等级。用对数缩放，否则 1 次提交
-  // 相对最多的那几十次会暗到几乎看不见。
+  // 颜色按提交数连续取值，不再分等级。亮度与提交数成正比：t = count / max。
   const maxCount = Math.max(1, ...Object.values(dataMap));
   function cellStyle(count) {
-    const t = Math.log(1 + count) / Math.log(1 + maxCount); // 0 ~ 1
+    const t = count / maxCount; // 0 ~ 1
     const h = (150 - 20 * t).toFixed(1);
-    const l = (10 + 48 * t).toFixed(1);
+    const raw = 17 + 43 * t;
+    const l = (raw >= 54 ? 60 : raw).toFixed(1); // 54% 以上一律顶到 60%
     return `background: hsl(${h} 65% ${l}%);`
          + ` border-color: hsl(${h} 65% ${l}% / 0.6);`;
   }
