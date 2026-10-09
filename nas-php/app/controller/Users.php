@@ -45,9 +45,10 @@ class Users extends BaseController
    * 不带就是当前登录用户。
    *
    * 跟 members() 一个规矩，白名单取列：mobile 是手机号、sms_password 是验证码，
-   * 不是该发到浏览器里的东西。dist_id 倒是要发 —— 页面上那行「分布式ID」就是它。
+   * 不是该发到浏览器里的东西。id 要发 —— 页面上右上角那行「ID:」就是它。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
    * sign 是签名，没写就是空的。
+   * dist_id 现在页面上没人用了，留着是怕仓库外的调用方还在读。
    */
   function info()
   {

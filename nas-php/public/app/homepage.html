@@ -571,7 +571,7 @@
 
   <div class="wrap">
 
-    <!-- 资料头。名字 / 分布式ID / 头像 / 签名 由 /users/info 按 user_id 填进来；
+    <!-- 资料头。名字 / ID / 头像 / 签名 由 /users/info 按 user_id 填进来；
          头衔、标签是写死的，所有用户看到的都一样。
          头像先摆 0.jpg（没传过头像的人就是它），签名空着等数据 -->
     <section class="panel profile">
@@ -829,7 +829,7 @@
       return getJson(withUser(url));
     }
 
-    // 资料头：读 /users/info 填名字、分布式ID、头像、签名。
+    // 资料头：读 /users/info 填名字、ID、头像、签名。
     // 头衔、标签都写死在 HTML 里，不分用户，这里不管
     (function() {
       var nameBox = document.getElementById('name');
@@ -840,7 +840,8 @@
       getList('/users/info')
         .then(function(user) {
           nameBox.textContent = user.display_name || '';
-          distBox.textContent = user.dist_id ? '分布式ID: ' + user.dist_id : '';
+          // 有 username 就显示它，没设过才退回主键 id（id 一定有值，不用再兜底）
+          distBox.textContent = 'ID: ' + (user.username || user.id);
           // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg。
           // 读不到也保持 HTML 里那个 0.jpg，不动
           if (user.avatar) avatarBox.src = '/avatar/' + user.avatar;
