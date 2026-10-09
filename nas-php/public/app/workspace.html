@@ -261,7 +261,7 @@
     width: 88px;
     height: 12px;
     border-radius: 3px;
-    background: linear-gradient(to right, hsl(150 65% 17%), hsl(130 65% 60%));
+    background: linear-gradient(to right, hsl(150 65% 16%), hsl(130 65% 50%));
   }
 
   .cell.selected {
@@ -576,7 +576,7 @@
   function cellStyle(count) {
     const t = count / maxCount; // 0 ~ 1
     const h = (150 - 20 * t).toFixed(1);
-    const l = (17 + 43 * t).toFixed(1);
+    const l = (16 + 34 * t).toFixed(1);
     return `background: hsl(${h} 65% ${l}%);`
          + ` border-color: hsl(${h} 65% ${l}% / 0.6);`;
   }
