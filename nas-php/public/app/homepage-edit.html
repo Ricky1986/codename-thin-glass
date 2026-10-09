@@ -886,8 +886,8 @@
         </section>
 
         <section class="tab-panel" id="tab-account" role="tabpanel" aria-labelledby="tab-btn-account" tabindex="0" hidden>
-          <!-- 这张卡没有标题栏：里面就两行，再写一遍「账号」跟标签栏撞脸。
-               两行都只能看不能改，所以都是纯文字、没有框 ——
+          <!-- 这张卡没有标题栏：里面就三行，再写一遍「账号」跟标签栏撞脸。
+               三行都只能看不能改，所以都是纯文字、没有框 ——
                做成只读的框会让人以为它也能改。
                改名走用户名右边那颗「修改」弹出来的框，所以卡底下没有「保存」 -->
           <div class="panel">
@@ -900,6 +900,11 @@
                 <span>用户名</span>
                 <span id="f-username"></span>
                 <button type="button" class="btn" id="username-edit">修改</button>
+              </div>
+              <!-- 手机号是登录凭据，跟 ID 一样只读 -->
+              <div class="setting setting-left">
+                <span>手机号</span>
+                <span id="f-mobile"></span>
               </div>
             </div>
           </div>
@@ -1993,12 +1998,13 @@
       });
 
       // ===== 账号 =====
-      // 用户名和 ID 都是 vb_user 自己的列，这一页两行都只读（GET /profile/account）。
+      // 用户名、ID、手机号都是 vb_user 自己的列，这一页三行都只读（GET /profile/account）。
       // 改名在下面那个弹窗里，保存也就跟着挪过去了，卡底下那颗「保存」没用了，去掉了
 
       var accountFields = {
         username: document.getElementById('f-username'),
-        userId: document.getElementById('f-user-id')
+        userId: document.getElementById('f-user-id'),
+        mobile: document.getElementById('f-mobile')
       };
 
       // 进来先把库里那份填上。接口挂了就留着空行，跟别的卡片那边一样
@@ -2006,6 +2012,8 @@
         accountFields.username.textContent = data.username;
         // ID 是主键，只显示不改
         accountFields.userId.textContent = data.id;
+        // 手机号是登录凭据，也只显示不改
+        accountFields.mobile.textContent = data.mobile;
         fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
       });
 

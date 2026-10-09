@@ -21,7 +21,7 @@ use think\facade\Db;
  * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
  * 读写是 GET|POST /profile/basic，头像那个是文件上传。
  *
- * 账号（username 可改、id 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
+ * 账号（username 可改，id / mobile 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
  *
  * 另有 GET /profile/info：把当前用户在 vb_user_info 上的整行原样吐出来（id、user_id 除外），
  * 编辑器右下角那颗「原始数据」按钮用，只读；POST /profile/saveSnapshot 把同一份存进
@@ -753,12 +753,13 @@ class Profile extends BaseController
   private const USERNAME_PATTERN = '/^[A-Za-z0-9-]*$/';
 
   /**
-   * GET  /profile/account   读，返回 { id, username, username_cooldown_days, username_unlock_at }
+   * GET  /profile/account   读，返回 { id, username, mobile, username_cooldown_days, username_unlock_at }
    * POST /profile/account   写，Body: username
    *
-   * 两项也都是 vb_user 自己的列：
+   * 三项也都是 vb_user 自己的列：
    *   id        主键，只读。username 没设过时主页资料头显示的就是它
    *   username  展示名，可以留空。空着就是「没设过」，资料头那儿同样退回 id
+   *   mobile    手机号，只读。登录凭据，这一页只显示不给改
    *
    * 读的多带一个 username_cooldown_days：改名弹窗上那句「每几天只能改一次」要按它拼，
    * 写死在页面上就会跟库里的配置对不上。没配就是 0，页面那边据此把那句话藏掉。
@@ -788,7 +789,7 @@ class Profile extends BaseController
     }
 
     $user = Db::name('vb_user')
-      ->field('id,username')
+      ->field('id,username,mobile')
       ->where('id', $this->readUserId())
       ->find();
 
@@ -803,6 +804,8 @@ class Profile extends BaseController
     return die_json(data: [
       'id'       => (int) $user['id'],
       'username' => (string) $user['username'],
+      // 手机号，只读。没设过就是空串
+      'mobile'   => (string) $user['mobile'],
       // 页面拿它拼那句冷静期提示，不写死在天数上
       'username_cooldown_days' => $cooldownDays,
       // 还没到能改的时候就是那天（跟 saveAccount() 报错时一个格式），能改了就是空串
