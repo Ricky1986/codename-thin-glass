@@ -571,12 +571,13 @@
 
   <div class="wrap">
 
-    <!-- 资料头。名字 / 分布式ID 由 /users/info 按 user_id 填进来；
-         头像、头衔、标签、签名是写死的，所有用户看到的都一样 -->
+    <!-- 资料头。名字 / 分布式ID / 头像 由 /users/info 按 user_id 填进来；
+         头衔、标签、签名是写死的，所有用户看到的都一样。
+         头像先摆 0.jpg（没传过头像的人就是它），有 avatar 的再换掉 -->
     <section class="panel profile">
       <div class="dist-id" id="dist-id"></div>
 
-      <img class="avatar" src="/static/ricky.jpg" alt="张里琦" width="96" height="96">
+      <img class="avatar" id="avatar" src="/avatar/0.jpg" alt="张里琦" width="96" height="96">
 
       <div class="profile-main">
         <div class="name" id="name"></div>
@@ -828,17 +829,21 @@
       return getJson(withUser(url));
     }
 
-    // 资料头：读 /users/info 填名字和分布式ID。
-    // 头像、头衔、标签、签名都写死在 HTML 里，不分用户，这里不管
+    // 资料头：读 /users/info 填名字、分布式ID、头像。
+    // 头衔、标签、签名都写死在 HTML 里，不分用户，这里不管
     (function() {
       var nameBox = document.getElementById('name');
       var distBox = document.getElementById('dist-id');
+      var avatarBox = document.getElementById('avatar');
 
       getList('/users/info')
         .then(function(user) {
           // 展示名跟 members.html 一个规矩：alias_name 是在用的那个，没设过才退回 name
           nameBox.textContent = user.alias_name || user.name || '';
           distBox.textContent = user.dist_id ? '分布式ID: ' + user.dist_id : '';
+          // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg。
+          // 读不到也保持 HTML 里那个 0.jpg，不动
+          if (user.avatar) avatarBox.src = '/avatar/' + user.avatar;
         })
         .catch(function(err) {
           // 用户不存在 / 加载失败：名字那行换成提示，别留一片空白让人以为是加载中
