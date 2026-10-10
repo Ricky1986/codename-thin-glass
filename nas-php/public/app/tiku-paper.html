@@ -755,8 +755,9 @@
       color: var(--faint);
     }
 
-    /* 题目和答案都按原样换行显示：写代码片段或分行的答案时，塌成一行就没法看了 */
-    .qb-answer,
+    /* 题目按原样换行显示：写代码片段或分行的题目时，塌成一行就没法看了。
+       答案那边不用 pre-wrap —— 它现在是 markdown 渲染出来的（见 renderMarkdown），
+       换行由渲染出来的 <p> / <br> 负责 */
     .qb-question-text {
       white-space: pre-wrap;
       word-break: break-word;
@@ -789,6 +790,112 @@
       padding-top: 10px;
       border-top: 1px dashed var(--border-strong);
       color: var(--muted);
+      word-break: break-word;
+      line-height: 1.6;
+    }
+
+    /* ===== markdown 渲染出来的那些块（见 renderMarkdown） =====
+       两处用它：题卡上摊开的答案（.qb-answer）、弹窗左边那栏「答案预览」（.qb-preview-body） */
+
+    /* <p> 自带的上下 margin，首尾两处掐掉：不掐的话上下会多出容器那一圈的间距 */
+    .qb-md > *:first-child {
+      margin-top: 0;
+    }
+
+    .qb-md > *:last-child {
+      margin-bottom: 0;
+    }
+
+    .qb-md p {
+      margin: 0 0 10px;
+    }
+
+    /* 标题比正文大一点点就够：这只是答案里的一段，不该跟题目抢大小 */
+    .qb-md h1,
+    .qb-md h2,
+    .qb-md h3,
+    .qb-md h4,
+    .qb-md h5,
+    .qb-md h6 {
+      margin: 16px 0 8px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .qb-md h1 {
+      font-size: 18px;
+    }
+
+    .qb-md h2 {
+      font-size: 17px;
+    }
+
+    .qb-md h3 {
+      font-size: 15px;
+    }
+
+    .qb-md h4,
+    .qb-md h5,
+    .qb-md h6 {
+      font-size: 14px;
+    }
+
+    .qb-md ul,
+    .qb-md ol {
+      margin: 0 0 10px;
+      padding-left: 22px;
+    }
+
+    .qb-md li {
+      margin: 3px 0;
+    }
+
+    .qb-md blockquote {
+      margin: 0 0 10px;
+      padding: 2px 0 2px 12px;
+      border-left: 3px solid var(--border-strong);
+    }
+
+    /* 代码的底色用 --bg 而不是 wiki 正文那边的 --panel-2：这两个容器自己就是 --panel-2
+       （题卡是，预览框也是），同色就看不出来了 */
+    .qb-md code {
+      padding: 2px 5px;
+      font-family: ui-monospace, Consolas, "Courier New", monospace;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--bg);
+    }
+
+    .qb-md pre {
+      margin: 0 0 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    /* 代码块里的 code 不再套行内那一圈框。长行折回来，不给横向滚动条。
+       光 pre-wrap 只在空格处断，那种一长串没空格的还是能顶出格子，再加一条兜底 */
+    .qb-md pre code {
+      padding: 0;
+      line-height: 1.7;
+      border: 0;
+      background: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .qb-md hr {
+      margin: 14px 0;
+      border: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .qb-md a {
+      color: var(--accent);
     }
 
     /* "看答案"跟在题目下面：看完题目眼睛就在那，不用再往下找。
@@ -849,6 +956,74 @@
     /* 「自定义标记」那个弹窗：里面就一个单行输入框，680px 会空出一大片 */
     .qb-dialog-sm {
       width: 380px;
+    }
+
+    /* 新建/编辑题目这个弹窗（#dialog）：左边多一栏「答案预览」，宽高都写成一个数，
+       不跟内容走也不跟窗口走。.qb-dialog 上那条 max-height: 100% 是跟着窗口收的，
+       这里放开，不然矮窗口下高度就不是 760 了。
+       多出来的高度给答案框，见 .qb-field-grow */
+    #dialog {
+      width: 940px;
+      height: 760px;
+      max-height: none;
+    }
+
+    /* 预览那栏和表单那栏并排。flex-wrap 是给窄屏留的后路：两栏各要 320px 打底，
+       窗口不够宽时预览那栏自己换到上面去，不用另写断点。
+       align-items:stretch 让两栏一样高，一起把弹窗剩下的高度占满 */
+    #dialog .qb-dialog-body {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 16px;
+      /* min-height:0 是配合上面那条 flex:1 的：内容比弹窗高时这一层要能缩，
+         缩了才有得滚（overflow-y 本来就在 .qb-dialog-body 上） */
+      min-height: 0;
+    }
+
+    #dialog .qb-dialog-body > * {
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+
+    /* 表单那栏：三个字段竖着摞，字段之间的距离还是 .qb-field+.qb-field 那条 */
+    .qb-form-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* 答案那一格吃满表单这栏剩下的高度，里面那个框跟着长（见下一条）——
+       一栏三格里写得最多的就是答案，题目那个框照旧走 .qb-textarea 的 88px。
+       min-height:0 是让它肯缩：不写的话内容会把它顶出弹窗外头去 */
+    .qb-field-grow {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* 答案那个框：高度是跟着弹窗算出来的，拖它反而顶掉那套算法，所以 resize 也关了 */
+    #dialog .qb-field-grow .qb-textarea {
+      flex: 1;
+      resize: none;
+    }
+
+    /* 预览框跟旁边的 .qb-textarea 长一样（边框、底色、内缩都是那套）。
+       高度是钉死的，不跟右边那栏和弹窗一起拉 —— 答案长短、窗口高矮它都这么大，
+       装不下就在框里滚 */
+    .qb-preview-body {
+      height: 598px;
+      overflow-y: auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--muted);
+      line-height: 1.6;
+      word-break: break-word;
     }
 
     .qb-dialog-head span {
@@ -1090,20 +1265,32 @@
         <button id="closeBtn" class="qb-close" title="关闭">✕</button>
       </div>
 
+      <!-- 左边预览、右边表单并排（见 renderPreview）。预览里放的是答案 ——
+           三个字段里只有它能写 markdown，题目和模块没什么可预览的。
+           这一栏自己不带样式，qb-preview 只是个记号，框的大小在 .qb-preview-body 上 -->
       <div class="qb-dialog-body">
-        <div class="qb-field">
-          <label>题目</label>
-          <textarea id="qInput" class="qb-textarea" placeholder="题目"></textarea>
-        </div>
-        <div class="qb-field">
-          <label>答案</label>
-          <textarea id="aInput" class="qb-textarea" placeholder="答案"></textarea>
+        <div class="qb-field qb-preview">
+          <label>答案预览</label>
+          <div id="aPreview" class="qb-preview-body qb-md"></div>
         </div>
 
-        <!-- 这里只挑现成的模块，建模块的入口只在顶栏那一个 -->
-        <div class="qb-field">
-          <label>模块</label>
-          <select id="moduleSelect" class="qb-select qb-select-block"></select>
+        <div class="qb-form-col">
+          <div class="qb-field">
+            <label>题目</label>
+            <textarea id="qInput" class="qb-textarea" placeholder="题目"></textarea>
+          </div>
+          <!-- qb-field-grow：这一格吃满弹窗剩下的高度（见 CSS），
+               写答案的时候框能高一些 -->
+          <div class="qb-field qb-field-grow">
+            <label>答案</label>
+            <textarea id="aInput" class="qb-textarea" placeholder="答案，支持 markdown"></textarea>
+          </div>
+
+          <!-- 这里只挑现成的模块，建模块的入口只在顶栏那一个 -->
+          <div class="qb-field">
+            <label>模块</label>
+            <select id="moduleSelect" class="qb-select qb-select-block"></select>
+          </div>
         </div>
       </div>
 
@@ -1173,6 +1360,8 @@
       var dialogTitle = document.getElementById('dialogTitle')
       var qInput = document.getElementById('qInput')
       var aInput = document.getElementById('aInput')
+      // 弹窗左边那栏预览，跟着 aInput 里的 markdown 现渲染（见 renderPreview）
+      var aPreview = document.getElementById('aPreview')
       var moduleSelect = document.getElementById('moduleSelect')
       var closeBtn = document.getElementById('closeBtn')
       var cancelBtn = document.getElementById('cancelBtn')
@@ -1719,8 +1908,10 @@
         // 答案默认遮着，先自己想。翻开后按钮变成"收起答案"，想重来一遍不用翻走再翻回来。
         // 一张卡一份，不跟别的题联动（要一起翻的是顶上那个「显示所有答案」）
         var aText = document.createElement('div')
-        aText.className = 'qb-answer'
-        aText.textContent = q.answer
+        aText.className = 'qb-answer qb-md'
+        // 答案是按 markdown 存、按 markdown 画的（见 renderMarkdown）。
+        // 那边自己转过义了，所以这里用 innerHTML 而不是 textContent
+        aText.innerHTML = renderMarkdown(q.answer)
         aText.hidden = !q.revealed
         card.appendChild(aText)
 
@@ -1787,6 +1978,145 @@
         })
 
         moduleSelect.value = String(state.formModuleId)
+      }
+
+      /*
+       * ===== 答案里的 markdown =====
+       *
+       * 跟 wiki/index.html 那套一样，自己扫一遍，不引库（这页也不带 src 的 script）。
+       * 认这几样：标题、粗体、斜体、删除线、行内代码、代码块、有序/无序列表、
+       * 引用、链接、分隔线。表格、嵌套列表这些没有，认不出的行就当普通段落。
+       * 那边行内代码还兼着站内词条的活（库里有同名的就渲染成链接），答案里没这回事，
+       * 反引号里就是一段代码。
+       *
+       * 转义是自己做的：先换掉 & < > " ' 再往上套标签，所以标签只可能是这儿生成的
+       * 那些，答案里写 <script> 也不会被执行 */
+
+      function esc(s) {
+        return s.replace(/[&<>"']/g, function(c) {
+          return c === '&' ? '&amp;'
+            : c === '<' ? '&lt;'
+            : c === '>' ? '&gt;'
+            : c === '"' ? '&quot;'
+            : '&#39;'
+        })
+      }
+
+      // 行内那几样。代码先抠出来占位，免得里面的 * 和 [] 被后面的规则当成强调、链接
+      function inline(s) {
+        var codes = []
+
+        s = s.replace(/`([^`]+)`/g, function(_, code) {
+          codes.push(code)
+          return '\u0000' + (codes.length - 1) + '\u0000'
+        })
+
+        s = esc(s)
+        s = s.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        // 前面那个 (^|[^*]) 是别把 ** 剩下的星号当斜体
+        s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+        s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>')
+
+        return s.replace(/\u0000(\d+)\u0000/g, function(_, i) {
+          return '<code>' + esc(codes[i]) + '</code>'
+        })
+      }
+
+      // 逐行扫。块级的东西一行就能认出来；认不出的行先攒着，
+      // 碰到空行或下一个块级标记再收成一段 —— 一个段落就是一个 <p>
+      function renderMarkdown(src) {
+        var lines = String(src === null || src === undefined ? '' : src).split('\n')
+        var html = ''
+        var para = []
+        var list = null // 'ul' 或 'ol'，正攒着的那个列表
+
+        function closePara() {
+          if (!para.length) return
+
+          html += '<p>' + para.join('<br>') + '</p>'
+          para = []
+        }
+
+        function closeList() {
+          if (!list) return
+
+          html += '</' + list + '>'
+          list = null
+        }
+
+        function closeBlocks() {
+          closePara()
+          closeList()
+        }
+
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i]
+          var m
+
+          // 代码块：``` 到下一个 ``` 之间原样搬走，里面再不解析。
+          // 开栏那行后面写没写语言都一样，答案里不给它加「运行」那类东西
+          if (/^```/.test(line)) {
+            closeBlocks()
+
+            var code = []
+
+            for (i++; i < lines.length && !/^```/.test(lines[i]); i++) {
+              code.push(lines[i])
+            }
+
+            html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'
+            continue
+          }
+
+          // 空行：上面那段、那个列表到此为止
+          if (!line.trim()) {
+            closeBlocks()
+            continue
+          }
+
+          if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+            closeBlocks()
+            html += '<hr>'
+            continue
+          }
+
+          if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+            closeBlocks()
+            html += '<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'
+            continue
+          }
+
+          if ((m = line.match(/^>\s?(.*)$/))) {
+            closeBlocks()
+            html += '<blockquote>' + inline(m[1]) + '</blockquote>'
+            continue
+          }
+
+          // 列表项。连着几行同一种就攒进同一个列表，中间换了类型先把前一个收掉
+          if ((m = line.match(/^\s*(?:([-*+])|(\d+)\.)\s+(.*)$/))) {
+            var kind = m[1] ? 'ul' : 'ol'
+
+            closePara()
+
+            if (list && list !== kind) closeList()
+            if (!list) {
+              list = kind
+              html += '<' + kind + '>'
+            }
+
+            html += '<li>' + inline(m[3]) + '</li>'
+            continue
+          }
+
+          // 剩下的都是段落的行
+          closeList()
+          para.push(inline(line))
+        }
+
+        closeBlocks()
+
+        return html
       }
 
       // ===== 取数 =====
@@ -2047,6 +2377,9 @@
         dialog.setAttribute('aria-label', dialogTitle.textContent)
         renderModal()
         renderModuleSelect()
+        // 左边那栏预览跟答案框里的现值对上：编辑一道老题时，
+        // 不先画一遍就是空的，非得动一下输入框才出来
+        renderPreview()
 
         mask.hidden = false
         // 元素刚露出来才 focus 得上（hidden 着的拿不到焦点）
@@ -2062,6 +2395,12 @@
       function renderModal() {
         saveBtn.disabled = state.saving
         saveBtn.textContent = state.saving ? '保存中…' : '保存'
+      }
+
+      // 弹窗左边那栏：把答案框里的 markdown 现渲染一遍。
+      // 渲染器自己转过义（见 renderMarkdown），所以直接塞 innerHTML
+      function renderPreview() {
+        aPreview.innerHTML = renderMarkdown(aInput.value)
       }
 
       function save() {
@@ -2263,6 +2602,10 @@
       closeBtn.addEventListener('click', closeCreate)
       cancelBtn.addEventListener('click', closeCreate)
       saveBtn.addEventListener('click', save)
+
+      // 答案边写边看（左边那栏）。input 而不是 change：change 要等失焦才响，
+      // 那就不是「边写边看」了
+      aInput.addEventListener('input', renderPreview)
 
       // 点页面别处把下拉收起来（每张卡一个，开着的那个记在 openMenu 里）。
       // 点「标记为」自己不算「别处」（那个交给按钮上那个开合）：
