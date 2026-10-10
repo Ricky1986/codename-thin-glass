@@ -669,8 +669,8 @@
       margin: 0 0 14px;
     }
 
-    /* 代码那半边。得能当定位的祖先：上面那颗「运行」是绝对定位，贴的是这一格的右上角
-       （挂在 .code-block 上的话，跑起来之后它会挪到右半边去）。
+    /* 代码那半边。得能当定位的祖先：上面那两颗按钮（.code-actions）是绝对定位，
+       贴的是这一格的右上角（挂在 .code-block 上的话，跑起来之后它们会挪到右半边去）。
        min-width: 0 是 flex 子项的老规矩：不写它不肯缩到内容以下，长代码能把整行撑出屏幕 */
     .code-pane {
       position: relative;
@@ -873,12 +873,17 @@
       filter: none;
     }
 
-    /* 代码块右上角那颗「运行」：底色描边都照抄 .qb-btn-ghost，只把个头收小一号、
-       挪到角上。写在按钮区最后 —— 跟 .qb-btn 一样是一类选择器，靠顺序赢 */
-    .code-run {
+    /* 代码块右上角那两颗「复制」「运行」：底色描边都照抄 .qb-btn-ghost，只把个头收小一号、
+       挪到角上。两颗一起关在 .code-actions 里排一行，贴的是代码这一格的角（见 .code-pane） */
+    .code-actions {
       position: absolute;
       top: 8px;
       right: 8px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .code-actions .qb-btn {
       height: 26px;
       padding: 0 12px;
       font-size: 12px;
@@ -1400,14 +1405,22 @@
       })
 
       /* 点代码块角上那颗「运行」。也挂在 #doc 上，同理 —— 正文是每次重画的。
-         代码从 <code> 里读回来：渲染时是转义着写进去的，浏览器读出来已经还原成原文，
-         不用另存一份在 data 属性上 */
+         代码怎么拿的见 codeOf */
       docBodyEl.addEventListener('click', function(e) {
         var btn = e.target.closest('.code-run')
 
         if (!btn) return
 
-        runCode(btn.closest('.code-block'), btn.parentNode.querySelector('code').textContent)
+        runCode(btn.closest('.code-block'), codeOf(btn))
+      })
+
+      /* 点「运行」旁边那颗「复制」。跟上面同一条路，只是把代码原样写进剪贴板 */
+      docBodyEl.addEventListener('click', function(e) {
+        var btn = e.target.closest('.code-copy')
+
+        if (!btn) return
+
+        copyText(codeOf(btn))
       })
 
       modalOkEl.addEventListener('click', function() {
@@ -2583,12 +2596,15 @@
             var block = '<pre><code>' + esc(code.join('\n')) + '</code></pre>'
 
             /* 是脚本的（```js、```javascript，或者干脆没写语言 —— 这库里贴代码块
-               就是为了一段 js）才套壳挂「运行」。别的语言跑不了，光摆着。
+               就是为了一段 js）才套壳挂「运行」和「复制」。别的语言跑不了，光摆着。
                按钮和代码一起关在 .code-pane 里，结果那个 iframe 由 runCode 加到
                壳上、跟它并排 —— 按钮贴的是代码这一格的角，不能被结果挤走 */
             html += lang === '' || lang === 'js' || lang === 'javascript'
               ? '<div class="code-block"><div class="code-pane">' +
-                  '<button type="button" class="qb-btn qb-btn-ghost code-run">运行</button>' +
+                  '<div class="code-actions">' +
+                    '<button type="button" class="qb-btn qb-btn-ghost code-copy">复制</button>' +
+                    '<button type="button" class="qb-btn qb-btn-ghost code-run">运行</button>' +
+                  '</div>' +
                   block +
                 '</div></div>'
               : block
@@ -2643,6 +2659,36 @@
         closeBlocks()
 
         return html
+      }
+
+      /* 角上那两颗按钮都从这儿拿代码：顺着按钮找到自己那一格、再读里面的 <code>。
+         渲染时代码是转义着写进去的，浏览器读出来已经还原成原文，
+         不用另存一份在 data 属性上 */
+      function codeOf(btn) {
+        return btn.closest('.code-pane').querySelector('code').textContent
+      }
+
+      /* 「复制」那颗按钮干的活。页面多半跑在 http 下（navigator.clipboard 只在安全
+         上下文里才有），所以留着临时 textarea + execCommand 这条兜底路 */
+      function copyText(text) {
+        function fallback() {
+          var el = document.createElement('textarea')
+
+          el.value = text
+          el.setAttribute('readonly', '')
+          el.style.position = 'fixed'
+          el.style.opacity = '0'
+          document.body.appendChild(el)
+          el.select()
+          document.execCommand('copy')
+          document.body.removeChild(el)
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).catch(fallback)
+        } else {
+          fallback()
+        }
       }
 
       /* 「运行」那颗按钮干的活：把代码当整页脚本，塞进代码块右边那个 iframe 里跑。
