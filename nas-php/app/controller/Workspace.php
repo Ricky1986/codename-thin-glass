@@ -65,7 +65,7 @@ class Workspace extends BaseController
   }
 
   /**
-   * 读取 config/repos.json 的仓库列表
+   * 读取 data/repos.json 的仓库列表
    *
    * 每项两个字段：
    *   name  必填，显示用的仓库名
@@ -81,15 +81,15 @@ class Workspace extends BaseController
     $root = $this->appRepoRoot();
     $fallback = [['name' => basename($root), 'path' => $root]];
 
-    $file = dirname(__DIR__, 2) . '/config/repos.json';
+    $file = $this->dataFile('repos');
     if (!is_file($file)) {
-      trace('Workspace: 缺少 config/repos.json，已回退到本仓库', 'warning');
+      trace('Workspace: 缺少 data/repos.json，已回退到本仓库', 'warning');
       return $fallback;
     }
 
     $list = json_decode(file_get_contents($file), true);
     if (!is_array($list)) {
-      trace('Workspace: config/repos.json 不是合法 JSON，已回退到本仓库', 'error');
+      trace('Workspace: data/repos.json 不是合法 JSON，已回退到本仓库', 'error');
       return $fallback;
     }
 
@@ -226,9 +226,10 @@ class Workspace extends BaseController
   }
 
   /**
-   * data/ 下缓存文件的路径
+   * data/ 下那几个 json 的路径
    *
-   * 放在 nas-php/data 而不是 public/ 里：这两个文件只给下面的接口读，
+   * 放在 nas-php/data 而不是 public/ 或 config/ 里：repos.json 是仓库清单、
+   * git-updates.json 和 repos-info.json 是统计出来的缓存，都是本机自己的东西，
    * 没必要躺在 webroot 下被直接下走。
    */
   private function dataFile(string $name): string
@@ -270,16 +271,16 @@ class Workspace extends BaseController
   /**
    * GET /workspace/repoList
    * 各仓库的提交数与最近一次提交日期，形如 [{name, count, last, ok}]。
-   * 同样读 /workspace/refresh 写出的 data/repos.json。
+   * 同样读 /workspace/refresh 写出的 data/repos-info.json。
    */
   public function repoList()
   {
-    return die_json(data: $this->readData('repos'));
+    return die_json(data: $this->readData('repos-info'));
   }
 
   /**
    * GET /workspace/refresh
-   * 重新统计各仓库的提交，写出 data/git-updates.json 和 data/repos.json，
+   * 重新统计各仓库的提交，写出 data/git-updates.json 和 data/repos-info.json，
    * 供 updates()/repoList() 两个接口读给页面。
    *
    * 这段原是 index() 在渲染视图前顺手做的，页面转静态后单独拆出来。
@@ -288,7 +289,7 @@ class Workspace extends BaseController
   public function refresh()
   {
     $outputFile = $this->dataFile('git-updates');
-    $reposFile  = $this->dataFile('repos');
+    $reposFile  = $this->dataFile('repos-info');
 
     // 确保 data 目录存在
     $dataDir = dirname($outputFile);
