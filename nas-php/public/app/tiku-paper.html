@@ -1296,7 +1296,7 @@
 
       <div class="qb-dialog-foot">
         <span class="qb-tip">Ctrl + Enter 保存</span>
-        <button id="cancelBtn" class="qb-btn qb-btn-ghost">取消</button>
+        <button id="cancelBtn" class="qb-btn qb-btn-ghost">关闭</button>
         <button id="saveBtn" class="qb-btn">保存</button>
       </div>
     </div>
@@ -2387,7 +2387,8 @@
       }
 
       function closeCreate() {
-        // 正在提交就先别关，不然响应回来时找不到该刷新的界面
+        // 正在提交就先别关：按钮那个「保存中…」和这道题的新 id 都等着响应回来落定，
+        // 这会儿关掉，弹窗就从手上消失了
         if (state.saving) return
         mask.hidden = true
       }
@@ -2428,10 +2429,16 @@
         state.saving = true
         renderModal()
 
-        req('POST', editingId ? '/tiku/update' : '/tiku/save', payload, '保存失败', function() {
-          // 先放下来，下面 closeCreate() 才会肯关（按钮和标签交给尾巴上那个 then 还原）
-          state.saving = false
-          closeCreate()
+        req('POST', editingId ? '/tiku/update' : '/tiku/save', payload, '保存失败', function(data) {
+          // 存完不关弹窗：保存就是存一下，接着改还得再点开一遍太麻烦。
+          // 新题存完就地转成「改」这一道（后端把新 id 给了）—— 不转的话再点一次
+          // 「保存」走的还是新建，同一道题会存出两份
+          if (!editingId && data && data.id) {
+            state.editingId = data.id
+            dialogTitle.textContent = '编辑题目'
+            dialog.setAttribute('aria-label', dialogTitle.textContent)
+          }
+
           toast('已保存')
 
           // 存到别的模块去了就把选中换成它：不然刚存的那道在当前筛选下压根不出现，
@@ -2452,7 +2459,7 @@
           getModules().then(getTags).then(getList)
         }).then(function() {
           // 请求失败时（断网、后端 500）上面那个回调不会跑，saving 得在这儿放下来。
-          // 漏了的话保存按钮一直卡在「保存中…」，弹窗也关不掉
+          // 漏了的话保存按钮一直卡在「保存中…」
           state.saving = false
           renderModal()
         })
