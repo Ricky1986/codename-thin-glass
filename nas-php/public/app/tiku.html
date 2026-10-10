@@ -1729,6 +1729,9 @@
       function getShowAll() {
         return req('GET', '/tiku/showall', null, '开关状态加载失败', function(data) {
           state.showAllAnswers = !!(data && data.value)
+          // 第一题没有 setIndex 那一下（下标本来就是 0），默认档得在这儿落一次，
+          // 不然开着开关进来第一题也是收着的，翻到第二题才摊开
+          state.showAnswer = state.showAllAnswers
         })
       }
 
