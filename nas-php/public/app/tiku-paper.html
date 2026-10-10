@@ -343,9 +343,12 @@
       gap: 10px;
     }
 
-    /* 这道题的标记，摆在「编辑」按钮左边。跟左栏那列标记药丸长得像（本来就是一回事），
-       但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
+    /* 这道题的标记，顶在题目头一个字前面。跟左栏那列标记药丸长得像（本来就是一回事），
+       但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的。
+       inline-block 才吃得住这圈内边距；不加的话题目换行后，牌子那行会跟上一行贴在一起 */
     .qb-taglabel {
+      display: inline-block;
+      margin-right: 6px;
       max-width: 240px;
       padding: 3px 10px;
       font-size: 12px;
@@ -354,7 +357,7 @@
       border-radius: 999px;
       background: rgba(91, 141, 239, .12);
       cursor: default;
-      /* 标记能写到 100 个字，不封顶的话它自己撑出屏幕、把右边两个按钮也顶没了 */
+      /* 标记能写到 100 个字，不封顶的话它自己撑出屏幕、把题目挤到看不见 */
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -750,18 +753,6 @@
       color: var(--faint);
     }
 
-    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟顶栏选中的那一行同一档
-       （accent 的淡底），扫一眼就知道是标签不是题目正文 */
-    .qb-badge {
-      display: inline-block;
-      margin-right: 6px;
-      padding: 1px 9px;
-      font-size: 12px;
-      color: #cfe0ff;
-      background: rgba(91, 141, 239, .16);
-      border-radius: 999px;
-    }
-
     /* 题目和答案都按原样换行显示：写代码片段或分行的答案时，塌成一行就没法看了 */
     .qb-answer,
     .qb-question-text {
@@ -770,7 +761,13 @@
       line-height: 1.6;
     }
 
-    /* 题目那一行：正文在左，这题的操作（标记牌 +「编辑」「标记为」）在右。
+    /* 正文这一格里那两样（标记牌、题目）按中线对齐。行内盒默认是拿基线对的，
+       牌子比那行字高出一圈内边距，不管就整个吊在题目上头 */
+    .qb-question-text > span {
+      vertical-align: middle;
+    }
+
+    /* 题目那一行：正文在左，这题的操作（「标记为」「编辑」）在右。
        正文那格吃掉剩下的宽度，换行照旧在里面发生（见 .qb-question-text） */
     .qb-question {
       display: flex;
@@ -778,8 +775,8 @@
       gap: 12px;
     }
 
-    /* 正文这一格。徽章和题目都装在它里面，才能还是「徽章顶着题目头一个字」那样排。
-       min-width: 0 是给长题目留的：不给的话它撑着自己不肯缩，右边那排按钮会被顶出卡片 */
+    /* 正文这一格。min-width: 0 是给长题目留的：不给的话它撑着自己不肯缩，
+       右边那排按钮会被顶出卡片 */
     .qb-question-text {
       flex: 1;
       min-width: 0;
@@ -1283,16 +1280,6 @@
 
       // ===== 渲染 =====
 
-      // 题目的模块名：题目只存了 module_id，名字得回 state.modules 里查。
-      // 0（加模块字段之前的老数据）和查不到的（模块已经不在了）都算「默认」，
-      // 跟顶栏那一栏一个说法
-      function moduleName(id) {
-        for (var i = 0; i < state.modules.length; i++) {
-          if (state.modules[i].id === id) return state.modules[i].name
-        }
-        return '默认'
-      }
-
       // 模块一行 = 方框 + 名字 (+ 题数)。
       // 单选：真身是个 radio，同一组（同一个 name），选了这一个别的就自己掉。
       // 也正因为是 radio，点中了的那个再点一下不会取消 —— 单选就是这个意思
@@ -1633,26 +1620,32 @@
         return sec
       }
 
-      // 一张题卡：题目那行（带模块徽章的正文 + 右边的标记牌、「编辑」「标记为」）/ 答案 /「看答案」
+      // 一张题卡：题目那行（正文，前面顶着标记牌；右边是「标记为」「编辑」）/ 答案 /「看答案」
       function buildCard(q) {
         var card = document.createElement('div')
         card.className = 'qb-item'
 
-        // 题目那行左边那格：徽章 + 正文。两样都装在这里面，.qb-question 才是
-        // 「正文 + 右边那排操作」两格并排，而徽章仍旧顶着题目头一个字
+        // 题目那行左边那格。装在这一格里，.qb-question 才是「正文 + 右边那排操作」两格并排
         var question = document.createElement('div')
         question.className = 'qb-question'
 
         var qBody = document.createElement('div')
         qBody.className = 'qb-question-text'
 
-        // 徽章和题目在同一行，中间不能有空白 —— .qb-question-text 是 pre-wrap，
-        // 空文本节点也会被原样渲染成题目开头的一串空白
-        var badge = document.createElement('span')
-        badge.className = 'qb-badge'
-        badge.textContent = moduleName(q.module_id)
-        qBody.appendChild(badge)
+        // 这道题现在的标记，顶在题目头一个字前面。没标记的题 tag 是 null（后端不存空串），
+        // 那就整块不显示 —— 挂个「无标记」的牌子比空着更碍眼，
+        // 反正没牌子本身就是「没有」的意思
+        var tag = q.tag || ''
+        var tagLabel = document.createElement('span')
+        tagLabel.className = 'qb-taglabel'
+        tagLabel.textContent = tag
+        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
+        tagLabel.title = tag
+        tagLabel.hidden = !tag
+        qBody.appendChild(tagLabel)
 
+        // 牌子跟题目之间不能有空白 —— .qb-question-text 是 pre-wrap，
+        // 空文本节点也会被原样渲染成题目开头的一串空白
         // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
         var qText = document.createElement('span')
         qText.textContent = q.question
@@ -1664,16 +1657,7 @@
         var tagrow = document.createElement('div')
         tagrow.className = 'qb-tagrow'
 
-        // 这道题现在的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
-        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
-        var tag = q.tag || ''
-        var tagLabel = document.createElement('span')
-        tagLabel.className = 'qb-taglabel'
-        tagLabel.textContent = tag
-        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
-        tagLabel.title = tag
-        tagLabel.hidden = !tag
-        tagrow.appendChild(tagLabel)
+        tagrow.appendChild(tagPicker(q))
 
         // 「编辑」跟着题目走：以前顶栏那个编的是「当前这道」，现在一屏全是题，没有当前
         var editBtn = document.createElement('button')
@@ -1683,8 +1667,6 @@
           openForm(q)
         })
         tagrow.appendChild(editBtn)
-
-        tagrow.appendChild(tagPicker(q))
 
         question.appendChild(tagrow)
 
