@@ -10,9 +10,14 @@
          #area_2  「编辑」按钮
          #area_3  词条列表
          #area_4  选中那条的正文（点「编辑」时右边多出一块编辑区）
-       这页不引任何库：列表、正文都是自己写的，script 标签一个都不带 src。
-       CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
-       浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
+       列表、正文还是自己写的。layui 走桌面页(desktop.html)那个 v2.11.0：
+       CDN 上那个 v2.6.4 里 layer 是坏的(layer.msg() 不报错也不生成元素，
+       浏览器里实测过)，v2.11.0 才是好使的那版。 -->
+  <!-- 引入 layui.css -->
+  <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
+  <!-- 引入 layui.js -->
+  <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
+
   <style>
     /* 配色跟笔记页(public/app/note.html)、tiku.html 是同一套 token，页面切换时不该像换了个应用 */
     :root {
@@ -1218,8 +1223,7 @@
   </div>
 
   <!-- 确认框。平时藏着，用的时候 confirmModal() 打开（见文件末尾那套）。
-       只有一句话和两个按钮 —— 这页不引 layui（见 <head> 那段注释），
-       原生 confirm 又跟这套 UI 不搭，所以自己搭这一块 -->
+       只有一句话和两个按钮 —— 原生 confirm 跟这套 UI 不搭，所以自己搭这一块 -->
   <div id="modal" class="modal" hidden>
     <div class="modal-box">
       <p id="modalText" class="modal-text"></p>
@@ -1267,7 +1271,7 @@
   </div>
 
   <script>
-    // 左栏那份词条列表。wiki.html 那边是 Vue 的 v-for 现建的，这页不引库，
+    // 左栏那份词条列表。wiki.html 那边是 Vue 的 v-for 现建的，这页没上框架，
     // 所以用原生建同一套结构：.item > .item-name + .item-arrow
     (function() {
       var listEl = document.getElementById('wikiList')
@@ -1309,6 +1313,10 @@
       var visitNextEl = document.getElementById('visitNext')
 
       var loadingEl = document.getElementById('loading')
+
+      /* layui 的 layer。CDN 那个是 all-in-one 构建，得等文件末尾那趟 layui.use 才给到，
+         在那之前是 null —— 用它的地方都得先看一眼。加载不出来时页面照常，只是没提示 */
+      var layer = null
 
       // 当前看的是哪一条。开编辑区、保存都要用它
       var currentId = null
@@ -1421,6 +1429,10 @@
         if (!btn) return
 
         copyText(codeOf(btn))
+
+        // 剪贴板那条路（copyText 兜底那支的 execCommand）成没成不好判，跟笔记页一样：
+        // 点了就说复制了
+        if (layer) layer.msg('已复制')
       })
 
       modalOkEl.addEventListener('click', function() {
@@ -2491,7 +2503,7 @@
       /*
        * ===== markdown =====
        *
-       * 自己扫一遍，不引库（这页本来就不带 src 的 script）。认这几样：
+       * 自己扫一遍，没找现成的解析器。认这几样：
        * 标题、粗体、斜体、删除线、行内代码、代码块、有序/无序列表、引用、链接、分隔线。
        * 表格、嵌套列表这些没有，认不出的行就当普通段落。
        *
@@ -2901,6 +2913,15 @@
 
       // 顶栏那条链一进页面就该有了，不能等点开「路线：」才出现
       loadVisits()
+
+      /* CDN 上这个 layui 是 all-in-one 构建(modules/layer.js 是 404)，不能写
+         layui.use(['layer'], ...) —— 换成这种打包方式的 layui 会静默全挂。
+         无参形式是让 layui 把已经内置好的模块直接交给回调 */
+      if (window.layui) {
+        layui.use(function() {
+          layer = layui.layer
+        })
+      }
     })()
   </script>
 </body>
