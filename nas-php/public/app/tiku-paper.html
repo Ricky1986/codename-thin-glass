@@ -795,7 +795,8 @@
     }
 
     /* ===== markdown 渲染出来的那些块（见 renderMarkdown） =====
-       两处用它：题卡上摊开的答案（.qb-answer）、弹窗左边那栏「答案预览」（.qb-preview-body） */
+       两处用它：题卡上摊开的答案（.qb-answer）、弹窗左边那栏「预览」里的答案
+       （#aPreview 里那个 .qb-md —— 预览框里题目在上，那块用的是 .qb-preview-q，不走 markdown） */
 
     /* <p> 自带的上下 margin，首尾两处掐掉：不掐的话上下会多出容器那一圈的间距 */
     .qb-md > *:first-child {
@@ -958,7 +959,7 @@
       width: 380px;
     }
 
-    /* 新建/编辑题目这个弹窗（#dialog）：左边多一栏「答案预览」，宽高都写成一个数，
+    /* 新建/编辑题目这个弹窗（#dialog）：左边多一栏「预览」，宽高都写成一个数，
        不跟内容走也不跟窗口走。.qb-dialog 上那条 max-height: 100% 是跟着窗口收的，
        这里放开，不然矮窗口下高度就不是 760 了。
        多出来的高度给答案框，见 .qb-field-grow */
@@ -996,7 +997,7 @@
     }
 
     /* 答案那一格吃满表单这栏剩下的高度，里面那个框跟着长（见下一条）——
-       一栏三格里写得最多的就是答案，题目那个框照旧走 .qb-textarea 的 88px。
+       一栏三格里写得最多的就是答案，题目那个框是单独压矮的（见 #qInput）。
        min-height:0 是让它肯缩：不写的话内容会把它顶出弹窗外头去 */
     .qb-field-grow {
       display: flex;
@@ -1009,6 +1010,12 @@
     #dialog .qb-field-grow .qb-textarea {
       flex: 1;
       resize: none;
+    }
+
+    /* 题目那个框压矮一截：题目一般一两行，用不着 .qb-textarea 那 88px，
+       省下的高度都归答案那栏。拖拽照旧（resize 在 .qb-textarea 上） */
+    #qInput {
+      min-height: 56px;
     }
 
     /* 预览框跟旁边的 .qb-textarea 长一样（边框、底色、内缩都是那套）。
@@ -1024,6 +1031,22 @@
       color: var(--muted);
       line-height: 1.6;
       word-break: break-word;
+    }
+
+    /* 预览框里题目那一块（见 renderPreview）：跟题卡上的题目一样按原样换行，
+       不走 markdown。底色用正文色，跟下面 muted 的答案分得开；
+       底下那条虚线也是它带的，题目空着整块不出，线也就跟着没有 */
+    .qb-preview-q {
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border-strong);
+      /* 这一块是「题目长什么样」，不是弹窗的界面文字，字体照系统界面那套单独写一遍 */
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text);
     }
 
     .qb-dialog-head span {
@@ -1265,13 +1288,13 @@
         <button id="closeBtn" class="qb-close" title="关闭">✕</button>
       </div>
 
-      <!-- 左边预览、右边表单并排（见 renderPreview）。预览里放的是答案 ——
-           三个字段里只有它能写 markdown，题目和模块没什么可预览的。
+      <!-- 左边预览、右边表单并排（见 renderPreview）。预览里题目在上、答案在下 ——
+           三个字段里只有答案能写 markdown，所以只有下半截按 markdown 画，题目原样显示。
            这一栏自己不带样式，qb-preview 只是个记号，框的大小在 .qb-preview-body 上 -->
       <div class="qb-dialog-body">
         <div class="qb-field qb-preview">
-          <label>答案预览</label>
-          <div id="aPreview" class="qb-preview-body qb-md"></div>
+          <label>预览</label>
+          <div id="aPreview" class="qb-preview-body"></div>
         </div>
 
         <div class="qb-form-col">
@@ -1360,7 +1383,7 @@
       var dialogTitle = document.getElementById('dialogTitle')
       var qInput = document.getElementById('qInput')
       var aInput = document.getElementById('aInput')
-      // 弹窗左边那栏预览，跟着 aInput 里的 markdown 现渲染（见 renderPreview）
+      // 弹窗左边那栏预览，跟着 qInput / aInput 里的现值现画（见 renderPreview）
       var aPreview = document.getElementById('aPreview')
       var moduleSelect = document.getElementById('moduleSelect')
       var closeBtn = document.getElementById('closeBtn')
@@ -2377,7 +2400,7 @@
         dialog.setAttribute('aria-label', dialogTitle.textContent)
         renderModal()
         renderModuleSelect()
-        // 左边那栏预览跟答案框里的现值对上：编辑一道老题时，
+        // 左边那栏预览跟两个输入框里的现值对上：编辑一道老题时，
         // 不先画一遍就是空的，非得动一下输入框才出来
         renderPreview()
 
@@ -2398,10 +2421,26 @@
         saveBtn.textContent = state.saving ? '保存中…' : '保存'
       }
 
-      // 弹窗左边那栏：把答案框里的 markdown 现渲染一遍。
-      // 渲染器自己转过义（见 renderMarkdown），所以直接塞 innerHTML
+      // 弹窗左边那栏：题目在上、答案在下，都跟着输入框里的现值重画。
+      // 题目不当 markdown 解析（跟题卡上一致），所以拿 textContent 建节点；
+      // 答案那边是 renderMarkdown 渲染的，它自己转过义，直接塞 innerHTML
       function renderPreview() {
-        aPreview.innerHTML = renderMarkdown(aInput.value)
+        var question = qInput.value
+        aPreview.textContent = ''
+
+        // 题目空着就整块不出：它身上挂着跟答案之间的那条虚线，
+        // 空着还画出来就是答案头顶平白多一条线
+        if (question.trim()) {
+          var qEl = document.createElement('div')
+          qEl.className = 'qb-preview-q'
+          qEl.textContent = question
+          aPreview.appendChild(qEl)
+        }
+
+        var aEl = document.createElement('div')
+        aEl.className = 'qb-md'
+        aEl.innerHTML = renderMarkdown(aInput.value)
+        aPreview.appendChild(aEl)
       }
 
       function save() {
@@ -2610,8 +2649,9 @@
       cancelBtn.addEventListener('click', closeCreate)
       saveBtn.addEventListener('click', save)
 
-      // 答案边写边看（左边那栏）。input 而不是 change：change 要等失焦才响，
+      // 题目、答案边写边看（左边那栏）。input 而不是 change：change 要等失焦才响，
       // 那就不是「边写边看」了
+      qInput.addEventListener('input', renderPreview)
       aInput.addEventListener('input', renderPreview)
 
       // 点页面别处把下拉收起来（每张卡一个，开着的那个记在 openMenu 里）。
