@@ -49,11 +49,15 @@
     }
 
     /* 竖排：顶栏一条，剩下的全归下面那块。
-       上边不留 padding —— 顶栏要自己贴到窗口顶上 */
+       上边不留 padding —— 顶栏要自己贴到窗口顶上。
+       高度钉在窗口上（height，不是 min-height）：这一条加上下面 #app 的 flex:1，
+       等于「#area_4 的高度 = 100vh - 顶栏」—— 顶栏多高不用自己算死，
+       窄屏顶栏折成两行它也跟着缩。
+       不钉的话这一页的高度由内容定，题多了滚的是整页，顶栏和左栏会跟着滚出屏幕 */
     body {
       display: flex;
       flex-direction: column;
-      min-height: 100%;
+      height: 100vh;
       margin: 0;
       padding: 0 20px 20px;
       font-family: var(--font);
