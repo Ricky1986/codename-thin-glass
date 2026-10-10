@@ -986,6 +986,24 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
       pointer-events: none;
     }
+
+    /* ===== 加载蒙层：接口在跑的时候整页盖一层 =====
+       盖在弹窗(1000)上面：从弹窗里存的那些也得盖住，不然点完「确定」
+       弹窗还支着，看不出这一下到底有没有在跑。
+       压在轻提示(1100)下面：出错那条话得露在蒙层上面 */
+    .qb-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1050;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .45);
+      font-size: 14px;
+      color: var(--text);
+      /* 盖着的时候别让人点到下面那些按钮 —— 遮罩本来就是干这个的 */
+      cursor: default;
+    }
   </style>
 </head>
 
@@ -1121,6 +1139,7 @@
   </div>
 
   <div id="toast" class="qb-toast" hidden></div>
+  <div id="loading" class="qb-loading" hidden>加载中…</div>
 
   <script>
     (function() {
@@ -1164,6 +1183,7 @@
       var tagSaveBtn = document.getElementById('tagSaveBtn')
 
       var toastEl = document.getElementById('toast')
+      var loadingEl = document.getElementById('loading')
 
       // ===== 状态 =====
       var state = {
@@ -1226,6 +1246,21 @@
         }, 2000)
       }
 
+      // 在跑的接口数。同时发好几条是常事（开页时模块、标记、题目一条接一条），
+      // 蒙层得等最后一条回来才收
+      var pending = 0
+
+      // 收蒙层：数没归零就还盖着。归零了也不当场收，推到下一轮事件循环再看 ——
+      // 串着发的那几条（getTags().then(getList)）中间隔着一个微任务，
+      // 当场收的话蒙层会一收一开闪一下
+      function loadingDone() {
+        pending--
+        if (pending > 0) return
+        setTimeout(function() {
+          if (pending === 0) loadingEl.hidden = true
+        }, 0)
+      }
+
       /**
        * 统一的接口调用：带 token、解析 JSON、处理错误码。
        *
@@ -1251,8 +1286,14 @@
           opts.body = new URLSearchParams(data).toString()
         }
 
+        // 这一趟开始了，蒙层盖上
+        pending++
+        loadingEl.hidden = false
+
         // 返回这条链：成败都会 resolve，调用方拿 .then 收尾用（比如把 saving 放下来），
-        // 不必在每条失败分支上各写一遍
+        // 不必在每条失败分支上各写一遍。
+        // 末了那个 .then 是收蒙层的，挂在这儿而不是每条分支上：成败都得走一遍，
+        // 漏一条这条请求就永远转下去了
         return fetch(url, opts)
           .then(function(res) {
             // 服务端炸了(比如表还没建)回的是 HTML，不是 die_json 的 JSON，解析会抛。
@@ -1276,6 +1317,7 @@
             // 断网、请求被掐断之类，没有状态码可报
             toast(failText)
           })
+          .then(loadingDone)
       }
 
       // ===== 渲染 =====

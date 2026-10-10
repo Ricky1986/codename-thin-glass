@@ -7,7 +7,7 @@
   <title>设置</title>
   <!-- 原来指向 /static/js/qrcanvas.js，该文件不存在(404)，二维码一直是空的；与 qrcode 页统一走 CDN -->
   <script src="//cdn.jsdelivr.net/npm/qrcanvas@3"></script>
-  <!-- layui 的地址和版本跟 view/index/index.html 保持一致 -->
+  <!-- layui 的地址和版本跟 view/index/desktop.html 保持一致 -->
   <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
   <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
   <style>
@@ -1141,7 +1141,7 @@
 
     // layer 拿来弹「已复制」。CDN 上这个是 all-in-one 构建，不能写
     // layui.use(['layer'], ...)，无参形式才是让 layui 把内置模块交给回调
-    // —— 同 view/index/index.html 末尾那段
+    // —— 同 view/index/desktop.html 末尾那段
     var layer = null;
     if (window.layui) {
       layui.use(function () { layer = layui.layer; });
