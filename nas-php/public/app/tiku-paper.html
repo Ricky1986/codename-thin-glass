@@ -1159,8 +1159,9 @@
         //（一个是 NULL，一个是所有），进不了上面的 tags，由 /tiku/tags 单独给
         tagNone: 0,
         tagAll: 0,
-        // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
-        // 由 /tiku/modules 单独给
+        // 「默认」那一栏的题数（module_id = 0），也就是「默认」后面那个数。
+        // 它不是一个真模块，进不了 modules，由 /tiku/modules 单独给。
+        // 跟真模块一样是全部题数，不看当前标记（那个请求压根不带标记筛子）
         uncategorized: 0,
         // 正在改名的是哪个模块（那一行换成输入框）。0 = 没在改
         editingModuleId: 0,
@@ -1386,6 +1387,7 @@
           moduleRow({
             name: '默认',
             title: '没有归模块的题',
+            // getModules 不带标记筛子，所以这个数就是这个栏里一共几道题
             count: state.uncategorized,
             active: state.filterModuleId === 0,
             onChange: function() {
@@ -1413,7 +1415,8 @@
           rows.push(moduleRow({
             name: m.name,
             title: m.name,
-            count: m.count,
+            // total 是「这个模块一共几道题」，不随当前标记变 —— 要的就是它
+            count: m.total,
             active: state.filterModuleId === m.id,
             onChange: function() {
               pickModule(m.id)
@@ -1422,10 +1425,7 @@
               startModuleEdit(m.id)
             },
             // 只有一道题都没有的模块给删除按钮，有题的连按钮都不出现
-            //（后端也照这个拦，不靠页面这一层）。
-            // 判的是 total 不是 count：count 是筛过的数，一个本来有 3 道题、
-            // 只是这 3 道都没带当前标记的模块，count 是 0 但它并不是空模块，
-            // 挂出删除按钮点了必然被后端打回来
+            //（后端也照这个拦，不靠页面这一层）
             onDelete: m.total === 0 ? function() {
               startModuleDelete(m.id)
             } : null,
@@ -1478,14 +1478,11 @@
       }
 
       // 单选：点了谁就是谁。再点一下已经选中的那个不重来一遍
-      //（跟勾模块一个道理：勾没变就不重取数）
+      //（跟选模块一个道理：选没变就不重取数）
       function pickTag(value) {
         if (state.filterTag === value) return
         state.filterTag = value
         reloadList()
-        // 模块那些括号里数是按标记数出来的，换了筛子得重取一遍。
-        // reloadList 里只是先按旧数重画，好让点下去立刻有反应
-        getModules()
       }
 
       // 筛出来的题全列出来：一道一张卡，摞在 #list 里。
@@ -1674,9 +1671,7 @@
         req('POST', '/tiku/showall', { value: state.showAllAnswers ? 1 : 0 }, '开关状态没保存上')
       }
 
-      // 标记那个筛子拼成一段查询串，getList 和 getModules 共用。
-      // 顶栏模块括号里那个数也是按这个筛子数出来的，两边的筛子得是同一个，
-      // 不然「模块后面写着 2」而右边一道都翻不出来。
+      // 标记那个筛子拼成一段查询串，取题目列表时用。
       // 选了「全部」就什么都不带；「没标记」那项得单给一个参数 ——
       // 在这儿 tag= 空串已经是「不筛」了，一个值扛不了两种意思
       function tagParam() {
@@ -1686,11 +1681,11 @@
           : 'tag=' + encodeURIComponent(state.filterTag)
       }
 
+      // 模块清单。不带标记筛子：模块后面那个数要的是「这个模块一共几道题」，
+      // 不随当前看着哪个标记变（跟左边那排药丸的题数不一样）。
+      // 后端那边 count 是筛过的、total 是全部的，这儿两个值一样，页面取 total
       function getModules() {
-        // 括号里那个数跟着标记筛选走，所以取模块清单时得把筛子带上
-        var tag = tagParam()
-
-        req('GET', '/tiku/modules' + (tag ? '?' + tag : ''), null, '模块加载失败', function(data) {
+        req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
           state.modules = data.modules || []
           state.uncategorized = data.uncategorized || 0
           renderModules()
@@ -1754,9 +1749,10 @@
       }
 
       // 筛选条件变了（顶栏模块、左栏 tag）都走这里：重新取数，
-      // 列出来的范围和计数都跟着新列表走，因为 list 本身就是筛过的。
+      // 列出来的范围跟着新列表走，因为 list 本身就是筛过的。
       // 这儿先重画的是「筛选条件自己」那两处（左栏那排 tag、顶栏那排模块），
-      // 点下去立刻得亮；题卡等 getList 回来再换（它就是按新筛子取的，画两遍白搭）
+      // 点下去立刻得亮；题卡等 getList 回来再换（它就是按新筛子取的，画两遍白搭）。
+      // 重画模块那排只是把选中挪到新行上 —— 后面那个数不看标记，不会变
       function reloadList() {
         renderTagBar()
         renderModules()
@@ -2075,14 +2071,9 @@
           // 下拉和左栏那排筛选按钮跟着动：新标记要多一条，用没了的得下去。
           // 然后重取列表 —— 正按某个标记筛着的时候把这道题改成别的标记，
           // 它就够不上这个筛子了，留在列表里看着像筛错了。
-          // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）
-          getTags().then(function() {
-            getList()
-            // getTags 里可能刚把筛子从「这个标记」收回「全部」（最后一题改掉标记就是这情况），
-            // 那样顶栏括号里的数也得跟着重数一遍；没收回的话这次请求就是白跑一趟，
-            // 认了 —— 比在这儿再判一遍「筛子到底变没变」便宜
-            getModules()
-          })
+          // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）。
+          // 模块清单不用重取：改标记不动题在哪个模块，模块后面那个数也不看标记
+          getTags().then(getList)
         })
       }
 
