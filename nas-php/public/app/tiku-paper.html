@@ -174,11 +174,11 @@
       color: var(--faint);
     }
 
-    /* 一个模块 = 模块名 (+ 题数) + 尾巴上两个小按钮，里面还包着一个看不见的方框（见 .qb-check）。
-       整块用 label 包着：点哪都能勾，不用非得点到那个方框上。
+    /* 一个模块 = 模块名 (+ 题数) + 尾巴上两个小按钮，里面还包着一个看不见的单选点（见 .qb-check）。
+       整块用 label 包着：点哪都能选，不用非得点到那个点上。
        每个模块是一个自己的圆角框，块间留缝，不然左右两个框贴一起看不出是两个。
        width:auto + flex:none 是横排的规矩：别去撑满 —— 撑满的话一个模块就占满整条。
-       position:relative 是给下面那个藏起来的方框当锚点：不锚在自己这一块上的话，
+       position:relative 是给下面那个藏起来的点当锚点：不锚在自己这一块上的话，
        键盘 Tab 到它时浏览器要把它滚进视野，这一条会跟着滑一下。
        上下那点 padding 比原来竖排时少一截：它是跟右边那排 34px 的按钮并排站的，一样高才齐 */
     .module-card-item {
@@ -252,10 +252,10 @@
       background: rgba(255, 138, 128, .12);
     }
 
-    /* 方框藏起来，但功能一样不少：点整块能勾、Tab 能到、空格能勾（label 包着它，
+    /* 那个单选点藏起来，但功能一样不少：点整块能选、Tab 能到、空格能选（label 包着它，
        这些都还在）。不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
-       块亮不亮已经说明勾没勾，方框不必再露脸，让出来的地方给模块名。
-       原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 留着给下面那条 */
+       块亮不亮已经说明选没选中，点不必再露脸，让出来的地方给模块名。
+       原生控件暗色下默认的蓝跟这套配色不是一回事，accent-color 留着给下面那条 */
     .qb-check {
       position: absolute;
       width: 0;
@@ -532,7 +532,7 @@
       background: var(--panel-hover);
     }
 
-    /* 选中的那个：跟顶栏勾中的模块同一档（accent 的淡底 + 一圈同色描边）。
+    /* 选中的那个：跟顶栏选中的模块同一档（accent 的淡底 + 一圈同色描边）。
        排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
     .qb-tag.active {
       color: #dce8ff;
@@ -727,7 +727,7 @@
       background: var(--panel-2);
     }
 
-    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟顶栏勾中的那一行同一档
+    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟顶栏选中的那一行同一档
        （accent 的淡底），扫一眼就知道是标签不是题目正文 */
     .qb-badge {
       display: inline-block;
@@ -962,10 +962,9 @@
     <div id="area_1" class="qb-toprow-left">题库 - 试卷模式</div>
 
     <div id="area_2" class="qb-toprow-right">
-      <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
-           一个都不勾就什么都不显示（拦在 getList 里）—— 所以「全部」也是一种勾法，
-           把每个模块都勾上，不是一个不勾。
-           勾选只影响取数：重新拉列表，右边列出来的就只剩这些模块里的题。
+      <!-- 模块筛选，单选：选哪个就看哪个模块的题。
+           一个都没选就什么都不显示（拦在 getList 里），开页时就是没选的状态。
+           选中只影响取数：重新拉列表，右边列出来的就只剩这个模块里的题。
            模块块是 JS 按 state.modules 现建的，插在 #modEmpty 前面（这一排是 flex 横排，
            所以不能给它们再套一层容器，套了这一排就塌成竖的了）。
            这排原来是左栏那张竖着的卡，跟标记筛选换了位置：模块就那么几个、也不常动，
@@ -1136,24 +1135,24 @@
         list: [],
         // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每道题一进来就是摊开的，
         // 单张那个「收起答案」照样能收（重新取一遍数又按这个默认来）。
-        // 跟模块那排勾选一样存在后端（vb_user_info.tiku_options），下次打开还是它
+        // 跟模块那排选择一样存在后端（vb_user_info.tiku_options），下次打开还是它
         showAllAnswers: false,
 
-        // 模块。modules 只装真模块；filterModuleIds 是顶栏勾中的那些。
-        // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
-        // 里面出现 0 = 勾了「默认」（没归模块的题）
-        // 勾中的这几个存在后端（vb_user_info.tiku_options），下次打开还是它们
+        // 模块。modules 只装真模块；filterModuleId 是顶栏选中的那一个（单选）。
+        // null = 一个都没选，右边就不显示题（判断在 getList 里），
+        // 0 = 选了「默认」（没归模块的题）—— 它是合法值，别拿 `if (x)` 判
+        // 选中的那个存在后端（vb_user_info.tiku_options），下次打开还是它
         modules: [],
-        filterModuleIds: [],
+        filterModuleId: null,
 
-        // 左栏 tag 筛选器选中的那个，跟上面那个模块勾选是两个独立的筛子（取数时是「与」）：
+        // 左栏 tag 筛选器选中的那个，跟上面那个模块筛选是两个独立的筛子（取数时是「与」）：
         //   空串 = 「无标记」那一项，也是开页默认 —— 新题进来先没标记，一打开就该看到它们
         //   null = 「全部」，不按标记筛
         //   其余 = 那个 tag 的名字
         // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
         filterTag: '',
         // 用过的所有 tag（不含空），每项是 { tag, count }，左栏那排筛选按钮和
-        // 「标记」下拉都按它建。跟模块勾选无关，是全量 —— 按钮上写着 5，
+        // 「标记」下拉都按它建。跟模块筛选无关，是全量 —— 按钮上写着 5，
         // 勾完却只出来 3 道，那是自相矛盾
         tags: [],
         // 左栏那排两头的数字：「未标记」和「全部」各有多少道题。这两项不是真标记
@@ -1253,14 +1252,17 @@
         return '默认'
       }
 
-      // 模块一行 = 方框 + 名字 (+ 题数)
+      // 模块一行 = 方框 + 名字 (+ 题数)。
+      // 单选：真身是个 radio，同一组（同一个 name），选了这一个别的就自己掉。
+      // 也正因为是 radio，点中了的那个再点一下不会取消 —— 单选就是这个意思
       function moduleRow(opt) {
         var row = document.createElement('label')
         row.className = 'module-card-item' + (opt.active ? ' active' : '')
         row.title = opt.title
 
         var box = document.createElement('input')
-        box.type = 'checkbox'
+        box.type = 'radio'
+        box.name = 'modPick'
         box.className = 'qb-check'
         box.checked = opt.active
         box.addEventListener('change', opt.onChange)
@@ -1279,7 +1281,7 @@
         }
 
         // 行尾这两个按钮只有真模块有（「默认」不是能改能删的东西）。
-        // 它们在 label 里，但 button 属于 interactive content，点它不会连带把方框也勾上
+        // 它们在 label 里，但 button 属于 interactive content，点它不会连带把方框也选上
         if (opt.onEdit) {
           row.appendChild(rowBtn('module-card-edit', '重命名', '✎', opt.onEdit))
         }
@@ -1373,7 +1375,7 @@
       }
 
       function renderModules() {
-        // 整条重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
+        // 整条重建：模块行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
         var old = modCard.querySelectorAll('.module-card-item, .module-card-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
@@ -1385,9 +1387,9 @@
             name: '默认',
             title: '没有归模块的题',
             count: state.uncategorized,
-            active: state.filterModuleIds.indexOf(0) >= 0,
+            active: state.filterModuleId === 0,
             onChange: function() {
-              toggleModule(0)
+              pickModule(0)
             },
           }),
         ]
@@ -1412,9 +1414,9 @@
             name: m.name,
             title: m.name,
             count: m.count,
-            active: state.filterModuleIds.indexOf(m.id) >= 0,
+            active: state.filterModuleId === m.id,
             onChange: function() {
-              toggleModule(m.id)
+              pickModule(m.id)
             },
             onEdit: function() {
               startModuleEdit(m.id)
@@ -1642,14 +1644,17 @@
         })
       }
 
-      // 上次在顶栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
+      // 上次在顶栏选了哪个模块。题目和模块清单在库里，这个只是一份页面偏好，
       // 后端存在 vb_user_info 的 tiku_options 列。
-      // 得先把它拿回来再取别的：题目是按勾选筛的（getList），先取就白筛一次
+      // 得先把它拿回来再取别的：题目是按这个筛的（getList），先取就白筛一次
       function getPicked() {
-        req('GET', '/tiku/filter', null, '勾选状态加载失败', function(data) {
-          state.filterModuleIds = (data && data.module_id) || []
+        req('GET', '/tiku/filter', null, '筛选状态加载失败', function(data) {
+          // 后端这一项一直存的是逗号分隔的一串（那边是给多选的页面用的），
+          // 这一页单选，只认头一个；空数组就是没选
+          var ids = (data && data.module_id) || []
+          state.filterModuleId = ids.length ? Number(ids[0]) : null
         }).then(function() {
-          // 成败都往下走：读不到就当一个都没勾（跟以前一样），页面照常能打开
+          // 成败都往下走：读不到就当一个都没选（跟以前一样），页面照常能打开
           getModules()
           // 左栏那排 tag 得等它回来才知道有没有、有哪几个
           getTags()
@@ -1657,10 +1662,11 @@
         })
       }
 
-      // 勾选一变就存回去。存失败只弹条提示，不拦着后续操作：
-      // 这一次没存上顶多下次打开重勾一遍，为此不让人继续筛题不值当
+      // 选中项一变就存回去。存失败只弹条提示，不拦着后续操作：
+      // 这一次没存上顶多下次打开重选一遍，为此不让人继续筛题不值当
       function savePicked() {
-        req('POST', '/tiku/filter', { module_id: state.filterModuleIds.join(',') }, '勾选状态没保存上')
+        var v = state.filterModuleId === null ? '' : String(state.filterModuleId)
+        req('POST', '/tiku/filter', { module_id: v }, '筛选状态没保存上')
       }
 
       // 同上。开关这一次没存上，下次打开还是老样子，不至于为它把人拦下来
@@ -1717,18 +1723,18 @@
       }
 
       function getList() {
-        // 一个模块都没勾 = 没有题可看，直接空着，不发请求。
+        // 一个模块都没选 = 没有题可看，直接空着，不发请求。
         // 这一条拦在这儿而不是后端：后端那个「module_id 传空 = 不筛」是接口层面的约定
         //（0 是合法模块 id，拿它当不了「全部」，只剩传空这一种表示法），
-        // 而「不勾就没有题」是这一页的规矩，不该改接口的意思
-        if (!state.filterModuleIds.length) {
+        // 而「不选就没有题」是这一页的规矩，不该改接口的意思
+        if (state.filterModuleId === null) {
           state.list = []
           renderList()
           return
         }
 
-        // 后端收逗号分隔的一串
-        var qs = 'module_id=' + encodeURIComponent(state.filterModuleIds.join(','))
+        // 后端收逗号分隔的一串，单选就传这一个
+        var qs = 'module_id=' + encodeURIComponent(state.filterModuleId)
 
         var tag = tagParam()
         if (tag) qs += '&' + tag
@@ -1747,9 +1753,9 @@
         })
       }
 
-      // 筛选条件变了（顶栏模块勾选、左栏 tag）都走这里：重新取数，
+      // 筛选条件变了（顶栏模块、左栏 tag）都走这里：重新取数，
       // 列出来的范围和计数都跟着新列表走，因为 list 本身就是筛过的。
-      // 这儿先重画的是「筛选条件自己」那两处（左栏那排 tag、顶栏那排勾选），
+      // 这儿先重画的是「筛选条件自己」那两处（左栏那排 tag、顶栏那排模块），
       // 点下去立刻得亮；题卡等 getList 回来再换（它就是按新筛子取的，画两遍白搭）
       function reloadList() {
         renderTagBar()
@@ -1757,21 +1763,18 @@
         getList()
       }
 
-      // 模块勾选变了：除了重取，还得顺手存一份到后端，下次打开还是这个勾法。
+      // 模块选中项变了：除了重取，还得顺手存一份到后端，下次打开还是这个选法。
       // 左栏那个 tag 不存 —— 它只是这会儿想看的范围，不是个该记住的偏好
       function reloadPicked() {
         savePicked()
         reloadList()
       }
 
-      // 勾/取消一个模块
-      function toggleModule(id) {
-        var i = state.filterModuleIds.indexOf(id)
-        if (i < 0) {
-          state.filterModuleIds.push(id)
-        } else {
-          state.filterModuleIds.splice(i, 1)
-        }
+      // 选一个模块。单选，已经选中的那个就不重来一遍（radio 点自己也压根不触发 change，
+      // 这里再挡一道是给别处直接调用的场合兜底）
+      function pickModule(id) {
+        if (state.filterModuleId === id) return
+        state.filterModuleId = id
         reloadPicked()
       }
 
@@ -1789,7 +1792,7 @@
         modName.value = ''
       }
 
-      // 建完只把行收起，不动勾选（新模块是空的，勾上右边立刻就是空的）
+      // 建完只把行收起，不动选中（新模块是空的，选中它右边立刻就是空的）
       function createModule() {
         var name = modName.value.trim()
         if (!name) {
@@ -1861,12 +1864,11 @@
         renderModules()
 
         req('POST', '/tiku/deleteModule', { id: id }, '删除失败', function() {
-          // 删掉的正好是勾着的那个模块的话，勾也得去掉：留着这个 id，
+          // 删掉的正好是选中的那个的话，选中也得撤掉：留着这个 id，
           // 列表会一直按它筛（筛出来是空的），顶栏却已经没有这一行了
-          var i = state.filterModuleIds.indexOf(id)
-          if (i >= 0) {
-            state.filterModuleIds.splice(i, 1)
-            // 勾选少了这一项，存的那份也得跟着少
+          if (state.filterModuleId === id) {
+            state.filterModuleId = null
+            // 选中项没了，存的那份也得跟着改
             savePicked()
           }
 
@@ -1891,10 +1893,9 @@
         qInput.value = q ? q.question : ''
         aInput.value = q ? q.answer : ''
         // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
-        // 新建：跟顶栏勾中的第一个走 —— 勾着模块，多半就是要往里加题。
-        // 一个都没勾时没有可跟的，落「默认」。
-        // 勾了「默认」的话第一个就是 0，`|| 0` 正好还是它
-        state.formModuleId = q ? q.module_id : (state.filterModuleIds[0] || 0)
+        // 新建：跟顶栏选中的那个走 —— 正看着某个模块，多半就是要往里加题。
+        // 一个都没选时没有可跟的，落「默认」（0）
+        state.formModuleId = q ? q.module_id : (state.filterModuleId === null ? 0 : state.filterModuleId)
 
         dialogTitle.textContent = state.editingId ? '编辑题目' : '新建题目'
         dialog.setAttribute('aria-label', dialogTitle.textContent)
@@ -1948,11 +1949,11 @@
           closeCreate()
           toast('已保存')
 
-          // 存到没勾的模块去了就把勾选换成它：不然刚存的那道在当前筛选下压根不出现，
-          // 看着像没存上（一个都没勾时右边本来是空的，更是什么都看不出来）
-          if (state.filterModuleIds.indexOf(moduleId) < 0) {
-            state.filterModuleIds = [moduleId]
-            // 存到别的模块去了，勾选也跟着换，这份得存
+          // 存到别的模块去了就把选中换成它：不然刚存的那道在当前筛选下压根不出现，
+          // 看着像没存上（一个都没选时右边本来是空的，更是什么都看不出来）
+          if (state.filterModuleId !== moduleId) {
+            state.filterModuleId = moduleId
+            // 存到别的模块去了，选中也跟着换，这份得存
             savePicked()
             renderModules()
           }
@@ -2184,8 +2185,8 @@
         }
       })
 
-      // 先取开关，再取勾选，勾选那个带着取模块清单和题目（见 getPicked），后两个不再在这儿发。
-      // 也不在这儿先 renderList 画一遍空状态：勾过模块的人会先看到一闪那句空状态文案
+      // 先取开关，再取选中的模块，那个带着取模块清单和题目（见 getPicked），后两个不再在这儿发。
+      // 也不在这儿先 renderList 画一遍空状态：选过模块的人会先看到一闪那句空状态文案
       getShowAll().then(getPicked)
     })()
   </script>
