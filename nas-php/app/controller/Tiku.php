@@ -140,46 +140,74 @@ class Tiku extends BaseController
 
   /**
    * GET /tiku/tags
-   * 当前用户用过的所有标记，给页面上那排 tag 筛选器建按钮用。
+   * 当前用户用过的所有标记，给页面上那列 tag 筛选器建按钮用。
    *
    * 每项给名字 + 题数，按钮上显示成「熟悉(5)」。
-   * 数的是这个标记下的全部题，不按模块勾选筛：按钮上写着 5，勾完却只出来 3 道，
-   * 那是自相矛盾。也不按当前选中的标记筛 —— 筛子不筛自己。
    *
-   * 不管模块勾选，拿的是全量 —— 筛选器要是跟着模块勾选变，勾一下少几个按钮、
-   * 正筛着的那个还可能直接消失，那就不像个筛选器了。
+   * 可以带一个 module_id（格式同 list，逗号分隔的一串）：带上时这些数都在这个模块里数 ——
+   * 页面上正看着哪个模块，按钮后面那个数就该是那个模块里的题数，不然写着 5 却只翻出 3 道。
+   * 不带就是全部题（试卷页一个模块都没选时就是这情况：没有范围可数）。
+   *
+   * 数跟着模块走，清单不跟着走：这个模块里一道都没有的标记也照样列出来（显示 0），
+   * 不然换个模块就少几行按钮、正筛着的那个还可能直接消失，那就不像个筛选器了。
+   *
+   * 一律不按当前选中的标记筛 —— 筛子不筛自己。
    *
    * 另外单给两个数：none = 没标记的题数（对应「未标记」那一项），
-   * all = 全部题数（对应「全部」那一项）。这两项不是真标记，不能混进上面的清单。
+   * all = 题数总计（对应「全部」那一项）。这两项不是真标记，不能混进上面的清单。
    */
   public function tags()
   {
     $userId = get_current_user_id();
 
-    // 一次 GROUP BY 把每个标记的题数都取回来，比先取名字再逐个 count 少 N 次查询。
-    // tag 为 NULL 的那一组就是「未标记」：没标记的题存的是 NULL 不是空串（见 tag()）
+    // 清单：全部标记，决定有哪几个按钮。一次 GROUP BY 把每个标记的题数都取回来，
+    // 比先取名字再逐个 count 少 N 次查询
     $rows = Db::name('vb_tiku')
       ->where('user_id', $userId)
-      ->field(['tag', Db::raw('count(*) as cnt')])
+      ->field(['tag'])
       ->group('tag')
       ->order('tag', 'asc')
       ->select()
       ->toArray();
 
-    $tags = [];
+    // 数：带上模块筛子再 GROUP BY 一次。跟 countByModule 一个走法 ——
+    // 「这个模块里有几道」和「有没有这个标记」是两件事，得分开数
+    $query = Db::name('vb_tiku')->where('user_id', $userId);
+    $raw = trim((string) input('param.module_id', ''));
+    if ($raw !== '') {
+      $query->whereIn('module_id', array_map('intval', explode(',', $raw)));
+    }
+
+    $counted = $query
+      ->field(['tag', Db::raw('count(*) as cnt')])
+      ->group('tag')
+      ->select()
+      ->toArray();
+
+    // tag 为 NULL 的那一组就是「未标记」：没标记的题存的是 NULL 不是空串（见 tag()）
+    $byTag = [];
     $none = 0;
     $all = 0;
 
-    foreach ($rows as $row) {
+    foreach ($counted as $row) {
       $count = intval($row['cnt']);
       $all += $count;
 
-      // NULL 那一组排在最前（MySQL 的 ASC 就是这样），挑出来之后剩下的还是按名字排好的
       if ($row['tag'] === null) {
         $none = $count;
       } else {
-        $tags[] = ['tag' => $row['tag'], 'count' => $count];
+        $byTag[$row['tag']] = $count;
       }
+    }
+
+    $tags = [];
+    foreach ($rows as $row) {
+      // NULL 那一项不在这儿出：它对应的是「未标记」，单走上面的 none
+      if ($row['tag'] === null) {
+        continue;
+      }
+      // 这个模块里一道都没有的标记，数出来是 0（不在 GROUP BY 结果里）
+      $tags[] = ['tag' => $row['tag'], 'count' => $byTag[$row['tag']] ?? 0];
     }
 
     return die_json(data: ['tags' => $tags, 'none' => $none, 'all' => $all]);

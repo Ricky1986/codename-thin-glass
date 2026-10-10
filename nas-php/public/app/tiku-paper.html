@@ -1155,11 +1155,12 @@
         // 一列里总有一项是选中的（原来那个「全部」去掉了，没得选时回落到「无标记」）
         filterTag: '',
         // 用过的所有 tag（不含空），每项是 { tag, count }，左栏那列筛选按钮和
-        // 「标记」下拉都按它建。跟模块筛选无关，是全量 —— 按钮上写着 5，
-        // 勾完却只出来 3 道，那是自相矛盾
+        // 「标记」下拉都按它建。清单是全量、不随筛子变（换个模块就少几个按钮、正筛着的
+        // 那个还可能直接消失，那就不像个筛选器了），但里面那个 count 是按选中的模块数出来的：
+        // 按钮上写着 5 却在右边只翻出 3 道，那是自相矛盾。一律不按选中的标记筛 —— 筛子不筛自己
         tags: [],
-        // 「无标记」那一项的题数。它不是真标记（tag 是 NULL），进不了上面的 tags，
-        // 由 /tiku/tags 单独给
+        // 「无标记」那一项的题数，也是按选中的模块数出来的。它不是真标记（tag 是 NULL），
+        // 进不了上面的 tags，由 /tiku/tags 单独给
         tagNone: 0,
         // 「默认」那一栏的题数（module_id = 0），也就是「默认」后面那个数。
         // 它不是一个真模块，进不了 modules，由 /tiku/modules 单独给。
@@ -1696,9 +1697,14 @@
 
       // 用过的所有标记，给左栏那列筛选按钮和「标记」下拉建按钮用。跟模块清单一样是
       // 「页面元数据」，改了题目的标记之后要重取一次（新标记要多一个按钮，用没了的得下去）。
-      // 返回这条请求链：调用方要接着重取列表，串着走，别并发
+      // 返回这条请求链：调用方要接着重取列表，串着走，别并发。
+      //
+      // 后面那些数是按选中的模块数出来的，所以换模块也得重取（见 reloadPicked）。
+      // 还没选模块时不带这个参数，数出来的是整个题库的 —— 没有范围可数
       function getTags() {
-        return req('GET', '/tiku/tags', null, '标记加载失败', function(data) {
+        var qs = state.filterModuleId === null ? '' : '?module_id=' + encodeURIComponent(state.filterModuleId)
+
+        return req('GET', '/tiku/tags' + qs, null, '标记加载失败', function(data) {
           state.tags = (data && data.tags) || []
           state.tagNone = (data && data.none) || 0
 
@@ -1763,6 +1769,8 @@
       function reloadPicked() {
         savePicked()
         reloadList()
+        // 标记后面那些数是按这个模块数的，换了模块得重数一遍（重画那列按钮由它收尾）
+        getTags()
       }
 
       // 选一个模块。单选，已经选中的那个就不重来一遍（radio 点自己也压根不触发 change，
