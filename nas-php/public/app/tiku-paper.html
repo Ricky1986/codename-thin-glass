@@ -510,7 +510,8 @@
       color: var(--faint);
     }
 
-    /* 卡片里那列标记：一列药丸按钮，一行一个，单选，点中的那个亮着。
+    /* 卡片里那列标记：一列药丸按钮，一行一个，点一下滚到内容区对应那一段。
+       它没有「选中」这一说 —— 不筛题，点了就走，没有什么状态要一直亮着。
        条数由用户标过几个 tag 决定，可能很多；竖着排是为了名字长的也能看全 ——
        卡就这么点宽，横着摆的话长名字会把整行挤满，还得折行。
        align-items:flex-end 是让每颗药丸按自己的字面宽、贴着卡右边（不拉成整卡宽的条） */
@@ -537,14 +538,6 @@
     .qb-tag:hover {
       color: var(--text);
       background: var(--panel-hover);
-    }
-
-    /* 选中的那个：跟顶栏选中的模块同一档（accent 的淡底 + 一圈同色描边）。
-       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
-    .qb-tag.active {
-      color: #dce8ff;
-      background: rgba(91, 141, 239, .3);
-      border-color: rgba(91, 141, 239, .55);
     }
 
     /* 窄屏：左栏横过来变成顶上一条，不然 260px 会把题挤没 */
@@ -1179,13 +1172,6 @@
         modules: [],
         filterModuleId: null,
 
-        // 左栏那列标记里点中的那一颗。它不是筛子，是「滚到哪一段」：
-        //   空串 = 「未标记」那一项，也是内容区里头一段
-        //   其余 = 那个 tag 的名字，点一下就滚到它那一段（见 jumpToTag）
-        //   null = 一颗都不亮（开页时是它，模块里一道题都没有时也是它）
-        // 换个模块会自动选上头一个有题的那颗（见 pickFirstTag）
-        // 空串能当「未标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
-        activeTag: null,
         // 用过的所有 tag（不含空），每项是 { tag, count }，左栏那列按钮和
         // 「标记」下拉都按它建，内容区里段的先后也按它排（见 renderList）。
         // 清单是全量、不随选中哪个模块变（换个模块就少几个按钮，那就不像个清单了），
@@ -1532,7 +1518,8 @@
         tagCard.hidden = tagBar.hidden
         if (!any) return
 
-        // 空串 = 这一项（见 state.activeTag 的注释）。它对应内容区里头的头一段
+        // 空串当「未标记」的值用（tag 名不可能是空串，后端把空的存成 NULL），
+        // 它对应内容区里头的头一段
         if (state.tagNone > 0) tagBar.appendChild(tagChip('未标记', '', state.tagNone))
         shown.forEach(function(t) {
           tagBar.appendChild(tagChip(t.tag, t.tag, t.count))
@@ -1542,8 +1529,7 @@
       function tagChip(text, value, count) {
         var btn = document.createElement('button')
         btn.type = 'button'
-        // 亮的是「滚到的那一段」。开页一颗都不亮 —— 还没滚过
-        btn.className = 'qb-tag' + (state.activeTag === value ? ' active' : '')
+        btn.className = 'qb-tag'
         // 名字后面缀上题数，「未标记(22)」这样
         btn.textContent = text + '(' + count + ')'
         btn.addEventListener('click', function() {
@@ -1552,16 +1538,12 @@
         return btn
       }
 
-      // 点一颗标记：滚到内容区里那一段。
-      // 跟选模块不一样，这儿点同一颗也要滚 —— 手动滚远了想回去，再点一下是唯一的办法
+      // 点一颗标记：滚到内容区里那一段。点同一颗也要滚 —— 手动滚远了想回去，
+      // 再点一下是唯一的办法（它不像模块那样有「选中的那个」）
       function jumpToTag(value) {
-        state.activeTag = value
-        // 亮的挪到这颗上。整列重建最省事，就那几颗按钮
-        renderTagBar()
-
         // 段是现找的：段跟着题上的标记变，点的这一下才知道它在哪儿
         var sec = sectionByTag[value]
-        // 段不在就只亮不滚（这个标记的题刚被改没了，那一段也就没了），反正也没处去
+        // 段不在就什么也不做（这个标记的题刚被改没了，那一段也就没了），反正也没处去
         if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
 
@@ -1875,36 +1857,15 @@
         })
       }
 
-      // 模块选中项变了：除了重取，还得顺手存一份到后端，下次打开还是这个选法。
-      // 左栏点中的那个标记不存 —— 它只是这会儿滚到哪一段，不是个该记住的偏好
+      // 模块选中项变了：除了重取，还得顺手存一份到后端，下次打开还是这个选法
       function reloadPicked() {
         savePicked()
         renderModules()
-        // 滚回顶部：换的是另一批题，还停在上一批滚到的位置上，头一段就露不出来 ——
-        // 而上面刚选中的那颗（见 pickFirstTag）指的正是头一段
+        // 滚回顶部：换的是另一批题，还停在上一批滚到的位置上，头一段就露不出来
         mainBox.scrollTop = 0
         // 标记那份的数按这个模块重数，段的先后也按它排（见 renderList），
-        // 所以题得等它回来再取；选哪一颗同样要等数回来（见 pickFirstTag），
-        // 得在 renderTagBar 之前把它定下来
-        getTags().then(function() {
-          pickFirstTag()
-          renderTagBar()
-          return getList()
-        })
-      }
-
-      // 换了模块，左栏选上头一个有题的那颗（「未标记」也算一颗，它在最前）。
-      // 上一个模块点着的那个在这儿可能一道题都没有 —— 那颗压根不显示，
-      // 一列里一颗都不亮，看着像这列坏了。挑头一个亮着，指的正是内容区的头一段
-      function pickFirstTag() {
-        if (state.tagNone > 0) {
-          state.activeTag = ''
-          return
-        }
-
-        var shown = visibleTags()
-        // 一颗有题的都没有（这个模块是空的）：没得选，一颗都不亮
-        state.activeTag = shown.length ? shown[0].tag : null
+        // 所以题得等它回来再取
+        getTags().then(getList)
       }
 
       // 选一个模块。单选，已经选中的那个就不重来一遍（radio 点自己也压根不触发 change，
