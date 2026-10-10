@@ -70,9 +70,11 @@
       background: rgba(91, 141, 239, .35);
     }
 
-    /* 跟笔记页同款的细滚动条 */
+    /* 跟笔记页同款的细滚动条。height 是横滚动条的高度 —— 顶栏那排模块装不下时
+       会在条子里横着滑，不写这条它就用系统那根 17px 的粗条，把顶栏撑高一截 */
     ::-webkit-scrollbar {
       width: 8px;
+      height: 8px;
     }
 
     ::-webkit-scrollbar-thumb {
@@ -127,8 +129,7 @@
       margin: -20px 0 -20px -20px;
     }
 
-    /* 顶栏右边那一块：左边 tag 筛选器，右边「编辑」「新建题目」。
-       这一排原来在 tiku.html 里就是整个顶栏，现在挪进这一格，里面的排法照旧。
+    /* 顶栏右边那一块：左边模块筛选那一条，右边「显示所有答案」「新建题目」。
        那圈负 margin 跟 #area_1 是对称的：右边抵掉顶栏的 padding-right（顶栏自己又抵掉了
        body 的 padding-right），右边缘 = 屏幕最右；上下的 -20px 让它填满顶栏整条高度 ——
        两个都是顶栏的拉伸项，撑完一样高 */
@@ -138,51 +139,194 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      /* 这圈 padding 是给 tag 筛选器和那排按钮留的边距 —— 外框贴着屏幕角和 <header> 下沿，
-         里面的东西靠它退回来，不然按钮会直接顶在屏幕边上 */
+      /* 这圈 padding 是给模块那一条和那排按钮留的边距 —— 外框贴着屏幕角和 <header> 下沿，
+         里面的东西靠它退回来，不然模块块会直接顶在屏幕边上 */
       padding: 20px;
       /* 接上 #area_1 那半条，画到屏幕最右 */
       border-bottom: 1px solid var(--border-weak);
       margin: -20px -20px -20px 0;
     }
 
-    /* 顶上的 tag 筛选器：一排药丸按钮，单选，点中的那个亮着。
-       按钮数量由用户标过几个 tag 决定，可能很多，所以允许换行往下堆，不然这一行
-       撑宽了会把右边两个按钮挤歪。
-       flex:1 是把它从「一行排到底那么宽」压回可用宽度，多余的在它内部换行；
-       不写的话它会按所有按钮一行排完的宽度去要地方，右边那两个就没了 */
-    .qb-tagbar {
+    /* ===== 模块筛选（顶栏里横着排的那一条） ===== */
+
+    /* 横着排的一排模块：模块就那么几个、也不常动，横着排在顶上当一排签刚好
+       （竖着的那一版原来是左栏里的一张卡，现在跟标记筛选换了位置）。
+       装不下就横向滑 —— flex:1 + min-width:0 是把它从「所有模块排完那么宽」压回可用宽度、
+       多在它内部滑；不写的话它会按排完的宽度去要地方，右边那排按钮就没了 */
+    .module-card {
       flex: 1;
       min-width: 0;
       display: flex;
-      flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
     }
 
-    .qb-tag {
-      height: 28px;
-      padding: 0 12px;
-      font-family: inherit;
-      font-size: 13px;
+    /* 卡片名。横排时它不占一行，而是躺在这一排的最前面，当一个「这一排是模块」的小牌子。
+       字跟左栏标记那张卡的卡片名（.qb-tagcard-title）一个说法，只是那边占自己一行 */
+    .module-card-title {
+      flex: none;
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: var(--faint);
+    }
+
+    /* 一个模块 = 模块名 (+ 题数) + 尾巴上两个小按钮，里面还包着一个看不见的方框（见 .qb-check）。
+       整块用 label 包着：点哪都能勾，不用非得点到那个方框上。
+       每个模块是一个自己的圆角框，块间留缝，不然左右两个框贴一起看不出是两个。
+       width:auto + flex:none 是横排的规矩：别去撑满 —— 撑满的话一个模块就占满整条。
+       position:relative 是给下面那个藏起来的方框当锚点：不锚在自己这一块上的话，
+       键盘 Tab 到它时浏览器要把它滚进视野，这一条会跟着滑一下。
+       上下那点 padding 比原来竖排时少一截：它是跟右边那排 34px 的按钮并排站的，一样高才齐 */
+    .module-card-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: auto;
+      flex: none;
+      padding: 6px 10px;
+      font-size: 14px;
       color: var(--muted);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      background: transparent;
+      border-radius: 8px;
       cursor: pointer;
-      transition: color .15s ease, background .15s ease, border-color .15s ease;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
     }
 
-    .qb-tag:hover {
+    /* 模块名可能很长，一个名字撑满整条的话这一整排就只剩它了，所以封个顶、超出截断
+       （截断的这块，鼠标停上去有整块那条 title，能看全）。
+       min-width:0 是让 flex 子项肯收窄，否则 ellipsis 不会生效 */
+    .module-card-name {
+      max-width: 220px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* (5) 紧跟在模块名后面。flex:none 是必须的：名字被 ellipsis 截掉时别把它也一起挤没 */
+    .module-card-count {
+      flex: none;
+      font-size: 12px;
+      color: var(--faint);
+      /* 等宽数字，一排里那些括号能对齐 */
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 改名的 ✎。压暗常驻，不在 hover 时才冒出来：触屏没有 hover，藏起来就没人知道
+       这块能点。宽度固定，不然长名字 hover 时腾地方会让整排重排一下 */
+    .module-card-edit {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1;
+      color: var(--faint);
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+      opacity: .55;
+      transition: opacity .15s ease, color .15s ease, background .15s ease;
+    }
+
+    .module-card-item:hover .module-card-edit {
+      opacity: 1;
+    }
+
+    .module-card-edit:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, .1);
+    }
+
+    /* 删除（只有空模块才有这个 ✕）。跟 ✎ 共用上面的底子，hover 换成告警色。
+       得排在 .module-card-edit:hover 后面：两条特异性一样，靠先后决出胜负 */
+    .module-card-del:hover {
+      color: var(--danger);
+      background: rgba(255, 138, 128, .12);
+    }
+
+    /* 方框藏起来，但功能一样不少：点整块能勾、Tab 能到、空格能勾（label 包着它，
+       这些都还在）。不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
+       块亮不亮已经说明勾没勾，方框不必再露脸，让出来的地方给模块名。
+       原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 留着给下面那条 */
+    .qb-check {
+      position: absolute;
+      width: 0;
+      height: 0;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      opacity: 0;
+    }
+
+    /* 键盘走过来时把它亮出来：平时不显示不等于永远不显示，不然 Tab 到哪一块看不出来。
+       用 :focus-visible 不是 :focus —— 鼠标点一下之后别在原地留个圈 */
+    .qb-check:focus-visible {
+      position: static;
+      width: 15px;
+      height: 15px;
+      opacity: .9;
+    }
+
+    .module-card-item:hover {
       color: var(--text);
       background: var(--panel-hover);
     }
 
-    /* 选中的那个：跟左栏勾中的模块行同一档（accent 的淡底 + 一圈同色描边）。
-       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
-    .qb-tag.active {
+    /* 选中：底色比 hover 那档更实，边上再补一圈同色的，整块看着是亮的。
+       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在亮块上不该变灰 */
+    .module-card-item.active {
       color: #dce8ff;
       background: rgba(91, 141, 239, .3);
       border-color: rgba(91, 141, 239, .55);
+    }
+
+    .module-card-empty {
+      flex: none;
+      padding: 6px 10px;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    /* 那条「＋ 新建模块」，跟别的块一样是这一排里的一块 */
+    .module-card-add {
+      flex: none;
+    }
+
+    /* 行内表单（新建模块 / 模块改名 / 删模块确认）：横排下它们也是这一排里的一块，
+       输入框和两个按钮躺平并排。间距全交给 .module-card 的 gap */
+    .module-card-add-form,
+    .module-card-form {
+      display: flex;
+      flex: none;
+      gap: 6px;
+    }
+
+    .module-card-form-input {
+      flex: none;
+      width: 130px;
+    }
+
+    /* 删模块那块没有输入框，换一句问话顶在按钮前面。flex:none 是让它按整句要宽度，
+       不然会被挤窄、折成好几行，把这一排顶高 */
+    .module-card-form-tip {
+      flex: none;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    .module-card-form-btns {
+      display: flex;
+      gap: 6px;
     }
 
     /* 题卡最下面那一条：这道题现在的标记牌 +「编辑」「标记为」。
@@ -196,7 +340,7 @@
       margin-top: 10px;
     }
 
-    /* 当前这道题的标记，摆在「标记」按钮左边。跟上面那排筛选按钮长得像（本来就是一回事），
+    /* 这道题的标记，摆在「编辑」按钮左边。跟左栏那排标记药丸长得像（本来就是一回事），
        但按不动 —— 所以没有 hover、光标也保持默认，别让人以为是能点的 */
     .qb-taglabel {
       max-width: 240px;
@@ -213,15 +357,15 @@
       text-overflow: ellipsis;
     }
 
-    /* 右边那两个按钮。间距和贴边都交给外面那层（.qb-toprow-right 的 gap + .qb-tagbar 的
-       flex:1），这里只管自己这一小排。
-       那条 margin-left: auto 是给「一个 tag 都没标过」的时候留的：那时 tagBar 整个
-       hidden，前面没有 flex:1 顶着了，没这一条两个按钮会贴到左边去 */
+    /* 右边开关和「新建题目」那一小排。间距和贴边都交给外面那层
+       （.qb-toprow-right 的 gap + 前面 .module-card 的 flex:1），这里只管自己这一小排。
+       不用 margin-left: auto 顶着：模块那一条永远都在，也永远 flex:1，
+       它自己就把这排按钮推到右边去了 */
     .qb-toolbar {
+      flex: none;
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-left: auto;
     }
 
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
@@ -284,7 +428,7 @@
       border-top: 1px solid var(--border);
     }
 
-    /* 动作那几条：字用 accent —— 跟左栏「选择全部」那些动作一个说法 */
+    /* 动作那几条：字用 accent —— 跟「＋ 新建模块」那个动作一个说法 */
     .qb-tagmenu-act {
       color: var(--accent);
     }
@@ -317,11 +461,12 @@
     }
 
     /* 四块自己不带底色（跟 tiku.html 一样）：露出来的是 body 那层渐变，
-       有底色的是塞在里面的组件 —— 侧栏是 .module-card 的 var(--panel)，
-       题卡是 .qb-item 的 var(--panel-2) */
+       有底色的是塞在里面的组件 —— 左栏是 .qb-tagcard 的 var(--panel)，
+       题卡是 .qb-item 的 var(--panel-2)；顶栏那条里的模块块自己带描边，
+       那一条不带底色，跟原来 tag 筛选器在顶上时一样 */
 
     /* 左栏这一格：固定 260px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
-       它自己不带任何样式（边框、底色都是 .module-card 的），只是个槽位。
+       它自己不带任何样式（边框、底色都是 .qb-tagcard 的），只是个槽位。
        那几条负 margin 是把它从 body/#app 的内缩里拽出来：
        左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
        上边抵掉 #app 的 margin-top，上边缘正好压在 <header> 的下边缘上，中间不留缝；
@@ -330,7 +475,7 @@
     .qb-side {
       flex: none;
       width: 260px;
-      /* 里面是 .module-card，这圈 padding 就是卡片离这一格四边的距离 */
+      /* 里面是 .qb-tagcard，这圈 padding 就是卡片离这一格四边的距离 */
       padding: 20px;
       /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
          这 1px 从 260px 里吃，不会把右边推开 */
@@ -338,10 +483,12 @@
       margin: -20px 0 -20px -20px;
     }
 
-    /* 模块筛选卡片。宽度由上面那一格定死，这里不写 width。
-       max-height 顶着这一格的高度：模块多了在卡片里滚，不跟着 #app 一起拉高 ——
-       模块就几个，撑到整屏高就是个空框子 */
-    .module-card {
+    /* 标记筛选卡片：卡片名占一行，下面是一排药丸。
+       这张卡就是原来左栏里那张模块卡，位置跟顶栏的模块筛选对调了 ——
+       标记是随用随多出来的，竖着排在左栏里当一列；模块就那么几个，横着排在顶上。
+       宽度由上面那一格定死，这里不写 width。
+       max-height 顶着这一格的高度：标记多了在卡片里滚，不跟着 #app 一起拉高 */
+    .qb-tagcard {
       max-height: 100%;
       padding: 12px 8px;
       border: 1px solid var(--border);
@@ -350,7 +497,7 @@
       overflow-y: auto;
     }
 
-    .module-card-title {
+    .qb-tagcard-title {
       padding: 0 10px;
       margin-bottom: 8px;
       font-size: 12px;
@@ -359,186 +506,41 @@
       color: var(--faint);
     }
 
-    /* 一行 = 模块名 (+ 题数) + 行尾两个小按钮，里面还包着一个看不见的方框（见 .qb-check）。
-       整行用 label 包着：点哪都能勾，不用非得点到那个方框上。
-       每个模块是一个自己的圆角框，行间留缝，不然上下两条边贴一起看不出是几个框。
-       position:relative 是给下面那个藏起来的方框当锚点：不锚在自己这一行上的话，
-       键盘 Tab 到它时浏览器要把它滚进视野，页面会跳到顶上 */
-    .module-card-item {
-      position: relative;
+    /* 卡片里那排标记：一排药丸按钮，单选，点中的那个亮着。
+       条数由用户标过几个 tag 决定，可能很多；卡就那么点宽，装不下往下折行堆着 */
+    .qb-tagbar {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      /* 竖着给得比横着多：一行高一点更好点，尤其触屏。底下那排动作按钮共用这一条，
-         所以「全选」「清空」跟模块行一样高，一条栏看着是齐的 */
-      padding: 13px 10px;
-      margin-bottom: 6px;
-      font-size: 14px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .qb-tag {
+      height: 28px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
       color: var(--muted);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background .15s ease, color .15s ease, border-color .15s ease;
-    }
-
-    /* 模块名可能很长，撑破 240px 的栏就把整页挤歪了。min-width:0 是让 flex 子项肯收窄，
-       否则 ellipsis 不会生效 */
-    .module-card-name {
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* (5) 紧跟在模块名后面。flex:none 是必须的：名字被 ellipsis 截掉时别把它也一起挤没 */
-    .module-card-count {
-      flex: none;
-      font-size: 12px;
-      color: var(--faint);
-      /* 等宽数字，一栏的括号能对齐 */
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* 行尾那两个按钮推到卡片最右：名字和题数留在左边，中间那段空档由这条 margin 吃掉。
-       只给第一个（:first-of-type）—— 两个都给的话空档会摊在它俩中间，✎ 和 ✕ 就分家了。
-       名字长到挤满时没有空档，这条 auto 就是 0，不影响截断 */
-    .module-card-item button:first-of-type {
-      margin-left: auto;
-    }
-
-    /* 改名的 ✎。压暗常驻，不在 hover 时才冒出来：窄屏下左栏是一排可滑的按钮，
-       触屏没有 hover，藏起来就没人知道这行能点。宽度固定，不然长名字 hover 时
-       会因为腾地方而重排一下 */
-    .module-card-edit {
-      flex: none;
-      width: 20px;
-      height: 20px;
-      padding: 0;
-      font-family: inherit;
-      font-size: 12px;
-      line-height: 1;
-      color: var(--faint);
-      border: 0;
-      border-radius: 5px;
+      border-radius: 999px;
       background: transparent;
       cursor: pointer;
-      opacity: .55;
-      transition: opacity .15s ease, color .15s ease, background .15s ease;
+      transition: color .15s ease, background .15s ease, border-color .15s ease;
     }
 
-    .module-card-item:hover .module-card-edit {
-      opacity: 1;
-    }
-
-    .module-card-edit:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, .1);
-    }
-
-    /* 删除（只有空模块才有这个 ✕）。跟 ✎ 共用上面的底子，hover 换成告警色。
-       得排在 .module-card-edit:hover 后面：两条特异性一样，靠先后决出胜负 */
-    .module-card-del:hover {
-      color: var(--danger);
-      background: rgba(255, 138, 128, .12);
-    }
-
-    /* 方框藏起来，但功能一样不少：点整行能勾、Tab 能到、空格能勾（label 包着它，
-       这些都还在）。不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
-       行亮不亮已经说明勾没勾，方框不必再露脸，让出来的地方给模块名。
-       原生方框暗色下默认的蓝跟这套配色不是一回事，accent-color 留着给下面那条 */
-    .qb-check {
-      position: absolute;
-      width: 0;
-      height: 0;
-      margin: 0;
-      accent-color: var(--accent);
-      cursor: pointer;
-      opacity: 0;
-    }
-
-    /* 键盘走过来时把它亮出来：平时不显示不等于永远不显示，不然 Tab 到哪一行看不出来。
-       用 :focus-visible 不是 :focus —— 鼠标点一下之后别在原地留个圈 */
-    .qb-check:focus-visible {
-      position: static;
-      width: 15px;
-      height: 15px;
-      opacity: .9;
-    }
-
-    .module-card-item:hover {
+    .qb-tag:hover {
       color: var(--text);
       background: var(--panel-hover);
     }
 
-    /* 选中：底色比 hover 那档更实，边上再补一圈同色的，整张卡看着是亮的。
-       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在亮卡上不该变灰 */
-    .module-card-item.active {
+    /* 选中的那个：跟顶栏勾中的模块同一档（accent 的淡底 + 一圈同色描边）。
+       排在上面 :hover 后面，两条特异性一样，靠先后决出胜负 —— 压在选中那颗上不该变灰 */
+    .qb-tag.active {
       color: #dce8ff;
       background: rgba(91, 141, 239, .3);
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 面板最下「全选」「清空」并排一条，跟模块行一样占满整栏、上面留一样的缝 */
-    .module-card-acts {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-    }
-
-    /* 这两个是动作不是筛选项，所以共用 .module-card-item 的框，但抹掉 button 自带的底色和
-       字体（不改的话会是系统按钮的灰底 + Arial）。字用 accent：跟下面那些「勾/不勾」的
-       行区分开，一眼看出是能点的 */
-    .module-card-act {
-      flex: 1;
-      min-width: 0;
-      justify-content: center;
-      /* 缝由 .module-card-acts 的 margin-top 出，自己别再带一条，不然这一条会高出来 */
-      margin-bottom: 0;
-      font-family: inherit;
-      color: var(--accent);
-      background: transparent;
-    }
-
-    .module-card-empty {
-      padding: 6px 10px;
-      font-size: 13px;
-      color: var(--faint);
-    }
-
-    /* 左栏底部那条「＋ 新建模块」，跟上面模块行一样占满整栏 */
-    .module-card-add {
-      width: 100%;
-      margin-top: 8px;
-    }
-
-    /* 左栏里的行内表单：输入框一行、确定/取消一行 —— 240px 宽横着放不下三样。
-       新建模块、模块改名、删模块确认共用这一套 */
-    .module-card-form-input {
-      width: 100%;
-    }
-
-    /* 删模块那行没有输入框，换一句问话顶在上面。模块名可能很长，得让它断行 */
-    .module-card-form-tip {
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--muted);
-      word-break: break-word;
-    }
-
-    .module-card-form-btns {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-    }
-
-    /* 只有左栏底部那个新建表单要跟上面的「＋ 新建模块」隔开；
-       改名的表单是顶替掉某一行，得跟上下别的行贴齐 */
-    .module-card-add-form {
-      margin-top: 8px;
-    }
-
-    /* 窄屏时左栏横过来变成一排可横向滑的按钮，不然 240px 会把题目挤没 */
+    /* 窄屏：左栏横过来变成顶上一条，不然 260px 会把题挤没 */
     @media (max-width: 640px) {
       #app {
         flex-direction: column;
@@ -550,68 +552,27 @@
         display: none;
       }
 
-      /* 横过来之后这一格得撑满整行，不能再钉着 240px */
+      /* 顶栏那一条里装的是「模块那排 + 那排按钮」，窄屏挤不下就让它俩各占一行。
+         模块那条得给一整行（flex-basis:100%）—— 它 flex:1 的底子是 0，
+         光靠 wrap 永远也换不了行，只会被那排按钮挤成一条缝 */
+      .qb-toprow-right {
+        flex-wrap: wrap;
+      }
+
+      .module-card {
+        flex-basis: 100%;
+      }
+
+      /* 横过来之后这一格得撑满整行，不能再钉着 260px */
       .qb-side {
         width: auto;
       }
 
-      .module-card {
-        display: flex;
-        gap: 6px;
-        width: auto;
-        padding: 8px;
-        /* 横排的高度由内容定，别再跟着那一格算百分比 */
+      /* 标记那张卡也跟着躺平：药丸本来就是折行的排法，卡不用自己滚了，
+         高度由内容定，别再跟着这一格算百分比 */
+      .qb-tagcard {
         max-height: none;
-        overflow-x: auto;
-        overflow-y: hidden;
-      }
-
-      .module-card-title {
-        display: none;
-      }
-
-      .module-card-item {
-        width: auto;
-        flex: none;
-        /* 横排时行距由 .module-card 的 gap 管。留着这条 margin 的话只有模块行矮 6px，
-           旁边的「＋ 新建模块」跟它就不一样高了 */
-        margin-bottom: 0;
-      }
-
-      /* 建模块这两块也得躺平混进这一排。留 width:100% 的话它会占满整条，
-         把别的项挤成一团 —— 这里的 100% 是整条带子的宽，不是竖栏那 240px。
-         间距交给 .module-card 的 gap，自己那点 margin-top 要清掉 */
-      .module-card-add {
-        width: auto;
-        flex: none;
-        margin-top: 0;
-      }
-
-      /* 同上：横排的间距全交给 .module-card 的 gap */
-      .module-card-acts {
-        margin-top: 0;
-      }
-
-      .module-card-add-form,
-      .module-card-form {
-        display: flex;
-        gap: 6px;
-        flex: none;
-        margin-top: 0;
-      }
-
-      .module-card-form-input {
-        width: 130px;
-        flex: none;
-      }
-
-      /* 横排下这行问话跟输入框一样躺平：让它被压窄的话会折成好几行，把这排顶高 */
-      .module-card-form-tip {
-        flex: none;
-      }
-
-      .module-card-form-btns {
-        margin-top: 0;
+        overflow: visible;
       }
     }
 
@@ -693,7 +654,7 @@
       -webkit-user-select: none;
     }
 
-    /* 真身藏起来，但功能一样不少：Tab 能到、空格能拨（跟左栏 .qb-check 一个道理）。
+    /* 真身藏起来，但功能一样不少：Tab 能到、空格能拨（跟模块那排 .qb-check 一个道理）。
        不能用 display:none —— 那样表单控件就 Tab 不到了，功能是真没了。
        开没开由下面轨道的样子说，这个方框不必露脸。
        0×0 + absolute 是为了不占位，同时焦点还在它身上（轨道靠 :focus-visible 亮） */
@@ -766,7 +727,7 @@
       background: var(--panel-2);
     }
 
-    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟左栏勾中的那一行同一档
+    /* 这题属于哪个模块，顶在题目同一行的前面。底色跟顶栏勾中的那一行同一档
        （accent 的淡底），扫一眼就知道是标签不是题目正文 */
     .qb-badge {
       display: inline-block;
@@ -965,7 +926,7 @@
       width: 100%;
     }
 
-    /* 小号按钮：给左栏"＋ 新建模块""确定/取消"这种行内操作用，
+    /* 小号按钮：给顶栏"＋ 新建模块""确定/取消"这种行内操作用，
        用默认尺寸会把那一行撑得比上面两个 textarea 还重 */
     .qb-btn-sm {
       height: 30px;
@@ -994,17 +955,39 @@
 </head>
 
 <body>
-  <!-- 顶栏：#area_1 空着只占位，#area_2 里是 tag 筛选器 +「编辑」「新建题目」。
-       合一行是为了省一条高度 —— 卡片是按窗口分配剩下的高度（见 .qb-item），
+  <!-- 顶栏：#area_1 空着只占位，#area_2 里是模块筛选 +「显示所有答案」「新建题目」。
+       合一行是为了省一条高度 —— 题是按窗口分配剩下的高度（见 .qb-main），
        上面少占一条它就多一条 -->
   <header class="qb-toprow">
     <div id="area_1" class="qb-toprow-left">题库 - 试卷模式</div>
 
     <div id="area_2" class="qb-toprow-right">
-      <!-- tag 筛选器，单选：未标记 / 每个用过的 tag / 全部。
-           一个 tag 都没标过时整排不显示（判断在 renderTagBar 里），
-           按钮是 JS 按 state.tags 现建的 -->
-      <div id="tagBar" class="qb-tagbar" hidden></div>
+      <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
+           一个都不勾就什么都不显示（拦在 getList 里）—— 所以「全部」也是一种勾法，
+           把每个模块都勾上，不是一个不勾。
+           勾选只影响取数：重新拉列表，右边列出来的就只剩这些模块里的题。
+           模块块是 JS 按 state.modules 现建的，插在 #modEmpty 前面（这一排是 flex 横排，
+           所以不能给它们再套一层容器，套了这一排就塌成竖的了）。
+           这排原来是左栏那张竖着的卡，跟标记筛选换了位置：模块就那么几个、也不常动，
+           横着排在顶上当一排签就够；标记会一条条多出来，那边才需要竖向的一列 -->
+      <div id="modCard" class="module-card">
+        <div class="module-card-title">模块</div>
+
+        <div id="modEmpty" class="module-card-empty" hidden>还没有模块</div>
+
+        <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
+             建完不自动勾上：新模块是空的，勾了右边立刻就是空的 -->
+        <button id="modAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
+
+        <!-- 输入框 + 两个按钮并排躺进这一排（见 .module-card-add-form） -->
+        <div id="modAddForm" class="module-card-add-form" hidden>
+          <input id="modName" class="qb-input module-card-form-input" placeholder="模块名">
+          <div class="module-card-form-btns">
+            <button id="modAddOk" class="qb-btn qb-btn-sm">确定</button>
+            <button id="modAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
+          </div>
+        </div>
+      </div>
 
       <div class="qb-toolbar">
         <!-- 开关：开着时每题一进来答案就摊着（判断在 state.showAllAnswers）。
@@ -1021,30 +1004,16 @@
   </header>
 
   <div id="app">
-    <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
-         一个都不勾就什么都不显示（拦在 getList 里），要看全部得点面板最下那个「全选」——
-         所以「全部」也是一种勾选，不是一个不勾。
-         勾选只影响取数：重新拉列表，右边列出来的就只剩这些模块里的题。
-         模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
-         所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
     <div id="area_3" class="qb-side">
-      <div class="module-card">
-        <div class="module-card-title">模块</div>
+      <!-- 标记筛选卡片，单选：未标记 / 每个用过的 tag / 全部。
+           一个 tag 都没标过时整张卡不显示（判断在 renderTagBar 里）——
+           光剩「标记」两个字加一个空框杵在左栏，比不显示更碍眼。
+           药丸是 JS 按 state.tags 现建的。这卡原来在顶栏，位置跟模块筛选对调了。
+           一开始就 hidden：要等 /tiku/tags 回来才知道有没有标记，先亮出来会闪一下空框 -->
+      <div id="tagCard" class="qb-tagcard" hidden>
+        <div class="qb-tagcard-title">标记</div>
 
-        <div id="sideEmpty" class="module-card-empty" hidden>还没有模块</div>
-
-        <!-- 建模块的入口也放这儿：翻着题想起该分个类，不用先开「新建题目」绕一趟。
-             建完不自动勾上：新模块是空的，勾了右边立刻就是空的 -->
-        <button id="sideAddBtn" class="qb-btn qb-btn-ghost qb-btn-sm module-card-add">＋ 新建模块</button>
-
-        <!-- 240px 宽横着放不下输入框 + 两个按钮，所以分两行 -->
-        <div id="sideAddForm" class="module-card-add-form" hidden>
-          <input id="sideName" class="qb-input module-card-form-input" placeholder="模块名">
-          <div class="module-card-form-btns">
-            <button id="sideAddOk" class="qb-btn qb-btn-sm">确定</button>
-            <button id="sideAddCancel" class="qb-btn qb-btn-ghost qb-btn-sm">取消</button>
-          </div>
-        </div>
+        <div id="tagBar" class="qb-tagbar" hidden></div>
       </div>
     </div>
 
@@ -1077,7 +1046,7 @@
           <textarea id="aInput" class="qb-textarea" placeholder="答案"></textarea>
         </div>
 
-        <!-- 这里只挑现成的模块，建模块的入口只在左栏那一个 -->
+        <!-- 这里只挑现成的模块，建模块的入口只在顶栏那一个 -->
         <div class="qb-field">
           <label>模块</label>
           <select id="moduleSelect" class="qb-select qb-select-block"></select>
@@ -1124,16 +1093,19 @@
       'use strict'
 
       // ===== 页面上的固定元素 =====
-      var side = document.querySelector('.module-card')
-      var sideEmpty = document.getElementById('sideEmpty')
-      var sideAddBtn = document.getElementById('sideAddBtn')
-      var sideAddForm = document.getElementById('sideAddForm')
-      var sideName = document.getElementById('sideName')
-      var sideAddOk = document.getElementById('sideAddOk')
-      var sideAddCancel = document.getElementById('sideAddCancel')
+      // 模块那一条在顶栏(#area_2)里，横着排；建模块的入口也在这儿
+      var modCard = document.getElementById('modCard')
+      var modEmpty = document.getElementById('modEmpty')
+      var modAddBtn = document.getElementById('modAddBtn')
+      var modAddForm = document.getElementById('modAddForm')
+      var modName = document.getElementById('modName')
+      var modAddOk = document.getElementById('modAddOk')
+      var modAddCancel = document.getElementById('modAddCancel')
 
       var allAnswerCheck = document.getElementById('allAnswerCheck')
       var createBtn = document.getElementById('createBtn')
+      // 标记那张卡在左栏(#area_3)，卡和里面那排药丸一起由 renderTagBar 管
+      var tagCard = document.getElementById('tagCard')
       var tagBar = document.getElementById('tagBar')
       var emptyBox = document.getElementById('emptyBox')
       // 筛出来的题全摞在这儿，一道一张，卡片自己由 buildCard 现建
@@ -1164,34 +1136,34 @@
         list: [],
         // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每道题一进来就是摊开的，
         // 单张那个「收起答案」照样能收（重新取一遍数又按这个默认来）。
-        // 跟左栏勾选一样存在后端（vb_user_info.tiku_options），下次打开还是它
+        // 跟模块那排勾选一样存在后端（vb_user_info.tiku_options），下次打开还是它
         showAllAnswers: false,
 
-        // 模块。modules 只装真模块；filterModuleIds 是左栏勾中的那些。
+        // 模块。modules 只装真模块；filterModuleIds 是顶栏勾中的那些。
         // 空数组 = 一个都没勾，右边就不显示题（判断在 getList 里），
         // 里面出现 0 = 勾了「默认」（没归模块的题）
         // 勾中的这几个存在后端（vb_user_info.tiku_options），下次打开还是它们
         modules: [],
         filterModuleIds: [],
 
-        // 顶上 tag 筛选器选中的那个，跟上面那个模块勾选是两个独立的筛子（取数时是「与」）：
+        // 左栏 tag 筛选器选中的那个，跟上面那个模块勾选是两个独立的筛子（取数时是「与」）：
         //   空串 = 「无标记」那一项，也是开页默认 —— 新题进来先没标记，一打开就该看到它们
         //   null = 「全部」，不按标记筛
         //   其余 = 那个 tag 的名字
         // 空串能当「无标记」的值用，是因为 tag 名不可能是空串 —— 后端把空的存成 NULL
         filterTag: '',
-        // 用过的所有 tag（不含空），每项是 { tag, count }，顶上那排筛选按钮和
+        // 用过的所有 tag（不含空），每项是 { tag, count }，左栏那排筛选按钮和
         // 「标记」下拉都按它建。跟模块勾选无关，是全量 —— 按钮上写着 5，
         // 勾完却只出来 3 道，那是自相矛盾
         tags: [],
-        // 顶上那排两头的数字：「未标记」和「全部」各有多少道题。这两项不是真标记
+        // 左栏那排两头的数字：「未标记」和「全部」各有多少道题。这两项不是真标记
         //（一个是 NULL，一个是所有），进不了上面的 tags，由 /tiku/tags 单独给
         tagNone: 0,
         tagAll: 0,
         // 「默认」那一栏的题数（module_id = 0）。它不是一个真模块，进不了 modules，
         // 由 /tiku/modules 单独给
         uncategorized: 0,
-        // 正在改名的是哪个模块（左栏那一行换成输入框）。0 = 没在改
+        // 正在改名的是哪个模块（那一行换成输入框）。0 = 没在改
         editingModuleId: 0,
         // 正在确认删除的是哪个模块（那一行换成问话 + 删除/取消）。0 = 没有
         deletingModuleId: 0,
@@ -1201,7 +1173,7 @@
         // 弹窗在改哪道题：0 = 新建，>0 = 编辑这道题的 id。标题和提交的接口都看它
         editingId: 0,
         // 弹窗里选中的模块。跟 select 的显示值分开记：select.value 是字符串，
-        // 存成数字，跟接口和左栏那些 id 一个口径
+        // 存成数字，跟接口和顶栏那些 id 一个口径
         formModuleId: 0,
       }
 
@@ -1224,7 +1196,7 @@
        * 所以 onOk 里只管成功之后干什么，不用再抄一遍这套判断。
        * failText 是拿不到后端 msg 时（HTTP 出错、响应不是 JSON）的兜底话术。
        *
-       * onOk 可以不传：存一下就走、不看返回值的调用（比如左栏勾选），
+       * onOk 可以不传：存一下就走、不看返回值的调用（比如勾模块），
        * 不必为了凑参数写个空函数。
        */
       function req(method, url, data, failText, onOk) {
@@ -1273,7 +1245,7 @@
 
       // 题目的模块名：题目只存了 module_id，名字得回 state.modules 里查。
       // 0（加模块字段之前的老数据）和查不到的（模块已经不在了）都算「默认」，
-      // 跟左栏那一栏一个说法
+      // 跟顶栏那一栏一个说法
       function moduleName(id) {
         for (var i = 0; i < state.modules.length; i++) {
           if (state.modules[i].id === id) return state.modules[i].name
@@ -1281,28 +1253,8 @@
         return '默认'
       }
 
-      // 左栏最下面那两个动作：「选择全部」= 每一行都勾上，「清空」= 一个都不勾。
-      // 它们不是可勾的筛选项，是两个按钮，共用 .module-card-item 那个圆角框的外壳
-      function sideActions() {
-        var wrap = document.createElement('div')
-        wrap.className = 'module-card-acts'
-        wrap.appendChild(sideActBtn('全选', '勾选下面所有模块', pickAllModules))
-        wrap.appendChild(sideActBtn('清空选择', '取消勾选所有模块', clearPicked))
-        return wrap
-      }
-
-      function sideActBtn(text, title, onClick) {
-        var btn = document.createElement('button')
-        btn.type = 'button'
-        btn.className = 'module-card-item module-card-act'
-        btn.title = title
-        btn.textContent = text
-        btn.addEventListener('click', onClick)
-        return btn
-      }
-
-      // 左栏一行 = 方框 + 名字 (+ 题数)
-      function sideRow(opt) {
+      // 模块一行 = 方框 + 名字 (+ 题数)
+      function moduleRow(opt) {
         var row = document.createElement('label')
         row.className = 'module-card-item' + (opt.active ? ' active' : '')
         row.title = opt.title
@@ -1338,7 +1290,7 @@
         return row
       }
 
-      // 左栏行尾那种小图标按钮（改名、删除）
+      // 模块行尾那种小图标按钮（改名、删除）
       function rowBtn(className, title, glyph, onClick) {
         var btn = document.createElement('button')
         btn.className = className
@@ -1349,7 +1301,7 @@
         return btn
       }
 
-      // 改名那一行：把整行换成一个输入框 + 确定/取消，样式跟左栏底部的新建表单共用
+      // 改名那一行：把整行换成一个输入框 + 确定/取消，样式跟顶栏那个新建表单共用
       function moduleEditRow(m) {
         var form = document.createElement('div')
         form.className = 'module-card-form'
@@ -1421,16 +1373,15 @@
       }
 
       function renderModules() {
-        // 整栏重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
+        // 整条重建：勾选行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
-        // 底下那排动作也得一起清（它是个容器，身上没有 .module-card-item）
-        var old = side.querySelectorAll('.module-card-item, .module-card-acts, .module-card-form')
+        var old = modCard.querySelectorAll('.module-card-item, .module-card-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
         var rows = [
           // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
           // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）
-          sideRow({
+          moduleRow({
             name: '默认',
             title: '没有归模块的题',
             count: state.uncategorized,
@@ -1457,7 +1408,7 @@
             return
           }
 
-          rows.push(sideRow({
+          rows.push(moduleRow({
             name: m.name,
             title: m.name,
             count: m.count,
@@ -1479,13 +1430,9 @@
           }))
         })
 
-        for (var j = 0; j < rows.length; j++) side.insertBefore(rows[j], sideEmpty)
+        for (var j = 0; j < rows.length; j++) modCard.insertBefore(rows[j], modEmpty)
 
-        // 「全选」「清空」钉在面板最下（appendChild 就是卡片最后一个孩子，
-        // 排在「＋ 新建模块」和它那个表单后面）。它是这一栏的收尾动作，跟着模块行排在上面会挡路
-        side.appendChild(sideActions())
-
-        sideEmpty.hidden = state.modules.length > 0
+        modEmpty.hidden = state.modules.length > 0
 
         // 插进文档才 focus 得上（光建出来还没挂上去的元素拿不到焦点）。
         // 光标放末尾：多数是改几个字，不是整个重写
@@ -1495,14 +1442,15 @@
         }
       }
 
-      // 顶上那排 tag 筛选器。两头是固定两项：「未标记」在头，「全部」在尾，
-      // 中间才是用过的 tag —— 用得最多的那两个正好落在两端，不用在一排 tag 里找
+      // 左栏那张卡里的 tag 筛选器。两头是固定两项：「未标记」在头，「全部」在尾，
+      // 中间才是用过的 tag —— 用得最多的那两个正好落在两端，不用在一排 tag 里找。
+      // 卡和里面那排药丸一起显隐：一个 tag 都没标过时，光剩「标记」两个字加一个空框
+      // 杵在左栏里，比整张卡不显示更碍眼
       function renderTagBar() {
         tagBar.innerHTML = ''
 
-        // 一个 tag 都没标过时整排不显示：这时候「全部」和「未标记」是一回事，
-        // 摆一排按钮只是占地方，还把这页顶得往下缩
         tagBar.hidden = !state.tags.length
+        tagCard.hidden = tagBar.hidden
         if (tagBar.hidden) return
 
         // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
@@ -1528,12 +1476,12 @@
       }
 
       // 单选：点了谁就是谁。再点一下已经选中的那个不重来一遍
-      //（跟左栏「选择全部」点两下不重取一个道理）
+      //（跟勾模块一个道理：勾没变就不重取数）
       function pickTag(value) {
         if (state.filterTag === value) return
         state.filterTag = value
         reloadList()
-        // 左栏括号里那些数是按标记数出来的，换了筛子得重取一遍。
+        // 模块那些括号里数是按标记数出来的，换了筛子得重取一遍。
         // reloadList 里只是先按旧数重画，好让点下去立刻有反应
         getModules()
       }
@@ -1694,7 +1642,7 @@
         })
       }
 
-      // 上次在左栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
+      // 上次在顶栏勾了哪几个模块。题目和模块清单在库里，这个只是一份页面偏好，
       // 后端存在 vb_user_info 的 tiku_options 列。
       // 得先把它拿回来再取别的：题目是按勾选筛的（getList），先取就白筛一次
       function getPicked() {
@@ -1703,7 +1651,7 @@
         }).then(function() {
           // 成败都往下走：读不到就当一个都没勾（跟以前一样），页面照常能打开
           getModules()
-          // 顶上那排 tag 得等它回来才知道有没有、有哪几个
+          // 左栏那排 tag 得等它回来才知道有没有、有哪几个
           getTags()
           getList()
         })
@@ -1721,7 +1669,7 @@
       }
 
       // 标记那个筛子拼成一段查询串，getList 和 getModules 共用。
-      // 左栏括号里那个数也是按这个筛子数出来的，两边的筛子得是同一个，
+      // 顶栏模块括号里那个数也是按这个筛子数出来的，两边的筛子得是同一个，
       // 不然「模块后面写着 2」而右边一道都翻不出来。
       // 选了「全部」就什么都不带；「没标记」那项得单给一个参数 ——
       // 在这儿 tag= 空串已经是「不筛」了，一个值扛不了两种意思
@@ -1746,7 +1694,7 @@
         })
       }
 
-      // 用过的所有标记，给顶上那排筛选按钮和「标记」下拉建按钮用。跟模块清单一样是
+      // 用过的所有标记，给左栏那排筛选按钮和「标记」下拉建按钮用。跟模块清单一样是
       // 「页面元数据」，改了题目的标记之后要重取一次（新标记要多一个按钮，用没了的得下去）。
       // 返回这条请求链：调用方要接着重取列表，串着走，别并发
       function getTags() {
@@ -1799,9 +1747,9 @@
         })
       }
 
-      // 筛选条件变了（左栏模块勾选、顶上 tag）都走这里：重新取数，
+      // 筛选条件变了（顶栏模块勾选、左栏 tag）都走这里：重新取数，
       // 列出来的范围和计数都跟着新列表走，因为 list 本身就是筛过的。
-      // 这儿先重画的是「筛选条件自己」那两处（顶上那排 tag、左栏那排勾选），
+      // 这儿先重画的是「筛选条件自己」那两处（左栏那排 tag、顶栏那排勾选），
       // 点下去立刻得亮；题卡等 getList 回来再换（它就是按新筛子取的，画两遍白搭）
       function reloadList() {
         renderTagBar()
@@ -1810,7 +1758,7 @@
       }
 
       // 模块勾选变了：除了重取，还得顺手存一份到后端，下次打开还是这个勾法。
-      // 顶上那个 tag 不存 —— 它只是这会儿想看的范围，不是个该记住的偏好
+      // 左栏那个 tag 不存 —— 它只是这会儿想看的范围，不是个该记住的偏好
       function reloadPicked() {
         savePicked()
         reloadList()
@@ -1827,50 +1775,23 @@
         reloadPicked()
       }
 
-      // 点「选择全部」= 左栏每一行都勾上。「默认」也是一行，一起勾 ——
-      // 漏掉它的话，按钮叫「全部」却看不到没归模块的题
-      function pickAllModules() {
-        var all = [0]
-        for (var i = 0; i < state.modules.length; i++) all.push(state.modules[i].id)
+      // ===== 顶栏建模块 =====
 
-        // 已经全勾上了就没必要再取一遍数（点两下不该把题翻回第一页）
-        var same = all.length === state.filterModuleIds.length
-        all.forEach(function(id) {
-          if (state.filterModuleIds.indexOf(id) < 0) same = false
-        })
-        if (same) return
-
-        // 全勾上就是把每个模块的 id 都放进去。这也是现在唯一能看全部题的办法 ——
-        // 空数组是「一个都没勾」，右边是空的
-        state.filterModuleIds = all
-        reloadPicked()
+      function startModuleAdd() {
+        modAddForm.hidden = false
+        modAddBtn.hidden = true
+        modName.focus()
       }
 
-      // 点「清空」= 一个都不勾，右边跟着空掉（没勾就没有题，判断在 getList 里）。
-      // 跟 pickAllModules 一样，本来就空就别再取一遍数
-      function clearPicked() {
-        if (!state.filterModuleIds.length) return
-        state.filterModuleIds = []
-        reloadPicked()
-      }
-
-      // ===== 左栏建模块 =====
-
-      function openSideAdd() {
-        sideAddForm.hidden = false
-        sideAddBtn.hidden = true
-        sideName.focus()
-      }
-
-      function cancelSideAdd() {
-        sideAddForm.hidden = true
-        sideAddBtn.hidden = false
-        sideName.value = ''
+      function cancelModuleAdd() {
+        modAddForm.hidden = true
+        modAddBtn.hidden = false
+        modName.value = ''
       }
 
       // 建完只把行收起，不动勾选（新模块是空的，勾上右边立刻就是空的）
-      function addSideModule() {
-        var name = sideName.value.trim()
+      function createModule() {
+        var name = modName.value.trim()
         if (!name) {
           toast('模块名不能为空')
           return
@@ -1880,7 +1801,7 @@
           // 新模块还没题，count 是 0
           state.modules.push({ id: data.id, name: data.name, count: 0 })
           toast('模块已创建')
-          cancelSideAdd()
+          cancelModuleAdd()
           renderModules()
         })
       }
@@ -1909,7 +1830,7 @@
         }
 
         req('POST', '/tiku/updateModule', { id: id, name: name }, '改名失败', function(data) {
-          // 左栏这一行、弹窗下拉里的模块名都从 state.modules 读，改这里就够了；
+          // 顶栏这一行、弹窗下拉里的模块名都从 state.modules 读，改这里就够了；
           // 题目是靠 module_id 挂着的，改名不动它们
           for (var i = 0; i < state.modules.length; i++) {
             if (state.modules[i].id === data.id) state.modules[i].name = data.name
@@ -1941,7 +1862,7 @@
 
         req('POST', '/tiku/deleteModule', { id: id }, '删除失败', function() {
           // 删掉的正好是勾着的那个模块的话，勾也得去掉：留着这个 id，
-          // 列表会一直按它筛（筛出来是空的），左栏却已经没有这一行了
+          // 列表会一直按它筛（筛出来是空的），顶栏却已经没有这一行了
           var i = state.filterModuleIds.indexOf(id)
           if (i >= 0) {
             state.filterModuleIds.splice(i, 1)
@@ -1949,7 +1870,7 @@
             savePicked()
           }
 
-          // 模块清单和题目列表都得重取：左栏少一行，按它筛的入口也没了。
+          // 模块清单和题目列表都得重取：顶栏少一行，按它筛的入口也没了。
           // 两个都是拿到响应才 render，这里不用再补一次
           getModules()
           getList()
@@ -1970,7 +1891,7 @@
         qInput.value = q ? q.question : ''
         aInput.value = q ? q.answer : ''
         // 编辑：就是它原来那个模块（0 = 未归类，下拉里对应「默认」那项）。
-        // 新建：跟左栏勾中的第一个走 —— 左栏勾着模块，多半就是要往里加题。
+        // 新建：跟顶栏勾中的第一个走 —— 勾着模块，多半就是要往里加题。
         // 一个都没勾时没有可跟的，落「默认」。
         // 勾了「默认」的话第一个就是 0，`|| 0` 正好还是它
         state.formModuleId = q ? q.module_id : (state.filterModuleIds[0] || 0)
@@ -2039,9 +1960,9 @@
           // 重新取一遍数就够了：列表按 id 倒序，新建的那道排在最前，露在头一张；
           // 编辑的那道还在原处，取回来的内容跟着变
           getList()
-          // 左栏的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
+          // 顶栏模块的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
           getModules()
-          // 顶上那排括号里的数也跟着动（新题一定没标记，是「未标记」和「全部」各 +1）。
+          // 左栏那排括号里的数也跟着动（新题一定没标记，是「未标记」和「全部」各 +1）。
           // getTags 只管重画那排按钮、不重取列表，跟上面两个请求并发跑没关系
           getTags()
         }).then(function() {
@@ -2150,14 +2071,14 @@
           renderList()
           toast(data.tag ? '已保存标记' : '已去掉标记')
 
-          // 下拉和顶上那排筛选按钮跟着动：新标记要多一条，用没了的得下去。
+          // 下拉和左栏那排筛选按钮跟着动：新标记要多一条，用没了的得下去。
           // 然后重取列表 —— 正按某个标记筛着的时候把这道题改成别的标记，
           // 它就够不上这个筛子了，留在列表里看着像筛错了。
           // 串着来（getTags 里可能刚把筛子收回「全部」，得按新的筛子取）
           getTags().then(function() {
             getList()
             // getTags 里可能刚把筛子从「这个标记」收回「全部」（最后一题改掉标记就是这情况），
-            // 那样左栏括号里的数也得跟着重数一遍；没收回的话这次请求就是白跑一趟，
+            // 那样顶栏括号里的数也得跟着重数一遍；没收回的话这次请求就是白跑一趟，
             // 认了 —— 比在这儿再判一遍「筛子到底变没变」便宜
             getModules()
           })
@@ -2173,13 +2094,13 @@
 
       // ===== 事件 =====
 
-      sideAddBtn.addEventListener('click', openSideAdd)
-      sideAddOk.addEventListener('click', addSideModule)
-      sideAddCancel.addEventListener('click', cancelSideAdd)
-      sideName.addEventListener('keydown', function(e) {
+      modAddBtn.addEventListener('click', startModuleAdd)
+      modAddOk.addEventListener('click', createModule)
+      modAddCancel.addEventListener('click', cancelModuleAdd)
+      modName.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
           e.preventDefault()
-          addSideModule()
+          createModule()
         }
       })
 
@@ -2232,8 +2153,8 @@
           return
         }
 
-        // 弹窗没开时，左栏那几行内联表单才是要接键盘的：Esc 把它们收掉。
-        // 开着的那一行自己会处理回车（见 moduleEditRow / sideName 那两处）
+        // 弹窗没开时，模块那几行内联表单才是要接键盘的：Esc 把它们收掉。
+        // 开着的那一行自己会处理回车（见 moduleEditRow / modName 那两处）
         if (mask.hidden) {
           if (state.editingModuleId) {
             if (e.key === 'Escape') cancelModuleEdit()
@@ -2244,8 +2165,8 @@
             cancelModuleDelete()
             return
           }
-          if (!sideAddForm.hidden) {
-            if (e.key === 'Escape') cancelSideAdd()
+          if (!modAddForm.hidden) {
+            if (e.key === 'Escape') cancelModuleAdd()
             return
           }
           return
