@@ -1378,16 +1378,39 @@
         return form
       }
 
+      // 顶栏那条里看得见的几行：只留还有题的。
+      // 一道题都没有的点下去右边是空的，摆在那儿就是个死选项。
+      // 数（m.total）是这个模块一共几道题，不随当前标记变，见 getModules
+      function visibleModules() {
+        return state.modules.filter(function(m) {
+          return m.total > 0
+        })
+      }
+
+      // 这条上看得见的几项，按显示顺序（「默认」在前）。跟上面那行不是一个东西：
+      // 「默认」不在 modules 清单里，但它是头一颗药丸，判断「还看不看得见」时得算上
+      function visibleModuleIds() {
+        var ids = []
+        if (state.uncategorized > 0) ids.push(0)
+        visibleModules().forEach(function(m) {
+          ids.push(m.id)
+        })
+        return ids
+      }
+
       function renderModules() {
         // 整条重建：模块行和（可能开着的）改名行一起清掉。模块就几条，
         // 挑哪几行变了再改的代码比省下的这点 DOM 操作贵
         var old = modCard.querySelectorAll('.module-card-item, .module-card-form')
         for (var i = 0; i < old.length; i++) old[i].remove()
 
-        var rows = [
-          // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
-          // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）
-          moduleRow({
+        var rows = []
+
+        // 没归模块的题：加模块字段之前建的老数据 module_id 就是 0，也不是一个真模块，
+        // 所以不进 modules 清单（弹窗下拉里那一项是另外写死的，跟这里无关）。
+        // 一道都没有时跟空模块一样不显示 —— 摆在那儿点下去右边是空的
+        if (state.uncategorized > 0) {
+          rows.push(moduleRow({
             name: '默认',
             title: '没有归模块的题',
             // getModules 不带标记筛子，所以这个数就是这个栏里一共几道题
@@ -1396,13 +1419,13 @@
             onChange: function() {
               pickModule(0)
             },
-          }),
-        ]
+          }))
+        }
 
         // 正在改名的那一行换成输入框，建好后要聚焦，所以留个引用
         var editInput = null
 
-        state.modules.forEach(function(m) {
+        visibleModules().forEach(function(m) {
           if (m.id === state.editingModuleId) {
             var form = moduleEditRow(m)
             editInput = form.querySelector('.module-card-form-input')
@@ -1428,7 +1451,9 @@
               startModuleEdit(m.id)
             },
             // 只有一道题都没有的模块给删除按钮，有题的连按钮都不出现
-            //（后端也照这个拦，不靠页面这一层）
+            //（后端也照这个拦，不靠页面这一层）。
+            // 空模块现在压根不在这条上显示（见 visibleModules），所以这个按钮
+            // 眼下长不出来
             onDelete: m.total === 0 ? function() {
               startModuleDelete(m.id)
             } : null,
@@ -1665,10 +1690,10 @@
           state.filterModuleId = ids.length ? Number(ids[0]) : null
         }).then(function() {
           // 成败都往下走：读不到就当一个都没选（跟以前一样），页面照常能打开
-          getModules()
-          // 左栏那列 tag 得等它回来才知道有没有、有哪几个；它还可能把筛子挪到别的项上
-          //（见 getTags），所以题排在它后头取
-          getTags().then(getList)
+          // 模块和标记两份都可能把筛子挪走（见 getModules / getTags 各自那段），
+          // 所以列表排在它俩后头取：不然它按一个马上要变的筛子取一遍，
+          // 结果跟这条上亮着的那颗对不上
+          getModules().then(getTags).then(getList)
         })
       }
 
@@ -1697,9 +1722,22 @@
       // 不随当前看着哪个标记变（跟左边那列药丸的题数不一样）。
       // 后端那边 count 是筛过的、total 是全部的，这儿两个值一样，页面取 total
       function getModules() {
-        req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
+        return req('GET', '/tiku/modules', null, '模块加载失败', function(data) {
           state.modules = data.modules || []
           state.uncategorized = data.uncategorized || 0
+
+          // 正选着的那一项得在这条上还看得见（见 renderModules），看不见了就得挪走：
+          // 一个模块的最后一题挪到别的模块去了、或者「默认」里那几道都归了模块，
+          // 都是这情况。不然右边按一个看不见的项筛着，一直空着，
+          // 这条上还没有哪一颗是亮的。
+          // 挪到这条上头一个看得见的（「默认」算头一个），一个都没有就是题库空着，
+          // 退回「没选」—— 跟刚打开时一样，右边照旧提示去筛
+          var pickedIds = visibleModuleIds()
+          if (state.filterModuleId !== null && pickedIds.indexOf(state.filterModuleId) < 0) {
+            state.filterModuleId = pickedIds.length ? pickedIds[0] : null
+            savePicked()
+          }
+
           renderModules()
           // 徽章上的模块名是这个清单里查的。两个请求并发，列表先回来的话徽章
           // 会先按空清单画成「默认」，得跟着重画一次
@@ -1987,13 +2025,13 @@
             renderModules()
           }
 
-          // 顶栏模块的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
-          getModules()
-          // 左栏「未标记」后面那个数也跟着动（新题一定没标记，是它 +1）；
-          // 改了标记还可能让正筛着的那项在这列里没了，那样 getTags 会把筛子挪走，
-          // 所以列表得排在它后头取。列表本身按 id 倒序，新建的那道排在最前，露在头一张；
-          // 编辑的那道还在原处，取回来的内容跟着变
-          getTags().then(getList)
+          // 顶栏模块的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B；
+          // 左栏「未标记」后面那个数也跟着动（新题一定没标记，是它 +1）。
+          // 这两份数回来时都可能把筛子挪走（改了标记可能让正筛着的那项在这列里没了，
+          // 把一个模块的最后一题挪走会让那一行不显示），所以列表排在它俩后头取。
+          // 列表本身按 id 倒序，新建的那道排在最前，露在头一张；编辑的那道还在原处，
+          // 取回来的内容跟着变
+          getModules().then(getTags).then(getList)
         }).then(function() {
           // 请求失败时（断网、后端 500）上面那个回调不会跑，saving 得在这儿放下来。
           // 漏了的话保存按钮一直卡在「保存中…」，弹窗也关不掉
