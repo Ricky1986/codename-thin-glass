@@ -333,15 +333,14 @@
       gap: 6px;
     }
 
-    /* 题卡最下面那一条：这道题现在的标记牌 +「编辑」「标记为」。
-       靠右排：这三样都是挂在某一道题上的操作，贴着卡片右下角，一眼能看出是哪张卡的 */
+    /* 题目右边那一小块：这道题现在的标记牌 +「编辑」「标记为」。
+       跟题目同一行才看得出这几样是挂在哪道题上的；flex:none 是让它按自己那点宽度站着，
+       别跟着正文一起被撑开 */
     .qb-tagrow {
+      flex: none;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
       gap: 10px;
-      /* 跟上面滚动的正文之间留一条缝 */
-      margin-top: 10px;
     }
 
     /* 这道题的标记，摆在「编辑」按钮左边。跟左栏那列标记药丸长得像（本来就是一回事），
@@ -373,8 +372,8 @@
     }
 
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
-       挂在这个 relative 上方向才对。得是按钮自己这一圈，不能挂到上面那排
-       （.qb-tagrow）上 —— 那排整行宽，菜单会按整行去定位 */
+       挂在这个 relative 上方向才对。得是按钮自己这一圈，挂到旁边那排
+       （.qb-tagrow）上菜单就按整排去定位了，不是按按钮 */
     .qb-tagpick {
       position: relative;
     }
@@ -764,11 +763,26 @@
     }
 
     /* 题目和答案都按原样换行显示：写代码片段或分行的答案时，塌成一行就没法看了 */
-    .qb-question,
-    .qb-answer {
+    .qb-answer,
+    .qb-question-text {
       white-space: pre-wrap;
       word-break: break-word;
       line-height: 1.6;
+    }
+
+    /* 题目那一行：正文在左，这题的操作（标记牌 +「编辑」「标记为」）在右。
+       正文那格吃掉剩下的宽度，换行照旧在里面发生（见 .qb-question-text） */
+    .qb-question {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    /* 正文这一格。徽章和题目都装在它里面，才能还是「徽章顶着题目头一个字」那样排。
+       min-width: 0 是给长题目留的：不给的话它撑着自己不肯缩，右边那排按钮会被顶出卡片 */
+    .qb-question-text {
+      flex: 1;
+      min-width: 0;
     }
 
     .qb-answer {
@@ -1619,25 +1633,60 @@
         return sec
       }
 
-      // 一张题卡：题目（带模块徽章）/ 答案 /「看答案」，最下面那条是这题的标记牌 +「编辑」「标记为」
+      // 一张题卡：题目那行（带模块徽章的正文 + 右边的标记牌、「编辑」「标记为」）/ 答案 /「看答案」
       function buildCard(q) {
         var card = document.createElement('div')
         card.className = 'qb-item'
 
-        // 徽章和题目在同一行，中间不能有空白 —— .qb-question 是 pre-wrap，
-        // 空文本节点也会被原样渲染成题目开头的一串空白
+        // 题目那行左边那格：徽章 + 正文。两样都装在这里面，.qb-question 才是
+        // 「正文 + 右边那排操作」两格并排，而徽章仍旧顶着题目头一个字
         var question = document.createElement('div')
         question.className = 'qb-question'
 
+        var qBody = document.createElement('div')
+        qBody.className = 'qb-question-text'
+
+        // 徽章和题目在同一行，中间不能有空白 —— .qb-question-text 是 pre-wrap，
+        // 空文本节点也会被原样渲染成题目开头的一串空白
         var badge = document.createElement('span')
         badge.className = 'qb-badge'
         badge.textContent = moduleName(q.module_id)
-        question.appendChild(badge)
+        qBody.appendChild(badge)
 
         // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
         var qText = document.createElement('span')
         qText.textContent = q.question
-        question.appendChild(qText)
+        qBody.appendChild(qText)
+
+        question.appendChild(qBody)
+
+        // 这题的操作，挂在题目那行的右边
+        var tagrow = document.createElement('div')
+        tagrow.className = 'qb-tagrow'
+
+        // 这道题现在的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
+        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
+        var tag = q.tag || ''
+        var tagLabel = document.createElement('span')
+        tagLabel.className = 'qb-taglabel'
+        tagLabel.textContent = tag
+        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
+        tagLabel.title = tag
+        tagLabel.hidden = !tag
+        tagrow.appendChild(tagLabel)
+
+        // 「编辑」跟着题目走：以前顶栏那个编的是「当前这道」，现在一屏全是题，没有当前
+        var editBtn = document.createElement('button')
+        editBtn.className = 'qb-btn qb-btn-ghost'
+        editBtn.textContent = '编辑'
+        editBtn.addEventListener('click', function() {
+          openForm(q)
+        })
+        tagrow.appendChild(editBtn)
+
+        tagrow.appendChild(tagPicker(q))
+
+        question.appendChild(tagrow)
 
         card.appendChild(question)
 
@@ -1664,33 +1713,6 @@
         reveal.appendChild(revealBtn)
 
         card.appendChild(reveal)
-
-        var tagrow = document.createElement('div')
-        tagrow.className = 'qb-tagrow'
-
-        // 这道题现在的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
-        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
-        var tag = q.tag || ''
-        var tagLabel = document.createElement('span')
-        tagLabel.className = 'qb-taglabel'
-        tagLabel.textContent = tag
-        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
-        tagLabel.title = tag
-        tagLabel.hidden = !tag
-        tagrow.appendChild(tagLabel)
-
-        // 「编辑」跟着卡片走：以前顶栏那个编的是「当前这道」，现在一屏全是题，没有当前
-        var editBtn = document.createElement('button')
-        editBtn.className = 'qb-btn qb-btn-ghost'
-        editBtn.textContent = '编辑'
-        editBtn.addEventListener('click', function() {
-          openForm(q)
-        })
-        tagrow.appendChild(editBtn)
-
-        tagrow.appendChild(tagPicker(q))
-
-        card.appendChild(tagrow)
 
         return card
       }
