@@ -351,6 +351,45 @@
     color: #58a6ff;
   }
 
+  /* ── 全页加载遮罩 ─────────────────────────────── */
+  /* 任何接口在跑就盖住整页，z-index 要压过提交内容模态框 */
+  .loading-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(1, 4, 9, .6);
+  }
+
+  .loading-box {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 22px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #c9d1d9;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .5);
+  }
+
+  .loading-spinner {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border: 2px solid #30363d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
   /* ── 提交内容模态框 ───────────────────────────── */
   .modal-mask {
     position: fixed;
@@ -553,6 +592,10 @@
 
 <div class="tooltip" id="tooltip"></div>
 
+<div class="loading-mask" id="loading-mask">
+  <div class="loading-box"><span class="loading-spinner"></span>加载中…</div>
+</div>
+
 <div class="modal-mask" id="commit-modal" style="display:none">
   <div class="modal">
     <div class="modal-head">
@@ -570,19 +613,29 @@
   const MONTH_LABELS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
   const MS_PER_DAY = 86400000;
 
+  // ── 接口调用的整页加载遮罩 ───────────────────────
+  // 首屏可能同时有几个请求在跑（refresh / updates / repoList），
+  // 所以按计数算，最后一个结束才收起遮罩，否则先回来的那个会提前撤掉。
+  const loadingMask = document.getElementById('loading-mask');
+  let loadingCount = 0;
+  function loading(promise) {
+    if (++loadingCount === 1) loadingMask.style.display = 'flex';
+    return promise.finally(() => {
+      if (--loadingCount === 0) loadingMask.style.display = 'none';
+    });
+  }
+
   // 页面转静态后，扫描各仓库、统计出主图和仓库面板要用的那两个文件的那一步，
   // 从原来的 Workspace::index() 挪到了 GET /workspace/refresh。
   // 统计结果写在 nas-php/data 下，由 /workspace/updates 和 /workspace/repoList 读出来。
   // 所以先把这次刷新 await 掉，否则读到的是上一次打开时的快照；
   // 刷新失败（接口挂了 / git 跑不动）那两个接口读到的就是上一次写下的结果，总比整页空白强。
-  const refreshed = fetch('/workspace/refresh')
-    .then(r => r.json())
+  const refreshed = loading(fetch('/workspace/refresh').then(r => r.json()))
     .catch(() => null);
 
   // ── fetch data ──────────────────────────────────
   await refreshed;
-  const res = await fetch('/workspace/updates');
-  const raw = (await res.json()).data || [];
+  const raw = (await loading(fetch('/workspace/updates').then(r => r.json()))).data || [];
 
   const dataMap = {};
   let totalCommits = 0;
@@ -723,9 +776,8 @@
     $body.innerHTML = '<div class="diff-note">加载中…</div>';
 
     try {
-      const res = await fetch('/workspace/commit?repo=' + encodeURIComponent(c.repo)
-        + '&hash=' + encodeURIComponent(c.hash));
-      const json = await res.json();
+      const json = await loading(fetch('/workspace/commit?repo=' + encodeURIComponent(c.repo)
+        + '&hash=' + encodeURIComponent(c.hash)).then(r => r.json()));
       if (json.code !== 200) throw new Error(json.msg || '加载失败');
 
       const d = json.data;
@@ -764,8 +816,7 @@
     $body.innerHTML = '<div class="diff-note">加载中…</div>';
 
     try {
-      const res = await fetch('/workspace/repo?name=' + encodeURIComponent(name));
-      const json = await res.json();
+      const json = await loading(fetch('/workspace/repo?name=' + encodeURIComponent(name)).then(r => r.json()));
       if (json.code !== 200) throw new Error(json.msg || '加载失败');
 
       const d = json.data;
@@ -791,8 +842,7 @@
   (async function renderRepos() {
     try {
       await refreshed;
-      const res = await fetch('/workspace/repoList');
-      const list = (await res.json()).data || [];
+      const list = (await loading(fetch('/workspace/repoList').then(r => r.json()))).data || [];
       if (!list.length) return;
 
       document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
@@ -823,8 +873,7 @@
 
     panel.innerHTML = `<h3>📅 ${date} 的更新</h3><div class="day-status">加载中…</div>`;
     try {
-      const res = await fetch(`/workspace/day?date=${date}`);
-      const json = await res.json();
+      const json = await loading(fetch(`/workspace/day?date=${date}`).then(r => r.json()));
       if (json.code !== 200) throw new Error(json.msg || '加载失败');
       renderCommits(date, json.data || []);
     } catch (e) {
