@@ -1295,7 +1295,7 @@
       </div>
 
       <div class="qb-dialog-foot">
-        <span class="qb-tip">Ctrl + Enter 保存</span>
+        <span class="qb-tip">Ctrl + S 保存</span>
         <button id="cancelBtn" class="qb-btn qb-btn-ghost">关闭</button>
         <button id="saveBtn" class="qb-btn">保存</button>
       </div>
@@ -2634,8 +2634,8 @@
         }
 
         // 标记那个弹窗开着时，键盘先归它：Escape 关掉、回车确定。
-        // 里面就一个单行输入框，不用像题目弹窗那样加 Ctrl —— 那边不加的话，
-        // 答案里想打回车换行就提交了
+        // 里面就一个单行输入框，回车当确定没有歧义；题目弹窗那边是多行框，
+        // 回车得留给换行，存走的是 Ctrl + S
         if (!tagMask.hidden) {
           if (e.key === 'Escape') closeTag()
           if (e.key === 'Enter') {
@@ -2664,8 +2664,9 @@
           return
         }
 
-        // Ctrl/Cmd + Enter 保存：答案里要能正常打回车换行，所以不用裸 Enter 提交
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        // Ctrl/Cmd + S 保存。preventDefault 是必须的：不挡这一下，
+        // 浏览器会弹出它自己那个「保存网页」，比存不上还烦
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault()
           save()
           return
