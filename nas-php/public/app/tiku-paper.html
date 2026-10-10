@@ -10,7 +10,7 @@
          #area_1  「题库」两个字。宽 260px，跟下面的侧栏一样
          #area_2  tag 筛选器 +「编辑」「新建题目」
          #area_3  .module-card（模块筛选那一栏）
-         #area_4  题目卡片 + 上一题/下一题
+         #area_4  筛出来的所有题，一道一张卡
        这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
        CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
        浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
@@ -38,7 +38,7 @@
       box-sizing: border-box;
     }
 
-    /* 显隐全走 hidden 属性（原来是 v-if）。!important 是必须的：.qb-mask / .qb-pager 这些
+    /* 显隐全走 hidden 属性（原来是 v-if）。!important 是必须的：.qb-mask 这些
        自己写了 display:flex，作者样式会盖掉浏览器给 [hidden] 的 display:none */
     [hidden] {
       display: none !important;
@@ -185,8 +185,8 @@
       border-color: rgba(91, 141, 239, .55);
     }
 
-    /* 卡片里钉在右下角那一条：这道题现在的标记 +「标记」按钮。
-       它是 .qb-item 竖排 flex 的最后一项，所以正文那块滚到哪儿它都在原处 */
+    /* 题卡最下面那一条：这道题现在的标记牌 +「编辑」「标记为」。
+       靠右排：这三样都是挂在某一道题上的操作，贴着卡片右下角，一眼能看出是哪张卡的 */
     .qb-tagrow {
       display: flex;
       align-items: center;
@@ -233,14 +233,14 @@
 
     /* 用一个浮层而不是 <select>：里面除了现成的标记，最后还要混一条「自定义…」，
        那不是个选项、是个动作，select 里塞不下这种区别（也做不出那条分隔线）。
-       所以得自己找个方向：这一条紧贴卡片下沿，往下开正好盖住翻页条，
-       往上翻是盖住卡片底部 —— 卡片是内容、翻页是操作，盖内容。右边缘跟按钮对齐
+       所以得自己找个方向：这一条紧贴卡片下沿，往上开盖住的是这张卡自己的正文，
+       往下开是盖住下面那张卡 —— 盖自己。右边缘跟按钮对齐
        （不是左对齐）：菜单比按钮宽，左对齐会往右边探出去 */
     .qb-tagmenu {
       position: absolute;
       bottom: calc(100% + 6px);
       right: 0;
-      /* 盖在题卡和翻页条上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
+      /* 盖在题卡上，但压在弹窗遮罩(1000)下面：这菜单本来就该在弹窗出现时先收起来 */
       z-index: 900;
       min-width: 100%;
       max-width: 260px;
@@ -310,6 +310,10 @@
       flex: 1;
       gap: 20px;
       margin-top: 20px;
+      /* 题多的时候别被内容顶高：右边那一格要自己滚（见 .qb-main），
+         让它跟着一起长的话，滚的就是整页了 —— 顶栏和左栏会跟着滚出屏幕。
+         不写这条的话 flex 项默认「至少和内容一样高」 */
+      min-height: 0;
     }
 
     /* 四块自己不带底色（跟 tiku.html 一样）：露出来的是 body 那层渐变，
@@ -613,62 +617,25 @@
 
     /* ===== 内容区（#area_4） ===== */
 
-    /* 侧栏右边剩下的全是它：上面题目卡片、下面翻页条。
+    /* 侧栏右边剩下的全是它：筛出来的题一道一张卡，全摞在这一格里。
        四边的负 margin 把它从各层的内缩里拽平：上边抵掉 #app 的 margin-top，顶到 <header> 下沿；
        左边抵掉 #app 的 gap，贴住 #area_3 的右边缘，中间不留缝；
        右边抵掉 body 的 padding-right，贴到屏幕最右；
        下边抵掉 body 的 padding-bottom，贴到屏幕最下 */
     .qb-main {
       position: relative;
-      display: flex;
-      flex-direction: column;
       flex: 1;
       min-width: 0;
-      /* 卡片和翻页条离这一格四边的距离。外框贴着 <header>、侧栏和屏幕右边，
-         靠这圈 padding 把内容摆回原来的位置 */
+      /* 题多了一格装不下就在这儿滚：顶栏和左栏都不动，只有题这一块滚。
+         右边缘就是屏幕右边缘，所以滚动条正好贴着屏幕右边，不会在题卡中间横插一条 */
+      overflow-y: auto;
+      /* 窄屏时 #app 变成竖排，这一格的「主轴」也跟着立起来：不写这条的话
+         它会按内容撑高，滚的就成了整页（上面那排模块会一起滚走） */
+      min-height: 0;
+      /* 题离这一格四边的距离。外框贴着 <header>、侧栏和屏幕右边，
+         靠这圈 padding 把题摆回原来的位置 */
       padding: 20px;
       margin: -20px;
-    }
-
-    /* ===== 底部翻页条 ===== */
-    .qb-pager {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      /* 剩下的高度平时都被上面的卡片吃掉了（它 flex:1），这条 auto 只在没卡片时
-         才起作用 —— 比如一道题都没有、或者左栏一个模块都没勾，把翻页条压到底 */
-      margin-top: auto;
-      padding-top: 20px;
-    }
-
-    /* 翻页按钮比"新建题目"大一圈：这道页面上它才是主要操作 */
-    .qb-pager .qb-btn {
-      height: 46px;
-      padding: 0 30px;
-      font-size: 15px;
-      border-radius: 10px;
-    }
-
-    /* 到头的那个：留描边、只把字压暗，比整块填灰更轻，46px 的方块填实了太扎眼 */
-    .qb-pager .qb-btn:disabled {
-      color: #5c6579;
-      background: transparent;
-      border-color: var(--border);
-    }
-
-    .qb-pager .qb-btn-ghost {
-      color: var(--text);
-      border-color: rgba(255, 255, 255, .16);
-    }
-
-    .qb-count {
-      min-width: 80px;
-      text-align: center;
-      font-size: 15px;
-      color: var(--muted);
-      /* 等宽数字：翻页时 "9 / 12" 到 "10 / 12" 不会因为位数变化把按钮挤得抖一下 */
-      font-variant-numeric: tabular-nums;
     }
 
     /* ===== 按钮 ===== */
@@ -786,35 +753,17 @@
       box-shadow: 0 0 0 2px rgba(91, 141, 239, .35);
     }
 
-    /* ===== 题目卡片（每页一张） ===== */
+    /* ===== 题目卡片（一道题一张） ===== */
 
-    /* 高度不写死，用 flex:1 吃掉这一列剩下的地方 —— 这就是「由窗口大小决定」：
-       上面工具栏、tag 筛选器、下面翻页条，高度都是定的，剩下的全归卡片，
-       窗口拉高卡片就跟着长。这样翻页时卡片不会一会儿高一会儿低（题目长短不一样），
-       眼睛不用每题重新找位置。
-       卡片本身是竖排的 flex：里面分两块，上面正文那块自己滚（见 .qb-item-body），
-       下面标记那条钉死在右下角，正文再长也不推它 */
+    /* 高度由内容定：这一页是把筛出来的题全列出来，不再「一屏只看一道、卡片撑满剩下的地方」，
+       所以没有 flex:1 也没有下限，长短由这道题自己决定，长了一块儿滚（滚动在 .qb-main 上）。
+       卡片之间留一条缝，不然两张卡上下贴一起看不出是两道题 */
     .qb-item {
-      flex: 1;
-      /* 下限：窗口矮到不够分时别缩成一条缝，那时候宁可整页滚一点 */
-      min-height: 180px;
-      display: flex;
-      flex-direction: column;
       padding: 14px;
       margin-bottom: 12px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--panel-2);
-    }
-
-    /* 卡片里会滚的那一块：题目 / 答案 /「看答案」。滚动条收在这一块里，
-       不伸到卡片边上，也不会把下面钉着的那条顶走。
-       min-height: 0 是必须的 —— flex 项默认「内容多高就至少多高」，不写它这块缩不下来，
-       长答案就直接把卡片撑破，下面那条也保不住 */
-    .qb-item-body {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
     }
 
     /* 这题属于哪个模块，顶在题目同一行的前面。底色跟左栏勾中的那一行同一档
@@ -845,8 +794,7 @@
     }
 
     /* "看答案"跟在题目下面：看完题目眼睛就在那，不用再往下找。
-       靠右贴着卡片边：左边留给正文，这按钮不该跟题目抢视线
-       尺寸比底部的翻页按钮小一档，免得跟主操作抢 */
+       靠右贴着卡片边：左边留给正文，这按钮不该跟题目抢视线 */
     .qb-reveal {
       margin-top: 14px;
       text-align: right;
@@ -1067,8 +1015,6 @@
           <span class="qb-switch-track"></span>
           <span class="qb-switch-text">显示所有答案</span>
         </label>
-        <!-- 一道题都没有时不显示：openEdit 拿的 current 是 null，会开成新建 -->
-        <button id="editBtn" class="qb-btn qb-btn-ghost" hidden>编辑</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
     </div>
@@ -1078,7 +1024,7 @@
     <!-- 模块筛选，复选框可多选：勾几个就看这几个模块的题。
          一个都不勾就什么都不显示（拦在 getList 里），要看全部得点面板最下那个「全选」——
          所以「全部」也是一种勾选，不是一个不勾。
-         勾选只影响取数：重新拉列表，翻页范围跟着变成这些模块内的题。
+         勾选只影响取数：重新拉列表，右边列出来的就只剩这些模块里的题。
          模块行是 JS 按 state.modules 现建的，插在 #sideEmpty 前面（窄屏时这栏是 flex 横排，
          所以不能给它们再套一层容器，套了这一排就塌成竖的了） -->
     <div id="area_3" class="qb-side">
@@ -1105,45 +1051,10 @@
     <main id="area_4" class="qb-main">
       <div id="emptyBox" class="qb-empty" hidden>通过模块和标记筛选题目</div>
 
-      <div id="card" class="qb-item" hidden>
-        <!-- 会滚的那一块：题目 / 答案 /「看答案」。长答案在这块里滚，
-             不把下面标记那条顶出卡片 -->
-        <div class="qb-item-body">
-          <!-- 徽章和题目在同一行：两个 span 之间不能有空白 —— .qb-question 是 pre-wrap，
-               源码里的缩进换行会原样渲染成题目开头的一串空白 -->
-          <div class="qb-question"><span id="qBadge" class="qb-badge"></span><span id="qText"></span></div>
-
-          <!-- 答案默认遮着，先自己想。翻开后按钮变成"收起答案"，想重来一遍不用翻走再翻回来 -->
-          <div id="aText" class="qb-answer" hidden></div>
-
-          <div class="qb-reveal">
-            <button id="revealBtn" class="qb-btn qb-btn-ghost">看答案</button>
-          </div>
-        </div>
-
-        <!-- 这道题的标记，钉在卡片右下角 -->
-        <div class="qb-tagrow">
-          <!-- 这道题现在的标记，摆在这一条的最左。没标记时不显示，右边那个「标记」
-               会跟着往右挪一下（这一条是靠右排的）—— 知道就行 -->
-          <span id="tagLabel" class="qb-taglabel" hidden></span>
-          <!-- 一道题都没有时不显示：标记是挂在某一道题上的，没有题就没得挂。
-               藏的是外面这层壳、不是按钮本身：壳是 flex + gap，按钮藏了但壳还在的话，
-               那儿会白留一条 10px 的缝 -->
-          <div id="tagPick" class="qb-tagpick" hidden>
-            <button id="tagBtn" class="qb-btn qb-btn-ghost">标记为</button>
-            <!-- 点「标记」展开：上面是现有的标记，点一条就贴到这道题上；
-                 最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建 -->
-            <div id="tagMenu" class="qb-tagmenu" hidden></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 翻页在最下面。一道题都没有时不显示，省得两个禁用的按钮杵在那 -->
-      <div id="pager" class="qb-pager" hidden>
-        <button id="prevBtn" class="qb-btn qb-btn-ghost">上一题</button>
-        <span id="countText" class="qb-count"></span>
-        <button id="nextBtn" class="qb-btn qb-btn-ghost">下一题</button>
-      </div>
+      <!-- 筛出来的题一道一张卡，全摞在这儿。卡片由 buildCard 现建：
+           每张卡自己带着标记牌、「编辑」「标记为」—— 这一页不再有「当前这道」，
+           以前整页共用一份的那些东西现在得长在卡上 -->
+      <div id="list"></div>
     </main>
   </div>
 
@@ -1222,23 +1133,11 @@
       var sideAddCancel = document.getElementById('sideAddCancel')
 
       var allAnswerCheck = document.getElementById('allAnswerCheck')
-      var editBtn = document.getElementById('editBtn')
-      var tagLabel = document.getElementById('tagLabel')
-      var tagPick = document.getElementById('tagPick')
-      var tagBtn = document.getElementById('tagBtn')
-      var tagMenu = document.getElementById('tagMenu')
       var createBtn = document.getElementById('createBtn')
       var tagBar = document.getElementById('tagBar')
       var emptyBox = document.getElementById('emptyBox')
-      var card = document.getElementById('card')
-      var qBadge = document.getElementById('qBadge')
-      var qText = document.getElementById('qText')
-      var aText = document.getElementById('aText')
-      var revealBtn = document.getElementById('revealBtn')
-      var pager = document.getElementById('pager')
-      var prevBtn = document.getElementById('prevBtn')
-      var countText = document.getElementById('countText')
-      var nextBtn = document.getElementById('nextBtn')
+      // 筛出来的题全摞在这儿，一道一张，卡片自己由 buildCard 现建
+      var listBox = document.getElementById('list')
 
       var mask = document.getElementById('mask')
       var dialog = document.getElementById('dialog')
@@ -1260,13 +1159,11 @@
 
       // ===== 状态 =====
       var state = {
+        // 当前筛出来的题，全列出来（一道一张卡）。没有「当前第几题」这一说，
+        // 每道题自己带一个 revealed（它的答案摊没摊开），见 buildCard
         list: [],
-        // 当前翻到第几题（下标从 0 起）。一次只显示一道，靠它选。
-        index: 0,
-        // 当前这道题的答案摊没摊开。翻题、重筛时会被拉回 showAllAnswers 那个默认
-        showAnswer: false,
-        // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每题一进来就是摊开的，
-        // 单题那个「收起答案」照样能收（收完翻到下一题又按这个默认来）。
+        // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每道题一进来就是摊开的，
+        // 单张那个「收起答案」照样能收（重新取一遍数又按这个默认来）。
         // 跟左栏勾选一样存在后端（vb_user_info.tiku_options），下次打开还是它
         showAllAnswers: false,
 
@@ -1641,53 +1538,129 @@
         getModules()
       }
 
-      // 题目卡片和翻页条。current = list[index]，没有就是空状态那句话
-      function renderMain() {
-        var current = state.list[state.index] || null
+      // 筛出来的题全列出来：一道一张卡，摞在 #list 里。
+      // 这一页不再一屏只看一道（上一题/下一题没了），所以也没有「当前这道」——
+      // 卡片上那些跟某一道题有关的东西（标记、编辑）都长在卡片自己身上
+      function renderList() {
+        // 整块重建：卡片上那个「标记为」下拉是长在卡片里的，重建时那些节点会一起没掉。
+        // 先把记着的那份收掉，免得之后还去操作一个已经不在文档里的菜单
+        closeTagMenu()
 
-        // 这道题的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
-        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思。
-        // current 自己也会是 null：列表空着、或者模块清单先回来（见 getModules），
-        // 这函数在没题的时候照样跑，直接取 current.tag 会把整个 renderMain 抛掉
-        var tag = (current && current.tag) || ''
-        tagLabel.hidden = !tag
-        tagLabel.textContent = tag
-        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
-        tagLabel.title = tag
+        listBox.innerHTML = ''
 
-        editBtn.hidden = !current
-        // 藏的是外面那层壳（连同里面的按钮和下拉），理由见 HTML 里的注释。
-        // 壳一藏下拉也跟着看不见了，但 tagMenu.hidden 还是 false —— 下次再点「标记」
-        // 会当成「正开着」先收一下，看着像点了没反应，所以顺手收干净
-        tagPick.hidden = !current
-        // 菜单开着时翻题：里面「清除标记」灰不灰看的是当前这道题，跟着重画一遍。
-        // 不重画的话，从有标记的题翻到没标记的题，那一条还是亮的
-        if (!current) closeTagMenu()
-        else if (!tagMenu.hidden) renderTagMenu()
-        emptyBox.hidden = !!current
-        card.hidden = !current
-        pager.hidden = !state.list.length
+        state.list.forEach(function(q) {
+          listBox.appendChild(buildCard(q))
+        })
 
         // 一句话说两种情况（一个模块都没勾、勾了但筛出来是空的）：空的原因都是
         // 「当前这套筛选条件下没有题」，不是题丢了，所以不分成两句报不同的原因
-        emptyBox.textContent = '通过模块和标记筛选题目'
+        emptyBox.hidden = state.list.length > 0
 
-        if (current) {
-          // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
-          qBadge.textContent = moduleName(current.module_id)
-          qText.textContent = current.question
-          aText.textContent = current.answer
-        }
-
-        aText.hidden = !state.showAnswer
-        revealBtn.textContent = state.showAnswer ? '收起答案' : '看答案'
         // 开关的位置跟状态走。拨动时浏览器已经改过它了，这里主要是画别的路径进来的
         // 情况（比如开着开关刷新页面），顺手对齐一下
         allAnswerCheck.checked = state.showAllAnswers
+      }
 
-        countText.textContent = (state.index + 1) + ' / ' + state.list.length
-        prevBtn.disabled = state.index <= 0
-        nextBtn.disabled = state.index >= state.list.length - 1
+      // 一张题卡：题目（带模块徽章）/ 答案 /「看答案」，最下面那条是这题的标记牌 +「编辑」「标记为」
+      function buildCard(q) {
+        var card = document.createElement('div')
+        card.className = 'qb-item'
+
+        // 徽章和题目在同一行，中间不能有空白 —— .qb-question 是 pre-wrap，
+        // 空文本节点也会被原样渲染成题目开头的一串空白
+        var question = document.createElement('div')
+        question.className = 'qb-question'
+
+        var badge = document.createElement('span')
+        badge.className = 'qb-badge'
+        badge.textContent = moduleName(q.module_id)
+        question.appendChild(badge)
+
+        // textContent 而不是 innerHTML：题目里的 < > 得原样显示，不能当标签解析
+        var qText = document.createElement('span')
+        qText.textContent = q.question
+        question.appendChild(qText)
+
+        card.appendChild(question)
+
+        // 答案默认遮着，先自己想。翻开后按钮变成"收起答案"，想重来一遍不用翻走再翻回来。
+        // 一张卡一份，不跟别的题联动（要一起翻的是顶上那个「显示所有答案」）
+        var aText = document.createElement('div')
+        aText.className = 'qb-answer'
+        aText.textContent = q.answer
+        aText.hidden = !q.revealed
+        card.appendChild(aText)
+
+        var reveal = document.createElement('div')
+        reveal.className = 'qb-reveal'
+
+        var revealBtn = document.createElement('button')
+        revealBtn.className = 'qb-btn qb-btn-ghost'
+        revealBtn.textContent = q.revealed ? '收起答案' : '看答案'
+        // 只改这一张卡、不整个重画：重画会把滚动位置和别处开着的下拉一起弄没
+        revealBtn.addEventListener('click', function() {
+          q.revealed = !q.revealed
+          aText.hidden = !q.revealed
+          revealBtn.textContent = q.revealed ? '收起答案' : '看答案'
+        })
+        reveal.appendChild(revealBtn)
+
+        card.appendChild(reveal)
+
+        var tagrow = document.createElement('div')
+        tagrow.className = 'qb-tagrow'
+
+        // 这道题现在的标记。没标记的题 tag 是 null（后端不存空串），那就整块不显示 ——
+        // 挂个「无标记」的牌子比空着更碍眼，反正没牌子本身就是「没有」的意思
+        var tag = q.tag || ''
+        var tagLabel = document.createElement('span')
+        tagLabel.className = 'qb-taglabel'
+        tagLabel.textContent = tag
+        // 长标记会被上面那条 max-width 截掉，鼠标停上去能看全
+        tagLabel.title = tag
+        tagLabel.hidden = !tag
+        tagrow.appendChild(tagLabel)
+
+        // 「编辑」跟着卡片走：以前顶栏那个编的是「当前这道」，现在一屏全是题，没有当前
+        var editBtn = document.createElement('button')
+        editBtn.className = 'qb-btn qb-btn-ghost'
+        editBtn.textContent = '编辑'
+        editBtn.addEventListener('click', function() {
+          openForm(q)
+        })
+        tagrow.appendChild(editBtn)
+
+        tagrow.appendChild(tagPicker(q))
+
+        card.appendChild(tagrow)
+
+        return card
+      }
+
+      // 卡片上那个「标记为」+ 它展开的下拉。以前整页只有一个（当前那道题），
+      // 现在每张卡一个 —— 菜单挂在这一圈上，位置才是按这张卡算的
+      function tagPicker(q) {
+        var wrap = document.createElement('div')
+        wrap.className = 'qb-tagpick'
+
+        var menu = document.createElement('div')
+        menu.className = 'qb-tagmenu'
+        menu.hidden = true
+
+        var btn = document.createElement('button')
+        btn.className = 'qb-btn qb-btn-ghost'
+        btn.textContent = '标记为'
+        // 点「标记为」展开：上面是现有的标记，点一条就贴到这道题上；
+        // 最后一条「自定义…」开下面那个输入弹窗。条目由 renderTagMenu 现建
+        btn.addEventListener('click', function() {
+          if (menu.hidden) openTagMenu(wrap, menu, q)
+          else closeTagMenu()
+        })
+
+        wrap.appendChild(btn)
+        wrap.appendChild(menu)
+
+        return wrap
       }
 
       // 弹窗里那个模块下拉：头一项是「默认」(未归类)，后面才是现成的模块
@@ -1710,28 +1683,14 @@
         moduleSelect.value = String(state.formModuleId)
       }
 
-      // 换题就把答案收回默认那一档，否则翻到下一题答案直接摊在那，等于没遮 ——
-      // 默认是收着还是摊开，看顶上那个「显示所有答案」开关。
-      // 所有改下标的地方都走这里（不是只在 prev/next 里写），刷新后夹下标、保存后跳第一题也一样。
-      // 值没变就不动 showAnswer：到头了还按方向键，题没换，单题收起来的那一下不该白收
-      function setIndex(i) {
-        if (i === state.index) return
-        state.index = i
-        state.showAnswer = state.showAllAnswers
-        renderMain()
-      }
-
       // ===== 取数 =====
 
       // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 vb_user_info 的 tiku_options 列。
-      // 得在取列表之前拿到：第一道题的答案摊不摊开是渲染时按它定的（见 setIndex），
-      // 慢一步回来就会先画个收着的，再跳一下
+      // 得在取列表之前拿到：每道题的答案摊不摊开是取列表时按它落的（见 getList），
+      // 慢一步回来就会先画一版收着的，再跳一下
       function getShowAll() {
         return req('GET', '/tiku/showall', null, '开关状态加载失败', function(data) {
           state.showAllAnswers = !!(data && data.value)
-          // 第一题没有 setIndex 那一下（下标本来就是 0），默认档得在这儿落一次，
-          // 不然开着开关进来第一题也是收着的，翻到第二题才摊开
-          state.showAnswer = state.showAllAnswers
         })
       }
 
@@ -1783,7 +1742,7 @@
           renderModules()
           // 徽章上的模块名是这个清单里查的。两个请求并发，列表先回来的话徽章
           // 会先按空清单画成「默认」，得跟着重画一次
-          renderMain()
+          renderList()
         })
       }
 
@@ -1816,7 +1775,7 @@
         // 而「不勾就没有题」是这一页的规矩，不该改接口的意思
         if (!state.filterModuleIds.length) {
           state.list = []
-          renderMain()
+          renderList()
           return
         }
 
@@ -1829,22 +1788,24 @@
         req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
           state.list = data || []
 
-          // 下拉刷新后下标得夹回有效范围：题少了以后原来停的那页可能已经不存在
-          if (state.index > state.list.length - 1) setIndex(state.list.length - 1)
-          if (state.index < 0) setIndex(0)
+          // 每道题的答案摊没摊开，进列表时按「显示所有答案」那个默认落一次：
+          // 换筛选条件、存完题都会重新取一遍数，那一下本来就该回到默认。
+          // 单张那个「收起答案」只改手上这道题的对象，不影响别人
+          state.list.forEach(function(q) {
+            q.revealed = state.showAllAnswers
+          })
 
-          renderMain()
+          renderList()
         })
       }
 
-      // 筛选条件变了（左栏模块勾选、顶上 tag）都走这里：回第一题重新取数，
-      // 翻页范围和计数都跟着新列表走，因为 list 本身就是筛过的
+      // 筛选条件变了（左栏模块勾选、顶上 tag）都走这里：重新取数，
+      // 列出来的范围和计数都跟着新列表走，因为 list 本身就是筛过的。
+      // 这儿先重画的是「筛选条件自己」那两处（顶上那排 tag、左栏那排勾选），
+      // 点下去立刻得亮；题卡等 getList 回来再换（它就是按新筛子取的，画两遍白搭）
       function reloadList() {
-        state.index = 0
-        state.showAnswer = state.showAllAnswers
         renderTagBar()
         renderModules()
-        renderMain()
         getList()
       }
 
@@ -1891,17 +1852,6 @@
         if (!state.filterModuleIds.length) return
         state.filterModuleIds = []
         reloadPicked()
-      }
-
-      // ===== 翻页 =====
-
-      // 到头的按钮是 disabled 的，这里再兜一次：键盘触发时点不到 disabled 状态
-      function prev() {
-        if (state.index > 0) setIndex(state.index - 1)
-      }
-
-      function next() {
-        if (state.index < state.list.length - 1) setIndex(state.index + 1)
       }
 
       // ===== 左栏建模块 =====
@@ -1995,8 +1945,6 @@
           var i = state.filterModuleIds.indexOf(id)
           if (i >= 0) {
             state.filterModuleIds.splice(i, 1)
-            state.index = 0
-            state.showAnswer = state.showAllAnswers
             // 勾选少了这一项，存的那份也得跟着少
             savePicked()
           }
@@ -2015,11 +1963,7 @@
         openForm(null)
       }
 
-      // 编辑当前这道，现值原样填进同一个弹窗
-      function openEdit() {
-        openForm(state.list[state.index] || null)
-      }
-
+      // 编辑那张卡上的这道题（点的是卡上的「编辑」，q 就是那道题），现值原样填进同一个弹窗。
       // q 传 null 就是新建。字段一样、校验一样、接口只差一个地址，没必要摆两个弹窗
       function openForm(q) {
         state.editingId = q ? q.id : 0
@@ -2085,27 +2029,15 @@
 
           // 存到没勾的模块去了就把勾选换成它：不然刚存的那道在当前筛选下压根不出现，
           // 看着像没存上（一个都没勾时右边本来是空的，更是什么都看不出来）
-          var jumped = false
           if (state.filterModuleIds.indexOf(moduleId) < 0) {
             state.filterModuleIds = [moduleId]
-            jumped = true
             // 存到别的模块去了，勾选也跟着换，这份得存
             savePicked()
             renderModules()
           }
 
-          if (editingId) {
-            // 编辑不改 id，而列表按 id 倒序，所以这道还在原来那一页，别把页码跳回开头。
-            // 只有上面换了筛选才得回第一题
-            if (jumped) setIndex(0)
-          } else {
-            // 新题排在最前，翻回第一页让刚存的那道直接露出来。
-            // showAnswer 得手动摆一次：本来就停在第 1 题的话 index 没变，setIndex 不会动它
-            setIndex(0)
-            state.showAnswer = state.showAllAnswers
-            renderMain()
-          }
-
+          // 重新取一遍数就够了：列表按 id 倒序，新建的那道排在最前，露在头一张；
+          // 编辑的那道还在原处，取回来的内容跟着变
           getList()
           // 左栏的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
           getModules()
@@ -2122,43 +2054,59 @@
 
       // ===== 标记 =====
 
-      // 「标记」按钮底下那个下拉。上面列已经用过的标记（state.tags），点一条就贴到
-      // 当前这道题上；最下面一条「自定义…」开输入弹窗 —— 没敲过的新标记只能在那儿写。
+      // 当前展开着的那个「标记为」下拉，连同它的锚点
+      //（判断点的是不是「别处」要用到它）。一次只开一个：点另一张卡的「标记为」时先把这个收掉
+      var openMenu = null
+
+      function openTagMenu(wrap, menu, q) {
+        closeTagMenu()
+        renderTagMenu(menu, q)
+        menu.hidden = false
+        openMenu = { wrap: wrap, menu: menu }
+      }
+
+      function closeTagMenu() {
+        if (!openMenu) return
+        openMenu.menu.hidden = true
+        openMenu = null
+      }
+
+      // 「标记为」底下那个下拉。上面列已经用过的标记（state.tags），点一条就贴到
+      // 这张卡的这道题上；最下面一条「自定义…」开输入弹窗 —— 没敲过的新标记只能在那儿写。
       // 每次展开都现建：state.tags 会变（刚敲了个新的、老的用没了），留着旧的还得再管
       // 什么时候重画一遍
-      function renderTagMenu() {
-        tagMenu.innerHTML = ''
+      function renderTagMenu(menu, q) {
+        menu.innerHTML = ''
 
-        // 一条标记都没用过时上面是空的，菜单里就只剩「自定义…」那一行。
-        // 只列名字不带题数：这是往当前这道题上贴标记的地方，挑的是「用哪个」，
+        // 一条标记都没用过时上面是空的，菜单里就只剩底下那两条动作。
+        // 只列名字不带题数：这是往这道题上贴标记的地方，挑的是「用哪个」，
         // 不关心别人用过多少
         state.tags.forEach(function(t) {
-          tagMenu.appendChild(tagMenuItem(t.tag, false, function() {
+          menu.appendChild(tagMenuItem(t.tag, false, function() {
             closeTagMenu()
-            applyTag(t.tag)
+            applyTag(q, t.tag)
           }))
         })
 
         // 底下那两条是「动作」不是「选项」（现成的标记），拉开一条线
         var sep = document.createElement('div')
         sep.className = 'qb-tagmenu-sep'
-        tagMenu.appendChild(sep)
+        menu.appendChild(sep)
 
-        tagMenu.appendChild(tagMenuItem('自定义…', true, function() {
+        menu.appendChild(tagMenuItem('自定义…', true, function() {
           closeTagMenu()
-          openTag()
+          openTag(q)
         }))
 
-        // 这道题现在的标记（没标记的题是 null，跟 renderMain 里一个取法）。
-        // 只用来决定「清除标记」灰不灰，菜单每次展开都重画，所以取的就是当下这道
-        var cur = state.list[state.index]
-        var curTag = (cur && cur.tag) || ''
+        // 这道题现在的标记（没标记的题是 null，跟 buildCard 里一个取法）。
+        // 只用来决定「清除标记」灰不灰；菜单每次展开都重画，所以取的就是点开它的那张卡
+        var curTag = q.tag || ''
 
         // 清除 = 把 tag 写空（后端存 NULL），跟弹窗里留空确定是一回事，
         // 只是常用的那一下不用再开弹窗。本来就没标记时灰掉：点它跟不点是同一个结果
-        tagMenu.appendChild(tagMenuItem('清除标记', true, function() {
+        menu.appendChild(tagMenuItem('清除标记', true, function() {
           closeTagMenu()
-          applyTag('')
+          applyTag(q, '')
         }, !curTag))
       }
 
@@ -2174,22 +2122,14 @@
         return btn
       }
 
-      function openTagMenu() {
-        renderTagMenu()
-        tagMenu.hidden = false
-      }
+      // 弹窗，敲新标记 / 改 / 清空都用它。标记是挂在某一道题上的，
+      // 从哪张卡点开的就标哪张 —— 记在这儿，下面保存时用
+      var tagTarget = null
 
-      function closeTagMenu() {
-        tagMenu.hidden = true
-      }
-
-      // 弹窗，敲新标记 / 改 / 清空都用它。标记是挂在某一道题上的，没有当前这道就没得标
-      function openTag() {
-        var current = state.list[state.index] || null
-        if (!current) return
-
+      function openTag(q) {
+        tagTarget = q
         // tag 列允许 NULL，没标记的题就是 null，输入框里显示空串
-        tagInput.value = current.tag || ''
+        tagInput.value = q.tag || ''
         tagMask.hidden = false
         // 元素刚露出来才 focus 得上（hidden 着的拿不到焦点）
         tagInput.focus()
@@ -2199,20 +2139,15 @@
         tagMask.hidden = true
       }
 
-      // 把标记写到当前这道题上。下拉里点一条现成的、弹窗里敲一个，都走这儿。
-      // onSaved 是存上之后额外要做的（弹窗那边顺手把自己关掉）
-      function applyTag(tag, onSaved) {
-        var current = state.list[state.index] || null
-        if (!current) return
-
-        req('POST', '/tiku/tag', { id: current.id, tag: tag }, '标记保存失败', function(data) {
-          // 列表里这道题的 tag 跟着改：不然翻走再翻回来，再点「标记」时输入框
-          // 还是进来之前那个旧的，看着像没存上
-          current.tag = data.tag
-          // 立刻重画一下，让「编辑」左边那个标记牌子跟 toast 一起变；
-          // 下面重取列表回来还会再画一次（那张卡的内容本来就没变）
-          renderMain()
-          if (onSaved) onSaved()
+      // 把标记写到这道题上。下拉里点一条现成的、弹窗里敲一个，都走这儿
+      function applyTag(q, tag) {
+        req('POST', '/tiku/tag', { id: q.id, tag: tag }, '标记保存失败', function(data) {
+          // 列表里这道题的 tag 跟着改：不然再点开这张卡的「标记为」，「清除标记」灰不灰
+          // 还是按进来之前那个旧的算，看着像没存上
+          q.tag = data.tag
+          // 立刻重画一下，让卡上那个标记牌子跟 toast 一起变；
+          // 下面重取列表回来还会再画一次（那道题的内容本来就没变）
+          renderList()
           toast(data.tag ? '已保存标记' : '已去掉标记')
 
           // 下拉和顶上那排筛选按钮跟着动：新标记要多一条，用没了的得下去。
@@ -2231,7 +2166,9 @@
 
       // 弹窗里那个「确定」：值从输入框拿，剩下跟下拉里点一条现成的一样
       function saveTag() {
-        applyTag(tagInput.value.trim(), closeTag)
+        if (!tagTarget) return
+        applyTag(tagTarget, tagInput.value.trim())
+        closeTag()
       }
 
       // ===== 事件 =====
@@ -2247,42 +2184,28 @@
       })
 
       createBtn.addEventListener('click', openCreate)
-      editBtn.addEventListener('click', openEdit)
-      revealBtn.addEventListener('click', function() {
-        state.showAnswer = !state.showAnswer
-        renderMain()
-      })
 
-      // 拨「显示所有答案」。当前这道也跟着翻：开了就摊开、关了就先收回去，
-      // 不然拨一下只对下一题生效，看着像没反应
+      // 拨「显示所有答案」。已经列出来的这些也跟着翻：开了就全摊开、关了就先全收回去，
+      // 不然拨一下只对以后取回来的生效，看着像没反应
       allAnswerCheck.addEventListener('change', function() {
         state.showAllAnswers = allAnswerCheck.checked
-        state.showAnswer = state.showAllAnswers
-        renderMain()
+        state.list.forEach(function(q) {
+          q.revealed = state.showAllAnswers
+        })
+        renderList()
         // 拨一下就记一下，下次打开还是这个状态
         saveShowAll()
       })
-
-      prevBtn.addEventListener('click', prev)
-      nextBtn.addEventListener('click', next)
 
       closeBtn.addEventListener('click', closeCreate)
       cancelBtn.addEventListener('click', closeCreate)
       saveBtn.addEventListener('click', save)
 
-      // 「标记」是开合底下那个下拉，不直接弹窗了 —— 弹窗挪到下拉最后那条「自定义…」上
-      tagBtn.addEventListener('click', function() {
-        if (tagMenu.hidden) {
-          openTagMenu()
-        } else {
-          closeTagMenu()
-        }
-      })
-
-      // 点页面别处把下拉收起来。点按钮自己不算「别处」（那个交给上面的开合）：
-      // 按钮在 tagPick 里头，这里直接放过 —— 否则刚点开就被这一下收掉了
+      // 点页面别处把下拉收起来（每张卡一个，开着的那个记在 openMenu 里）。
+      // 点「标记为」自己不算「别处」（那个交给按钮上那个开合）：
+      // 按钮就在 openMenu.wrap 里头，这里直接放过 —— 否则刚点开就被这一下收掉了
       document.addEventListener('click', function(e) {
-        if (!tagMenu.hidden && !tagPick.contains(e.target)) closeTagMenu()
+        if (openMenu && !openMenu.wrap.contains(e.target)) closeTagMenu()
       })
 
       tagCloseBtn.addEventListener('click', closeTag)
@@ -2290,9 +2213,9 @@
       tagSaveBtn.addEventListener('click', saveTag)
 
       document.addEventListener('keydown', function(e) {
-        // 「标记」那个下拉开着时，Esc 先收它。跟下面的弹窗不会撞：弹窗是从下拉
+        // 「标记为」那个下拉开着时，Esc 先收它。跟下面的弹窗不会撞：弹窗是从下拉
         // 最后一条点开的，开之前已经把下拉收掉了
-        if (!tagMenu.hidden && e.key === 'Escape') {
+        if (openMenu && e.key === 'Escape') {
           closeTagMenu()
           return
         }
@@ -2309,14 +2232,14 @@
           return
         }
 
-        // 弹窗没开时，左右方向键翻题。弹窗开着就不抢，否则在 textarea 里按方向键会跳页
+        // 弹窗没开时，左栏那几行内联表单才是要接键盘的：Esc 把它们收掉。
+        // 开着的那一行自己会处理回车（见 moduleEditRow / sideName 那两处）
         if (mask.hidden) {
-          // 左栏那两行输入框开着时同理：方向键得留给输入框里的光标，Esc 先收这一行
           if (state.editingModuleId) {
             if (e.key === 'Escape') cancelModuleEdit()
             return
           }
-          // 删模块的确认行里没有输入框，方向键就没什么可抢的，照常翻题，只接一个 Esc
+          // 删模块的确认行里没有输入框，就只接一个 Esc
           if (state.deletingModuleId && e.key === 'Escape') {
             cancelModuleDelete()
             return
@@ -2325,8 +2248,6 @@
             if (e.key === 'Escape') cancelSideAdd()
             return
           }
-          if (e.key === 'ArrowLeft') prev()
-          if (e.key === 'ArrowRight') next()
           return
         }
 
@@ -2343,7 +2264,7 @@
       })
 
       // 先取开关，再取勾选，勾选那个带着取模块清单和题目（见 getPicked），后两个不再在这儿发。
-      // 也不在这儿先 renderMain 画一遍空状态：勾过模块的人会先看到一闪那句空状态文案
+      // 也不在这儿先 renderList 画一遍空状态：勾过模块的人会先看到一闪那句空状态文案
       getShowAll().then(getPicked)
     })()
   </script>
