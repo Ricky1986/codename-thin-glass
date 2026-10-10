@@ -10,51 +10,6 @@ use think\facade\Db;
 // 这里的 list() 等接口照常，供该页调用。
 class Videos extends BaseController
 {
-  /*
-   * 连播开关存在 public/json/video-auto-next.json，形如：
-   *   { "1": true }
-   * 外层 key 是 user_id，值是这个人开没开连播。
-   *
-   * 和喜欢一样按登录用户存：换台设备登同一个账号，开关还是那个状态。
-   * 文件里只留「开着」的人，关掉的直接删掉这条，不攒一堆 false。
-   */
-  private function autoNextFile(): string
-  {
-    return $this->jsonFile('video-auto-next');
-  }
-
-  private function jsonFile(string $name): string
-  {
-    return dirname(__DIR__, 2) . '/public/json/' . $name . '.json';
-  }
-
-  /**
-   * 读 public/json 下的一个文件。
-   * 文件不存在 / 内容坏了 / 解出来不是数组，一律当空数据处理，不抛异常：
-   * 这是可以再生的用户数据，坏一次不该让接口 500，页面照样能打开。
-   */
-  private function readJson(string $file): array
-  {
-    if (!is_file($file)) return [];
-
-    $data = json_decode((string) file_get_contents($file), true);
-
-    return is_array($data) ? $data : [];
-  }
-
-  private function writeJson(string $file, array $data): void
-  {
-    $dir = dirname($file);
-    if (!is_dir($dir)) mkdir($dir, 0755, true);
-
-    // LOCK_EX：两个请求同时写时，避免后写的把先写的整个覆盖掉
-    file_put_contents(
-      $file,
-      json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
-      LOCK_EX
-    );
-  }
-
   /**
    * GET /videos/likes
    * 所有视频的喜欢情况，供页面加载时渲染按钮：
@@ -236,22 +191,33 @@ class Videos extends BaseController
   }
 
   /**
-   * 连播开关。
+   * 连播开关，存在 vb_user_info 的 video_auto_next 列（1 开 0 关）。
+   *
+   * 原来是 public/json/video-auto-next.json，形如 { "1": true }，外层按 user_id 分人；
+   * 挪到这一列之后认人交给 where，值里不再套那一层（同 Tiku 的 tiku_options、
+   * Index 的 recent_apps）。和喜欢一样按登录用户存：换台设备登同一个账号，
+   * 开关还是那个状态。
+   *
+   * 读：没这行 / 这列还是 NULL（没记过这个人的），就是没开，不抛异常 ——
+   * 这是可以再生的数据，缺一次不该让接口 500，点一下就回来了。
+   *
    * GET  /videos/autonext           读，返回 { value: true|false }
    * POST /videos/autonext           写，Body: { value: 1|0 }
    *
    * 读写合一个 action，靠请求方法区分：这俩操作的就是同一份数据，
-   * 拆成两个 URL 反而要在两边各写一遍文件名和读文件的代码。
+   * 拆成两个 URL 反而要在两边各写一遍读哪一列、写哪一列。
    */
   function autonext()
   {
     $userId = get_current_user_id();
-    $file = $this->autoNextFile();
-    $settings = $this->readJson($file);
 
     if (!request()->isPost()) {
       //没记过的人就是没开
-      die_json(200, 'success', ['value' => !empty($settings[$userId])]);
+      $value = Db::name('vb_user_info')
+        ->where('user_id', $userId)
+        ->value('video_auto_next');
+
+      die_json(200, 'success', ['value' => !empty($value)]);
     }
 
     $value = input('param.value');
@@ -261,13 +227,20 @@ class Videos extends BaseController
 
     $value = (bool) $value;
 
-    if ($value) {
-      $settings[$userId] = true;
-    } else {
-      unset($settings[$userId]);
-    }
+    // 行可能是这次才有的：注册流程没在 vb_user_info 里建过行，第一次拨开关就是这行的第一次写。
+    // 先查一次再决定 update / insert，不拿 update 的返回值判：值没变的时候
+    // MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开（同 Tiku::writeOptions）
+    $exists = Db::name('vb_user_info')
+      ->where('user_id', $userId)
+      ->find();
 
-    $this->writeJson($file, $settings);
+    $column = ['video_auto_next' => $value ? 1 : 0];
+
+    if ($exists) {
+      Db::name('vb_user_info')->where('user_id', $userId)->update($column);
+    } else {
+      Db::name('vb_user_info')->insert(['user_id' => $userId] + $column);
+    }
 
     die_json(200, 'success', ['value' => $value]);
   }

@@ -349,7 +349,7 @@ class Mount extends BaseController
         return '/' . implode('/', $segments);
     }
 
-    /** 站点 public 目录的绝对路径，和 File::totalFile() 用的是同一种定位方式 */
+    /** 站点 public 目录的绝对路径，和 Workspace::refresh() 用的是同一种定位方式 */
     private function publicPath(): string
     {
         return dirname(__DIR__, 2) . '/public';
