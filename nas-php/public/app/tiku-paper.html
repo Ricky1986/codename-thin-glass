@@ -8,8 +8,9 @@
   <!-- 这是 tiku.html 的壳：功能一样，只是按「顶栏两块 + 侧栏 + 内容区」四格摆。
        四格各装什么：
          #area_1  「题库」两个字。宽 260px，跟下面的侧栏一样
-         #area_2  模块那排（单选）+「显示所有答案」「新建题目」
-         #area_3  标记那列。它不筛题，是内容区那几段的目录，点一下滚过去
+         #area_2  模块那排（单选）+「新建题目」
+         #area_3  标记那列。它不筛题，是内容区那几段的目录，点一下滚过去。
+                  右下角是「显示所有答案」那个开关
          #area_4  当前模块的所有题，按标记分段
        这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
        CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
@@ -167,8 +168,7 @@
       overflow-y: hidden;
     }
 
-    /* 卡片名。横排时它不占一行，而是躺在这一排的最前面，当一个「这一排是模块」的小牌子。
-       字跟左栏标记那张卡的卡片名（.qb-tagcard-title）一个说法，只是那边占自己一行 */
+    /* 卡片名。横排时它不占一行，而是躺在这一排的最前面，当一个「这一排是模块」的小牌子 */
     .module-card-title {
       flex: none;
       padding: 0 6px;
@@ -363,7 +363,7 @@
       text-overflow: ellipsis;
     }
 
-    /* 右边开关和「新建题目」那一小排。间距和贴边都交给外面那层
+    /* 右边「新建题目」那一小排。间距和贴边都交给外面那层
        （.qb-toprow-right 的 gap + 前面 .module-card 的 flex:1），这里只管自己这一小排。
        不用 margin-left: auto 顶着：模块那一条永远都在，也永远 flex:1，
        它自己就把这排按钮推到右边去了 */
@@ -472,6 +472,7 @@
        那一条不带底色，跟原来 tag 筛选器在顶上时一样 */
 
     /* 左栏这一格：固定 260px，高度跟着 #app 一路拉到底（不写 align-self 就是默认的 stretch）。
+       里面是竖排的两样：标记卡在上面，「显示所有答案」开关在最下面（见 .qb-side-switch）。
        它自己不带任何样式（边框、底色都是 .qb-tagcard 的），只是个槽位。
        那几条负 margin 是把它从 body/#app 的内缩里拽出来：
        左边抵掉 body 的 padding-left，左边缘 = 屏幕最左；
@@ -481,7 +482,9 @@
     .qb-side {
       flex: none;
       width: 260px;
-      /* 里面是 .qb-tagcard，这圈 padding 就是卡片离这一格四边的距离 */
+      display: flex;
+      flex-direction: column;
+      /* 里面那两样，这圈 padding 就是它们离这一格四边的距离 */
       padding: 20px;
       /* 右边缘一条竖线，跟顶栏那条横线同色。宽度是 border-box 的，
          这 1px 从 260px 里吃，不会把右边推开 */
@@ -489,7 +492,7 @@
       margin: -20px 0 -20px -20px;
     }
 
-    /* 标记筛选卡片：卡片名占一行，下面是一列药丸。
+    /* 标记筛选卡片：里面就一列药丸。
        这张卡就是原来左栏里那张模块卡，位置跟顶栏的模块筛选对调了 ——
        标记是随用随多出来的，竖着排在左栏里当一列；模块就那么几个，横着排在顶上。
        宽度由上面那一格定死，这里不写 width。
@@ -501,15 +504,6 @@
       border-radius: var(--radius);
       background: var(--panel);
       overflow-y: auto;
-    }
-
-    .qb-tagcard-title {
-      padding: 0 10px;
-      margin-bottom: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: .5px;
-      color: var(--faint);
     }
 
     /* 卡片里那列标记：一列药丸按钮，一行一个，点一下滚到内容区对应那一段。
@@ -540,6 +534,14 @@
     .qb-tag:hover {
       color: var(--text);
       background: var(--panel-hover);
+    }
+
+    /* 左栏右下角那个「显示所有答案」。margin-top:auto 把它顶到这一格的最下面
+       （上面那张卡占多少它就往下让多少），align-self:flex-end 靠右 ——
+       这一格是竖排的 flex，卡是 stretch 的，不写这一条它会跟着拉成整格宽 */
+    .qb-side-switch {
+      margin-top: auto;
+      align-self: flex-end;
     }
 
     /* 窄屏：左栏横过来变成顶上一条，不然 260px 会把题挤没 */
@@ -1042,14 +1044,6 @@
       </div>
 
       <div class="qb-toolbar">
-        <!-- 开关：开着时每题一进来答案就摊着（判断在 state.showAllAnswers）。
-             一道题都没有时也留着 —— 它管的是往后所有题的看法，不挂在某一道上。
-             真身是里面那个 checkbox，外面这层只是个可点的壳（见 .qb-switch） -->
-        <label class="qb-switch">
-          <input id="allAnswerCheck" type="checkbox" class="qb-switch-input">
-          <span class="qb-switch-track"></span>
-          <span class="qb-switch-text">显示所有答案</span>
-        </label>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
     </div>
@@ -1063,10 +1057,18 @@
            药丸是 JS 按 state.tags 现建的。这卡原来在顶栏，位置跟模块筛选对调了。
            一开始就 hidden：要等 /tiku/tags 回来才知道有没有标记，先亮出来会闪一下空框 -->
       <div id="tagCard" class="qb-tagcard" hidden>
-        <div class="qb-tagcard-title">标记</div>
-
         <div id="tagBar" class="qb-tagbar" hidden></div>
       </div>
+
+      <!-- 开关：开着时每题一进来答案就摊着（判断在 state.showAllAnswers）。
+           一道题都没有时也留着 —— 它管的是往后所有题的看法，不挂在某一道上。
+           真身是里面那个 checkbox，外面这层只是个可点的壳（见 .qb-switch）。
+           摆在左栏右下角，见 .qb-side-switch -->
+      <label class="qb-switch qb-side-switch">
+        <input id="allAnswerCheck" type="checkbox" class="qb-switch-input">
+        <span class="qb-switch-track"></span>
+        <span class="qb-switch-text">显示所有答案</span>
+      </label>
     </div>
 
     <main id="area_4" class="qb-main">
