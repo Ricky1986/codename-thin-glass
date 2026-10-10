@@ -2,8 +2,7 @@ node_modules/
 .user.ini
 .htaccess
 
-nas-php/public/json/git-updates.json
-nas-php/public/json/repos.json
+nas-php/data/
 
 nas-php/public/public-drive/*
 !nas-php/public/public-drive/.gitkeep
