@@ -509,11 +509,11 @@
     /* 卡片里那列标记：一列药丸按钮，一行一个，单选，点中的那个亮着。
        条数由用户标过几个 tag 决定，可能很多；竖着排是为了名字长的也能看全 ——
        卡就这么点宽，横着摆的话长名字会把整行挤满，还得折行。
-       align-items:flex-start 是让每颗药丸按自己的字面宽，别拉成整卡那么宽的条 */
+       align-items:flex-end 是让每颗药丸按自己的字面宽、贴着卡右边（不拉成整卡宽的条） */
     .qb-tagbar {
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
+      align-items: flex-end;
       gap: 6px;
     }
 
