@@ -1447,20 +1447,32 @@
         }
       }
 
+      // 这一列里有哪几项是看得见的（题数不为 0）。
+      // 数为 0 的不显示：点下去右边是空的，摆在筛选器里就是个死选项。
+      // 那些数是按选中的模块数出来的（见 getTags），所以换个模块这一列会跟着变
+      function visibleTags() {
+        return state.tags.filter(function(t) {
+          return t.count > 0
+        })
+      }
+
       // 左栏那张卡里的 tag 筛选器：最上面固定一项「未标记」，下面是用过的 tag。
-      // 卡和里面那列药丸一起显隐：一个 tag 都没标过时，光剩「标记」两个字加一个空框
-      // 杵在左栏里，比整张卡不显示更碍眼
+      // 一项都没有时整张卡不显示（一个 tag 都没标过，或者标过的在这个模块里一道都没有）——
+      // 光剩「标记」两个字加一个空框杵在左栏，比不显示更碍眼
       function renderTagBar() {
         tagBar.innerHTML = ''
 
-        tagBar.hidden = !state.tags.length
+        var shown = visibleTags()
+        var any = state.tags.length > 0 && (shown.length > 0 || state.tagNone > 0)
+
+        tagBar.hidden = !any
         tagCard.hidden = tagBar.hidden
-        if (tagBar.hidden) return
+        if (!any) return
 
         // 空串 = 这一项（见 state.filterTag 的注释）。标了一批之后想回头找没标的题，
         // 靠的就是它
-        tagBar.appendChild(tagChip('未标记', '', state.tagNone))
-        state.tags.forEach(function(t) {
+        if (state.tagNone > 0) tagBar.appendChild(tagChip('未标记', '', state.tagNone))
+        shown.forEach(function(t) {
           tagBar.appendChild(tagChip(t.tag, t.tag, t.count))
         })
       }
@@ -1654,9 +1666,9 @@
         }).then(function() {
           // 成败都往下走：读不到就当一个都没选（跟以前一样），页面照常能打开
           getModules()
-          // 左栏那列 tag 得等它回来才知道有没有、有哪几个
-          getTags()
-          getList()
+          // 左栏那列 tag 得等它回来才知道有没有、有哪几个；它还可能把筛子挪到别的项上
+          //（见 getTags），所以题排在它后头取
+          getTags().then(getList)
         })
       }
 
@@ -1708,15 +1720,27 @@
           state.tags = (data && data.tags) || []
           state.tagNone = (data && data.none) || 0
 
-          // 正筛着的那个 tag 没了（刚把最后一题的这个标记改掉就是这情况）：退回「未标记」。
-          // 退回一个还在的项，别留在那儿不亮 —— 一列里没有亮着的那颗，看着像筛子丢了。
-          // 那个 && 顺带把空串（「未标记」本身）挡在外面，别改成别的写法
+          // 正筛着的那个项得是这列里看得见的那颗（见 renderTagBar），看不见了就得挪走：
+          // 刚把最后一题的这个标记改掉、或者换成别的模块而这个标记在那边一道都没有，
+          // 都是这情况。一列里没有亮着的那颗，看着像筛子丢了，而且它还照旧筛着，
+          // 取出来的数跟眼前这一列对不上。
+          // 「未标记」也是这列里的一项（空串就是它），它的数是 tagNone，一样可能看不见，
+          // 所以一并判 —— 判的是「还看得见」，不只是「还在清单里」。
+          // 挪就挪到还看得见的里头：优先「未标记」（多数时候它都在），否则挑头一个；
+          // 一个都看不见时这模块里压根没题，筛子是什么都不影响（那时整张卡也不显示）
           // 这里只管把筛子收回来，重取列表交给调用方接着做 —— 在这儿再发一个 getList
           // 的话两个请求撞一起，后回来的那个可能还带着过期的筛子
-          var gone = state.filterTag && !state.tags.some(function(t) {
-            return t.tag === state.filterTag
-          })
-          if (gone) state.filterTag = ''
+          var shown = visibleTags()
+          var still = state.filterTag === ''
+            ? state.tagNone > 0
+            : shown.some(function(t) {
+              return t.tag === state.filterTag
+            })
+          if (!still) {
+            if (state.tagNone > 0) state.filterTag = ''
+            else if (shown.length) state.filterTag = shown[0].tag
+            else state.filterTag = ''
+          }
 
           renderTagBar()
         })
@@ -1768,9 +1792,11 @@
       // 左栏那个 tag 不存 —— 它只是这会儿想看的范围，不是个该记住的偏好
       function reloadPicked() {
         savePicked()
-        reloadList()
-        // 标记后面那些数是按这个模块数的，换了模块得重数一遍（重画那列按钮由它收尾）
-        getTags()
+        renderModules()
+        // 标记后面那些数是按这个模块数的，换了模块得重数一遍；数到 0 的项不显示，
+        // 正筛着的那个可能因此没地方亮，getTags 会顺手把它挪到还看得见的项上（见它里面那段）。
+        // 所以题得等它回来再取，不然取的是挪之前那个筛子筛的
+        getTags().then(getList)
       }
 
       // 选一个模块。单选，已经选中的那个就不重来一遍（radio 点自己也压根不触发 change，
@@ -1961,14 +1987,13 @@
             renderModules()
           }
 
-          // 重新取一遍数就够了：列表按 id 倒序，新建的那道排在最前，露在头一张；
-          // 编辑的那道还在原处，取回来的内容跟着变
-          getList()
           // 顶栏模块的题数跟着动：新建 +1，编辑可能是把题从 A 挪到了 B
           getModules()
-          // 左栏「未标记」后面那个数也跟着动（新题一定没标记，是它 +1）。
-          // getTags 只管重画那列按钮、不重取列表，跟上面两个请求并发跑没关系
-          getTags()
+          // 左栏「未标记」后面那个数也跟着动（新题一定没标记，是它 +1）；
+          // 改了标记还可能让正筛着的那项在这列里没了，那样 getTags 会把筛子挪走，
+          // 所以列表得排在它后头取。列表本身按 id 倒序，新建的那道排在最前，露在头一张；
+          // 编辑的那道还在原处，取回来的内容跟着变
+          getTags().then(getList)
         }).then(function() {
           // 请求失败时（断网、后端 500）上面那个回调不会跑，saving 得在这儿放下来。
           // 漏了的话保存按钮一直卡在「保存中…」，弹窗也关不掉
