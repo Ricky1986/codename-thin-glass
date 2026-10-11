@@ -411,7 +411,6 @@
     }
 
     /* ---------- 公司 logo ---------- */
-    /* 都是 CSS 拼的近似图，真实素材应该换成一张 <img> */
     .job-logo {
       position: relative;
       flex: none;
@@ -421,98 +420,15 @@
       overflow: hidden;
     }
 
-    /* Adecco：四个角分别是青、红、黄、紫，中间过渡出来的脏色正好也是原图那样 */
-    .job-logo-adecco {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      background: conic-gradient(from 45deg, #f80700, #ffb400 25%, #4b2a6b 50%, #09bead 75%, #f80700);
-      color: #fff;
-    }
-
-    .job-logo-adecco .a {
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .job-logo-adecco .rule {
-      width: 26px;
-      height: 1px;
-      background: currentColor;
-    }
-
-    .job-logo-adecco .name {
-      font-size: 4px;
-      line-height: 1;
-      letter-spacing: .1px;
-    }
-
-    /* 英智兴达：米灰底，浅蓝灰一块压在深蓝灰一块上 */
-    .job-logo-yzx {
-      background: #e7e2de;
-    }
-
-    .job-logo-yzx i {
-      position: absolute;
-      display: block;
-    }
-
-    .job-logo-yzx .light {
-      top: 5px;
-      left: 12px;
-      width: 30px;
-      height: 31px;
-      background: #9db2c7;
-    }
-
-    .job-logo-yzx .dark {
-      top: 22px;
-      left: 4px;
-      width: 20px;
-      height: 20px;
-      background: #56697a;
-    }
-
-    /* Strategy&：红底白 & */
-    .job-logo-strategy {
+    /* /profile/jobs 里没有 logo 这一项，不论哪家公司都拿这个通用方块顶上，
+       里面放公司名的第一个字。真实素材应该换成一张 <img> */
+    .job-logo-blank {
       display: grid;
       place-items: center;
-      background: #a12122;
-      color: #fff;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 32px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    /* WPP：深蓝底白字 */
-    .job-logo-wpp {
-      display: grid;
-      place-items: center;
-      background: #00004f;
-    }
-
-    .job-logo-wpp span {
-      color: #fff;
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: .5px;
-    }
-
-    /* 原图这三个字母是网点印出来的，拿点阵当文字背景裁一刀。
-       不支持 background-clip 的浏览器就保持上面那个实心白字 */
-    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-      .job-logo-wpp span {
-        color: transparent;
-        background-image: radial-gradient(#fff 40%, transparent 45%);
-        background-size: 2px 2px;
-        -webkit-background-clip: text;
-        background-clip: text;
-      }
+      background: var(--page);
+      color: var(--ink-3);
+      font-size: 20px;
+      font-weight: 600;
     }
 
     /* ---------- 热门技能那张卡 ---------- */
@@ -730,71 +646,11 @@
       </a>
     </div>
 
-    <!-- 工作经历 -->
+    <!-- 工作经历：内容跟 homepage.html 的「主要工作经历」是同一份，由下面那段 JS 读
+         /profile/jobs 渲染。条数先按接口里现在的样子写死，加载回来再改成实际条数 -->
     <div class="section">
-      <h2>工作经历 (11)</h2>
-
-      <!-- 1 -->
-      <article class="job">
-        <div class="job-logo job-logo-adecco" aria-hidden="true">
-          <span class="a">A</span>
-          <span class="rule"></span>
-          <span class="name">THE ADECCO GROUP</span>
-        </div>
-        <div class="job-body">
-          <h3 class="job-title">Country Head of Public Affairs and Branding, Marketing Head of Talent Solution</h3>
-          <p class="job-org">The Adecco Group · 正式</p>
-          <p class="job-meta">2025 年 1 月 - 现在 · 1 年 10 个月</p>
-          <p class="job-desc">Public Affairs and Brand Head of The Adecco Group China <span class="more">...更多</span></p>
-          <p class="job-skills">
-            <svg width="14" height="13" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">
-              <path d="M8 0h10l8 7.5L13 24 0 7.5 8 0Z" />
-              <rect x="3.5" y="5.3" width="19" height="2.8" fill="#fff" />
-            </svg>
-            <span>Public Affairs、International Public Affairs和其他 6 项技能</span>
-          </p>
-        </div>
-      </article>
-
-      <!-- 2 -->
-      <article class="job">
-        <div class="job-logo job-logo-yzx" aria-hidden="true">
-          <i class="light"></i>
-          <i class="dark"></i>
-        </div>
-        <div class="job-body">
-          <h3 class="job-title">高级副总裁，市场营销及政府关系与公共事务</h3>
-          <p class="job-org">北京英智兴达信息技术有限公司 · 正式</p>
-          <p class="job-meta">2023 年 12 月 - 2025 年 1 月 · 1 年 2 个月</p>
-          <p class="job-loc">中国 北京市</p>
-          <p class="job-desc">Served as CMO responsible fully in charge of marketing operations, focusing on<span class="more">...更多</span></p>
-        </div>
-      </article>
-
-      <!-- 3 -->
-      <article class="job">
-        <div class="job-logo job-logo-strategy" aria-hidden="true">&amp;</div>
-        <div class="job-body">
-          <h3 class="job-title">Advisor, Brand and Growth</h3>
-          <p class="job-org">Strategy&amp;</p>
-          <p class="job-meta">2023 年 10 月 - 2025 年 1 月 · 1 年 4 个月</p>
-          <p class="job-loc">中国 上海市</p>
-          <p class="job-desc">Working closely with PwC &amp;Strategy’s growth and retail team as external expert and<span class="more">...更多</span></p>
-        </div>
-      </article>
-
-      <!-- 4
-           这条的日期是照前后经历编的（原截图里被底部 tabbar 挡住了），
-           换成真实月份再改 -->
-      <article class="job">
-        <div class="job-logo job-logo-wpp" aria-hidden="true"><span>WPP</span></div>
-        <div class="job-body">
-          <h3 class="job-title">Lead of Tech Practice of Group Client Leadership Committee</h3>
-          <p class="job-org">WPP · 正式</p>
-          <p class="job-meta">2021 年 3 月 - 2023 年 9 月 · 2 年 7 个月</p>
-        </div>
-      </article>
-
+      <h2 id="jobs-hd">工作经历 (9)</h2>
+      <div id="jobs"></div>
     </div>
 
     <!-- 动态 -->
@@ -922,6 +778,106 @@
           var sexAgeBox = document.getElementById('tag-sex-age');
           sexAgeBox.textContent = sexText + (sexText && ageText ? '·' : '') + ageText;
           sexAgeBox.hidden = !sexAgeBox.textContent;
+        })
+        .catch(function () {});
+    })();
+
+    // 工作经历：跟 homepage.html 的「主要工作经历」读的是同一个接口、同一份数据，
+    // 只是这边的排版是详细版（logo / 城市 / 技能那几行那边没有）。
+    //
+    // 接口里没有的几样仍旧写死：公司 logo 一律是那个通用方块（占公司名第一个字）、
+    // 城市一律「中国 北京市」、雇佣类型一律「正式」、技能只挂在第一条上。
+    //
+    // 取不到就保持 HTML 里那样（只剩标题和写死的条数），跟名字取不到时一样不弹提示
+    (function () {
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      var head = document.getElementById('jobs-hd');
+      var box = document.getElementById('jobs');
+
+      // 接口里没有的几样，先写死
+      var EMPLOYMENT = '· 正式';
+      var LOC = '中国 北京市';
+      var SKILLS = '业务拓展、契约研究和其他 6 项技能';
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // 2025, 1 -> "2025 年 1 月"；年份是主开关，没填（null）就是空串
+      function ymText(year, month) {
+        return year ? year + ' 年 ' + month + ' 月' : '';
+      }
+
+      // 干了多久。首尾两个月都算（+1），所以 2021 年 11 月 - 2024 年 12 月 = 38 个月 = 3 年 2 个月；
+      // 勾了「至今」时结束那头按当前月算。跟 homepage.html 里那份是同一个算法，只是这儿年月之间带空格
+      function duration(job) {
+        if (!job.start_year) return '';
+
+        var to;
+        if (job.still_this_job) {
+          var now = new Date();
+          to = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        } else if (job.end_year) {
+          to = { year: job.end_year, month: job.end_month };
+        } else {
+          return '';
+        }
+
+        var n = (to.year - job.start_year) * 12 + (to.month - job.start_month) + 1;
+        if (n < 1) return '';   // 结束早于开始，不显示
+
+        var parts = [];
+        var y = Math.floor(n / 12);
+        var m = n % 12;
+        if (y) parts.push(y + ' 年');
+        if (m) parts.push(m + ' 个月');
+        return parts.join(' ');
+      }
+
+      // 技能那行前面那个小徽标，只有第一条用得上
+      var BADGE = '<svg width="14" height="13" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M8 0h10l8 7.5L13 24 0 7.5 8 0Z" />' +
+        '<rect x="3.5" y="5.3" width="19" height="2.8" fill="#fff" />' +
+        '</svg>';
+
+      function entry(job, i) {
+        // 还在职的没有结束那头，写成「2025 年 1 月 - 现在」
+        var span = ymText(job.start_year, job.start_month) +
+          (job.still_this_job ? ' - 现在' : ' - ' + ymText(job.end_year, job.end_month));
+        var span2 = duration(job);
+
+        return '<article class="job">' +
+          '<div class="job-logo job-logo-blank" aria-hidden="true">' +
+          esc((job.company || '').slice(0, 1)) +
+          '</div>' +
+          '<div class="job-body">' +
+          '<h3 class="job-title">' + esc(job.title) + '</h3>' +
+          '<p class="job-org">' + esc(job.company) + ' ' + EMPLOYMENT + '</p>' +
+          '<p class="job-meta">' + esc(span) + (span2 ? ' · ' + span2 : '') + '</p>' +
+          '<p class="job-loc">' + LOC + '</p>' +
+          '<p class="job-desc">' + esc((job.desc || []).join('、')) +
+          '<span class="more">...更多</span></p>' +
+          (i ? '' : '<p class="job-skills">' + BADGE + '<span>' + SKILLS + '</span></p>') +
+          '</div>' +
+          '</article>';
+      }
+
+      fetch('/profile/jobs', { headers: { 'Authorization': 'Bearer ' + token } })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错，一并兜住
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (res) {
+          if (!res || res.code !== 200 || !res.data) return;
+
+          // 软删的那些还在库里（is_deleted: true），只是不显示，条数也不数它们
+          var jobs = res.data.filter(function (job) { return !job.is_deleted; });
+
+          head.textContent = '工作经历 (' + jobs.length + ')';
+          box.innerHTML = jobs.map(entry).join('');
         })
         .catch(function () {});
     })();
