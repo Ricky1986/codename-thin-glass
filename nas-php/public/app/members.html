@@ -234,25 +234,51 @@
 
     .card-head {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
       margin-bottom: 16px;
     }
 
     /* 卡片上的头像比列表里大一号 */
     .card .avatar {
-      width: 44px;
-      height: 44px;
+      width: 64px;
+      height: 64px;
+    }
+
+    .card-id {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
 
     .card-title {
-      flex: 1;
-      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       font-size: 16px;
       font-weight: 600;
+    }
+
+    /* 名字下面那几行：ID / 签名 / 注册时间。没值的那几行由 v-if 挡掉，不占位置 */
+    .card-sub,
+    .card-sign,
+    .card-reg {
+      font-size: 12px;
+      color: var(--faint);
+    }
+
+    /* ID 那行只要一行，超了打点 */
+    .card-sub {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 签名可能不止一行，让它自己折 */
+    .card-sign {
+      word-break: break-all;
     }
 
     .card-close {
@@ -265,26 +291,6 @@
 
     .card-close:hover {
       color: var(--text);
-    }
-
-    .card-row {
-      display: flex;
-      gap: 14px;
-      padding: 8px 0;
-      font-size: 13px;
-      border-top: 1px solid var(--border);
-    }
-
-    .card-row .k {
-      flex: none;
-      width: 40px;
-      color: var(--faint);
-    }
-
-    .card-row .v {
-      flex: 1;
-      color: var(--text);
-      word-break: break-all;
     }
 
     /* 卡片底部的操作按钮。功能还没接，先只做样子 */
@@ -311,15 +317,18 @@
       background: #3f6fcc;
     }
 
-    /* 并排的两个按钮：平分宽度 */
+    /* 并排的按钮：平分宽度。按钮自带 margin-top，这里挪到整行上，
+       否则每个按钮各顶一段，行高会被撑歪 */
     .card-btn-row {
       display: flex;
       gap: 10px;
+      margin-top: 14px;
     }
 
     .card-btn-row .card-btn {
       flex: 1;
       width: auto;
+      margin-top: 0;
     }
 
     /* ===== 提示弹窗 =====
@@ -428,15 +437,16 @@
   <div class="card" v-if="cardUser" ref="card" :style="cardStyle">
     <div class="card-head">
       <img class="avatar" :src="avatarSrc(cardUser)" alt="">
-      <span class="card-title">{{ cardUser.display_name }}</span>
+      <div class="card-id">
+        <span class="card-title">{{ cardUser.display_name }}</span>
+        <span class="card-sub">ID: {{ cardUser.username || cardUser.id }}</span>
+        <span class="card-sign" v-if="cardUser.sign">{{ cardUser.sign }}</span>
+        <span class="card-reg" v-if="cardUser.create_at">注册: {{ regDate(cardUser) }}</span>
+      </div>
       <i class="card-close" title="关闭" @click="cardUser = null">✕</i>
     </div>
-    <div class="card-row">
-      <span class="k">ID</span>
-      <span class="v">{{ cardUser.username || cardUser.id }}</span>
-    </div>
-    <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
     <div class="card-btn-row">
+      <button class="card-btn" type="button" @click="openHomepage">打开主页</button>
       <button class="card-btn" type="button" @click="showDisableTip">禁用</button>
       <button class="card-btn" type="button">删除</button>
     </div>
@@ -545,6 +555,14 @@
         // 头像：avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg
         avatarSrc(user) {
           return '/avatar/' + (user.avatar || '0.jpg')
+        },
+
+        // 注册时间。create_at 是 unix 秒，按本地时区拼日期；
+        // 用 toISOString 会按 UTC 算，东八区凌晨注册的会显示成前一天
+        regDate(user) {
+          var p = function(n) { return (n < 10 ? '0' : '') + n }
+          var d = new Date(user.create_at * 1000)
+          return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
         },
 
         // 打开这个人的主页。本页是桌面里的一个 iframe 窗口，自己开不了桌面那套

@@ -24,13 +24,15 @@ class Users extends BaseController
    * 不是该发到每个登录用户浏览器里的东西。
    * 展示名 = username（登录接口返回的就是它），没设过才退回 display_name。
    * avatar 是 public/avatar/ 下的文件名（1.jpg），空了就是没传过，由页面退回 0.jpg。
+   * sign 是签名，没写就是空的，卡片上那行按空处理不显示。
+   * create_at 是注册时间，unix 秒，没记录是 0/null。
    */
   function members()
   {
     get_current_user_id();
 
     $users = Db::name('vb_user')
-      ->field('id,username,display_name,avatar')
+      ->field('id,username,display_name,avatar,sign,create_at')
       ->order('id', 'asc')
       ->select()
       ->toArray();
