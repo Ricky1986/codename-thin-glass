@@ -14,6 +14,7 @@
       --page: #f4f2ee;   /* 分区块之间的灰底 */
       --line: #e0dfdc;
       --line-2: #d6d4d0;
+      --divider: #ededed; /* 工作经历里每条之间那根细线，比 --line 浅一档 */
 
       --ink: rgba(0, 0, 0, .9);
       --ink-2: rgba(0, 0, 0, .6);
@@ -341,6 +342,179 @@
       cursor: pointer;
     }
 
+    /* ---------- 工作经历 ---------- */
+    /* 这整段是从 jobs-card.html 搬的。那边公司 logo 叫 .logo，跟本页头图那个重名，
+       这里统一改成 .job-logo*，其余类名和值都没动 */
+    /* 头像是 48 的方图，右边一栏文字从 72 起（16 + 48 + 8），
+       所以整页正文的右边距也是 16，分隔线跟它一样宽 */
+    .job {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 12px 0 20px;
+    }
+
+    .job + .job {
+      border-top: 1px solid var(--divider);
+    }
+
+    .job-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .job-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 20px;
+    }
+
+    .job-org,
+    .job-meta,
+    .job-loc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 18px;
+    }
+
+    /* 公司名是黑的，日期和城市是灰的，这一段连着排，中间不留空 */
+    .job-meta,
+    .job-loc {
+      color: var(--ink-2);
+    }
+
+    .job-desc {
+      margin: 6px 0 0;
+      font-size: 14px;
+      line-height: 19px;
+    }
+
+    /* 「...更多」是灰的，和正文一个行里 */
+    .job-desc .more {
+      color: var(--ink-2);
+    }
+
+    .job-skills {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 6px 0 0;
+      font-size: 14px;
+      line-height: 18px;
+    }
+
+    /* 徽标跟着第一行走，技能名换行时不跟着往下挪 */
+    .job-skills svg {
+      flex: none;
+      margin-top: 2.5px;
+    }
+
+    /* ---------- 公司 logo ---------- */
+    /* 都是 CSS 拼的近似图，真实素材应该换成一张 <img> */
+    .job-logo {
+      position: relative;
+      flex: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    /* Adecco：四个角分别是青、红、黄、紫，中间过渡出来的脏色正好也是原图那样 */
+    .job-logo-adecco {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: conic-gradient(from 45deg, #f80700, #ffb400 25%, #4b2a6b 50%, #09bead 75%, #f80700);
+      color: #fff;
+    }
+
+    .job-logo-adecco .a {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .job-logo-adecco .rule {
+      width: 26px;
+      height: 1px;
+      background: currentColor;
+    }
+
+    .job-logo-adecco .name {
+      font-size: 4px;
+      line-height: 1;
+      letter-spacing: .1px;
+    }
+
+    /* 英智兴达：米灰底，浅蓝灰一块压在深蓝灰一块上 */
+    .job-logo-yzx {
+      background: #e7e2de;
+    }
+
+    .job-logo-yzx i {
+      position: absolute;
+      display: block;
+    }
+
+    .job-logo-yzx .light {
+      top: 5px;
+      left: 12px;
+      width: 30px;
+      height: 31px;
+      background: #9db2c7;
+    }
+
+    .job-logo-yzx .dark {
+      top: 22px;
+      left: 4px;
+      width: 20px;
+      height: 20px;
+      background: #56697a;
+    }
+
+    /* Strategy&：红底白 & */
+    .job-logo-strategy {
+      display: grid;
+      place-items: center;
+      background: #a12122;
+      color: #fff;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* WPP：深蓝底白字 */
+    .job-logo-wpp {
+      display: grid;
+      place-items: center;
+      background: #00004f;
+    }
+
+    .job-logo-wpp span {
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: .5px;
+    }
+
+    /* 原图这三个字母是网点印出来的，拿点阵当文字背景裁一刀。
+       不支持 background-clip 的浏览器就保持上面那个实心白字 */
+    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+      .job-logo-wpp span {
+        color: transparent;
+        background-image: radial-gradient(#fff 40%, transparent 45%);
+        background-size: 2px 2px;
+        -webkit-background-clip: text;
+        background-clip: text;
+      }
+    }
+
     /* ---------- 热门技能那张卡 ---------- */
     .card {
       display: flex;
@@ -554,6 +728,73 @@
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
       </a>
+    </div>
+
+    <!-- 工作经历 -->
+    <div class="section">
+      <h2>工作经历 (11)</h2>
+
+      <!-- 1 -->
+      <article class="job">
+        <div class="job-logo job-logo-adecco" aria-hidden="true">
+          <span class="a">A</span>
+          <span class="rule"></span>
+          <span class="name">THE ADECCO GROUP</span>
+        </div>
+        <div class="job-body">
+          <h3 class="job-title">Country Head of Public Affairs and Branding, Marketing Head of Talent Solution</h3>
+          <p class="job-org">The Adecco Group · 正式</p>
+          <p class="job-meta">2025 年 1 月 - 现在 · 1 年 10 个月</p>
+          <p class="job-desc">Public Affairs and Brand Head of The Adecco Group China <span class="more">...更多</span></p>
+          <p class="job-skills">
+            <svg width="14" height="13" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 0h10l8 7.5L13 24 0 7.5 8 0Z" />
+              <rect x="3.5" y="5.3" width="19" height="2.8" fill="#fff" />
+            </svg>
+            <span>Public Affairs、International Public Affairs和其他 6 项技能</span>
+          </p>
+        </div>
+      </article>
+
+      <!-- 2 -->
+      <article class="job">
+        <div class="job-logo job-logo-yzx" aria-hidden="true">
+          <i class="light"></i>
+          <i class="dark"></i>
+        </div>
+        <div class="job-body">
+          <h3 class="job-title">高级副总裁，市场营销及政府关系与公共事务</h3>
+          <p class="job-org">北京英智兴达信息技术有限公司 · 正式</p>
+          <p class="job-meta">2023 年 12 月 - 2025 年 1 月 · 1 年 2 个月</p>
+          <p class="job-loc">中国 北京市</p>
+          <p class="job-desc">Served as CMO responsible fully in charge of marketing operations, focusing on<span class="more">...更多</span></p>
+        </div>
+      </article>
+
+      <!-- 3 -->
+      <article class="job">
+        <div class="job-logo job-logo-strategy" aria-hidden="true">&amp;</div>
+        <div class="job-body">
+          <h3 class="job-title">Advisor, Brand and Growth</h3>
+          <p class="job-org">Strategy&amp;</p>
+          <p class="job-meta">2023 年 10 月 - 2025 年 1 月 · 1 年 4 个月</p>
+          <p class="job-loc">中国 上海市</p>
+          <p class="job-desc">Working closely with PwC &amp;Strategy’s growth and retail team as external expert and<span class="more">...更多</span></p>
+        </div>
+      </article>
+
+      <!-- 4
+           这条的日期是照前后经历编的（原截图里被底部 tabbar 挡住了），
+           换成真实月份再改 -->
+      <article class="job">
+        <div class="job-logo job-logo-wpp" aria-hidden="true"><span>WPP</span></div>
+        <div class="job-body">
+          <h3 class="job-title">Lead of Tech Practice of Group Client Leadership Committee</h3>
+          <p class="job-org">WPP · 正式</p>
+          <p class="job-meta">2021 年 3 月 - 2023 年 9 月 · 2 年 7 个月</p>
+        </div>
+      </article>
+
     </div>
 
     <!-- 动态 -->
