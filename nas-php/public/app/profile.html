@@ -390,26 +390,6 @@
       line-height: 19px;
     }
 
-    /* 「...更多」是灰的，和正文一个行里 */
-    .job-desc .more {
-      color: var(--ink-2);
-    }
-
-    .job-skills {
-      display: flex;
-      align-items: flex-start;
-      gap: 6px;
-      margin: 6px 0 0;
-      font-size: 14px;
-      line-height: 18px;
-    }
-
-    /* 徽标跟着第一行走，技能名换行时不跟着往下挪 */
-    .job-skills svg {
-      flex: none;
-      margin-top: 2.5px;
-    }
-
     /* ---------- 公司 logo ---------- */
     .job-logo {
       position: relative;
@@ -797,9 +777,7 @@
       var box = document.getElementById('jobs');
 
       // 接口里没有的几样，先写死
-      var EMPLOYMENT = '· 正式';
       var LOC = '中国 北京市';
-      var SKILLS = '业务拓展、契约研究和其他 6 项技能';
 
       function esc(s) {
         return String(s).replace(/[&<>"']/g, function (c) {
@@ -838,13 +816,7 @@
         return parts.join(' ');
       }
 
-      // 技能那行前面那个小徽标，只有第一条用得上
-      var BADGE = '<svg width="14" height="13" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">' +
-        '<path d="M8 0h10l8 7.5L13 24 0 7.5 8 0Z" />' +
-        '<rect x="3.5" y="5.3" width="19" height="2.8" fill="#fff" />' +
-        '</svg>';
-
-      function entry(job, i) {
+      function entry(job) {
         // 还在职的没有结束那头，写成「2025 年 1 月 - 现在」
         var span = ymText(job.start_year, job.start_month) +
           (job.still_this_job ? ' - 现在' : ' - ' + ymText(job.end_year, job.end_month));
@@ -856,12 +828,10 @@
           '</div>' +
           '<div class="job-body">' +
           '<h3 class="job-title">' + esc(job.title) + '</h3>' +
-          '<p class="job-org">' + esc(job.company) + ' ' + EMPLOYMENT + '</p>' +
+          '<p class="job-org">' + esc(job.company) + '</p>' +
           '<p class="job-meta">' + esc(span) + (span2 ? ' · ' + span2 : '') + '</p>' +
           '<p class="job-loc">' + LOC + '</p>' +
-          '<p class="job-desc">' + esc((job.desc || []).join('、')) +
-          '<span class="more">...更多</span></p>' +
-          (i ? '' : '<p class="job-skills">' + BADGE + '<span>' + SKILLS + '</span></p>') +
+          '<p class="job-desc">' + esc((job.desc || []).join('、')) + '</p>' +
           '</div>' +
           '</article>';
       }
