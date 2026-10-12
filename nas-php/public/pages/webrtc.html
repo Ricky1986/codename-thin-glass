@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>P2P 聊天 · WebRTC（零后端）</title>
+<style>
+  body { font: 14px/1.6 system-ui, sans-serif; max-width: 560px; margin: 24px auto; padding: 0 12px; }
+  h3 { margin: 0 0 4px; }
+  .hint { color: #666; font-size: 12px; margin: 0 0 12px; }
+  #msgs { height: 260px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 8px; }
+  #msgs div { margin: 2px 0; word-break: break-word; }
+  .sys  { color: #999; font-size: 12px; }
+  .me   { color: #0a7; }
+  .peer { color: #06c; }
+  textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12px/1.4 monospace; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  input { flex: 1; padding: 6px 8px; }
+  button { padding: 6px 14px; white-space: nowrap; }
+  hr { border: 0; border-top: 1px solid #eee; margin: 16px 0 0; }
+</style>
+</head>
+<body>
+
+<h3>P2P 聊天 · WebRTC 版</h3>
+<p class="hint">
+  双击本文件即可，不需要任何服务器。<br>
+  发起方点 ① → 复制文本框内容 → 发给对方 → 对方粘贴后点 ② → 复制回执发回 → 发起方粘贴后点 ③
+</p>
+
+<div id="msgs"></div>
+<textarea id="signal" rows="4" placeholder="信令文本（SDP）粘贴到这里"></textarea>
+<div class="row">
+  <button id="create">① 我是发起方</button>
+  <button id="accept">② 我是接收方</button>
+  <button id="finish">③ 发起方：粘贴回执后点</button>
+</div>
+
+<hr>
+<div class="row">
+  <input id="input" placeholder="连上后在这里说话，回车发送">
+  <button id="send">发送</button>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// 同一局域网内 host candidate 就能直连，不需要 STUN。
+// 跨公网时把下面这行换成：
+//   new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })
+// 注意：对称型 NAT 下 STUN 也没用，必须 TURN 中继，而 TURN 本质就是一台服务器。
+const pc = new RTCPeerConnection();
+let dc;
+
+pc.ondatachannel = (e) => attach(e.channel);   // 接收方从这里拿到通道
+
+function attach(channel) {
+  dc = channel;
+  dc.onmessage = (e) => render('对方', e.data, 'peer');
+  dc.onopen  = () => render('系统', '✅ 已连接（消息走 P2P 直连，不经过任何服务器）', 'sys');
+  dc.onclose = () => render('系统', '连接已断开', 'sys');
+}
+
+// 等 ICE 收集完再导出，这样一次粘贴就够（不做 trickle ICE）
+function localDesc() {
+  return new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res(JSON.stringify(pc.localDescription));
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === 'complete') res(JSON.stringify(pc.localDescription));
+    };
+  });
+}
+
+$('create').onclick = async () => {            // ① 发起方
+  attach(pc.createDataChannel('chat'));
+  await pc.setLocalDescription(await pc.createOffer());
+  $('signal').value = await localDesc();
+  render('系统', '把上面文本框里的内容发给对方', 'sys');
+};
+
+$('accept').onclick = async () => {            // ② 接收方
+  await pc.setRemoteDescription(JSON.parse($('signal').value));
+  await pc.setLocalDescription(await pc.createAnswer());
+  $('signal').value = await localDesc();
+  render('系统', '把上面文本框里的内容回传给发起方', 'sys');
+};
+
+$('finish').onclick = async () => {            // ③ 发起方收尾
+  await pc.setRemoteDescription(JSON.parse($('signal').value));
+};
+
+function send() {
+  if (!dc || dc.readyState !== 'open') return render('系统', '还没连上', 'sys');
+  const t = $('input').value.trim();
+  if (!t) return;
+  $('input').value = '';
+  dc.send(t);                                  // 直连发送，不过服务器
+  render('我', t, 'me');
+}
+
+$('send').onclick = send;
+$('input').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+
+function render(who, text, cls) {
+  const d = document.createElement('div');
+  d.className = cls || 'sys';
+  d.textContent = `${who}: ${text}`;   // 必须 textContent，用 innerHTML 等于让对面往你页面上注入 HTML
+  $('msgs').appendChild(d);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+
+render('系统', '同机测试：开两个标签页，一个走 ①，一个走 ② / ③', 'sys');
+</script>
+</body>
+</html>
