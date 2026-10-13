@@ -12,9 +12,11 @@
          #area_3  标记那列。它不筛题，是内容区那几段的目录，点一下滚过去。
                   右下角是「显示所有答案」那个开关
          #area_4  当前模块的所有题，按标记分段
-       这页不引任何库：弹窗、提示、列表都是自己写的，scripts 一个不带。
-       CDN 上那个 v2.6.4 的 layui.js 里 layer 是坏的(layer.msg() 不报错也不生成元素，
-       浏览器里实测过)，而 v2.11.0 又跟别的页面不同版，与其绕，不如这页不依赖它。 -->
+       弹窗、提示、列表都是自己写的。 -->
+  <!-- 引入 layui.css -->
+  <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
+  <!-- 引入 layui.js -->
+  <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
   <style>
     /* 配色跟笔记页(public/app/note.html)、tiku.html 是同一套 token，页面切换时不该像换了个应用 */
     :root {
@@ -901,9 +903,12 @@
 
     /* "看答案"跟在题目下面：看完题目眼睛就在那，不用再往下找。
        靠右贴着卡片边：左边留给正文，这按钮不该跟题目抢视线 */
+    /* 「复制」和「收起答案」并排靠右 */
     .qb-reveal {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
       margin-top: 14px;
-      text-align: right;
     }
 
     .qb-reveal .qb-btn {
@@ -1399,6 +1404,14 @@
       var toastEl = document.getElementById('toast')
       var loadingEl = document.getElementById('loading')
 
+      // layer 拿来弹「复制」那条提示。CDN 上这个是 all-in-one 构建，不能写
+      // layui.use(['layer'], ...)，无参形式才是让 layui 把内置模块交给回调
+      // —— 同 view/index/desktop.html 末尾那段
+      var layer = null
+      if (window.layui) {
+        layui.use(function() { layer = layui.layer })
+      }
+
       // ===== 状态 =====
       var state = {
         // 当前模块的题全在这儿，一道一张卡（内容区按标记分成几段，见 renderList）。
@@ -1458,6 +1471,34 @@
         toastTimer = setTimeout(function() {
           toastEl.hidden = true
         }, 2000)
+      }
+
+      // 抄进剪贴板。页面可能跑在 http 下（navigator.clipboard 只在安全上下文里才有），
+      // 所以留着临时 textarea + execCommand 这条兜底路，同 public/app/settings.html
+      function copyText(text) {
+        function done() {
+          // layui 没加载出来时静默：复制本身已经生效了，不值得为提示再报一次错
+          if (layer) layer.msg('已复制')
+        }
+
+        function fallback() {
+          var el = document.createElement('textarea')
+          el.value = text
+          el.setAttribute('readonly', '')
+          el.style.position = 'fixed'
+          el.style.opacity = '0'
+          document.body.appendChild(el)
+          el.select()
+          document.execCommand('copy')
+          document.body.removeChild(el)
+          done()
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done, fallback)
+        } else {
+          fallback()
+        }
       }
 
       // 在跑的接口数。同时发好几条是常事（开页时模块、标记、题目一条接一条），
@@ -1940,6 +1981,16 @@
 
         var reveal = document.createElement('div')
         reveal.className = 'qb-reveal'
+
+        // 「复制」在「收起答案」左边：抄的是题目和答案的原文（答案那边是 markdown 源），
+        // 不是页面上渲染出来的那份
+        var copyBtn = document.createElement('button')
+        copyBtn.className = 'qb-btn qb-btn-ghost'
+        copyBtn.textContent = '复制'
+        copyBtn.addEventListener('click', function() {
+          copyText(q.question + '\n\n' + q.answer)
+        })
+        reveal.appendChild(copyBtn)
 
         var revealBtn = document.createElement('button')
         revealBtn.className = 'qb-btn qb-btn-ghost'
