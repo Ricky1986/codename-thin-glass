@@ -13,10 +13,6 @@
                   右下角是「显示所有答案」那个开关
          #area_4  当前模块的所有题，按标记分段
        弹窗、提示、列表都是自己写的。 -->
-  <!-- 引入 layui.css -->
-  <link href="//static.class4ever.com/layui/v2.11.0/css/layui.css" rel="stylesheet">
-  <!-- 引入 layui.js -->
-  <script src="//static.class4ever.com/layui/v2.11.0/layui.js"></script>
   <style>
     /* 配色跟笔记页(public/app/note.html)、tiku.html 是同一套 token，页面切换时不该像换了个应用 */
     :root {
@@ -1175,7 +1171,7 @@
       border-radius: 7px;
     }
 
-    /* ===== 轻提示（原来用 layer.msg） ===== */
+    /* ===== 轻提示 ===== */
     .qb-toast {
       position: fixed;
       left: 50%;
@@ -1404,14 +1400,6 @@
       var toastEl = document.getElementById('toast')
       var loadingEl = document.getElementById('loading')
 
-      // layer 拿来弹「复制」那条提示。CDN 上这个是 all-in-one 构建，不能写
-      // layui.use(['layer'], ...)，无参形式才是让 layui 把内置模块交给回调
-      // —— 同 view/index/desktop.html 末尾那段
-      var layer = null
-      if (window.layui) {
-        layui.use(function() { layer = layui.layer })
-      }
-
       // ===== 状态 =====
       var state = {
         // 当前模块的题全在这儿，一道一张卡（内容区按标记分成几段，见 renderList）。
@@ -1477,8 +1465,7 @@
       // 所以留着临时 textarea + execCommand 这条兜底路，同 public/app/settings.html
       function copyText(text) {
         function done() {
-          // layui 没加载出来时静默：复制本身已经生效了，不值得为提示再报一次错
-          if (layer) layer.msg('已复制')
+          toast('已复制')
         }
 
         function fallback() {
