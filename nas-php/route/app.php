@@ -59,6 +59,7 @@ Route::get('workspace/updates', 'Workspace/updates');
 Route::post('tiku/saveModule', 'Tiku/saveModule');
 Route::post('tiku/updateModule', 'Tiku/updateModule');
 Route::post('tiku/deleteModule', 'Tiku/deleteModule');
+Route::post('tiku/moduleOrder', 'Tiku/moduleOrder');
 
 // 同上，refreshTotal 也是驼峰
 Route::get('file/refreshTotal', 'File/refreshTotal');

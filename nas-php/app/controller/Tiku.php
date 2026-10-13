@@ -120,6 +120,19 @@ class Tiku extends BaseController
       ->select()
       ->toArray();
 
+    // 顶上那排拖着换过的先后（见 moduleOrder）。存着就按它摆；
+    // 排不上名的 —— 新加的模块、或者顺序里压根没有的 —— 一律排在有顺序的那些后面，
+    // 之间再按 id 升序：这样新模块落在排尾，两次刷新之间也不会跳来跳去
+    $order = $this->readModuleOrder($userId);
+    if ($order) {
+      $rank = array_flip($order);
+      usort($data, function ($a, $b) use ($rank) {
+        $ra = $rank[$a['id']] ?? PHP_INT_MAX;
+        $rb = $rank[$b['id']] ?? PHP_INT_MAX;
+        return $ra === $rb ? $a['id'] <=> $b['id'] : $ra <=> $rb;
+      });
+    }
+
     $counts = $this->countByModule($userId, true);
     $totals = $this->countByModule($userId, false);
 
@@ -341,6 +354,117 @@ class Tiku extends BaseController
     Db::name('vb_tiku_module')->where('id', $id)->where('user_id', $userId)->delete();
 
     return die_json();
+  }
+
+  /**
+   * 模块拖出来的先后，存在 data/tiku-module-order.json，形如：
+   *   { "12": [5, 3, 9] }
+   * 外层按 user_id 分人，值是这个人模块 id 的先后。
+   *
+   * 为什么是文件不是 vb_user_info 那一列（tiku_options 就在那儿，filter/showall 都存它）：
+   * 这一份是照要求放的，路径跟 Workspace 那几个缓存同一个 data/ 目录。
+   * 认人还是得认 —— 模块是按人分的，不套这一层，两个人 id 撞上就会互相把顺序搅乱。
+   */
+  private function orderFile(): string
+  {
+    return dirname(__DIR__, 2) . '/data/tiku-module-order.json';
+  }
+
+  /**
+   * 读这个人存下来的先后。
+   *
+   * 文件不在 / 内容坏了 / 解出来不是数组 / 这个人没记过，一律当空，不抛异常 ——
+   * 这是拖一下就能再攒回来的东西，坏一次不该让接口 500（同 Workspace::readData）。
+   *
+   * @return int[] 没记过就是空数组
+   */
+  private function readModuleOrder(int $userId): array
+  {
+    $file = $this->orderFile();
+    if (!is_file($file)) return [];
+
+    $all = json_decode((string) file_get_contents($file), true);
+    if (!is_array($all)) {
+      trace('Tiku: data/tiku-module-order.json 不是合法 JSON', 'error');
+      return [];
+    }
+
+    $ids = $all[$userId] ?? [];
+    if (!is_array($ids)) return [];
+
+    // 过一遍 intval + array_values：文件是手也能改的，里头可能是字符串、也可能被人
+    // 删出一串不连号的键，下游（modules() 那张名次表）要的是一张干净的整数列表
+    //（同 Index::recent 读的时候也补这一道）
+    return array_values(array_map('intval', $ids));
+  }
+
+  /**
+   * 整份读出来换掉这个人那一格再写回：这个文件是所有人共用的一份，
+   * 只写自己那一格会把别人抹了（同 writeOptions 对整列的读改写）。
+   *
+   * 空数组 = 没拖过，不留这一格：没有这一格和「是空的」是同一个意思，
+   * 多一种写法读的时候就得两头都防。
+   */
+  private function writeModuleOrder(int $userId, array $ids): void
+  {
+    $file = $this->orderFile();
+
+    $all = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+    if (!is_array($all)) $all = [];
+
+    if ($ids) {
+      $all[$userId] = array_values($ids);
+    } else {
+      unset($all[$userId]);
+    }
+
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+      mkdir($dir, 0755, true);
+    }
+
+    // 带缩进：这个文件躺在 data/ 下，是给人也能打开看的（同 Workspace 写的两个缓存），
+    // 不像 tiku_options 那一列是纯给程序读的。
+    // 外层转成对象再编码：php 的空数组会编成 []，这一份该是个对象
+    $json = json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    if ($json === false) {
+      die_json(code: 500, msg: '模块顺序序列化失败');
+    }
+
+    file_put_contents($file, $json);
+  }
+
+  /**
+   * POST /tiku/moduleOrder
+   * Body: { ids: "5,3,9" }
+   *
+   * 顶栏那排模块拖出来的先后。只写不读：这个顺序由 /tiku/modules 一起给回去，
+   * 不用再多开一个读的口子。
+   *
+   * ids 的格式跟 /tiku/filter 的 module_id 完全一样，逗号分隔的一串。
+   * 不校验每个 id 是不是这个人的模块：顺序里混进一个对不上的 id 是无害的，
+   * modules() 排不上就不排，它自己会掉到后面去。
+   */
+  public function moduleOrder()
+  {
+    $userId = get_current_user_id();
+
+    // 自动路由不拦请求方法，写接口得自己把门（同 tag()）
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '只支持 POST');
+    }
+
+    $raw = trim((string) input('param.ids', ''));
+    $ids = $raw === '' ? [] : array_values(array_unique(array_map('intval', explode(',', $raw))));
+
+    // 0 和负数不是模块（0 是「默认」那一栏，它钉在头一块、不参与排序），当脏数据扔掉
+    $ids = array_values(array_filter($ids, function ($id) {
+      return $id > 0;
+    }));
+
+    $this->writeModuleOrder($userId, $ids);
+
+    return die_json(data: ['ids' => $ids]);
   }
 
   /**

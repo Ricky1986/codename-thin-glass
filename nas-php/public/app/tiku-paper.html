@@ -1245,7 +1245,8 @@
            选中只影响取数：重新拉列表，右边列出来的就只剩这个模块里的题。
            模块块是 JS 按 state.modules 现建的，插在 #modEmpty 前面（这一排是 flex 横排，
            所以不能给它们再套一层容器，套了这一排就塌成竖的了）。
-           鼠标按住其中一块能左右拖着换位置，顺序只活在这一次打开里（见「拖模块换位置」那段）。
+           鼠标按住其中一块能左右拖着换位置，换出来的先后会存到后端，下次打开还是它
+           （见「拖模块换位置」那段）。
            这排原来是左栏那张竖着的卡，跟标记筛选换了位置：模块就那么几个、也不常动，
            横着排在顶上当一排签就够；标记会一条条多出来，那边才需要竖向的一列 -->
       <div id="modCard" class="module-card">
@@ -1588,8 +1589,8 @@
       }
 
       // ===== 拖模块换位置 =====
-      // 顶栏那排按住一块能左右拖。换出来的顺序只写回内存里的 state.modules，
-      // 不发给后端：刷新回来还是 /tiku/modules 给的那个顺序。
+      // 顶栏那排按住一块能左右拖。换出来的顺序既写回内存里的 state.modules，
+      // 也存一份到后端（POST /tiku/moduleOrder），下次打开还是这个先后。
       // 「默认」不是模块，钉在头一块，它拖不动
 
       var dragRow = null       // 手上正搬着的那一块
@@ -1747,7 +1748,8 @@
         syncModuleOrder()
       }
 
-      // 把这一排现在的先后记回 state.modules，往后每次 renderModules 都照它摆。
+      // 把这一排现在的先后记回 state.modules，往后每次 renderModules 都照它摆，
+      // 同时存一份到后端：下次打开还是这个先后（见「拖模块换位置」那段）。
       // 不在这排上的（一道题都没有的）没动过，保持原来的相对次序跟在后面
       function syncModuleOrder() {
         var onBar = []
@@ -1768,6 +1770,13 @@
           return onBar.indexOf(a.id) - onBar.indexOf(b.id)
         })
         state.modules = head.concat(tail)
+
+        // 送的是这一整份，连没显示在那一排上的也在内 —— 它们刚被挪到后面去了，
+        // 只送这一排的话那一段先后就丢了。
+        // 存失败只弹条提示，不拦后续操作：这一次没存上顶多下次拖一遍（同 savePicked）
+        var ids = []
+        for (var k = 0; k < state.modules.length; k++) ids.push(state.modules[k].id)
+        req('POST', '/tiku/moduleOrder', { ids: ids.join(',') }, '模块顺序没保存上')
       }
 
       // ===== 渲染 =====
