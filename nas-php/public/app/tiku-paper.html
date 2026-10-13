@@ -182,7 +182,8 @@
        width:auto + flex:none 是横排的规矩：别去撑满 —— 撑满的话一个模块就占满整条。
        position:relative 是给下面那个藏起来的点当锚点：不锚在自己这一块上的话，
        键盘 Tab 到它时浏览器要把它滚进视野，这一条会跟着滑一下。
-       上下那点 padding 比原来竖排时少一截：它是跟右边那排 34px 的按钮并排站的，一样高才齐 */
+       上下那点 padding 比原来竖排时少一截：它是跟右边那排 34px 的按钮并排站的，一样高才齐。
+       user-select:none 是给拖动让路的：不挡的话按下去就开始选字，拖着这一块走会拖出一片蓝 */
     .module-card-item {
       position: relative;
       display: flex;
@@ -196,7 +197,30 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       cursor: pointer;
-      transition: background .15s ease, color .15s ease, border-color .15s ease;
+      user-select: none;
+      /* opacity 也在里面：拖着的那块淡下去是渐变，不是「啪」一下 */
+      transition: background .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease;
+    }
+
+    /* 被搬走的那一块留在原地当空位：淡下去，好看出它待会儿要落在哪儿。
+       跟着鼠标走的是上面那份影子（.module-card-ghost） */
+    .module-card-item.dragging {
+      opacity: .3;
+    }
+
+    /* 拎在手里那份影子：照着被拖的那块克隆出来的，所以长得一样，只是离了这一排、
+       浮在最上面。它只管好看，不接事件（pointer-events:none），底下那些块该怎么排还怎么排。
+       克隆的时候把 active 摘了（见 liftGhost）：拖的正好是选中那块时，留着它这份影子
+       会带着选中色飘（底色、字色、边框色都会跟着变），就不像「手里这块」了 */
+    .module-card-ghost {
+      position: fixed;
+      /* 位置全交给 transform（见 moveGhost），left/top 只当归零点 */
+      left: 0;
+      top: 0;
+      z-index: 100;
+      pointer-events: none;
+      background: var(--panel-2);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, .5);
     }
 
     /* 模块名可能很长，一个名字撑满整条的话这一整排就只剩它了，所以封个顶、超出截断
@@ -1221,6 +1245,7 @@
            选中只影响取数：重新拉列表，右边列出来的就只剩这个模块里的题。
            模块块是 JS 按 state.modules 现建的，插在 #modEmpty 前面（这一排是 flex 横排，
            所以不能给它们再套一层容器，套了这一排就塌成竖的了）。
+           鼠标按住其中一块能左右拖着换位置，顺序只活在这一次打开里（见「拖模块换位置」那段）。
            这排原来是左栏那张竖着的卡，跟标记筛选换了位置：模块就那么几个、也不常动，
            横着排在顶上当一排签就够；标记会一条条多出来，那边才需要竖向的一列 -->
       <div id="modCard" class="module-card">
@@ -1562,6 +1587,189 @@
           .then(loadingDone)
       }
 
+      // ===== 拖模块换位置 =====
+      // 顶栏那排按住一块能左右拖。换出来的顺序只写回内存里的 state.modules，
+      // 不发给后端：刷新回来还是 /tiku/modules 给的那个顺序。
+      // 「默认」不是模块，钉在头一块，它拖不动
+
+      var dragRow = null       // 手上正搬着的那一块
+      var dragFromX = 0        // 按下时的位置，用来分「这是在拖」还是「只是点了一下」
+      var dragFromY = 0
+      var dragging = false     // 越过那道小门槛了才算真在拖
+      var dragGhost = null     // 跟着鼠标走的那份影子（.module-card-ghost）
+      var ghostDX = 0          // 抓在块上的哪一点，跟着走时按它对齐
+      var ghostDY = 0
+
+      // 刚拖完松手那一下，浏览器还会补一个 click 出来，得吃掉 —— 不吃的话拖完
+      // 顺手就把某个模块选上了。盯着 document 的捕获阶段：这一下落在哪一块上不由人，
+      // 拖到一半撒手时指针底下早就不是手里那块了，长在块上的监听接不住。
+      // 只在拖完这一次有效：任何时候再按下（pointerdown）就作废，
+      // 所以它不会留到下一次真点击上 —— click 前头总有一次 pointerdown
+      var swallowClick = false
+      document.addEventListener('pointerdown', function() {
+        swallowClick = false
+      }, true)
+      document.addEventListener('click', function(e) {
+        if (!swallowClick) return
+        swallowClick = false
+        e.preventDefault()
+        e.stopPropagation()
+      }, true)
+
+      function onModuleDown(e) {
+        if (e.button !== 0) return
+        // 块尾那两个小按钮是点着用的，按在它们身上不算拖
+        if (e.target.closest('button')) return
+
+        dragRow = this
+        dragFromX = e.clientX
+        dragFromY = e.clientY
+        dragging = false
+        // 把这一根指头锁在这一块上：手指/鼠标划出窗口再松开，pointerup 也跑不掉，
+        // 不然会留下一份影子钉在屏幕上跟着走
+        dragRow.setPointerCapture(e.pointerId)
+
+        document.addEventListener('pointermove', onModuleMove)
+        document.addEventListener('pointerup', onModuleUp)
+        document.addEventListener('pointercancel', onModuleUp)
+      }
+
+      function onModuleMove(e) {
+        if (!dragRow) return
+
+        // 手抖不算拖：得走够 4px，不然「点一下选中」老被当成拖
+        if (!dragging) {
+          if (Math.abs(e.clientX - dragFromX) < 4 && Math.abs(e.clientY - dragFromY) < 4) return
+          dragging = true
+          dragRow.classList.add('dragging')
+          liftGhost(e)
+        }
+        moveGhost(e)
+
+        // 鼠标扫过哪一块的中线，就插到它前面；扫过最后一块还没回头，就落到排尾。
+        // 「默认」跳过：它钉在头一块，前面没地方给它让
+        var before = null
+        var pills = modCard.querySelectorAll('.module-card-item')
+        for (var i = 0; i < pills.length; i++) {
+          if (pills[i] === dragRow || pills[i].dataset.moduleId === '0') continue
+          var r = pills[i].getBoundingClientRect()
+          if (e.clientX < r.left + r.width / 2) {
+            before = pills[i]
+            break
+          }
+        }
+        // 已经在该在的位置上就别白动 DOM：一动就把这一条里的滚动位置也带偏
+        if (before ? before === dragRow.nextElementSibling : dragRow.nextElementSibling === modEmpty) return
+
+        // 动 DOM 之前先记下每块现在在哪儿（记的是眼下看得见的位置，正飞着的那些也算），
+        // 插完再按差量倒补一段滑行。不补的话它们是一步跳到新位置的
+        var from = []
+        for (var k = 0; k < pills.length; k++) {
+          from.push({ el: pills[k], left: pills[k].getBoundingClientRect().left })
+        }
+
+        modCard.insertBefore(dragRow, before || modEmpty)
+        slidePills(from)
+      }
+
+      // 拎起一份影子来跟着鼠标走。原地那块留在排里（.dragging 淡下去）当空位，
+      // 手里这份才是被搬的模块 —— 没有它的话，块是一格一格跳的，跟手感很差
+      function liftGhost(e) {
+        var r = dragRow.getBoundingClientRect()
+        // 抓在块上的哪一点就按哪一点跟：不然影子会「跳」一下，让光标落在块正中
+        ghostDX = e.clientX - r.left
+        ghostDY = e.clientY - r.top
+
+        dragGhost = dragRow.cloneNode(true)
+        dragGhost.classList.remove('dragging')
+        // 选中那块的那个 active 也摘了：留着的话影子会带着选中色飘，
+        // 手里这份该是一块中性的牌子，亮着的是排里那个空位
+        dragGhost.classList.remove('active')
+        dragGhost.classList.add('module-card-ghost')
+        // 定宽：它离了那一排是收缩着排的，不钉住会跟着里面的字换宽度
+        dragGhost.style.width = r.width + 'px'
+        // 摘掉里面那个单选点。它也叫 modPick，跟排里那些是同一组，
+        // 在文档里多出这么一份是白添乱（影子反正 pointer-events:none，用不上它）
+        var boxes = dragGhost.querySelectorAll('input')
+        for (var i = 0; i < boxes.length; i++) boxes[i].remove()
+        document.body.appendChild(dragGhost)
+      }
+
+      // 影子跟着鼠标。用 transform 不用 left/top：那是合成层上的活，一帧一帧跟得稳
+      function moveGhost(e) {
+        dragGhost.style.transform =
+          'translate(' + (e.clientX - ghostDX) + 'px,' + (e.clientY - ghostDY) + 'px)'
+      }
+
+      // 撒手：影子淡一下就收。直接摘掉太生硬 —— 它是从鼠标底下一闪没的
+      function dropGhost() {
+        if (!dragGhost) return
+        var g = dragGhost
+        dragGhost = null
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out' })
+          .onfinish = function() {
+            g.remove()
+          }
+      }
+
+      // 换位那一下的滑行：把每块从刚记下的位置滑到它现在该在的位置。
+      // 用 animate 而不是往 .module-card-item 上加一条 transition：那一条管的是底色和
+      // 边框（见 CSS），改它会连带把那个也顶掉。
+      // 位置是在插完 DOM 之后现量的，所以量到的一定是最终位置；上一段还没飞完的
+      // 那块，量到的是它飞到一半的地方 —— 接着从那儿滑，正好接得上，不会闪一下回原位
+      function slidePills(from) {
+        for (var i = 0; i < from.length; i++) {
+          var dx = from[i].left - from[i].el.getBoundingClientRect().left
+          if (!dx) continue
+          from[i].el.animate(
+            [{ transform: 'translateX(' + dx + 'px)' }, { transform: 'translateX(0)' }],
+            { duration: 160, easing: 'ease-out' }
+          )
+        }
+      }
+
+      function onModuleUp() {
+        document.removeEventListener('pointermove', onModuleMove)
+        document.removeEventListener('pointerup', onModuleUp)
+        document.removeEventListener('pointercancel', onModuleUp)
+        dropGhost()
+        if (!dragRow) return
+
+        var row = dragRow
+        dragRow = null
+        // 没越过门槛就只是一次点击，选中那事交给它自己的 click，这儿别插手
+        if (!dragging) return
+        dragging = false
+        row.classList.remove('dragging')
+
+        // 松手时指针底下那一块会被浏览器补上一个 click，得挡住（见上面那段）
+        swallowClick = true
+        syncModuleOrder()
+      }
+
+      // 把这一排现在的先后记回 state.modules，往后每次 renderModules 都照它摆。
+      // 不在这排上的（一道题都没有的）没动过，保持原来的相对次序跟在后面
+      function syncModuleOrder() {
+        var onBar = []
+        var pills = modCard.querySelectorAll('.module-card-item')
+        for (var i = 0; i < pills.length; i++) {
+          var id = Number(pills[i].dataset.moduleId)
+          if (id) onBar.push(id)   // 0 是「默认」，它不在 modules 清单里
+        }
+
+        var head = []
+        var tail = []
+        for (var j = 0; j < state.modules.length; j++) {
+          var m = state.modules[j]
+          if (onBar.indexOf(m.id) < 0) tail.push(m)
+          else head.push(m)
+        }
+        head.sort(function(a, b) {
+          return onBar.indexOf(a.id) - onBar.indexOf(b.id)
+        })
+        state.modules = head.concat(tail)
+      }
+
       // ===== 渲染 =====
 
       // 模块一行 = 方框 + 名字 (+ 题数)。
@@ -1571,6 +1779,10 @@
         var row = document.createElement('label')
         row.className = 'module-card-item' + (opt.active ? ' active' : '')
         row.title = opt.title
+        // 拖动那段要认得出搬的是哪个模块，`dataset.moduleId` 就是它
+        row.dataset.moduleId = String(opt.id)
+
+        row.addEventListener('pointerdown', onModuleDown)
 
         var box = document.createElement('input')
         box.type = 'radio'
@@ -1719,6 +1931,8 @@
         // 一道都没有时跟空模块一样不显示 —— 摆在那儿点下去右边是空的
         if (state.uncategorized > 0) {
           rows.push(moduleRow({
+            // 「默认」不是真模块，id 用 0（跟筛选那边一个口径），拖动那段见了它就跳过
+            id: 0,
             name: '默认',
             title: '没有归模块的题',
             // getModules 不带标记筛子，所以这个数就是这个栏里一共几道题
@@ -1747,6 +1961,7 @@
           }
 
           rows.push(moduleRow({
+            id: m.id,
             name: m.name,
             title: m.name,
             // total 是「这个模块一共几道题」，不随当前标记变 —— 要的就是它
