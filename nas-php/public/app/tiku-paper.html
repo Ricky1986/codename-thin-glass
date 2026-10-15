@@ -396,12 +396,6 @@
       gap: 10px;
     }
 
-    /* 搜索框，跟右边「新建题目」并排站。宽度钉住 —— 不写的话是浏览器按 size=20
-       算出来的那个默认宽度，换个浏览器、换个字号就变一个样 */
-    .qb-search {
-      width: 200px;
-    }
-
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
        挂在这个 relative 上方向才对。得是按钮自己这一圈，挂到旁边那排
        （.qb-tagrow）上菜单就按整排去定位了，不是按按钮 */
@@ -595,14 +589,18 @@
         flex-basis: 100%;
       }
 
-      /* 那一排按钮（搜索框 + 搜索 + 新建题目）自己也是一排，一行里放不下就折行。
-         搜索框得让出宽度：它 200px 是按宽屏定的，窄屏下跟两个按钮并排会横出屏幕 */
+      /* 那一排按钮（搜索那块 + 新建题目）自己也是一排，一行里放不下就折行。
+         搜索那块得让出宽度：它 200px 是按宽屏定的，窄屏下跟「新建题目」
+         并排会横出屏幕 */
       .qb-toolbar {
         flex-wrap: wrap;
       }
 
       .qb-search {
         flex: 1 1 140px;
+        /* 上面那条基础规则排在这一段后面，width 得在这儿显式让开，
+           不然读的人以为 200px 还管着 */
+        width: auto;
         min-width: 0;
       }
 
@@ -1203,6 +1201,52 @@
       width: 100%;
     }
 
+    /* ===== 顶栏那个搜索框 =====
+       这段排在 .qb-input / .qb-btn 后头是有意的：下面几条要盖掉它俩身上的
+       圆角和内边距，而它们跟这里一样都是单类选择器，谁在后面谁说了算 */
+
+    /* 框和右边那个放大镜拼成一个控件：接口处不留缝，圆角只留在外头两个角。
+       接缝那条边只让一层画（见下面的 border-left: 0）——
+       两层边框叠在一起会显出一条双线。
+       宽度钉住：不写的话是浏览器按 size=20 算出来的那个默认宽度，换个浏览器、
+       换个字号就变一个样 */
+    .qb-search {
+      display: flex;
+      align-items: stretch;
+      width: 200px;
+    }
+
+    .qb-search-input {
+      flex: 1;
+      min-width: 0;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    /* 那个放大镜。就一个图标，所以宽度写死、内边距归零 —— 留着 .qb-btn 那圈
+       padding（两边各 18px）的话，按钮按「搜索」两个字那么宽，里面塞个 14px 的
+       图标会空出一大块 */
+    .qb-search-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 36px;
+      padding: 0;
+      border-left: 0;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+
+    /* 点进去时整块一起亮。不写这条的话只有打字那半边亮（.qb-input:focus 会把底色
+       和边框都换掉），它俩现在看着是一个控件，半边变色就不像了。
+       这条比 .qb-input:focus 多一个类，压得住 */
+    .qb-search:focus-within .qb-search-input,
+    .qb-search:focus-within .qb-search-btn {
+      border-color: rgba(91, 141, 239, .55);
+      background: var(--panel-hover);
+    }
+
     /* 小号按钮：给顶栏"＋ 新建模块""确定/取消"这种行内操作用，
        用默认尺寸会把那一行撑得比上面两个 textarea 还重 */
     .qb-btn-sm {
@@ -1289,10 +1333,18 @@
         <!-- 搜索。搜的是整个题库，不是当前模块（见 listQuery）—— 「这题在哪个模块里」
              本来就不知道才要搜，先选中一个模块再搜就等于白搜。
              所以有词的时候顶栏那排模块一块都不亮、左栏那张标记卡也收起来。
-             敲完点这个按钮（或者回车）才搜，不是边打边搜：这一页每条请求都要盖一次
-             整页的蒙层（见 req），敲一下发一条，打两个字能闪好几回 -->
-        <input id="searchInput" type="search" class="qb-input qb-search" placeholder="搜索题目和答案">
-        <button id="searchBtn" class="qb-btn qb-btn-ghost">搜索</button>
+             敲完点这个放大镜（或者回车）才搜，不是边打边搜：这一页每条请求都要盖一次
+             整页的蒙层（见 req），敲一下发一条，打两个字能闪好几回。
+             框和按钮包在一层里，是为了让它俩接成一块（见 .qb-search） -->
+        <div class="qb-search">
+          <input id="searchInput" type="search" class="qb-input qb-search-input" placeholder="搜索题目和答案">
+          <button id="searchBtn" class="qb-btn qb-btn-ghost qb-search-btn" title="搜索" aria-label="搜索">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+              <path d="M10.6 10.6 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </div>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
     </div>
