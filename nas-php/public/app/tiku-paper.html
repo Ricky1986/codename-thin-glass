@@ -396,6 +396,12 @@
       gap: 10px;
     }
 
+    /* 搜索框，跟右边「新建题目」并排站。宽度钉住 —— 不写的话是浏览器按 size=20
+       算出来的那个默认宽度，换个浏览器、换个字号就变一个样 */
+    .qb-search {
+      width: 200px;
+    }
+
     /* 「标记」按钮 + 它展开的那个下拉。这层只管当锚点：菜单是 absolute，
        挂在这个 relative 上方向才对。得是按钮自己这一圈，挂到旁边那排
        （.qb-tagrow）上菜单就按整排去定位了，不是按按钮 */
@@ -1269,6 +1275,10 @@
       </div>
 
       <div class="qb-toolbar">
+        <!-- 搜索。搜的是整个题库，不是当前模块（见 listQuery）—— 「这题在哪个模块里」
+             本来就不知道才要搜，先选中一个模块再搜就等于白搜。
+             所以有词的时候顶栏那排模块一块都不亮、左栏那张标记卡也收起来 -->
+        <input id="searchInput" type="search" class="qb-input qb-search" placeholder="搜索题目和答案">
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
     </div>
@@ -1396,6 +1406,8 @@
 
       var allAnswerCheck = document.getElementById('allAnswerCheck')
       var createBtn = document.getElementById('createBtn')
+      // 顶栏那个搜索框。有词的时候列表搜的是整个题库，见 isSearching
+      var searchInput = document.getElementById('searchInput')
       // 标记那张卡在左栏(#area_3)，卡和里面那列药丸一起由 renderTagBar 管
       var tagCard = document.getElementById('tagCard')
       var tagBar = document.getElementById('tagBar')
@@ -1443,6 +1455,11 @@
         // 选中的那个存在后端（vb_user_info.tiku_options），下次打开还是它
         modules: [],
         filterModuleId: null,
+
+        // 搜索框里那个词，原样存（人还在敲，前后的空格也算他敲进去的）。
+        // 判「是不是在搜」的地方自己 trim，见 isSearching。
+        // 有词的时候它盖过上面那个模块筛子：取的是整个题库，见 listQuery
+        keyword: '',
 
         // 用过的所有 tag（不含空），每项是 { tag, count }，左栏那列按钮和
         // 「标记」下拉都按它建，内容区里段的先后也按它排（见 renderList）。
@@ -1779,6 +1796,59 @@
         req('POST', '/tiku/moduleOrder', { ids: ids.join(',') }, '模块顺序没保存上')
       }
 
+      // ===== 搜索 =====
+
+      // 搜索框里有没有实词。好几处要看它：取数（listQuery）、顶栏那排的亮法
+      //（activeModuleId）、左栏那张卡（renderTagBar）、空状态那句话（renderList）
+      function isSearching() {
+        return state.keyword.trim() !== ''
+      }
+
+      // 顶栏那排现在该亮哪一块。搜索时一块都不亮：那会儿右边列的题跟模块无关，
+      // 还亮着某一块就等于说这套筛选正管着，可它压根没管
+      function activeModuleId() {
+        return isSearching() ? null : state.filterModuleId
+      }
+
+      // 取列表用的查询串。返回 null = 这一趟没有题可看（没搜索词、又没选模块），
+      // 不必发请求。
+      //
+      // 有搜索词时它说了算，module_id 就不带了（搜的是整个题库）。
+      // 两种走法都不带标记 —— 标记在这一页不是筛子，是内容区里分的段（见 renderList）
+      function listQuery() {
+        if (isSearching()) return 'keyword=' + encodeURIComponent(state.keyword.trim())
+        if (state.filterModuleId === null) return null
+        return 'module_id=' + encodeURIComponent(state.filterModuleId)
+      }
+
+      // 敲字就搜，但停手一下再发：每条请求都会盖一次整页的蒙层（见 req），
+      // 一下一下地发，打「复习」两个字就得闪两回
+      var searchTimer = 0
+
+      function runSearch() {
+        var was = isSearching()
+        state.keyword = searchInput.value
+
+        // 进出「搜索」这个状态的那一刻，顶栏那排的亮法要跟着变（见 activeModuleId），
+        // 所以得重画一次。只在翻面时画：每敲一下都画的话，正好在改名的那一行
+        // 会被重画出来的新输入框顶掉光标
+        if (was !== isSearching()) renderModules()
+
+        // 换了另一批题，滚回顶上（跟换模块一个道理，见 reloadPicked）
+        mainBox.scrollTop = 0
+        getList()
+      }
+
+      // 把搜索撤空，顶栏那排的亮法跟着恢复。取数不在这儿做，交给调用方 ——
+      // 点模块那一路还要接着换模块，不必多取一趟
+      function clearSearch() {
+        if (!state.keyword) return
+        clearTimeout(searchTimer)
+        searchInput.value = ''
+        state.keyword = ''
+        renderModules()
+      }
+
       // ===== 渲染 =====
 
       // 模块一行 = 方框 + 名字 (+ 题数)。
@@ -1946,7 +2016,7 @@
             title: '没有归模块的题',
             // getModules 不带标记筛子，所以这个数就是这个栏里一共几道题
             count: state.uncategorized,
-            active: state.filterModuleId === 0,
+            active: activeModuleId() === 0,
             onChange: function() {
               pickModule(0)
             },
@@ -1975,7 +2045,7 @@
             title: m.name,
             // total 是「这个模块一共几道题」，不随当前标记变 —— 要的就是它
             count: m.total,
-            active: state.filterModuleId === m.id,
+            active: activeModuleId() === m.id,
             onChange: function() {
               pickModule(m.id)
             },
@@ -2021,7 +2091,10 @@
         tagBar.innerHTML = ''
 
         var shown = visibleTags()
-        var any = state.tags.length > 0 && (shown.length > 0 || state.tagNone > 0)
+        // 搜索时整张卡收起来：这一列是给内容区那几段当目录的，括号里那几个数
+        // 也是按当前模块数出来的（见 getTags），而搜索是跨模块的 ——
+        // 列出来的多半点下去没有对应的段，摆着就是个死链接
+        var any = !isSearching() && state.tags.length > 0 && (shown.length > 0 || state.tagNone > 0)
 
         tagBar.hidden = !any
         tagCard.hidden = tagBar.hidden
@@ -2099,7 +2172,9 @@
         })
 
         // 一个模块都没勾、勾了但里面没题，都空在这儿，说的都是「当前这个模块里没有题」，
-        // 不是题丢了，所以不分成两句报不同的原因
+        // 不是题丢了，所以不分成两句报不同的原因。
+        // 搜索那一路是另一回事：搜索压根不看模块，那句「在上面选一个模块」在这儿是错的
+        emptyBox.textContent = isSearching() ? '没有找到题' : '在上面选一个模块，题都在这儿'
         emptyBox.hidden = state.list.length > 0
 
         // 开关的位置跟状态走。拨动时浏览器已经改过它了，这里主要是画别的路径进来的
@@ -2492,19 +2567,18 @@
       }
 
       function getList() {
-        // 一个模块都没选 = 没有题可看，直接空着，不发请求。
+        // 查询串由 listQuery 定：有搜索词就是搜整个题库，没有才按选中的模块。
+        // 返回 null = 没搜索词又没选模块（没有题可看），直接空着，不发请求。
         // 这一条拦在这儿而不是后端：后端那个「module_id 传空 = 不筛」是接口层面的约定
         //（0 是合法模块 id，拿它当不了「全部」，只剩传空这一种表示法），
         // 而「不选就没有题」是这一页的规矩，不该改接口的意思
-        if (state.filterModuleId === null) {
+        var qs = listQuery()
+
+        if (qs === null) {
           state.list = []
           renderList()
           return
         }
-
-        // 后端收逗号分隔的一串，单选就传这一个。
-        // 不带标记：这一页要的是这个模块的全部题 —— 标记不是筛子，是内容区里分的段
-        var qs = 'module_id=' + encodeURIComponent(state.filterModuleId)
 
         req('GET', '/tiku/list?' + qs, null, '加载失败', function(data) {
           state.list = data || []
@@ -2534,7 +2608,17 @@
       // 选一个模块。单选，已经选中的那个就不重来一遍（radio 点自己也压根不触发 change，
       // 这里再挡一道是给别处直接调用的场合兜底）
       function pickModule(id) {
-        if (state.filterModuleId === id) return
+        // 正搜着的时候点模块，意思是「不搜了，去看这个模块」：先把搜索撤掉。
+        // 撤掉之后要是点的正好是原来选着的那个，下面那条会把它挡回去，
+        // 所以这种情况得自己把题取回来
+        var wasSearching = isSearching()
+        if (wasSearching) clearSearch()
+
+        if (state.filterModuleId === id) {
+          if (wasSearching) getList()
+          return
+        }
+
         state.filterModuleId = id
         reloadPicked()
       }
@@ -2894,6 +2978,18 @@
       })
 
       createBtn.addEventListener('click', openCreate)
+
+      // 搜索框：停手 250ms 再发，见 runSearch 那段
+      searchInput.addEventListener('input', function() {
+        clearTimeout(searchTimer)
+        searchTimer = setTimeout(runSearch, 250)
+      })
+      // 敲完顺手回车是常事，回车就别再等那 250ms 了
+      searchInput.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return
+        clearTimeout(searchTimer)
+        runSearch()
+      })
 
       // 拨「显示所有答案」。已经列出来的这些也跟着翻：开了就全摊开、关了就先全收回去，
       // 不然拨一下只对以后取回来的生效，看着像没反应

@@ -22,6 +22,9 @@ class Tiku extends BaseController
    * 标记：tag 传具体值 = 只看这个标记的，tag_none=1 = 只看没标记的，两个都不传 = 不筛。
    * 跟 module_id 是「与」的关系，两边都传就都得满足。
    *
+   * keyword：题目或答案里带上这个词就算命中（搜的是「这道题」，两边都是它的正文）。
+   * 跟上面两个也是「与」的关系 —— 试卷页搜的时候压根不带 module_id，那就是全库搜。
+   *
    * 0 是合法值，对应左栏那个「默认」：加模块字段之前建的老数据都在 module_id=0。
    * 所以不能拿 0 当「全部」用，不筛只有「传空」这一种走法。
    */
@@ -38,6 +41,18 @@ class Tiku extends BaseController
     }
 
     $this->whereTag($query);
+
+    // 题目、答案两处都搜。两条 like 得用一个闭包包起来（同 File.php 那个 type 筛子）：
+    // 不包的话 whereOr 会把上面几条筛子一起 or 掉，变成「模块不对、但答案里有这个词」
+    // 的题也被捞出来
+    $keyword = trim((string) input('param.keyword', ''));
+    if ($keyword !== '') {
+      // 转义一下，免得用户输个 % 或 _ 就当通配符使（MySQL 的 like 认反斜杠）
+      $like = '%' . addcslashes($keyword, '%_\\') . '%';
+      $query->where(function ($q) use ($like) {
+        $q->where('question', 'like', $like)->whereOr('answer', 'like', $like);
+      });
+    }
 
     $data = $query->order('id', 'desc')->select()->toArray();
 
