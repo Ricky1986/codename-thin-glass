@@ -595,6 +595,17 @@
         flex-basis: 100%;
       }
 
+      /* 那一排按钮（搜索框 + 搜索 + 新建题目）自己也是一排，一行里放不下就折行。
+         搜索框得让出宽度：它 200px 是按宽屏定的，窄屏下跟两个按钮并排会横出屏幕 */
+      .qb-toolbar {
+        flex-wrap: wrap;
+      }
+
+      .qb-search {
+        flex: 1 1 140px;
+        min-width: 0;
+      }
+
       /* 横过来之后这一格得撑满整行，不能再钉着 260px */
       .qb-side {
         width: auto;
@@ -1277,8 +1288,11 @@
       <div class="qb-toolbar">
         <!-- 搜索。搜的是整个题库，不是当前模块（见 listQuery）—— 「这题在哪个模块里」
              本来就不知道才要搜，先选中一个模块再搜就等于白搜。
-             所以有词的时候顶栏那排模块一块都不亮、左栏那张标记卡也收起来 -->
+             所以有词的时候顶栏那排模块一块都不亮、左栏那张标记卡也收起来。
+             敲完点这个按钮（或者回车）才搜，不是边打边搜：这一页每条请求都要盖一次
+             整页的蒙层（见 req），敲一下发一条，打两个字能闪好几回 -->
         <input id="searchInput" type="search" class="qb-input qb-search" placeholder="搜索题目和答案">
+        <button id="searchBtn" class="qb-btn qb-btn-ghost">搜索</button>
         <button id="createBtn" class="qb-btn">新建题目</button>
       </div>
     </div>
@@ -1406,8 +1420,9 @@
 
       var allAnswerCheck = document.getElementById('allAnswerCheck')
       var createBtn = document.getElementById('createBtn')
-      // 顶栏那个搜索框。有词的时候列表搜的是整个题库，见 isSearching
+      // 顶栏那个搜索框和它右边的按钮。点按钮（或回车）才搜，见 runSearch
       var searchInput = document.getElementById('searchInput')
+      var searchBtn = document.getElementById('searchBtn')
       // 标记那张卡在左栏(#area_3)，卡和里面那列药丸一起由 renderTagBar 管
       var tagCard = document.getElementById('tagCard')
       var tagBar = document.getElementById('tagBar')
@@ -1821,17 +1836,14 @@
         return 'module_id=' + encodeURIComponent(state.filterModuleId)
       }
 
-      // 敲字就搜，但停手一下再发：每条请求都会盖一次整页的蒙层（见 req），
-      // 一下一下地发，打「复习」两个字就得闪两回
-      var searchTimer = 0
-
+      // 把搜索框里现在这串字拿过来搜。只在点「搜索」或者回车时跑，不是边打边搜：
+      // 这一页每条请求都要盖一次整页的蒙层（见 req），敲一下发一条，打两个字能闪好几回
       function runSearch() {
         var was = isSearching()
         state.keyword = searchInput.value
 
         // 进出「搜索」这个状态的那一刻，顶栏那排的亮法要跟着变（见 activeModuleId），
-        // 所以得重画一次。只在翻面时画：每敲一下都画的话，正好在改名的那一行
-        // 会被重画出来的新输入框顶掉光标
+        // 所以得重画一次
         if (was !== isSearching()) renderModules()
 
         // 换了另一批题，滚回顶上（跟换模块一个道理，见 reloadPicked）
@@ -1840,10 +1852,11 @@
       }
 
       // 把搜索撤空，顶栏那排的亮法跟着恢复。取数不在这儿做，交给调用方 ——
-      // 点模块那一路还要接着换模块，不必多取一趟
+      // 点模块那一路还要接着换模块，不必多取一趟。
+      // 输入框也得看一眼：字敲进去了还没点「搜索」就来点模块，那也得一起撤掉，
+      // 不然框里留着那串字、页面却已经回到按模块看了
       function clearSearch() {
-        if (!state.keyword) return
-        clearTimeout(searchTimer)
+        if (!state.keyword && !searchInput.value) return
         searchInput.value = ''
         state.keyword = ''
         renderModules()
@@ -2979,15 +2992,11 @@
 
       createBtn.addEventListener('click', openCreate)
 
-      // 搜索框：停手 250ms 再发，见 runSearch 那段
-      searchInput.addEventListener('input', function() {
-        clearTimeout(searchTimer)
-        searchTimer = setTimeout(runSearch, 250)
-      })
-      // 敲完顺手回车是常事，回车就别再等那 250ms 了
+      // 搜索：点了按钮才发请求（见 runSearch）
+      searchBtn.addEventListener('click', runSearch)
+      // 敲完顺手回车是常事，跟点按钮一个意思
       searchInput.addEventListener('keydown', function(e) {
         if (e.key !== 'Enter') return
-        clearTimeout(searchTimer)
         runSearch()
       })
 
