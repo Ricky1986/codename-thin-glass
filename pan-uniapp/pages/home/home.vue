@@ -11,7 +11,6 @@ const { openUrl, isMinimized, saveModal, closeSaveModal } = useBrowser();
 //s
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
-const MSG_KEY = 'switch_message'
 
 function readList(): any[] {
   try { const raw = uni.getStorageSync(LIST_KEY); if (raw) return JSON.parse(raw) } catch {}
@@ -220,13 +219,6 @@ onShow(() => {
     uni.reLaunch({ url: "/pages/login/login" });
     return;
   }
-  try {
-    const msg = uni.getStorageSync(MSG_KEY)
-    if (msg) {
-      uni.showToast({ title: msg, icon: 'none' })
-      uni.removeStorageSync(MSG_KEY)
-    }
-  } catch {}
   // 从 settings 页面返回后同步调试模式状态
   debugMode.value = readDebug()['grid_visible'] === true
   checkSearchResult();

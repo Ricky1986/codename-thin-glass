@@ -93,7 +93,6 @@ async function doVerify() {
   const name = instanceName.value || url.replace(/^https?:\/\//, '')
 
   saveToList(url, name, token, username, mobile)
-  uni.setStorageSync('switch_message', `已登录并切换至 ${name}`)
 
   uni.reLaunch({ url: '/pages/home/home' })
 }
@@ -124,9 +123,13 @@ function saveToList(url: string, name: string, token: string, username: string, 
 <template>
   <view class="page">
     <view class="glow" />
+    <view class="glow glow--bottom" />
 
     <!-- 顶部实例名 -->
     <view class="instance-header">
+      <view class="instance-logo">
+        <text class="instance-logo-text">{{ displayName.slice(0, 1) }}</text>
+      </view>
       <text class="instance-name">{{ displayName }}</text>
     </view>
 
@@ -134,7 +137,6 @@ function saveToList(url: string, name: string, token: string, username: string, 
     <view v-if="step === 2" class="panel">
       <view class="panel-head">
         <text class="panel-title">手机号登录</text>
-        <text class="panel-sub">未注册的手机号将自动创建账号</text>
       </view>
       <view class="form">
         <view class="field">
@@ -201,45 +203,56 @@ function saveToList(url: string, name: string, token: string, username: string, 
   justify-content: flex-start;
   height: 100vh;
   overflow: hidden;
-  padding: 220rpx 48rpx 48rpx;
-  padding: calc(env(safe-area-inset-top) + 220rpx) 48rpx calc(env(safe-area-inset-bottom) + 48rpx);
-  background: radial-gradient(120% 60% at 50% 0%, #14263f 0%, #0b0b0d 58%, #0b0b0d 100%);
+  padding: calc(env(safe-area-inset-top) + 150rpx) 48rpx calc(env(safe-area-inset-bottom) + 48rpx);
+  background: radial-gradient(130% 60% at 50% -10%, #16294a 0%, #0b0b0d 56%, #08080a 100%);
 }
 
 .glow {
   position: absolute;
-  top: -260rpx;
+  top: -300rpx;
   left: 50%;
-  width: 680rpx;
-  height: 680rpx;
-  margin-left: -340rpx;
+  width: 760rpx;
+  height: 760rpx;
+  margin-left: -380rpx;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(10, 132, 255, 0.32) 0%, rgba(10, 132, 255, 0) 68%);
+  background: radial-gradient(circle, rgba(10, 132, 255, 0.30) 0%, rgba(10, 132, 255, 0) 68%);
   pointer-events: none;
+}
+
+.glow--bottom {
+  top: auto;
+  bottom: -420rpx;
+  width: 900rpx;
+  height: 900rpx;
+  margin-left: -450rpx;
+  background: radial-gradient(circle, rgba(88, 86, 214, 0.12) 0%, rgba(88, 86, 214, 0) 68%);
 }
 
 .panel {
   width: 100%;
   box-sizing: border-box;
-  padding: 40rpx 36rpx 44rpx;
-  border-radius: 32rpx;
-  background-color: rgba(28, 28, 30, 0.82);
-  border: 1rpx solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
-  animation: panel-in 0.32s ease both;
+  padding: 44rpx 36rpx 40rpx;
+  border-radius: 36rpx;
+  background: linear-gradient(180deg, rgba(44, 44, 46, 0.92) 0%, rgba(28, 28, 30, 0.96) 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 32rpx 90rpx rgba(0, 0, 0, 0.55),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.07);
+  animation: panel-in 0.34s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
 
 .panel-head {
   display: flex;
   flex-direction: column;
-  gap: 10rpx;
-  margin-bottom: 36rpx;
+  gap: 12rpx;
+  margin-bottom: 40rpx;
 }
 
 .panel-title {
   color: #fff;
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 600;
+  letter-spacing: 1rpx;
 }
 
 .panel-sub {
@@ -251,21 +264,23 @@ function saveToList(url: string, name: string, token: string, username: string, 
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateY(24rpx);
+    transform: translateY(28rpx) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .btn {
   width: 100%;
   box-sizing: border-box;
-  height: 96rpx;
-  border-radius: 22rpx;
-  background: linear-gradient(180deg, #2f9bff 0%, #0a84ff 100%);
-  box-shadow: 0 14rpx 36rpx rgba(10, 132, 255, 0.32);
+  height: 100rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(180deg, #3d9bff 0%, #0a84ff 100%);
+  box-shadow:
+    0 16rpx 40rpx rgba(10, 132, 255, 0.30),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -274,7 +289,7 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
 .btn--pressed {
   transform: scale(0.98);
-  opacity: 0.85;
+  opacity: 0.86;
 }
 
 .btn-text {
@@ -288,7 +303,7 @@ function saveToList(url: string, name: string, token: string, username: string, 
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 36rpx;
+  gap: 40rpx;
 }
 
 .field {
@@ -306,18 +321,19 @@ function saveToList(url: string, name: string, token: string, username: string, 
 .input {
   width: 100%;
   box-sizing: border-box;
-  height: 96rpx;
-  background-color: #2c2c2e;
-  border: 2rpx solid transparent;
-  border-radius: 20rpx;
+  height: 100rpx;
+  background-color: rgba(0, 0, 0, 0.26);
+  border: 2rpx solid rgba(255, 255, 255, 0.06);
+  border-radius: 22rpx;
   padding: 0 28rpx;
   color: #fff;
   font-size: 30rpx;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 
   &.focused {
-    border-color: #0a84ff;
-    background-color: #262a30;
+    border-color: rgba(10, 132, 255, 0.9);
+    background-color: rgba(10, 132, 255, 0.08);
+    box-shadow: 0 0 0 6rpx rgba(10, 132, 255, 0.12);
   }
 }
 
@@ -334,22 +350,24 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
 .code-box {
   flex: 1;
-  height: 128rpx;
-  background-color: #2c2c2e;
-  border: 2rpx solid transparent;
-  border-radius: 20rpx;
+  height: 132rpx;
+  background-color: rgba(0, 0, 0, 0.26);
+  border: 2rpx solid rgba(255, 255, 255, 0.06);
+  border-radius: 24rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 
   &.filled {
     border-color: rgba(10, 132, 255, 0.45);
+    background-color: rgba(10, 132, 255, 0.08);
   }
 
   &.active {
     border-color: #0a84ff;
-    background-color: #232a33;
+    background-color: rgba(10, 132, 255, 0.12);
+    box-shadow: 0 0 0 6rpx rgba(10, 132, 255, 0.12);
   }
 }
 
@@ -373,17 +391,40 @@ function saveToList(url: string, name: string, token: string, username: string, 
   color: #636366;
   font-size: 23rpx;
   text-align: center;
+  letter-spacing: 1rpx;
 }
 
 .instance-header {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 44rpx;
+  gap: 22rpx;
+  margin-bottom: 48rpx;
+}
+
+.instance-logo {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #3d9bff 0%, #0a84ff 100%);
+  box-shadow:
+    0 18rpx 44rpx rgba(10, 132, 255, 0.35),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.30);
+}
+
+.instance-logo-text {
+  color: #fff;
+  font-size: 50rpx;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .instance-name {
   color: #fff;
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 600;
   letter-spacing: 2rpx;
   max-width: 100%;
