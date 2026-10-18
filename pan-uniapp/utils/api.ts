@@ -5,6 +5,9 @@ declare const uni: any
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
 
+// 用户端只能登录这一个实例，地址写死
+export const DEFAULT_INSTANCE_URL = 'https://www.class4ever.com'
+
 function getInstanceConfig(): { id: number; baseUrl: string; token: string } {
   let currentId = 1
   try {

@@ -2,7 +2,7 @@
 import { ref, reactive, computed, watch, nextTick } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore, colorForSite } from "@/stores/siteStore";
-import { request, reqLog } from "@/utils/api";
+import { request, reqLog, DEFAULT_INSTANCE_URL } from "@/utils/api";
 import { useBrowser } from "@/composables/useBrowser";
 import { openInputText, openMatchedUrl } from "@/utils/openInput";
 
@@ -26,6 +26,15 @@ function writeCurrent(id: number) {
 }
 function writeList(list: any[]) {
   uni.setStorageSync(LIST_KEY, JSON.stringify(list))
+}
+
+// 用户端只允许登录可类云实例：列表里有它、有 token，并且当前实例就是它。
+// 没登录就返回 false，由调用方领去登录页
+function hasDefaultLogin(): boolean {
+  const inst = readList().find((i: any) => i.url === DEFAULT_INSTANCE_URL);
+  if (!inst || !inst.access_token) return false;
+  if (readCurrent() !== inst.id) writeCurrent(inst.id);
+  return true;
 }
 
 const statusBarHeight = uni.getSystemInfoSync().statusBarHeight || 0;
@@ -72,28 +81,23 @@ function goNotes() {
 function goProfile() {
   uni.navigateTo({ url: "/pages/profile/profile" });
 }
-function goAddInstance() {
-  uni.navigateTo({ url: "/pages/instance-manager/instance-manager" });
-}
 function goStorageManager() {
   uni.navigateTo({ url: "/pages/storage-manager/storage-manager" });
 }
 function goLogout() {
   showDrawer.value = false;
   uni.showModal({
-    title: '确认',
-    content: '将切换至实例 本机，您确定要退出登出吗？',
+    title: '退出登录',
+    content: '确定要退出登录吗？',
     success: (res) => {
       if (res.confirm) {
-        const currentId = readCurrent()
         const list = readList()
-        const inst = list.find((i: any) => i.id === currentId);
+        const inst = list.find((i: any) => i.url === DEFAULT_INSTANCE_URL);
         if (inst) {
           inst.access_token = ''
           writeList(list)
         }
-        writeCurrent(1);
-        uni.showToast({ title: '已切换至 本机', icon: 'none' });
+        uni.reLaunch({ url: '/pages/login/login' });
       }
     },
   });
@@ -211,6 +215,11 @@ async function saveSiteToDesktop(name: string, url: string, slotIdx: number) {
 
 
 onShow(() => {
+  // 没登录可类云实例就直接去登录页，不在首页露出空桌面
+  if (!hasDefaultLogin()) {
+    uni.reLaunch({ url: "/pages/login/login" });
+    return;
+  }
   try {
     const msg = uni.getStorageSync(MSG_KEY)
     if (msg) {
@@ -314,6 +323,7 @@ async function reloadDesktop(force = false): Promise<boolean> {
   // 中途抛错也得把「加载中」摘掉：留着的就不是「正在加载」而是「永远加载不完」了，
   // 用户除了重启没别的出路（刷新按钮也在这一屏底下）
   try {
+    if (!hasDefaultLogin()) return false;
     grid.length = 0;
     const total = COLS * ROWS;
     let ids: number[] | null = null;
@@ -598,16 +608,10 @@ function onTouchEnd() {
       :class="['drawer', { open: showDrawer }]"
       :style="{ paddingTop: statusBarHeight + 'px' }"
     >
-      <view class="drawer-header">
-        <text v-if="debugMode" class="drawer-alias">调试模式</text>
-        <text class="drawer-title">当前实例: {{ currentInstanceName }}</text>
+      <view v-if="debugMode" class="drawer-header">
+        <text class="drawer-alias">调试模式</text>
       </view>
       <view class="drawer-items">
-        <view class="drawer-item" @tap="goAddInstance">
-          <text class="drawer-item-icon">☁️</text>
-          <text class="drawer-item-text">切换 / 添加实例</text>
-        </view>
-
         <view v-if="debugMode" class="drawer-item" @tap="goStorageManager">
           <text class="drawer-item-icon">💾</text>
           <text class="drawer-item-text">存储管理</text>
@@ -803,12 +807,6 @@ function onTouchEnd() {
   color: #ff9f0a;
   font-size: 26rpx;
   margin-bottom: 12rpx;
-}
-
-.drawer-title {
-  color: #fff;
-  font-size: 34rpx;
-  font-weight: bold;
 }
 
 .debug-badge {

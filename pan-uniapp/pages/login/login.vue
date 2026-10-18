@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
+import { DEFAULT_INSTANCE_URL } from '@/utils/api'
 const LIST_KEY = 'instance_list'
 const CURRENT_KEY = 'instance_current_id'
 
-const step = ref(0)
-const instanceId = ref('')
-const instanceUrl = ref('')
-const instanceName = ref('')
+const step = ref(2)
+const instanceUrl = ref(DEFAULT_INSTANCE_URL)
+const instanceName = ref('可类云')
 const phone = ref('')
 const code = ref('')
 const codeFocus = ref(false)
-const codeInputRef = ref()
 
 const displayName = computed(() => {
   if (instanceName.value) return instanceName.value
@@ -35,63 +34,31 @@ const logoUrl = computed(() => {
   return ''
 })
 
-onMounted(() => {
-  const pages = getCurrentPages()
-  const page = pages[pages.length - 1] as any
-  const url = page?.$page?.options?.url
-  const name = page?.$page?.options?.name
-  const id = page?.$page?.options?.id
-  if (url) {
-    instanceUrl.value = decodeURIComponent(url)
-    if (name) instanceName.value = decodeURIComponent(name)
-    if (id) instanceId.value = decodeURIComponent(id)
-    step.value = 2 // 跳过实例地址输入，直接到手机号
-  }
-})
-
-function handleAddInstance() {
-  step.value = 1
-}
-
-function genToken(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-  let token = ''
-  for (let i = 0; i < 32; i++) {
-    token += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return token
-}
-
 async function handleNext() {
-  if (step.value === 2) {
-    // 手机号步骤 → 调用后端发送验证码
-    if (!phone.value || !/^1\d{10}$/.test(phone.value)) {
-      uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
-      return
-    }
-    try {
-      const url = instanceUrl.value.trim().replace(/\/+$/, '') + '/login/doLogin'
-      const res = await uni.request({
-        url,
-        method: 'POST',
-        data: { mobile: phone.value },
-      })
-      const body = (res as any).data
-      if (body.code === 200) {
-        uni.showToast({ title: '验证码已发送', icon: 'none' })
-        step.value++
-        // 自动聚焦验证码输入
-        setTimeout(() => { codeFocus.value = true }, 300)
-      } else {
-        uni.showToast({ title: body.msg || '发送失败', icon: 'none' })
-      }
-    } catch {
-      uni.showToast({ title: '请求失败，请检查网络', icon: 'none' })
-    }
+  // 手机号步骤 → 调用后端发送验证码
+  if (!phone.value || !/^1\d{10}$/.test(phone.value)) {
+    uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
     return
   }
-
-  step.value++
+  try {
+    const url = instanceUrl.value.trim().replace(/\/+$/, '') + '/login/doLogin'
+    const res = await uni.request({
+      url,
+      method: 'POST',
+      data: { mobile: phone.value },
+    })
+    const body = (res as any).data
+    if (body.code === 200) {
+      uni.showToast({ title: '验证码已发送', icon: 'none' })
+      step.value = 3
+      // 自动聚焦验证码输入
+      setTimeout(() => { codeFocus.value = true }, 300)
+    } else {
+      uni.showToast({ title: body.msg || '发送失败', icon: 'none' })
+    }
+  } catch {
+    uni.showToast({ title: '请求失败，请检查网络', icon: 'none' })
+  }
 }
 
 function focusCodeInput() {
@@ -167,27 +134,6 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
 <template>
   <view class="page">
-    <!-- 初始按钮 -->
-    <view v-if="step === 0" class="btn" @tap="handleAddInstance">
-      <text class="btn-text">点击以添加实例</text>
-    </view>
-
-    <!-- 步骤1: 实例地址 -->
-    <view v-if="step === 1" class="form">
-      <view class="field">
-        <text class="label">实例地址</text>
-        <input
-          v-model="instanceUrl"
-          class="input"
-          placeholder="https://example.com"
-          type="url"
-        />
-      </view>
-      <view class="btn" @tap="handleNext">
-        <text class="btn-text">下一步</text>
-      </view>
-    </view>
-
     <!-- 顶部实例信息 -->
     <view v-if="step >= 2" class="instance-header">
       <view class="instance-logo-wrap">
@@ -228,7 +174,6 @@ function saveToList(url: string, name: string, token: string, username: string, 
             <text class="code-dot">{{ code[i - 1] || '' }}</text>
           </view>
           <input
-            ref="codeInputRef"
             :value="code"
             class="code-input"
             type="tel"
