@@ -6,8 +6,9 @@ const CURRENT_KEY = 'instance_current_id'
 
 const step = ref(2)
 const instanceUrl = ref(DEFAULT_INSTANCE_URL)
-const instanceName = ref('可类云')
+const instanceName = ref('亚萨网盘')
 const phone = ref('')
+const phoneFocus = ref(false)
 const code = ref('')
 const codeFocus = ref(false)
 
@@ -19,19 +20,6 @@ const displayName = computed(() => {
   } catch {
     return url.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
   }
-})
-
-const logoUrl = computed(() => {
-  const url = instanceUrl.value.trim().replace(/\/+$/, '')
-  try {
-    const raw = uni.getStorageSync(LIST_KEY)
-    if (raw) {
-      const list = JSON.parse(raw)
-      const inst = list.find((i: any) => i.url === url || i.url === instanceUrl.value.trim())
-      if (inst?.logo) return inst.logo
-    }
-  } catch {}
-  return ''
 })
 
 async function handleNext() {
@@ -119,6 +107,7 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
   const existing = list.find((i: any) => i.url === url)
   if (existing) {
+    existing.name = name
     existing.access_token = token
     existing.username = username
     existing.mobile = mobile
@@ -134,55 +123,68 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
 <template>
   <view class="page">
-    <!-- 顶部实例信息 -->
-    <view v-if="step >= 2" class="instance-header">
-      <view class="instance-logo-wrap">
-        <image v-if="logoUrl" class="instance-logo" :src="logoUrl" mode="aspectFill" />
-        <text v-else class="instance-logo-text">{{ displayName.charAt(0) }}</text>
-      </view>
+    <view class="glow" />
+
+    <!-- 顶部实例名 -->
+    <view class="instance-header">
       <text class="instance-name">{{ displayName }}</text>
-      <text class="instance-url">{{ instanceUrl }}</text>
     </view>
 
     <!-- 步骤2: 手机号 -->
-    <view v-if="step === 2" class="form">
-      <view class="field">
-        <text class="label">手机号</text>
-        <input
-          v-model="phone"
-          class="input"
-          placeholder="请输入手机号"
-          type="number"
-          maxlength="11"
-        />
+    <view v-if="step === 2" class="panel">
+      <view class="panel-head">
+        <text class="panel-title">手机号登录</text>
+        <text class="panel-sub">未注册的手机号将自动创建账号</text>
       </view>
-      <view class="btn" @tap="handleNext">
-        <text class="btn-text">下一步</text>
+      <view class="form">
+        <view class="field">
+          <text class="label">手机号</text>
+          <input
+            v-model="phone"
+            class="input"
+            :class="{ focused: phoneFocus }"
+            placeholder="请输入手机号"
+            placeholder-class="input-placeholder"
+            type="number"
+            maxlength="11"
+            @focus="phoneFocus = true"
+            @blur="phoneFocus = false"
+          />
+        </view>
+        <view class="btn" hover-class="btn--pressed" :hover-stay-time="80" @tap="handleNext">
+          <text class="btn-text">获取验证码</text>
+        </view>
       </view>
     </view>
 
     <!-- 步骤3: 验证码 -->
-    <view v-if="step === 3" class="form">
-      <view class="field">
-        <text class="label">验证码</text>
-        <view class="code-wrap" @tap="focusCodeInput">
-          <view
-            v-for="i in 4"
-            :key="i"
-            class="code-box"
-          >
-            <text class="code-dot">{{ code[i - 1] || '' }}</text>
+    <view v-if="step === 3" class="panel">
+      <view class="panel-head">
+        <text class="panel-title">输入验证码</text>
+        <text class="panel-sub">验证码已发送至 {{ phone }}</text>
+      </view>
+      <view class="form">
+        <view class="field">
+          <view class="code-wrap" @tap="focusCodeInput">
+            <view
+              v-for="(i, idx) in 4"
+              :key="i"
+              :class="['code-box', { filled: code[idx], active: codeFocus && code.length === idx }]"
+            >
+              <text class="code-dot">{{ code[idx] || '' }}</text>
+            </view>
+            <input
+              :value="code"
+              class="code-input"
+              type="tel"
+              maxlength="4"
+              :focus="codeFocus"
+              @focus="codeFocus = true"
+              @blur="codeFocus = false"
+              @input="onCodeInput"
+            />
           </view>
-          <input
-            :value="code"
-            class="code-input"
-            type="tel"
-            maxlength="4"
-            :focus="codeFocus"
-            @focus="codeFocus = true"
-            @blur="codeFocus = false"
-            @input="onCodeInput"
-          />
+          <text class="hint">输入满 4 位后自动登录</text>
         </view>
       </view>
     </view>
@@ -191,34 +193,102 @@ function saveToList(url: string, name: string, token: string, username: string, 
 
 <style lang="scss" scoped>
 .page {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   height: 100vh;
-  background-color: #111;
-  padding: 400rpx 48rpx 48rpx;
+  overflow: hidden;
+  padding: 220rpx 48rpx 48rpx;
+  padding: calc(env(safe-area-inset-top) + 220rpx) 48rpx calc(env(safe-area-inset-bottom) + 48rpx);
+  background: radial-gradient(120% 60% at 50% 0%, #14263f 0%, #0b0b0d 58%, #0b0b0d 100%);
+}
+
+.glow {
+  position: absolute;
+  top: -260rpx;
+  left: 50%;
+  width: 680rpx;
+  height: 680rpx;
+  margin-left: -340rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 132, 255, 0.32) 0%, rgba(10, 132, 255, 0) 68%);
+  pointer-events: none;
+}
+
+.panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 40rpx 36rpx 44rpx;
+  border-radius: 32rpx;
+  background-color: rgba(28, 28, 30, 0.82);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24rpx 80rpx rgba(0, 0, 0, 0.5);
+  animation: panel-in 0.32s ease both;
+}
+
+.panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  margin-bottom: 36rpx;
+}
+
+.panel-title {
+  color: #fff;
+  font-size: 40rpx;
+  font-weight: 600;
+}
+
+.panel-sub {
+  color: #8e8e93;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(24rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .btn {
-  padding: 24rpx 64rpx;
-  border-radius: 16rpx;
-  background-color: #0a84ff;
+  width: 100%;
+  box-sizing: border-box;
+  height: 96rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(180deg, #2f9bff 0%, #0a84ff 100%);
+  box-shadow: 0 14rpx 36rpx rgba(10, 132, 255, 0.32);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn--pressed {
+  transform: scale(0.98);
+  opacity: 0.85;
 }
 
 .btn-text {
   color: #fff;
   font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
 }
 
 .form {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 40rpx;
+  gap: 36rpx;
 }
 
 .field {
@@ -228,40 +298,65 @@ function saveToList(url: string, name: string, token: string, username: string, 
 }
 
 .label {
-  color: #999;
-  font-size: 28rpx;
+  color: #8e8e93;
+  font-size: 25rpx;
+  letter-spacing: 1rpx;
 }
 
 .input {
-  height: 88rpx;
-  background-color: #1c1c1e;
-  border-radius: 12rpx;
-  padding: 0 24rpx;
+  width: 100%;
+  box-sizing: border-box;
+  height: 96rpx;
+  background-color: #2c2c2e;
+  border: 2rpx solid transparent;
+  border-radius: 20rpx;
+  padding: 0 28rpx;
   color: #fff;
-  font-size: 28rpx;
+  font-size: 30rpx;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+
+  &.focused {
+    border-color: #0a84ff;
+    background-color: #262a30;
+  }
+}
+
+.input-placeholder {
+  color: #636366;
 }
 
 .code-wrap {
   position: relative;
   display: flex;
-  gap: 24rpx;
-  justify-content: center;
+  gap: 20rpx;
+  justify-content: space-between;
 }
 
 .code-box {
-  width: 120rpx;
-  height: 120rpx;
-  background-color: #1c1c1e;
-  border-radius: 12rpx;
+  flex: 1;
+  height: 128rpx;
+  background-color: #2c2c2e;
+  border: 2rpx solid transparent;
+  border-radius: 20rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+
+  &.filled {
+    border-color: rgba(10, 132, 255, 0.45);
+  }
+
+  &.active {
+    border-color: #0a84ff;
+    background-color: #232a33;
+  }
 }
 
 .code-dot {
   color: #fff;
-  font-size: 48rpx;
-  font-weight: bold;
+  font-size: 52rpx;
+  font-weight: 600;
 }
 
 .code-input {
@@ -274,54 +369,23 @@ function saveToList(url: string, name: string, token: string, username: string, 
   z-index: 1;
 }
 
+.hint {
+  color: #636366;
+  font-size: 23rpx;
+  text-align: center;
+}
+
 .instance-header {
-  position: absolute;
-  top: 80rpx;
-  left: 48rpx;
-  right: 48rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  padding: 32rpx 24rpx;
-}
-
-.instance-logo-wrap {
-  width: 120rpx;
-  height: 120rpx;
-  border-radius: 50%;
-  background-color: #333;
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.instance-logo {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-}
-
-.instance-logo-text {
-  color: #fff;
-  font-size: 48rpx;
-  font-weight: bold;
+  margin-bottom: 44rpx;
 }
 
 .instance-name {
   color: #fff;
-  font-size: 30rpx;
-  font-weight: 500;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.instance-url {
-  color: #999;
-  font-size: 24rpx;
+  font-size: 36rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
