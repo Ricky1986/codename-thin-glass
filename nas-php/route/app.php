@@ -16,6 +16,10 @@ Route::get('think', function () {
 
 Route::get('hello/:name', 'index/hello');
 
+// 用户名里可以有连字符，默认的 [\w\.]+ 认不出来，所以单独给这条写 pattern
+Route::get('user/:username', 'User/show')
+  ->pattern(['username' => '[A-Za-z0-9\-]+']);
+
 Route::post('login/doLogin', 'Login/doLogin');
 Route::post('login/verifyCode', 'Login/verifyCode');
 Route::post('admin/login/login', 'Login/login');
