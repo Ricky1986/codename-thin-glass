@@ -583,7 +583,8 @@
         <!-- 用 v-show 而非 v-if：折叠只是隐藏，展开时不必重新渲染整组 -->
         <div v-show="showPinned">
           <!-- item 开始 -->
-          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+          <!-- 用 Number 比：save 返回的 note_id 是 POST 里的字符串，list 里可能是数字，=== 会失配 -->
+          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
@@ -606,7 +607,7 @@
 
       <!-- 其余笔记 -->
       <!-- item 开始 -->
-      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : item.note_id===currentNoteId}">
+      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
         <div class="bar">
           <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
