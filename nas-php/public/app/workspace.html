@@ -295,6 +295,10 @@
     margin-left: 8px;
   }
 
+  /* 当天增减行数 */
+  .stat-add { color: #3fb950; }
+  .stat-del { color: #f85149; }
+
   .day-status {
     font-size: 13px;
     color: #8b949e;
@@ -893,8 +897,13 @@
         <div class="commit-subject">${esc(c.subject)}</div>
         <div class="commit-meta"><span class="commit-repo">${esc(c.repo || '')}</span><code>${esc(c.hash)}</code> · ${esc(c.author)} · ${esc(c.date.slice(11))}</div>
       </li>`).join('');
+
+    // 当天增删行数由各提交的行数加出来
+    const additions = commits.reduce((n, c) => n + (c.additions || 0), 0);
+    const deletions = commits.reduce((n, c) => n + (c.deletions || 0), 0);
+
     panel.innerHTML =
-      `<h3>📅 ${date} 的更新 <span class="day-count">${commits.length} 条</span></h3>
+      `<h3>📅 ${date} 的更新 <span class="day-count">${commits.length} 条</span> <span class="stat-add">+${additions}</span> <span class="stat-del">-${deletions}</span></h3>
        <ul class="commit-list">${items}</ul>`;
 
     // 条目是 innerHTML 生成的，渲染完再挂点击事件

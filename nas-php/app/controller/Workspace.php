@@ -122,12 +122,15 @@ class Workspace extends BaseController
     $failed = [];
 
     foreach ($repos as $repo) {
+      // --numstat 让每个提交后面跟若干行 "<增>\t<删>\t<文件>"，
+      // 增删行数只在这一天里算，进页面时不统计。
       [$rc, $raw, $err] = $this->git($repo['path'], [
         'log',
         '--since=' . $date . ' 00:00',
         '--until=' . $nextDay . ' 00:00',
         '--date=format:%Y-%m-%dT%H:%M',
         '--format=%h%x1f%an%x1f%ad%x1f%s',
+        '--numstat',
       ]);
 
       if ($rc !== 0) {
@@ -137,19 +140,37 @@ class Workspace extends BaseController
         continue;
       }
 
+      $idx = null;  // 当前提交在 $commits 里的下标，串日提交置 null 就不记行数
       foreach (explode("\n", $raw) as $line) {
-        $parts = explode("\x1f", $line);
-        if (count($parts) !== 4) continue;
-        [$hash, $author, $when, $subject] = $parts;
-        // 过滤 author date 与 committer date 不一致导致的串日提交
-        if (strncmp($when, $date, 10) !== 0) continue;
-        $commits[] = [
-          'repo'    => $repo['name'],
-          'hash'    => $hash,
-          'author'  => $author,
-          'date'    => $when,
-          'subject' => $subject,
-        ];
+        if ($line === '') continue;
+
+        // 提交信息行含 \x1f，numstat 行不含
+        if (strpos($line, "\x1f") !== false) {
+          $idx = null;
+          $parts = explode("\x1f", $line);
+          if (count($parts) !== 4) continue;
+          [$hash, $author, $when, $subject] = $parts;
+          // 过滤 author date 与 committer date 不一致导致的串日提交
+          if (strncmp($when, $date, 10) !== 0) continue;
+          $commits[] = [
+            'repo'      => $repo['name'],
+            'hash'      => $hash,
+            'author'    => $author,
+            'date'      => $when,
+            'subject'   => $subject,
+            'additions' => 0,
+            'deletions' => 0,
+          ];
+          $idx = count($commits) - 1;
+          continue;
+        }
+
+        if ($idx === null) continue;
+        $cols = explode("\t", $line);
+        if (count($cols) < 3) continue;
+        // 二进制文件的两个数字是 "-"，不计
+        if ($cols[0] !== '-') $commits[$idx]['additions'] += (int)$cols[0];
+        if ($cols[1] !== '-') $commits[$idx]['deletions'] += (int)$cols[1];
       }
     }
 
