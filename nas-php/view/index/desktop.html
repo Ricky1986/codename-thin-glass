@@ -150,6 +150,41 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
     }
 
+    /* ===== 桌面图标的右键菜单 =====
+       位置由 JS 按鼠标点写到 left/top(fixed 到视口),这里只管长相。
+       z 压在任务栏那档之上:菜单跟着鼠标走,贴着屏幕顶边弹出来时不该被任务栏切掉 */
+    #icon-menu {
+      display: none;
+      position: fixed;
+      z-index: 20000001;
+      min-width: 140px;
+      padding: 5px;
+      background: rgba(28, 30, 40, .96);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    }
+
+    #icon-menu.open {
+      display: block;
+    }
+
+    #icon-menu .icon-menu-item {
+      padding: 7px 12px;
+      border-radius: 5px;
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    #icon-menu .icon-menu-item:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
     /* ===== 应用窗口(layui layer) =====
        layui.css 是个 all-in-one 构建,规则基本都是单类选择器;这里的覆盖统一写成
        「.layui-layer + 皮肤类」两级(特异性 0,2,0),既压得住它自带的
@@ -1049,6 +1084,11 @@
   <div id="desktop">
     <div class="icon-area" id="icon-area"></div>
 
+    <!-- 桌面图标的右键菜单,位置和显隐都由 JS 管 -->
+    <div id="icon-menu">
+      <div class="icon-menu-item" id="icon-menu-remove">从桌面删除</div>
+    </div>
+
     <!-- 任务栏 -->
     <div id="taskbar">
       <!-- 站名由 JS 调 /desktop/loadInstanceName 取（见文件末尾），标签先留空 -->
@@ -1165,7 +1205,7 @@
     // 补上去。
     // 数的是"走完"不是"成功":每个链自己都兜了 catch,失败的照样会调到这里 ——
     // 否则任一个接口挂住,桌面就永远藏着,那句加载中也就一直挂在那儿了。
-    var BOOT_TOTAL = 3; // 成员数 / 站名 / 壁纸,三处 fetch 的链尾各调一次 bootReady
+    var BOOT_TOTAL = 4; // 成员数 / 站名 / 壁纸 / 桌面图标,四处 fetch 的链尾各调一次 bootReady
     var bootDone = 0;
 
     function bootReady() {
@@ -1177,9 +1217,11 @@
     // ===== 桌面图标 =====
     var membersApp = null; // 「全员」那条（见下面那段 fetch）
     var membersLabel = null; // 它的图标文字节点
+    var iconEls = {}; // url -> 图标节点,右键删除和按后端清单收图标都按 url 找
     APPS.forEach(function(app) {
       var div = document.createElement('div');
       div.className = 'desktop-icon';
+      div.dataset.url = app.url;
       div.tabIndex = 0;
       div.title = app.name + ' (' + app.url + ')';
       div.innerHTML = '<div class="icon">' + app.icon + '</div><div class="label">' + app.name + '</div>';
@@ -1195,8 +1237,33 @@
       div.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') { selectIcon(div); openApp(app); }
       });
+      iconEls[app.url] = div;
       iconArea.appendChild(div);
     });
+
+    // 这个人桌面上实际摆哪几个,存在 nas-php/data/desktop-icons.json。
+    // 没记过（接口回 null）就保持全量；记过就按清单把多出来的摘掉。
+    // 拉不到也保持全量 —— 少删几个图标不值得把桌面拦下来。
+    // 和上面那几处一样,不管拿到没拿到,闸门这一格都要放掉。
+    (function() {
+      var token = localStorage.getItem('access_token');
+      if (!token) { bootReady(); return; }
+
+      fetch('/desktop/loadIcons', { headers: { 'Authorization': 'Bearer ' + token } })
+        // 401 走的是 HTTP 200（见 die_json）,fetch 不会 reject,业务码得自己判;
+        // body 为空时 .json() 会抛错,一并兜住
+        .then(function(res) { return res.json().catch(function() { return null; }); })
+        .then(function(res) {
+          if (!res || res.code !== 200 || !res.data || !Array.isArray(res.data.icons)) return;
+          var keep = {};
+          res.data.icons.forEach(function(url) { keep[url] = true; });
+          APPS.forEach(function(app) {
+            if (!keep[app.url]) dropIconEl(app.url);
+          });
+        })
+        .catch(function() {})
+        .then(function() { bootReady(); });
+    })();
 
     // 「全员」后面缀的数是库里的用户数，跟 public/app/members.html 走同一个 /users/members。
     // 桌面页本身不查库（见 Index::index 的注释），所以照站名那套在前端取。
@@ -1231,6 +1298,70 @@
       if (el) el.classList.add('selected');
       if (el) el.focus();
     }
+
+    // 从桌面摘掉一个图标（只动 DOM,不落盘）。首屏按后端清单收图标时也只该收,
+    // 不该把收回来的那份又写回去 —— 落盘单独由 saveIcons 做。
+    function dropIconEl(url) {
+      var el = iconEls[url];
+      if (!el) return;
+      if (selected === el) selectIcon(null);
+      el.remove();
+      delete iconEls[url];
+    }
+
+    // 把当前桌面上的图标整份存回 data/desktop-icons.json。
+    // 发 form-urlencoded 而不是 JSON body：和设置页、壁纸那边同一个 wire 格式。
+    // 存不上就算了：这次删除在画面上已经生效,不弹提示打断。
+    function saveIcons() {
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      var urls = Array.prototype.map.call(
+        iconArea.querySelectorAll('.desktop-icon'),
+        function(el) { return el.dataset.url; }
+      );
+
+      fetch('/desktop/saveIcons', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': 'Bearer ' + token
+        },
+        body: new URLSearchParams({ icons: JSON.stringify(urls) })
+      }).catch(function() {});
+    }
+
+    // ===== 桌面图标的右键菜单 =====
+    var iconMenu = $('icon-menu');
+    var menuIconUrl = null; // 菜单现在对着哪个图标
+
+    iconArea.addEventListener('contextmenu', function(e) {
+      var icon = e.target.closest('.desktop-icon');
+      if (!icon) return;
+      e.preventDefault();
+      selectIcon(icon);
+      menuIconUrl = icon.dataset.url;
+
+      // 先放出来再量尺寸:藏着的时候 offsetWidth 是 0,贴边判断全算错
+      iconMenu.classList.add('open');
+      var x = Math.min(e.clientX, window.innerWidth - iconMenu.offsetWidth - 4);
+      var y = Math.min(e.clientY, window.innerHeight - iconMenu.offsetHeight - 4);
+      iconMenu.style.left = Math.max(4, x) + 'px';
+      iconMenu.style.top = Math.max(4, y) + 'px';
+    });
+
+    function hideIconMenu() {
+      iconMenu.classList.remove('open');
+      menuIconUrl = null;
+    }
+
+    $('icon-menu-remove').addEventListener('click', function() {
+      var url = menuIconUrl;
+      hideIconMenu();
+      if (!url) return;
+      dropIconEl(url);
+      saveIcons();
+    });
 
     // ===== 任务栏站名 + 站点图标 =====
     // 库里没配 instance_name 时的兜底，沿用改版前写死在任务栏上的品牌文字
@@ -1392,9 +1523,14 @@
       });
     }
 
-    // 点击桌面空白处取消选中
+    // 点击桌面空白处取消选中、收起右键菜单。
+    // 点在菜单自己身上时先不动:菜单项的 click 还要读 menuIconUrl
     desktop.addEventListener('mousedown', function(e) {
-      if (!e.target.closest('.desktop-icon')) selectIcon(null);
+      if (e.target.closest('#icon-menu')) return;
+      if (!e.target.closest('.desktop-icon')) {
+        selectIcon(null);
+        hideIconMenu();
+      }
     });
 
     // ===== 应用窗口(基于 layui layer) =====
@@ -1837,7 +1973,7 @@
     // 图标区是一片平铺的格子,上面加一行分区标题,让人看得出这是一整块
     var smTitle = document.createElement('div');
     smTitle.className = 'sm-title';
-    smTitle.textContent = '全部';
+    smTitle.textContent = '全部应用';
     startMenu.appendChild(smTitle);
 
     // 应用列表单独包一层:菜单高度封顶时滚的是这一层,"退出"留在外面钉在底部
@@ -1924,6 +2060,8 @@
     }
 
     document.addEventListener('click', function(e) {
+      // 右键菜单点别处就收起来(点菜单项自己那条在它自己的 click 里处理)
+      if (!e.target.closest('#icon-menu')) hideIconMenu();
       if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
         toggleStartMenu(false);
       }

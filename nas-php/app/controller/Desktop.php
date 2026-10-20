@@ -186,6 +186,117 @@ class Desktop extends BaseController
   }
 
   /**
+   * 桌面图标的清单，存在 data/desktop-icons.json，形如：
+   *   { "1": ["/app/settings.html", "/app/videos/index.html"] }
+   * 外层按 user_id 分人，值是这个人桌面上摆着的应用 url。
+   *
+   * 为什么是文件不是 vb_user_info 那一列：这一份是照要求放的，路径跟
+   * Workspace 那几个缓存、题库的模块顺序同一个 data/ 目录。
+   */
+  private function iconsFile(): string
+  {
+    return dirname(__DIR__, 2) . '/data/desktop-icons.json';
+  }
+
+  /**
+   * 整份读出来。文件不在 / 内容坏了 / 解出来不是数组，一律当空，不抛异常 ——
+   * 图标清单重新摆一遍就有了，坏一次不该让接口 500（同 Tiku::readModuleOrder）。
+   */
+  private function readAllIcons(): array
+  {
+    $file = $this->iconsFile();
+    if (!is_file($file)) return [];
+
+    $all = json_decode((string) file_get_contents($file), true);
+    if (!is_array($all)) {
+      trace('Desktop: data/desktop-icons.json 不是合法 JSON', 'error');
+      return [];
+    }
+    return $all;
+  }
+
+  /**
+   * GET /desktop/loadIcons
+   * 这个人桌面上的图标 url 清单。
+   *
+   * 没记过的人返回 null，前端按 APPS 全量铺；记过但删空了返回 []，桌面就是空的。
+   * 这两种状态不能都折成 []，否则「第一次进桌面」和「把图标全删了」会混成一件事。
+   */
+  public function loadIcons()
+  {
+    $userId = get_current_user_id();
+    $all = $this->readAllIcons();
+
+    $icons = null;
+    if (array_key_exists($userId, $all) && is_array($all[$userId])) {
+      // 文件是手也能改的，里头可能混着非字符串，下游要的是一张干净的 url 列表
+      $icons = array_values(array_filter($all[$userId], 'is_string'));
+    }
+
+    return die_json(data: ['icons' => $icons]);
+  }
+
+  /**
+   * POST /desktop/saveIcons
+   * Body: { icons: "[\"/app/settings.html\", ...]" }（form-urlencoded 下是一串 JSON）
+   *
+   * 整份覆盖这个人那一格：桌面上现在剩哪几个图标，存的就是哪几个。
+   * 只写自己那一格，别人那份照旧（同 Tiku::writeModuleOrder）。
+   */
+  public function saveIcons()
+  {
+    // 显式注册的 Route::post 拦不住 GET（同 saveWallpaper），不自己挡的话
+    // GET /desktop/saveIcons?icons=... 会写文件
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '该接口仅支持 POST');
+    }
+
+    $userId = get_current_user_id();
+
+    $icons = input('param.icons');
+    // form-encoded 提交时 input() 给回的是字符串，先解一层（同 saveGrid）
+    if (is_string($icons)) {
+      $decoded = json_decode($icons, true);
+      if (is_array($decoded)) $icons = $decoded;
+    }
+    if (!is_array($icons)) {
+      return die_json(code: 400, msg: '参数 icons 格式不正确');
+    }
+
+    // 只收站内绝对路径，顺手去重：这个值最终要跟前端的 APPS 对 url，
+    // 不该让外链、空串这类东西混进去
+    $clean = [];
+    foreach ($icons as $url) {
+      if (!is_string($url)) continue;
+      $url = trim($url);
+      if ($url === '' || $url[0] !== '/') continue;
+      $clean[] = $url;
+    }
+    $clean = array_values(array_unique($clean));
+
+    $all = $this->readAllIcons();
+    // 空数组也要留这一格：没这一格 = 没记过（全量铺），空数组 = 全删了
+    $all[$userId] = $clean;
+
+    $dir = dirname($this->iconsFile());
+    if (!is_dir($dir)) {
+      mkdir($dir, 0755, true);
+    }
+
+    // 带缩进：文件躺在 data/ 下，是给人也能打开看的
+    $json = json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    if ($json === false) {
+      return die_json(code: 500, msg: '桌面图标序列化失败');
+    }
+
+    if (file_put_contents($this->iconsFile(), $json, LOCK_EX) === false) {
+      return die_json(code: 500, msg: '保存失败，请稍后重试');
+    }
+
+    return die_json(msg: '已保存', data: ['icons' => $clean]);
+  }
+
+  /**
    * GET /desktop/loadWallpaper
    * 桌面上当前用的那张壁纸，取自 vb_option.wallpaper_index（就是前端 WALLPAPERS 的下标）。
    *
