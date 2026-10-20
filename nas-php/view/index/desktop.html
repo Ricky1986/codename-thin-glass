@@ -1713,6 +1713,17 @@
         if (wins[u]) wins[u].layero[0].style.zIndex = WIN_Z + n;
       });
 
+      // 切过来时把键盘焦点一并带进 iframe。放到 setTimeout 里,是为了躲开
+      // mousedown 的默认动作 —— 点标题栏、任务栏这类非可聚焦元素时浏览器会
+      // 把焦点落到 body,当场 focus 会被它顶掉。
+      // 焦点已在 iframe 里(点内容切过来的)就跳过:此时外层的 activeElement
+      // 就是那个 iframe 元素,再 focus 一遍会动到 iframe 内正在输入的控件。
+      setTimeout(function() {
+        var w = wins[url];
+        var frame = w && w.layero.find('iframe')[0];
+        if (frame && document.activeElement !== frame) frame.focus();
+      }, 0);
+
       syncTaskbar();
     }
 
