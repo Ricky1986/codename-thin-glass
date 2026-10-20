@@ -1696,6 +1696,11 @@
       };
       bindFrame();
       frame.addEventListener('load', bindFrame);
+
+      // 窗口开好就把焦点交进 iframe,键盘操作直接落到应用里,不用先点一下内容。
+      // 放这儿而不是 openApp,是因为 initWin 是挂在 iframe 的 load 上跑的,
+      // 提前 focus 会被后到的文档加载顶掉。
+      frame.focus();
     }
 
     // 置顶:把 url 挪到 winOrder 末尾,再按顺序重新发号
