@@ -536,6 +536,62 @@
       color: var(--text);
     }
 
+    /* ---- 快捷键弹窗 ----
+       内容比历史版本短得多，用窄一点的框；正文回到正文字体，不走 .modal-body 的等宽 */
+    .modal-narrow {
+      max-width: 420px;
+    }
+
+    .shortcuts {
+      white-space: normal;
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .shortcut-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .shortcut-row:last-child {
+      border-bottom: 0;
+    }
+
+    .shortcut-keys {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .shortcut-keys kbd {
+      min-width: 26px;
+      padding: 3px 7px;
+      font-family: var(--mono);
+      font-size: 12px;
+      text-align: center;
+      color: var(--text);
+      background: var(--panel-hover);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+    }
+
+    /* 「/」「+」这类连接符，别跟按键块抢注意力 */
+    .shortcut-sep {
+      font-size: 12px;
+      color: var(--faint);
+    }
+
+    .shortcut-desc {
+      color: var(--muted);
+      text-align: right;
+    }
+
     /* 编辑区 */
     #content {
       flex: 1;
@@ -654,6 +710,8 @@
 
               <!-- 新建但还没保存的笔记没有 id，也就没有历史，置灰 -->
               <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
+
+              <button @click="showShortcuts = true; showActions = false" class="menu-item">快捷键</button>
             </div>
           </span>
 
@@ -698,6 +756,40 @@
       <pre class="modal-body">{{ historyPreview.content }}</pre>
     </div>
   </div>
+
+  <!-- 快捷键说明：纯展示，点遮罩或 × 关闭 -->
+  <div v-if="showShortcuts" @click="showShortcuts = false" class="modal-mask">
+    <div @click.stop class="modal modal-narrow">
+      <div class="modal-head">
+        <span>快捷键</span>
+        <span class="modal-actions">
+          <span @click="showShortcuts = false" class="modal-close">×</span>
+        </span>
+      </div>
+      <div class="modal-body shortcuts">
+        <div class="shortcut-row">
+          <span class="shortcut-keys">
+            <kbd>Ctrl</kbd><span class="shortcut-sep">+</span><kbd>S</kbd>
+          </span>
+          <span class="shortcut-desc">保存</span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-keys">
+            <kbd>Ctrl</kbd><span class="shortcut-sep">+</span><kbd>X</kbd>
+          </span>
+          <span class="shortcut-desc">剪切整行</span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-keys"><kbd>Tab</kbd></span>
+          <span class="shortcut-desc">缩进 6 个空格，选中多行则整块缩进</span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-keys"><kbd>Shift</kbd><span class="shortcut-sep">+</span><kbd>Tab</kbd></span>
+          <span class="shortcut-desc">减少缩进，选中多行则整块减少</span>
+        </div>
+      </div>
+    </div>
+  </div>
 </body>
 <script src="//static.class4ever.com/vuejs/v3.0.2/vue.global.prod.js"></script>
 <script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
@@ -734,6 +826,9 @@
 
         // 「操作」下拉是否展开，纯前端状态，不落库
         showActions: false,
+
+        // 快捷键说明弹窗是否打开，纯前端状态，不落库
+        showShortcuts: false,
 
         // 正在弹窗查看的历史版本，null 表示弹窗没开
         historyPreview: null,
