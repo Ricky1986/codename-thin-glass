@@ -763,17 +763,24 @@
 
     /* 「最近使用」这一块(标题 + 一行格子)。不参与伸缩,不然列表撑满时它先被压扁。
        一个应用都没点过时整块藏起来(见 JS 的 renderRecent)。
-       跟下面的「全部」之间留一点空:grid 自己的行距才 4px,两栏会粘在一起 */
+       跟下面的「全部」之间留一点空:grid 自己的行距才 8px,两栏会粘在一起 */
     #start-menu .sm-recent {
       flex: none;
       margin-bottom: 8px;
     }
 
-    /* 图标格子(图标在上、文字在下),「最近使用」和「全部」两个列表共用这份排布 */
+    /* 「最近使用」里的格子跟下面的应用列表对齐:同一边距(见 .sm-list 的 padding) */
+    #start-menu .sm-recent .sm-grid {
+      padding: 8px;
+    }
+
+    /* 图标格子(图标在上、文字在下),「最近使用」和「全部应用」两个列表共用这份排布。
+       列宽跟着 .sm-item 的固定宽度走,这样格子之间的距离就是下面这个 gap,
+       不再随菜单宽度变化 */
     #start-menu .sm-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(5, 72px);
+      gap: 8px;
     }
 
     /* 应用列表:固定高度,装不下的在这一层滚(菜单 70vh 封顶时它跟着缩,
@@ -818,8 +825,10 @@
       padding: 4px 8px 8px;
     }
 
-    /* 图标在上、文字在下:竖着排,两行都居中 */
+    /* 图标在上、文字在下:竖着排,两行都居中。
+       宽度固定,「最近使用」和「全部应用」两栏的格子大小一致(改这 72px 即可) */
     #start-menu .sm-item {
+      width: 72px;
       display: flex;
       flex-direction: column;
       align-items: center;
