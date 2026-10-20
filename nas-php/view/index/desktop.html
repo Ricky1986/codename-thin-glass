@@ -1686,8 +1686,13 @@
       var frame = el.querySelector('iframe');
       var bindFrame = function() {
         try {
-          frame.contentWindow.addEventListener('mousedown', function() { raiseWin(url); });
-        } catch (e) { /* 拿不到 contentWindow 就算了,顶多是点内容不置顶 */ }
+          frame.contentWindow.addEventListener('mousedown', function() {
+            raiseWin(url);
+            // iframe 里的点击冒不出到外层 document,下面那条「点开始菜单外面
+            // 就收起」的点击看不到,这里补一下
+            toggleStartMenu(false);
+          });
+        } catch (e) { /* 拿不到 contentWindow 就算了,顶多是点内容不置顶、开始菜单不收 */ }
       };
       bindFrame();
       frame.addEventListener('load', bindFrame);
