@@ -750,6 +750,17 @@
       flex-direction: column;
     }
 
+    /* 菜单上半截(最近使用 + 全部应用)整块包一层,分隔线和页脚留在外面。
+       伸缩职责跟包起来之前一样:菜单 70vh 封顶时由这一层和里面的应用列表
+       一起缩,滚动条留在列表自己身上 */
+    #start-menu #sm-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
     /* 「最近使用」这一块(标题 + 一行格子)。不参与伸缩,不然列表撑满时它先被压扁。
        一个应用都没点过时整块藏起来(见 JS 的 renderRecent)。
        跟下面的「全部」之间留一点空:grid 自己的行距才 4px,两栏会粘在一起 */
@@ -765,24 +776,24 @@
       gap: 4px;
     }
 
-    /* 应用列表:高度跟着内容走(图标几行就多高),整个菜单再由 #start-menu 的
-       70vh 封顶;顶到上限时滚的是这一层,"退出"留在外面钉在底部。
-       min-height 必须归零 —— flex 子项默认是 auto(即内容高),不归零它没法缩到
-       比内容更小,整个菜单会被撑破 */
+    /* 应用列表:固定高度,装不下的在这一层滚(菜单 70vh 封顶时它跟着缩,
+       min-height 必须归零 —— flex 子项默认是 auto,不归零它顶多缩到内容高,
+       整个菜单会被撑破) */
     #start-menu .sm-list {
       flex: 1 1 auto;
       min-height: 0;
+      height: 262px;
+      padding: 8px;
       overflow-y: auto;
-      /* Firefox 只认这两条,没有 ::-webkit-scrollbar。Chromium 认了这两条之后
-         就不再走下面那组 -webkit 规则(滑块颜色一致,只是没有 hover 变亮) */
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, .14) transparent;
     }
 
     /* 滚动条:跟应用页(file/documents/note 那几页)同一套 —— 细、透明轨、
-       半透明白滑块。不写的话浏览器画的是系统浅色滚动条,压在深色菜单上很跳 */
+       半透明白滑块。不写的话浏览器画的是系统浅色滚动条,压在深色菜单上很跳。
+       这里故意不用标准的 scrollbar-width / scrollbar-color:Chromium 一旦认了
+       那两条,就会忽略下面这组 -webkit 规则,宽度再也调不动(Firefox 那边退回
+       它自己的默认滚动条) */
     #start-menu .sm-list::-webkit-scrollbar {
-      width: 8px;
+      width: 2px;
     }
 
     #start-menu .sm-list::-webkit-scrollbar-track {
@@ -1891,9 +1902,14 @@
 
     // 「最近使用」那一块(标题 + 一行格子)整个装在这个盒子里,一个都没用过时
     // 整块藏起来 —— 连标题都不显示,不然空标题下面挂一片空白更奇怪
+    // 上半截整块包进 #sm-body,分隔线和页脚留在外面(见下面 sm-sep 之前)
+    var smBody = document.createElement('div');
+    smBody.id = 'sm-body';
+    startMenu.appendChild(smBody);
+
     var smRecent = document.createElement('div');
     smRecent.className = 'sm-recent';
-    startMenu.appendChild(smRecent);
+    smBody.appendChild(smRecent);
 
     function renderRecent() {
       smRecent.innerHTML = '';
@@ -1970,13 +1986,13 @@
     var smTitle = document.createElement('div');
     smTitle.className = 'sm-title';
     smTitle.textContent = '全部应用';
-    startMenu.appendChild(smTitle);
+    smBody.appendChild(smTitle);
 
     // 应用列表单独包一层:菜单高度封顶时滚的是这一层,"退出"留在外面钉在底部
-    // (sm-grid 出格子的排布,sm-list 出「吃掉剩余高度 + 可滚」)
+    // (sm-grid 出格子的排布,sm-list 出「固定高度 + 可滚」)
     var smList = document.createElement('div');
     smList.className = 'sm-list sm-grid';
-    startMenu.appendChild(smList);
+    smBody.appendChild(smList);
 
     APPS.forEach(function(app) { smList.appendChild(makeSmItem(app)); });
 
