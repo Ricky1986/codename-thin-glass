@@ -662,7 +662,7 @@
       </div>
 
       <div class="edit-row">
-        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown.tab.prevent="handleTab"></textarea>
+        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleCut" @keydown.tab.prevent="handleTab"></textarea>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
         <div v-if="showHistory" class="history">
@@ -1037,6 +1037,79 @@
       },
 
 
+      //处理 Ctrl+X / Cmd+X：像 VS Code 那样，没选中内容时剪切整行
+      //  - 有选区：不拦截，交给浏览器原生剪切
+      //  - 光标在某一行：连同行尾换行一起剪切，光标落到原行首
+      //  - 最后一行（末尾没有换行）：连前面的换行一起删，剪贴板里只放这行内容，
+      //    否则剪完会多出一个空行
+      handleCut(event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+        if (event.key !== 'x' && event.key !== 'X') return
+
+        const el = event.target
+        const start = el.selectionStart
+        const end = el.selectionEnd
+
+        // 有选区时走默认剪切
+        if (start !== end) return
+
+        const value = this.currentContent
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1
+        const lineEnd = value.indexOf('\n', start)
+
+        let cutText, next, caret
+
+        if (lineEnd === -1) {
+          // ---- 最后一行 ----
+          cutText = value.slice(lineStart)
+          const removeStart = lineStart > 0 ? lineStart - 1 : 0
+          next = value.slice(0, removeStart)
+          caret = removeStart
+        } else {
+          // ---- 普通行：把换行符也带上 ----
+          cutText = value.slice(lineStart, lineEnd + 1)
+          next = value.slice(0, lineStart) + value.slice(lineEnd + 1)
+          caret = lineStart
+        }
+
+        event.preventDefault()
+
+        // 空文档，没有可剪的东西（也避免把剪贴板清成空串）
+        if (!cutText && next === value) return
+
+        this.writeClipboard(cutText)
+        this.currentContent = next
+
+        this.$nextTick(() => {
+          el.focus()
+          el.selectionStart = el.selectionEnd = caret
+        })
+
+        this.ifChange()
+      },
+
+      //写剪贴板：优先用 navigator.clipboard（只在 https / localhost 这类安全上下文里才有），
+      //否则退回临时 textarea + execCommand
+      writeClipboard(text) {
+        const fallback = () => {
+          let el = document.createElement('textarea')
+          el.value = text
+          el.setAttribute('readonly', '')
+          el.style.position = 'fixed'
+          el.style.opacity = '0'
+          document.body.appendChild(el)
+          el.select()
+          document.execCommand('copy')
+          document.body.removeChild(el)
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).catch(fallback)
+        } else {
+          fallback()
+        }
+      },
+
       // 改为直接收 item：列表已拆成 pinnedList / normalList 两组，
       // 下标不再对应 this.list，按下标取会取错笔记
       changeCurrent(item) {
@@ -1116,27 +1189,7 @@
 
       //把弹窗里这一版的内容写进剪贴板
       copyHistory() {
-        const text = this.historyPreview.content
-
-        // 页面可能跑在 http 下（navigator.clipboard 只在安全上下文里才有），
-        // 所以留着临时 textarea + execCommand 这条兜底路
-        const fallback = () => {
-          let el = document.createElement('textarea')
-          el.value = text
-          el.setAttribute('readonly', '')
-          el.style.position = 'fixed'
-          el.style.opacity = '0'
-          document.body.appendChild(el)
-          el.select()
-          document.execCommand('copy')
-          document.body.removeChild(el)
-        }
-
-        if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText(text).catch(fallback)
-        } else {
-          fallback()
-        }
+        this.writeClipboard(this.historyPreview.content)
 
         // 按钮上闪一下「已复制」——这页的 layer.msg 是坏的，给不了提示
         this.copied = true
