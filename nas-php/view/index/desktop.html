@@ -2110,6 +2110,14 @@
       }
     });
 
+    // 点任务栏空白处:把最上层那个最大化窗口变成当前窗口。最大化窗口没有标题栏
+    // 可点,被小窗口盖住时只能靠这里把它捞回来。点在按钮/搜索框上不算空白。
+    $('taskbar').addEventListener('click', function(e) {
+      if (e.target.closest('button, #tb-search')) return;
+      var url = topMaxedWin();
+      if (url && url !== topWin()) raiseWin(url);
+    });
+
     // ===== 任务栏:最大化窗口的控制按钮 =====
     // 每个按钮都现取一次 topMaxedWin(),不能用建按钮时记下的 url —— 那东西在
     // 窗口一切换就过期了,而这块按钮的显示逻辑本身就是跟着它走的
