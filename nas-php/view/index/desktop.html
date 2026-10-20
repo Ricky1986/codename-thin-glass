@@ -758,7 +758,7 @@
       min-height: 0;
       display: flex;
       flex-direction: column;
-      padding: 20px;
+      padding: 12px;
     }
 
     /* 「最近使用」这一块(标题 + 一行格子)。不参与伸缩,不然列表撑满时它先被压扁。
@@ -781,6 +781,7 @@
       display: grid;
       grid-template-columns: repeat(5, 72px);
       gap: 8px;
+      justify-content: center;
     }
 
     /* 应用列表:固定高度,装不下的在这一层滚(菜单 70vh 封顶时它跟着缩,
@@ -1904,7 +1905,7 @@
     // 「最近使用」最多铺两行。再多的就不叫「最近」了,而且铺满时它跟下面的
     // 「全部」会长得一模一样,那这一栏就白加了。
     // 只是显示的上限:后端那份留全量,以后要做「最近打开」的完整页面还用得上
-    var RECENT_MAX = 8;
+    var RECENT_MAX = 10;
 
     // 最近点开的应用 url,最近的在最前。顺序跟后端那份一致
     var recentApps = [];
