@@ -22,6 +22,11 @@ class Note extends BaseController
   {
     $userId = get_current_user_id();
 
+    // 分页参数：页码从 1 起，一页默认 20 条
+    $page = max(1, (int)input('param.page', 1));
+    $pageSize = max(1, min(100, (int)input('param.page_size', 20)));
+    $offset = ($page - 1) * $pageSize;
+
     $orderBy = 'edited_time';
 
     $orderFieldTable = [
@@ -55,12 +60,34 @@ class Note extends BaseController
     WHERE
       note.user_id = $userId
     ORDER BY
-      note.is_pinned DESC,  $orderField.created_time DESC;
+      note.is_pinned DESC,  $orderField.created_time DESC
+    LIMIT $offset, $pageSize;
 SQL;
 
     $data = Db::query($sql);
 
-    die_json(data: $data);
+    // 总数按同一条 JOIN 来数：没有历史版本的笔记列表里也不会出现，别把它算进页数
+    $countSql = <<<SQL
+    SELECT COUNT(*) AS total
+    FROM
+      vb_note AS note
+      JOIN(
+        SELECT note_id
+        FROM vb_note_wikilog
+        GROUP BY note_id
+      ) AS latest ON note.id = latest.note_id
+    WHERE
+      note.user_id = $userId;
+SQL;
+
+    $total = Db::query($countSql)[0]['total'];
+
+    die_json(data: [
+      'list' => $data,
+      'total' => (int)$total,
+      'page' => $page,
+      'page_size' => $pageSize,
+    ]);
   }
 
   function time()

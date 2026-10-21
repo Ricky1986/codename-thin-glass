@@ -58,16 +58,25 @@
       padding: 14px;
     }
 
-    /* 左侧列：固定宽度、可滚动 */
+    /* 左侧列：固定宽度，条目区滚动到最底下时自动加载下一页 */
     .list {
       flex: 0 0 320px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* 条目区：这里才是滚动容器 */
+    .list-scroll {
+      flex: 1;
       min-height: 0;
       padding: 6px;
       overflow-y: auto;
       overflow-x: hidden;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
     }
 
     /* 右侧编辑区（占满剩余宽度） */
@@ -79,14 +88,14 @@
       flex-direction: column;
     }
 
-    .list::-webkit-scrollbar,
+    .list-scroll::-webkit-scrollbar,
     .history::-webkit-scrollbar,
     .modal-body::-webkit-scrollbar,
     #content::-webkit-scrollbar {
       width: 8px;
     }
 
-    .list::-webkit-scrollbar-thumb,
+    .list-scroll::-webkit-scrollbar-thumb,
     .history::-webkit-scrollbar-thumb,
     .modal-body::-webkit-scrollbar-thumb,
     #content::-webkit-scrollbar-thumb {
@@ -94,14 +103,14 @@
       border-radius: 8px;
     }
 
-    .list::-webkit-scrollbar-thumb:hover,
+    .list-scroll::-webkit-scrollbar-thumb:hover,
     .history::-webkit-scrollbar-thumb:hover,
     .modal-body::-webkit-scrollbar-thumb:hover,
     #content::-webkit-scrollbar-thumb:hover {
       background: rgba(255, 255, 255, .24);
     }
 
-    .list::-webkit-scrollbar-track,
+    .list-scroll::-webkit-scrollbar-track,
     .history::-webkit-scrollbar-track,
     .modal-body::-webkit-scrollbar-track,
     #content::-webkit-scrollbar-track {
@@ -171,7 +180,7 @@
     }
 
     /* 只有列表顶层的最后一项去掉下边距；分组内部的 item 保留间距 */
-    .list>.item:last-child {
+    .list-scroll>.item:last-child {
       margin-bottom: 0;
     }
 
@@ -625,6 +634,7 @@
   <div class="pad">
     <div class="list">
 
+      <div class="list-scroll" @scroll="onListScroll">
 
       <!-- 置顶分组（整组可折叠） -->
       <div v-if="pinnedList.length" class="group">
@@ -677,6 +687,7 @@
       </div>
       <!-- item 结束 -->
 
+      </div>
 
     </div>
 
@@ -809,6 +820,15 @@
     data() {
       return {
         list: [],
+        // 滚动加载：page 是已经装到列表里的最后一页，pageSize 一页 20 条（跟后端的默认值一致）
+        page: 1,
+        pageSize: 20,
+        total: 0,
+        // 正在请求下一页；挡着滚动事件连续触发时重复请求
+        listLoading: false,
+        // 列表每次整体重置就加一，用来丢掉重置前发出去、重置后才回来的请求
+        listSeq: 0,
+
         currentNoteId: -1,
         currentContent: '',
         // 上次保存（或刚打开）时的内容，用来判断编辑区是不是真的改过
@@ -917,7 +937,8 @@
           console.log(res)
           if (res.code === 200) {
             that.currentIsStarred = true
-            that.getList()
+            // 加星不改排序，就地改这一条，别把已经滚出来的几页冲掉
+            that.setListItemStar(note_id, 1)
             layer.msg('已加星')
           }
         })
@@ -934,7 +955,7 @@
           console.log(res)
           if (res.code === 200) {
             that.currentIsStarred = false
-            that.getList()
+            that.setListItemStar(note_id, 0)
             layer.msg('已取消加星')
           }
         })
@@ -1229,13 +1250,99 @@
 
       },
 
+      //重新从第一页装列表：保存、置顶、取消置顶之后，当前这条会排到最前面
       getList() {
         let that = this
-        $.get('/note/list', {}, function(res) {
+        let seq = ++this.listSeq
+
+        this.listLoading = true
+
+        $.get('/note/list', {
+          page: 1,
+          page_size: this.pageSize,
+        }, function(res) {
+          //请求期间列表又被重置了一次，这份结果作废
+          if (seq !== that.listSeq) return
+
           console.log(res)
 
-          that.list = res.data
+          that.list = res.data.list
+          that.total = Number(res.data.total)
+          that.page = 1
+          that.listLoading = false
+
+          //排到最前面的那条在最上面，滚回顶部才看得见
+          that.resetListScroll()
+          that.fillListIfNeeded()
+        }).fail(function() {
+          if (seq === that.listSeq) that.listLoading = false
         })
+      },
+
+      //滚到底部时追加下一页
+      onListScroll(event) {
+        const el = event.target
+
+        //离底不到 80px 就开始要下一页，别等真滚到底
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) {
+          this.loadMore()
+        }
+      },
+
+      loadMore() {
+        if (this.listLoading || this.list.length >= this.total) return
+
+        let that = this
+        let seq = this.listSeq
+        let next = this.page + 1
+
+        this.listLoading = true
+
+        $.get('/note/list', {
+          page: next,
+          page_size: this.pageSize,
+        }, function(res) {
+          //请求期间列表被整体重置过，这一页已经不属于现在的列表了
+          if (seq !== that.listSeq) return
+
+          console.log(res)
+
+          that.list = that.list.concat(res.data.list)
+          that.total = Number(res.data.total)
+          that.page = next
+          that.listLoading = false
+
+          that.fillListIfNeeded()
+        }).fail(function() {
+          if (seq === that.listSeq) that.listLoading = false
+        })
+      },
+
+      //一页装不满容器（超大屏）时不会出现滚动条，也就没有滚动事件，先补到能滚为止
+      fillListIfNeeded() {
+        this.$nextTick(() => {
+          const el = document.querySelector('.list-scroll')
+          if (!el) return
+
+          if (el.scrollHeight <= el.clientHeight) {
+            this.loadMore()
+          }
+        })
+      },
+
+      //列表换了一批，滚动位置回顶部
+      resetListScroll() {
+        this.$nextTick(() => {
+          const el = document.querySelector('.list-scroll')
+          if (el) el.scrollTop = 0
+        })
+      },
+
+      //就地改列表里某条的星标，不用重新拉列表
+      setListItemStar(noteId, starred) {
+        const item = this.list.find(i => Number(i.note_id) === Number(noteId))
+
+        if (item) item.is_starred = starred
       },
 
       //展开/收起「操作」下拉
