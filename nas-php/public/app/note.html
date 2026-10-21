@@ -732,7 +732,7 @@
       </div>
 
       <div class="edit-row">
-        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleCut" @keydown.tab.prevent="handleTab"></textarea>
+        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
         <div v-if="showHistory" class="history">
@@ -783,6 +783,12 @@
             <kbd>Ctrl</kbd><span class="shortcut-sep">+</span><kbd>S</kbd>
           </span>
           <span class="shortcut-desc">保存</span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-keys">
+            <kbd>Ctrl</kbd><span class="shortcut-sep">+</span><kbd>C</kbd>
+          </span>
+          <span class="shortcut-desc">复制整行</span>
         </div>
         <div class="shortcut-row">
           <span class="shortcut-keys">
@@ -1153,6 +1159,36 @@
         this.ifChange()
       },
 
+
+      //文本区按键分发：Ctrl+C 复制整行、Ctrl+X 剪切整行
+      handleKeys(event) {
+        if (this.handleCopy(event)) return
+        this.handleCut(event)
+      },
+
+      //处理 Ctrl+C / Cmd+C：像 VS Code 那样，没选中内容时复制整行
+      //  - 有选区：不拦截，交给浏览器原生复制
+      //  - 剪贴板里带上行尾换行；最后一行本来就没有换行，只放内容
+      handleCopy(event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false
+        if (event.key !== 'c' && event.key !== 'C') return false
+
+        const el = event.target
+        const start = el.selectionStart
+        const end = el.selectionEnd
+
+        // 有选区时走默认复制
+        if (start !== end) return false
+
+        const value = this.currentContent
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1
+        const lineEnd = value.indexOf('\n', start)
+        const lineText = lineEnd === -1 ? value.slice(lineStart) : value.slice(lineStart, lineEnd + 1)
+
+        event.preventDefault()
+        this.writeClipboard(lineText)
+        return true
+      },
 
       //处理 Ctrl+X / Cmd+X：像 VS Code 那样，没选中内容时剪切整行
       //  - 有选区：不拦截，交给浏览器原生剪切
