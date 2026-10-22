@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <title>桌面</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14161c">
+  <meta name="color-scheme" content="dark">
+
+  <!--
+    ============================================================================
+    桌面（自绘版）
+    ============================================================================
+    与 view/index/desktop.html 的关系：同一套后端接口、同一份 APPS 清单、同一套
+    壁纸下标（前 3 张与原版一致，库里存的 wallpaper_index 两边通用），但整页零
+    外部依赖 —— 不引 layui，窗口壳、对话框、提示条全部自己画。
+
+    为什么扔掉 layui layer：原版为了压住 layer 的默认行为留了一串约束（窗口高度
+    不能写 calc、最大化只能把标题栏塞进任务栏背后再补一排控制按钮、z 序要自己
+    发号……），自绘之后这些补丁连同约束一起消失。
+
+    相对原版的变化：
+    · 窗口可拖到屏幕边缘吸附：左/右半屏、顶部最大化、四角四分之一屏
+    · 任务栏搜索框真的能搜了（原版只有样式没绑事件），Ctrl K 聚焦，回车打开
+    · 任务栏时钟 + 日期；桌面右键菜单（换壁纸 / 并排 / 层叠 / 全部最小化）
+    · 「并排」改为一键平铺所有窗口；右键任务栏按钮可关窗口
+    · 图标单击打开、可选中、Enter 打开，右键删除（存 /desktop/saveIcons）
+
+    有意没接 /desktop/loadGrid、saveGrid：后端 Desktop.php 里这两个接口的
+    userId 写死成 1，图标位置会全站共用一格，等那边改成当前登录人再接不迟。
+  -->
+
+  <script>
+    // 未登录（localStorage 无 access_token）则跳登录页。放在 <body> 之前同步执行，
+    // 免得先闪一帧桌面再跳走（与 view/index/desktop.html 同一套判断）
+    if (!localStorage.getItem('access_token')) {
+      window.location.href = '/login';
+    }
+  </script>
+
+  <style>
+    :root {
+      --taskbar-h: 48px;
+      --accent: #4d8dff;
+      --accent-dim: rgba(77, 141, 255, .32);
+      --danger: #e81123;
+      --panel: rgba(26, 29, 39, .9);
+      --panel-line: rgba(255, 255, 255, .12);
+      --win-bg: #191c25;
+      --r-win: 10px;
+      --r-panel: 12px;
+      --blur: blur(22px) saturate(1.4);
+      --text-dim: rgba(255, 255, 255, .6);
+      --text-faint: rgba(255, 255, 255, .38);
+      --shadow-win: 0 16px 48px rgba(0, 0, 0, .5), 0 4px 12px rgba(0, 0, 0, .3);
+      --shadow-win-on: 0 24px 70px rgba(0, 0, 0, .62), 0 6px 18px rgba(0, 0, 0, .4);
+      --shadow-panel: 0 20px 55px rgba(0, 0, 0, .55);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      background: #14161c;
+      /* 壁纸刷上来之前露的就是这一层，给深色别留浏览器默认的白 */
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: 0;
+      background: none;
+    }
+
+    input {
+      font: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* 拖窗口 / 拉边角时 iframe 会把 pointermove 吞掉（事件落到 iframe 自己的
+       document 上，外层收不到），全程把 iframe 的指针关掉手势才跟手。
+       只在这两种手势期间生效，平时应用里照常点击 */
+    body.is-busy iframe {
+      pointer-events: none !important;
+    }
+
+    /* ===== 首屏 =====
+       启动那几个接口都回来之前屏幕上只有这一块，bootReady 放行后淡出摘掉 */
+    #boot {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: #14161c;
+      color: var(--text-dim);
+      font-size: 15px;
+      letter-spacing: 2px;
+      transition: opacity .3s ease;
+    }
+
+    #boot.gone {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #boot .ring {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .15);
+      border-top-color: var(--accent);
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(1turn);
+      }
+    }
+
+    /* ===== 壁纸与桌面 ===== */
+    #wp {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      /* transition 不写在这：首张必须立即生效，换壁纸那次由 JS 现挂（见 JS 壁纸一节） */
+    }
+
+    #desktop {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      /* 用 visibility 而不是 display:none，和原版同一个理由：接口回来前布局照算 */
+      visibility: hidden;
+    }
+
+    #desktop.ready {
+      visibility: visible;
+    }
+
+    /* ===== 桌面图标 ===== */
+    #icons {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: var(--taskbar-h);
+      bottom: 0;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 2px;
+    }
+
+    .dicon {
+      width: 92px;
+      height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .dicon .icon {
+      font-size: 42px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+      pointer-events: none;
+    }
+
+    .dicon .label {
+      max-width: 100%;
+      text-align: center;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .dicon:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
+    .dicon.selected {
+      background: var(--accent-dim);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+    }
+
+    /* ===== 窗口 ===== */
+    /* 容器不挡桌面点击，窗口自己接事件（absolute 的 .win 默认就有指针） */
+    #win-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .win {
+      position: absolute;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--win-bg);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: var(--r-win);
+      box-shadow: var(--shadow-win);
+      overflow: hidden;
+      transition: box-shadow .15s ease, border-color .15s ease;
+      animation: win-in .18s ease;
+    }
+
+    /* 开场动画只写 from：终点就是元素本来的样子，动画结束后没有残留帧压着
+       inline 的 transform/opacity —— 最小化飞行、关闭淡出都靠这两个属性 */
+    @keyframes win-in {
+      from {
+        opacity: 0;
+        transform: scale(.96);
+      }
+    }
+
+    .win.active {
+      border-color: rgba(255, 255, 255, .24);
+      box-shadow: var(--shadow-win-on);
+    }
+
+    .win.closing {
+      opacity: 0;
+      transform: scale(.96);
+      pointer-events: none;
+      transition: opacity .14s ease, transform .14s ease;
+    }
+
+    .win.max {
+      border-radius: 0;
+    }
+
+    .win-head {
+      height: 38px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 5px 0 12px;
+      background: rgba(255, 255, 255, .05);
+    }
+
+    /* 非当前窗口整体压一档，让人一眼看出焦点在谁身上 */
+    .win:not(.active) .win-head {
+      background: rgba(255, 255, 255, .02);
+    }
+
+    .win:not(.active) .win-title {
+      color: rgba(255, 255, 255, .72);
+    }
+
+    .win-head .win-ico {
+      font-size: 15px;
+      pointer-events: none;
+    }
+
+    .win-head .win-title {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #fff;
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .win-btns {
+      display: flex;
+      gap: 2px;
+    }
+
+    /* ↻ ▢ ❐ ✕ 这几个是普通符号不是 emoji，交给带符号的字体（同原版 .app-refresh
+       的理由），不然各平台回退的字体不一样，形状忽大忽小 */
+    .win-btn {
+      width: 34px;
+      height: 30px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .win-btn:hover {
+      background: rgba(255, 255, 255, .14);
+    }
+
+    .win-btn.close:hover {
+      background: var(--danger);
+    }
+
+    .win-frame {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      display: block;
+      /* 里面那些 /app/ 页面是深色皮，留白的话加载完之前会先闪一下白 */
+      background: #14161c;
+    }
+
+    /* 拉伸柄：藏在窗口四边和四角内侧（.win 是 overflow:hidden，负偏移会被裁掉）。
+       最大化时整组藏起来 —— 尺寸被钉死，拉着没意义 */
+    .win-rz {
+      position: absolute;
+      z-index: 5;
+    }
+
+    .win.max .win-rz {
+      display: none;
+    }
+
+    .rz-n { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+    .rz-s { bottom: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+    .rz-e { right: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+    .rz-w { left: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+    .rz-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+    .rz-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+    .rz-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+    .rz-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+
+    /* ===== 吸附预览 =====
+       拖窗口进吸附区时出现的那个半透明框，指明松手后窗口会摆到哪。
+       z 压在所有窗口之上、任务栏之下 */
+    #snap-ghost {
+      position: fixed;
+      display: none;
+      z-index: 8000;
+      background: rgba(77, 141, 255, .18);
+      border: 1px solid rgba(77, 141, 255, .55);
+      border-radius: 10px;
+      pointer-events: none;
+      transition: left .12s ease, top .12s ease, width .12s ease, height .12s ease;
+    }
+
+    /* ===== 任务栏 ===== */
+    #taskbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: var(--taskbar-h);
+      z-index: 90000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      background: rgba(18, 20, 28, .75);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .tb-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .tb-btn:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
+    #tb-split {
+      font-family: "Segoe UI Symbol", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #btn-start {
+      width: auto;
+      padding: 0 10px;
+      gap: 7px;
+      margin-right: 2px;
+    }
+
+    /* 站名/站图标等接口回来再放出来（JS 加 .ready），不然会先闪兜底那一份 */
+    #brand-icon {
+      display: flex;
+      align-items: center;
+      font-size: 18px;
+      visibility: hidden;
+    }
+
+    #brand-icon.ready {
+      visibility: visible;
+    }
+
+    #brand-icon img {
+      display: block;
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+
+    #brand-text {
+      font-size: 13px;
+      color: #fff;
+      /* 站名最长 40 字，不封顶会把搜索框顶出屏 */
+      max-width: 200px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      visibility: hidden;
+    }
+
+    #brand-text.ready {
+      visibility: visible;
+    }
+
+    /* ===== 任务栏搜索框 ===== */
+    #tb-search {
+      height: 34px;
+      width: 230px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      background: rgba(255, 255, 255, .09);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 8px;
+      transition: background .18s, border-color .18s, box-shadow .18s;
+    }
+
+    #tb-search:focus-within {
+      background: rgba(255, 255, 255, .14);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(77, 141, 255, .25);
+    }
+
+    #tb-search .ts-ico {
+      font-size: 13px;
+      opacity: .6;
+    }
+
+    #ts-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      color: #fff;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #ts-input::placeholder {
+      color: var(--text-faint);
+    }
+
+    #tb-search .ts-kbd {
+      flex: none;
+      font-size: 10px;
+      color: var(--text-faint);
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    /* 搜索下拉：位置由 JS 按输入框的 rect 摆（fixed，对齐输入框左缘） */
+    #search-drop {
+      position: fixed;
+      display: none;
+      z-index: 90001;
+      width: 330px;
+      max-width: calc(100vw - 16px);
+      padding: 6px;
+      background: var(--panel);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--panel-line);
+      border-radius: 10px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    #search-drop .sd-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #search-drop .sd-item .icon {
+      font-size: 17px;
+      flex: none;
+    }
+
+    #search-drop .sd-item.on,
+    #search-drop .sd-item:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
+    #search-drop .sd-empty {
+      padding: 14px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+
+    /* ===== 任务栏窗口按钮 ===== */
+    #tb-center {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    .tb-app {
+      position: relative;
+      height: 40px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 8px;
+      font-size: 17px;
+      color: #fff;
+    }
+
+    .tb-app .tb-name {
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    /* 开着就有一条 bar：后台的灰短条，当前窗口换成主题蓝的长条 */
+    .tb-app::after {
+      content: '';
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 3px;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .35);
+    }
+
+    .tb-app:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
+    /* active 写在 :hover 后面靠源码顺序压住，否则划过当前窗口时底色反而变浅 */
+    .tb-app.active {
+      background: rgba(255, 255, 255, .16);
+    }
+
+    .tb-app.active::after {
+      background: var(--accent);
+    }
+
+    /* ===== 任务栏时钟 ===== */
+    #tb-clock {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      line-height: 1.3;
+      margin-left: 2px;
+      color: #fff;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #tb-clock .date {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* ===== 开始菜单 ===== */
+    #start-menu {
+      position: fixed;
+      left: 10px;
+      top: calc(var(--taskbar-h) + 8px);
+      width: 470px;
+      max-width: calc(100vw - 20px);
+      max-height: calc(100vh - var(--taskbar-h) - 18px);
+      z-index: 90001;
+      display: none;
+      flex-direction: column;
+      background: var(--panel);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--panel-line);
+      border-radius: var(--r-panel);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+    }
+
+    #start-menu.open {
+      display: flex;
+      animation: pop-down .16s ease;
+    }
+
+    @keyframes pop-down {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+    }
+
+    /* 上半截（最近 + 全部）整体滚，页脚钉在底部 —— 比嵌套一层固定高度列表
+       少一次 min-height 的拉扯 */
+    #start-menu .sm-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px;
+    }
+
+    #start-menu .sm-title {
+      color: var(--text-dim);
+      font-size: 13px;
+      padding: 2px 6px 8px;
+    }
+
+    #start-menu .sm-recent {
+      margin-bottom: 10px;
+    }
+
+    #start-menu .sm-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    #start-menu .sm-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 12px 4px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    #start-menu .sm-item:hover {
+      background: rgba(255, 255, 255, .1);
+    }
+
+    #start-menu .sm-item .icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    #start-menu .sm-item > span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    #start-menu .sm-sep {
+      flex: none;
+      height: 1px;
+      margin: 0 14px;
+      background: rgba(255, 255, 255, .1);
+    }
+
+    #start-menu .sm-foot {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+    }
+
+    #start-menu .sm-user {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 12px;
+      max-width: 70%;
+    }
+
+    #start-menu .sm-user:hover {
+      background: rgba(255, 255, 255, .08);
+      color: #fff;
+    }
+
+    #start-menu .sm-user img {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    #start-menu .sm-user span {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    #start-menu .sm-logout {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+    }
+
+    /* 悬停变红，和应用项区分开（与窗口关闭按钮同一个红） */
+    #start-menu .sm-logout:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* 滚动条：细、透明轨、半透明白滑块（同原版开始菜单那套） */
+    #start-menu .sm-scroll::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    #start-menu .sm-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #start-menu .sm-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .14);
+      border-radius: 8px;
+    }
+
+    /* ===== 右键菜单（图标 / 桌面 / 任务栏按钮共用） ===== */
+    .ctx-menu {
+      position: fixed;
+      z-index: 90002;
+      min-width: 150px;
+      padding: 5px;
+      background: var(--panel);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--panel-line);
+      border-radius: 9px;
+      box-shadow: var(--shadow-panel);
+      animation: pop-down .12s ease;
+    }
+
+    .ctx-item {
+      padding: 7px 12px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .ctx-item:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .ctx-item.danger:hover {
+      background: var(--danger);
+    }
+
+    .ctx-sep {
+      height: 1px;
+      margin: 5px 8px;
+      background: rgba(255, 255, 255, .12);
+    }
+
+    /* ===== 确认框 ===== */
+    .dlg-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 95000;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 24vh;
+      background: rgba(0, 0, 0, .45);
+    }
+
+    .dlg {
+      width: min(360px, 86vw);
+      background: var(--panel);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--panel-line);
+      border-radius: 12px;
+      box-shadow: var(--shadow-panel);
+      color: #fff;
+      animation: pop-down .16s ease;
+    }
+
+    .dlg-body {
+      padding: 22px 20px;
+      font-size: 14px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .dlg-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 0 20px 18px;
+    }
+
+    .dlg-btn {
+      min-width: 84px;
+      height: 32px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, .22);
+      background: rgba(255, 255, 255, .08);
+      font-size: 13px;
+    }
+
+    .dlg-btn:hover {
+      background: rgba(255, 255, 255, .16);
+    }
+
+    .dlg-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .dlg-btn.primary:hover {
+      background: #6ba0ff;
+      border-color: #6ba0ff;
+    }
+
+    /* ===== 提示条 ===== */
+    #toast {
+      position: fixed;
+      left: 50%;
+      top: calc(var(--taskbar-h) + 18px);
+      transform: translate(-50%, -8px);
+      z-index: 96000;
+      padding: 9px 16px;
+      border-radius: 9px;
+      background: rgba(18, 20, 28, .9);
+      border: 1px solid var(--panel-line);
+      color: #fff;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* ===== 窄屏 ===== */
+    @media (max-width: 760px) {
+      #tb-search {
+        width: 140px;
+      }
+
+      #tb-search .ts-kbd {
+        display: none;
+      }
+
+      #brand-text {
+        max-width: 90px;
+      }
+
+      .tb-app .tb-name {
+        display: none;
+      }
+
+      .tb-app {
+        padding: 0 10px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- 壁纸层 -->
+  <div id="wp"></div>
+
+  <!-- 首屏：启动那几个接口都回来之后由 bootReady 淡出摘掉 -->
+  <div id="boot">
+    <div class="ring"></div>
+    <div>加载中</div>
+  </div>
+
+  <div id="desktop">
+    <!-- 桌面图标（按后端清单收删） -->
+    <div id="icons"></div>
+    <!-- 窗口层：容器不挡桌面点击 -->
+    <div id="win-layer"></div>
+  </div>
+
+  <!-- 吸附预览框 -->
+  <div id="snap-ghost"></div>
+
+  <!-- 任务栏 -->
+  <div id="taskbar">
+    <!-- 站名/站图标由 JS 调 /desktop/loadInstanceName 取回填 -->
+    <button id="btn-start" title="开始"><span id="brand-icon">🪟</span><span id="brand-text"></span></button>
+    <div id="tb-search">
+      <span class="ts-ico">🔍</span>
+      <input id="ts-input" type="text" maxlength="60" placeholder="搜索应用" autocomplete="off">
+      <span class="ts-kbd">Ctrl K</span>
+    </div>
+    <div id="tb-center"></div>
+    <button class="tb-btn" id="tb-split" title="并排所有窗口">◫</button>
+    <button class="tb-btn" id="tb-wallpaper" title="更换壁纸">🖼️</button>
+    <div id="tb-clock"><span id="clock-time">--:--</span><span class="date" id="clock-date"></span></div>
+  </div>
+
+  <!-- 开始菜单：列表由 JS 填 -->
+  <div id="start-menu">
+    <div class="sm-scroll">
+      <div id="sm-recent"></div>
+      <div class="sm-title">全部应用</div>
+      <div class="sm-grid" id="sm-list"></div>
+    </div>
+    <div class="sm-sep"></div>
+    <div class="sm-foot">
+      <button class="sm-user" id="sm-user"><img src="/avatar/0.jpg" alt=""><span id="sm-user-name"></span></button>
+      <button class="sm-logout" id="sm-logout">🚪 退出登录</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ===== 工具 =====
+    function $(id) { return document.getElementById(id); }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    // 尺寸串解释成像素。APPS 里沿用了原版那批写法：'72%'、'min(760px, 72%)'、
+    // 写死 px。base 传工作区宽或高，返回整数像素 —— 自绘窗口全用 px 走位，
+    // 不再有 layer 那条「高度只认 /^\d+%$/」的规矩
+    function parseSize(v, base) {
+      v = String(v).trim();
+      var m = /^min\((.*)\)$/.exec(v);
+      if (m) {
+        var parts = m[1].split(',');
+        var n = Infinity;
+        for (var i = 0; i < parts.length; i++) n = Math.min(n, parseSize(parts[i], base));
+        return Math.round(n);
+      }
+      if (/%$/.test(v)) return Math.round(base * parseFloat(v) / 100);
+      if (/px$/.test(v)) return Math.round(parseFloat(v));
+      return base;
+    }
+
+    // 工作区：去掉任务栏之后的可用范围
+    function workArea() {
+      return { w: window.innerWidth, h: window.innerHeight - TASKBAR_H };
+    }
+
+    // ===== 常量 =====
+    var TASKBAR_H = 48; // 与 CSS 的 --taskbar-h 一致
+    var TOKEN = localStorage.getItem('access_token') || '';
+
+    // 带 token 的 fetch，统一兜掉「401 走 HTTP 200」「body 为空 .json() 抛错」
+    // 这两类坑（同原版各处 fetch 的注释），拿不到就回 null，调用方自己判
+    function jfetch(url, init) {
+      init = init || {};
+      var headers = init.headers || {};
+      if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
+      init.headers = headers;
+      return fetch(url, init)
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .catch(function () { return null; });
+    }
+
+    // ===== 链接清单（与 view/index/desktop.html 完全同一份） =====
+    var APPS = [
+      // width / height 都可省，省了就用默认的 72% / 74%
+      { name: '系统设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
+      { name: '视频', icon: '📽️', url: '/app/videos/index.html' },
+      { name: '文件库', icon: '🗄️', url: '/app/file.html' },
+      { name: '文档', icon: '📄', url: '/app/documents.html' },
+      { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
+      { name: '笔记', icon: '📒', url: '/app/note.html' },
+      { name: '题库', icon: '📚', url: '/app/tiku.html', width: 'min(1080px, 72%)', height: '92%' },
+      { name: '题库-试卷模式', icon: '📝', url: '/app/tiku-paper.html', width: 'min(1080px, 72%)', height: '92%' },
+      { name: 'Wiki', icon: '📖', url: '/app/wiki/' },
+      { name: '可类云SE', icon: '🆑', url: '/app/se.html' },
+      { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
+      // 内容跟窗口一样宽是固定死的，放大拉伸只把留白拉长，不给最大化也不给拉伸柄
+      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)', noMax: true, noResize: true },
+      { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
+      { name: '我的主页_移动版', icon: '📇', url: '/app/profile-black.html', width: 'min(420px, 72%)' },
+      { name: '全员', icon: '👥', url: '/app/members.html' },
+      { name: '广场', icon: '🎪', url: '/app/expo.html' },
+      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
+      { name: '音频', icon: '🎵', url: '/app/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
+    ];
+
+    // 前 3 张与原版一字不差：库里存的是下标，两边得指着同一张
+    var WALLPAPERS = [
+      'radial-gradient(1200px 800px at 85% 20%, rgba(124,77,255,.55), transparent 60%),' +
+      'radial-gradient(1000px 700px at 10% 90%, rgba(0,150,255,.45), transparent 60%),' +
+      'radial-gradient(900px 600px at 50% 50%, rgba(0,200,200,.35), transparent 60%),' +
+      'linear-gradient(160deg, #0f1e4d 0%, #122a63 40%, #0b3a5e 100%)',
+      'radial-gradient(1100px 800px at 80% 10%, rgba(255,105,180,.45), transparent 60%),' +
+      'radial-gradient(1000px 700px at 15% 85%, rgba(75,0,130,.5), transparent 60%),' +
+      'linear-gradient(160deg, #3a1c71 0%, #a71c63 60%, #d76d77 100%)',
+      'radial-gradient(1000px 700px at 20% 15%, rgba(255,200,87,.4), transparent 60%),' +
+      'radial-gradient(1000px 700px at 85% 85%, rgba(0,180,255,.5), transparent 60%),' +
+      'linear-gradient(160deg, #141e30 0%, #243b55 60%, #2c5364 100%)',
+      // 下面两张是本页加的，下标 3 起
+      'radial-gradient(1000px 700px at 15% 20%, rgba(0,255,178,.28), transparent 60%),' +
+      'radial-gradient(1100px 750px at 85% 80%, rgba(0,120,255,.38), transparent 60%),' +
+      'linear-gradient(160deg, #052e2b 0%, #0a3d33 45%, #06283d 100%)',
+      'radial-gradient(900px 650px at 50% 0%, rgba(255,140,60,.32), transparent 55%),' +
+      'radial-gradient(1000px 700px at 80% 100%, rgba(120,60,255,.4), transparent 60%),' +
+      'linear-gradient(180deg, #1b1035 0%, #241245 50%, #12091f 100%)'
+    ];
+    var wpIndex = 0;
+
+    // ===== 全局状态 =====
+    var desktop = $('desktop'),
+      iconsEl = $('icons'),
+      winLayer = $('win-layer'),
+      startMenu = $('start-menu'),
+      wpEl = $('wp');
+
+    var wins = {};      // url -> { app, el, frame, x, y, w, h, geo, maxed, snap, minimized, flyTimer, taskBtn }
+    var winOrder = [];  // 窗口 url，末尾 = 最前
+    var winCount = 0;   // 级联偏移计数
+    var WIN_Z = 100;    // 窗口 z-index 号段起点（任务栏在 90000，永远压不过）
+    var selected = null;
+    var iconEls = {};   // url -> 图标节点，删图标按 url 找
+
+    // ===== 首屏闸门 =====
+    // 启动那几个接口都走完（不要求成功，失败也放行）才露出桌面。
+    // 数的是「走完」不是「成功」：任一个链挂住，桌面就永远藏着
+    var BOOT_TOTAL = 4; // 站名 / 壁纸 / 桌面图标 / 成员数
+    var bootDone = 0;
+
+    function bootReady() {
+      if (++bootDone < BOOT_TOTAL) return;
+      desktop.classList.add('ready');
+      var boot = $('boot');
+      boot.classList.add('gone');
+      setTimeout(function () { boot.remove(); }, 400);
+      // 露脸的同时顺口说一句怎么用（toast 在加载层底下，等它淡完正好看见）
+      showToast('单击图标打开应用；窗口拖到屏幕边缘可吸附');
+    }
+
+    // ===== 提示条与确认框（自绘，替代 layer.msg / layer.confirm） =====
+    var toastTimer = 0;
+
+    function showToast(msg) {
+      var t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    }
+
+    // 替代原生 confirm()：确定走 onOk；取消、点遮罩、Esc 都只是关掉
+    function askConfirm(msg, onOk) {
+      var done = false;
+      var fire = function () {
+        if (done) return;
+        done = true;
+        onOk();
+      };
+
+      var mask = document.createElement('div');
+      mask.className = 'dlg-mask';
+      mask.innerHTML =
+        '<div class="dlg"><div class="dlg-body"></div>' +
+        '<div class="dlg-btns">' +
+        '<button class="dlg-btn" data-r="0">取消</button>' +
+        '<button class="dlg-btn primary" data-r="1">确定</button>' +
+        '</div></div>';
+      mask.querySelector('.dlg-body').textContent = msg;
+
+      function close() {
+        mask.remove();
+        document.removeEventListener('keydown', onKey);
+      }
+
+      function onKey(e) {
+        if (e.key === 'Enter') { close(); fire(); }
+        else if (e.key === 'Escape') { done = true; close(); }
+      }
+
+      // 点遮罩 = 取消（mousedown 判 e.target === mask，点到面板里不关）
+      mask.addEventListener('mousedown', function (e) {
+        if (e.target === mask) { done = true; close(); }
+      });
+      mask.querySelector('[data-r="0"]').addEventListener('click', function () {
+        done = true;
+        close();
+      });
+      mask.querySelector('[data-r="1"]').addEventListener('click', function () {
+        close();
+        fire();
+      });
+
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(mask);
+      mask.querySelector('[data-r="1"]').focus();
+    }
+
+    // ===== 右键菜单（图标 / 桌面 / 任务栏按钮共用一套） =====
+    var ctxEl = null;
+
+    function closeCtxMenus() {
+      if (ctxEl) { ctxEl.remove(); ctxEl = null; }
+    }
+
+    // items: [{ label, act, danger }]，'-' 是分隔线。x/y 为鼠标点
+    function popupMenu(items, x, y) {
+      closeCtxMenus();
+      var m = document.createElement('div');
+      m.className = 'ctx-menu';
+
+      items.forEach(function (it) {
+        if (it === '-') {
+          var sep = document.createElement('div');
+          sep.className = 'ctx-sep';
+          m.appendChild(sep);
+          return;
+        }
+        var d = document.createElement('div');
+        d.className = 'ctx-item' + (it.danger ? ' danger' : '');
+        d.textContent = it.label;
+        d.addEventListener('click', function () {
+          closeCtxMenus();
+          it.act();
+        });
+        m.appendChild(d);
+      });
+
+      document.body.appendChild(m);
+      // 先放出来再量尺寸（藏着的时候 offsetWidth 是 0），再贴边收
+      m.style.left = clamp(x, 4, window.innerWidth - m.offsetWidth - 4) + 'px';
+      m.style.top = clamp(y, 4, window.innerHeight - m.offsetHeight - 4) + 'px';
+      ctxEl = m;
+    }
+
+    // 点在菜单外面就收掉。capture 阶段接，赶在别的点击处理之前
+    document.addEventListener('mousedown', function (e) {
+      if (ctxEl && !e.target.closest('.ctx-menu')) closeCtxMenus();
+    }, true);
+
+    // ===== 桌面图标 =====
+    var membersApp = null;   // 「全员」那条，名字后面要缀成员数
+    var membersLabel = null; // 它的文字节点
+
+    function selectIcon(el) {
+      if (selected) selected.classList.remove('selected');
+      selected = el;
+      if (el) { el.classList.add('selected'); el.focus(); }
+    }
+
+    // 从桌面摘掉一个图标（只动 DOM，不落盘）。落盘单独由 saveIcons 做
+    function dropIconEl(url) {
+      var el = iconEls[url];
+      if (!el) return;
+      if (selected === el) selectIcon(null);
+      el.remove();
+      delete iconEls[url];
+    }
+
+    // 把当前桌面上的图标整份存回 data/desktop-icons.json。
+    // 发 form-urlencoded（同原版 wire 格式），存不上就算了，不弹提示打断
+    function saveIcons() {
+      if (!TOKEN) return;
+      var urls = Array.prototype.map.call(
+        iconsEl.querySelectorAll('.dicon'),
+        function (el) { return el.dataset.url; }
+      );
+      fetch('/desktop/saveIcons', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': 'Bearer ' + TOKEN
+        },
+        body: new URLSearchParams({ icons: JSON.stringify(urls) })
+      }).catch(function () {});
+    }
+
+    APPS.forEach(function (app) {
+      var div = document.createElement('div');
+      div.className = 'dicon';
+      div.dataset.url = app.url;
+      div.tabIndex = 0;
+      div.title = app.name;
+      div.innerHTML = '<div class="icon">' + escHtml(app.icon) + '</div><div class="label">' + escHtml(app.name) + '</div>';
+      if (app.url === '/app/members.html') {
+        membersApp = app;
+        membersLabel = div.querySelector('.label');
+      }
+      div.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleStartMenu(false); // 自己截了冒泡，document 那条「点外面收菜单」看不到这次点击
+        selectIcon(div);
+        openApp(app);
+      });
+      div.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { selectIcon(div); openApp(app); }
+      });
+      iconEls[app.url] = div;
+      iconsEl.appendChild(div);
+    });
+
+    // 这个人桌面上实际摆哪几个，存在 nas-php/data/desktop-icons.json。
+    // 没记过（接口回 null）就保持全量；记过就按清单把多出来的摘掉。
+    // 拉不到也保持全量 —— 少删几个图标不值得把桌面拦下来
+    (function () {
+      jfetch('/desktop/loadIcons')
+        .then(function (res) {
+          if (!res || res.code !== 200 || !res.data || !Array.isArray(res.data.icons)) return;
+          var keep = {};
+          res.data.icons.forEach(function (url) { keep[url] = true; });
+          APPS.forEach(function (app) {
+            if (!keep[app.url]) dropIconEl(app.url);
+          });
+        })
+        .then(bootReady);
+    })();
+
+    // 「全员」后面缀的数是库里的用户数，走 /users/members（同 public/app/members.html）。
+    // 取不到就还是光秃秃的「全员」，少个数字不值得让桌面变样
+    (function () {
+      if (!membersApp) { bootReady(); return; }
+      jfetch('/users/members')
+        .then(function (res) {
+          if (!res || res.code !== 200 || !res.data || !res.data.length) return;
+          membersApp.name += '(' + res.data.length + ')';
+          membersLabel.textContent = membersApp.name;
+        })
+        .then(bootReady);
+    })();
+
+    // 图标右键菜单：打开 / 从桌面删除
+    iconsEl.addEventListener('contextmenu', function (e) {
+      var icon = e.target.closest('.dicon');
+      if (!icon) return; // 点在空白上的那份菜单由 #desktop 接
+      e.preventDefault();
+      selectIcon(icon);
+      var url = icon.dataset.url;
+      var app = APPS.filter(function (a) { return a.url === url; })[0];
+      popupMenu([
+        { label: '打开', act: function () { if (app) openApp(app); } },
+        '-',
+        { label: '从桌面删除', danger: true, act: function () { dropIconEl(url); saveIcons(); } }
+      ], e.clientX, e.clientY);
+    });
+
+    // 桌面空白处右键：桌面操作
+    desktop.addEventListener('contextmenu', function (e) {
+      if (e.target.closest('.dicon') || e.target.closest('.win') || e.target.closest('#taskbar')) return;
+      e.preventDefault();
+      popupMenu([
+        { label: '更换壁纸', act: nextWallpaper },
+        '-',
+        { label: '并排所有窗口', act: tileWindows },
+        { label: '层叠窗口', act: cascadeWindows },
+        { label: '全部最小化', act: minimizeAll }
+      ], e.clientX, e.clientY);
+    });
+
+    // 点桌面空白处取消选中、收起右键菜单
+    desktop.addEventListener('mousedown', function (e) {
+      if (e.target.closest('.dicon') || e.target.closest('.win')) return;
+      selectIcon(null);
+    });
+
+    // ===== 应用窗口（自绘） =====
+    // z 序按 winOrder 重新发号（同原版 raiseWin 的做法）：点谁谁进数组末尾，
+    // 全体重排一遍。窗口数量少，既准又便宜
+
+    function applyGeo(w) {
+      var s = w.el.style;
+      s.left = w.x + 'px';
+      s.top = w.y + 'px';
+      s.width = w.w + 'px';
+      s.height = w.h + 'px';
+    }
+
+    function setRect(w, x, y, ww, hh) {
+      w.x = x; w.y = y; w.w = ww; w.h = hh;
+      applyGeo(w);
+    }
+
+    // 吸附区判定：x/y 是鼠标位置。边角区优先于半屏区 —— 角是更大的热区，
+    // 先判它，落不进角才轮到整条边
+    function snapZone(x, y) {
+      var W = window.innerWidth, H = window.innerHeight, T = TASKBAR_H;
+      var C = 110, E = 6;
+      if (y <= T + E) {
+        if (x <= C) return 'tl';
+        if (x >= W - C) return 'tr';
+        return 'top';
+      }
+      if (y >= H - E) {
+        if (x <= C) return 'bl';
+        if (x >= W - C) return 'br';
+        return null;
+      }
+      if (x <= E) return 'left';
+      if (x >= W - E) return 'right';
+      return null;
+    }
+
+    // 吸附区的落位矩形 [x, y, w, h]，都以工作区起算（y 含任务栏偏移）
+    function snapRect(zone) {
+      var W = window.innerWidth, H = window.innerHeight - TASKBAR_H;
+      var hw = Math.floor(W / 2), hh = Math.floor(H / 2);
+      switch (zone) {
+        case 'left':  return [0, TASKBAR_H, hw, H];
+        case 'right': return [W - hw, TASKBAR_H, hw, H];
+        case 'top':   return [0, TASKBAR_H, W, H];
+        case 'tl':    return [0, TASKBAR_H, hw, hh];
+        case 'tr':    return [W - hw, TASKBAR_H, hw, hh];
+        case 'bl':    return [0, TASKBAR_H + hh, hw, hh];
+        case 'br':    return [W - hw, TASKBAR_H + hh, hw, hh];
+      }
+      return null;
+    }
+
+    var ghost = $('snap-ghost');
+
+    function showGhost(zone) {
+      var r = snapRect(zone);
+      if (!r) { hideGhost(); return; }
+      ghost.style.display = 'block';
+      ghost.style.left = r[0] + 'px';
+      ghost.style.top = r[1] + 'px';
+      ghost.style.width = r[2] + 'px';
+      ghost.style.height = r[3] + 'px';
+    }
+
+    function hideGhost() {
+      ghost.style.display = 'none';
+    }
+
+    function openApp(app) {
+      // 已经开着就只还原/置顶。这个判断放在 saveRecent 之后：
+      // 用户再点一次开着的应用，动作仍是「点开了它」，该算最近用过
+      saveRecent(app.url);
+      if (wins[app.url]) { restoreWin(app.url); return; }
+
+      var wa = workArea();
+      var el = document.createElement('div');
+      el.className = 'win';
+      el.innerHTML =
+        '<div class="win-head">' +
+          '<span class="win-ico">' + escHtml(app.icon) + '</span>' +
+          '<span class="win-title">' + escHtml(app.name) + '</span>' +
+          '<span class="win-btns">' +
+            '<button class="win-btn" data-act="refresh" title="刷新">↻</button>' +
+            '<button class="win-btn" data-act="min" title="最小化">—</button>' +
+            (app.noMax ? '' : '<button class="win-btn" data-act="max" title="最大化">▢</button>') +
+            '<button class="win-btn close" data-act="close" title="关闭">✕</button>' +
+          '</span>' +
+        '</div>' +
+        '<iframe class="win-frame" title="' + escHtml(app.name) + '" allow="fullscreen; clipboard-read; clipboard-write"></iframe>';
+
+      var w = {
+        app: app,
+        el: el,
+        frame: el.querySelector('iframe'),
+        head: el.querySelector('.win-head'),
+        maxBtn: el.querySelector('[data-act="max"]'),
+        maxed: false,
+        snap: null,
+        minimized: false,
+        flyTimer: 0
+      };
+
+      // 初始尺寸：APPS 的百分比 / min() 串在此刻折算成 px；屏幕装不下就缩到装得下
+      w.w = Math.min(parseSize(app.width || '72%', wa.w), wa.w - 16);
+      w.h = Math.min(parseSize(app.height || '74%', wa.h), wa.h - 16);
+      var off = (winCount++ % 8) * 28;
+      w.x = clamp(Math.round((wa.w - w.w) / 2) - 120 + off, 8, Math.max(8, wa.w - w.w - 8));
+      w.y = clamp(TASKBAR_H + 16 + off, TASKBAR_H, TASKBAR_H + Math.max(0, wa.h - w.h));
+      applyGeo(w);
+
+      // 拉伸柄：noResize 的应用不放（放了也只是看得见掰不动）
+      if (!app.noResize) {
+        ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].forEach(function (dir) {
+          var h = document.createElement('div');
+          h.className = 'win-rz rz-' + dir;
+          h.addEventListener('pointerdown', function (e) {
+            if (e.button === 0) startResize(w, e, dir);
+          });
+          el.appendChild(h);
+        });
+      }
+
+      // 点窗口任意处置顶 + 收掉桌面上的选中态
+      el.addEventListener('mousedown', function () {
+        raiseWin(app.url);
+        selectIcon(null);
+        closeCtxMenus();
+      });
+
+      // 标题栏按钮一组一起接，不用一个个查
+      el.querySelector('.win-btns').addEventListener('click', function (e) {
+        var btn = e.target.closest('.win-btn');
+        if (!btn) return;
+        var act = btn.dataset.act;
+        if (act === 'refresh') refreshWin(app.url);
+        else if (act === 'min') minimizeWin(app.url);
+        else if (act === 'max') toggleMaxWin(app.url);
+        else if (act === 'close') closeWin(app.url);
+      });
+
+      // 双击标题栏 = 最大化/还原（点在按钮上不算）
+      w.head.addEventListener('dblclick', function (e) {
+        if (e.target.closest('.win-btn')) return;
+        toggleMaxWin(app.url);
+      });
+
+      // 拖动：pointerdown 起手，move/up 全程靠 setPointerCapture 收事件，
+      // 不用往 document 上挂一对再摘
+      w.head.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0 || e.target.closest('.win-btn')) return;
+        startDrag(w, e);
+      });
+
+      // iframe 的点击冒不出来，得进它自己的 document 里挂；
+      // 每次 load 都是新的 window 对象，load 完重新挂一遍
+      var frame = w.frame;
+      var bindFrame = function () {
+        try {
+          frame.contentWindow.addEventListener('mousedown', function () {
+            raiseWin(app.url);
+            closeStartMenu();
+            closeSearchDrop();
+          });
+        } catch (err) { /* 跨域拿不到就算了，顶多点了不置顶 */ }
+      };
+      frame.addEventListener('load', function () {
+        bindFrame();
+        // 开好就把焦点交进 iframe，键盘直接落到应用里（同原版 initWin）
+        try { frame.focus(); } catch (err) {}
+      });
+
+      // 打开时挂个时间戳破缓存（同原版）
+      frame.src = app.url + (app.url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+
+      winLayer.appendChild(el);
+      wins[app.url] = w;
+      winOrder.push(app.url);
+      addTaskBtn(w);
+      raiseWin(app.url);
+    }
+
+    // 置顶：挪到 winOrder 末尾，按顺序重新发号
+    function raiseWin(url) {
+      var i = winOrder.indexOf(url);
+      if (i !== -1) winOrder.splice(i, 1);
+      winOrder.push(url);
+
+      winOrder.forEach(function (u, n) {
+        if (wins[u]) wins[u].el.style.zIndex = WIN_Z + n;
+      });
+
+      // 焦点带进 iframe。放进 setTimeout 躲开 mousedown 的默认动作 ——
+      // 点非可聚焦元素时浏览器把焦点落到 body，当场 focus 会被顶掉
+      setTimeout(function () {
+        var w = wins[url];
+        if (w && !w.minimized && document.activeElement !== w.frame) {
+          try { w.frame.focus(); } catch (err) {}
+        }
+      }, 0);
+
+      syncTop();
+    }
+
+    // 最前面那个没被收起来的窗口。任务栏高亮和窗口 active 态都按它算
+    function topWin() {
+      for (var i = winOrder.length - 1; i >= 0; i--) {
+        var w = wins[winOrder[i]];
+        if (w && !w.minimized) return winOrder[i];
+      }
+      return null;
+    }
+
+    // active 态落在窗口和任务栏按钮两处，一处算完两处刷
+    function syncTop() {
+      var top = topWin();
+      Object.keys(wins).forEach(function (u) {
+        wins[u].el.classList.toggle('active', u === top);
+        if (wins[u].taskBtn) wins[u].taskBtn.classList.toggle('active', u === top);
+      });
+    }
+
+    // ===== 拖动 =====
+    function startDrag(w, e) {
+      if (w.maxed) return; // 最大化不拖，还原按钮/双击出来再说
+
+      var el = w.el;
+      var sx = e.clientX, sy = e.clientY;
+      var ox = w.x, oy = w.y;
+      var zone = null, moved = false;
+
+      document.body.classList.add('is-busy');
+      el.setPointerCapture(e.pointerId);
+
+      function onMove(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+        moved = true;
+
+        w.x = ox + dx;
+        // 上下不让越过任务栏和屏幕底（标题栏至少留一线能抓到）
+        w.y = clamp(oy + dy, TASKBAR_H, window.innerHeight - 38);
+        applyGeo(w);
+
+        var z = snapZone(ev.clientX, ev.clientY);
+        if (z !== zone) { zone = z; if (z) showGhost(z); else hideGhost(); }
+      }
+
+      function onUp(ev) {
+        try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        document.body.classList.remove('is-busy');
+        hideGhost();
+
+        if (!moved) return;
+        if (zone) snapWin(w, zone);
+        else w.snap = null; // 拖离原位而没进吸附区，解除旧的吸附标记
+      }
+
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    }
+
+    function snapWin(w, zone) {
+      // 顶部 = 最大化，走 toggleMaxWin（geo 存还原值那套）
+      if (zone === 'top') {
+        if (!w.maxed) toggleMaxWin(w.app.url);
+        return;
+      }
+      if (w.maxed) toggleMaxWin(w.app.url); // 先还原成浮动态再摆
+
+      var r = snapRect(zone);
+      if (!r) return;
+      // 不让拉伸的窗口（noResize）只挪位置不缩放 —— 掰不动它，硬写 50% 进去
+      // 只会把里面的版面挤变形（同原版 placeHalf 的规矩）
+      if (!w.app.noResize) setRect(w, r[0], r[1], r[2], r[3]);
+      else { w.x = r[0]; w.y = r[1]; applyGeo(w); }
+      w.snap = zone;
+    }
+
+    // ===== 拉伸 =====
+    var MIN_W = 340, MIN_H = 220;
+
+    function startResize(w, e, dir) {
+      if (w.maxed || w.minimized) return;
+
+      var el = w.el;
+      var sx = e.clientX, sy = e.clientY;
+      var o = { x: w.x, y: w.y, w: w.w, h: w.h };
+      var hasN = dir.indexOf('n') !== -1,
+        hasS = dir.indexOf('s') !== -1,
+        hasW = dir.indexOf('w') !== -1,
+        hasE = dir.indexOf('e') !== -1;
+
+      document.body.classList.add('is-busy');
+      el.setPointerCapture(e.pointerId);
+
+      function onMove(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+
+        if (hasE) w.w = Math.max(MIN_W, o.w + dx);
+        if (hasS) w.h = Math.max(MIN_H, o.h + dy);
+        if (hasW) {
+          // 往左拉：右缘钉死，宽度和 x 一起动
+          var nw = clamp(o.w - dx, MIN_W, o.x + o.w);
+          w.x = o.x + o.w - nw;
+          w.w = nw;
+        }
+        if (hasN) {
+          // 往上拉：底缘钉死，顶上不能钻进任务栏
+          var nh = clamp(o.h - dy, MIN_H, o.y + o.h - TASKBAR_H);
+          w.y = o.y + o.h - nh;
+          w.h = nh;
+        }
+
+        w.snap = null; // 拉过就不再算是吸附摆出来的
+        applyGeo(w);
+      }
+
+      function onUp(ev) {
+        try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+        document.body.classList.remove('is-busy');
+      }
+
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    }
+
+    // ===== 最大化 / 还原 =====
+    // 几何自己记自己回填。inline 全是 px，没有 layer.full 那两个坑
+    //（area 按逗号 split 会错位、position() 量到动画中的坐标）
+    function toggleMaxWin(url) {
+      var w = wins[url];
+      if (!w || w.app.noMax) return;
+
+      if (w.maxed) {
+        w.maxed = false;
+        w.el.classList.remove('max');
+        if (w.maxBtn) w.maxBtn.textContent = '▢';
+        setRect(w, w.geo.x, w.geo.y, w.geo.w, w.geo.h);
+      } else {
+        w.geo = { x: w.x, y: w.y, w: w.w, h: w.h };
+        w.maxed = true;
+        w.snap = null;
+        w.el.classList.add('max');
+        if (w.maxBtn) w.maxBtn.textContent = '❐';
+        setRect(w, 0, TASKBAR_H, window.innerWidth, window.innerHeight - TASKBAR_H);
+      }
+    }
+
+    // ===== 最小化（飞进任务栏） =====
+    // 只动 transform/opacity，不碰 left/top/宽高 —— 还原时清掉这几个值
+    // 就回到原位，不用额外记任何东西
+    var FLY_MS = 240;
+
+    function clearFly(w) {
+      if (w.flyTimer) { clearTimeout(w.flyTimer); w.flyTimer = 0; }
+      var s = w.el.style;
+      s.transition = '';
+      s.transform = '';
+      s.opacity = '';
+      s.transformOrigin = '';
+    }
+
+    function minimizeWin(url) {
+      var w = wins[url];
+      if (!w || w.minimized) return;
+      w.minimized = true;
+
+      var el = w.el;
+      var to = w.taskBtn && w.taskBtn.getBoundingClientRect();
+      var from = el.getBoundingClientRect();
+      if (!to || !to.width || !from.width) {
+        el.style.visibility = 'hidden';
+        syncTop();
+        return;
+      }
+
+      var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      var sc = to.width / from.width;
+
+      el.style.zIndex = WIN_Z + 1000; // 飞行期间压过其它窗口，但仍低于任务栏
+      el.style.transformOrigin = '50% 50%';
+      el.style.transition = 'transform ' + FLY_MS + 'ms ease-in, opacity ' + FLY_MS + 'ms ease-in';
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+      el.style.opacity = '0';
+
+      w.flyTimer = setTimeout(function () {
+        w.flyTimer = 0;
+        clearFly(w);
+        el.style.visibility = 'hidden';
+      }, FLY_MS);
+
+      syncTop();
+    }
+
+    // 从任务栏还原（也用于「再点一次图标」把窗口叫回来）
+    function restoreWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      if (w.minimized) {
+        clearFly(w); // 可能是飞完之前点的，先把那趟飞掐掉
+        w.minimized = false;
+        w.el.style.visibility = '';
+        // 收着这段时间浏览器尺寸可能变了，先夹回可视区
+        clampIntoView(w);
+      }
+      raiseWin(url);
+    }
+
+    // 把窗口拉回屏幕内：整体不超屏，标题栏不许没入屏幕边
+    function clampIntoView(w) {
+      var W = window.innerWidth, H = window.innerHeight;
+      w.w = Math.min(w.w, W);
+      w.h = Math.min(w.h, H - TASKBAR_H);
+      w.x = clamp(w.x, 120 - w.w, W - 120);
+      w.y = clamp(w.y, TASKBAR_H, H - 38);
+      applyGeo(w);
+    }
+
+    function refreshWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      // 重新拼时间戳，刷新不吃缓存（设置页那种改完要刷新的页面靠这个语义）
+      w.frame.src = w.app.url + (w.app.url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+    }
+
+    function closeWin(url) {
+      var w = wins[url];
+      if (!w) return;
+      if (w.flyTimer) clearFly(w);
+
+      delete wins[url];
+      var i = winOrder.indexOf(url);
+      if (i !== -1) winOrder.splice(i, 1);
+      removeTaskBtn(url);
+
+      w.el.classList.add('closing');
+      setTimeout(function () { w.el.remove(); }, 140);
+
+      syncTop();
+    }
+
+    // 浏览器窗口一变尺寸：最大化的重铺、吸附的重摆、浮动的夹回屏内
+    window.addEventListener('resize', function () {
+      Object.keys(wins).forEach(function (url) {
+        var w = wins[url];
+        if (w.maxed) {
+          setRect(w, 0, TASKBAR_H, window.innerWidth, window.innerHeight - TASKBAR_H);
+        } else if (w.snap) {
+          var r = snapRect(w.snap);
+          if (r) setRect(w, r[0], r[1], r[2], r[3]);
+        } else if (!w.minimized) {
+          clampIntoView(w);
+        }
+        // 最小化的不动：restoreWin 里的 clampIntoView 会管
+      });
+    });
+
+    // ===== 并排 / 层叠 / 全部最小化 =====
+    // 并排：所有看得见的窗口铺满工作区（最多 3 列，多了换行）。
+    // 原版是点两个窗口摆左右半屏，这里改成一键 —— 两个窗口时效果相同，
+    // 多了也不用一个个点
+    function tileWindows() {
+      var urls = winOrder.filter(function (u) { return wins[u] && !wins[u].minimized; });
+      if (urls.length < 2) { showToast('至少打开两个窗口才能并排'); return; }
+
+      var cols = Math.min(urls.length, 3);
+      var rows = Math.ceil(urls.length / cols);
+      var W = window.innerWidth, H = window.innerHeight - TASKBAR_H;
+      var cw = Math.floor(W / cols), ch = Math.floor(H / rows);
+
+      urls.forEach(function (url, i) {
+        var w = wins[url];
+        if (w.maxed) toggleMaxWin(url);
+        var r = Math.floor(i / cols), c = i % cols;
+        // -6 的缝让两扇窗读得出是两扇，不是一张大图被切了几刀
+        if (!w.app.noResize) setRect(w, c * cw + 3, TASKBAR_H + r * ch + 3, cw - 6, ch - 6);
+        else { w.x = c * cw + 3; w.y = TASKBAR_H + r * ch + 3; applyGeo(w); }
+        w.snap = null;
+      });
+    }
+
+    // 层叠：保持各自尺寸，位置从左上角起阶梯排开
+    function cascadeWindows() {
+      var urls = winOrder.filter(function (u) { return wins[u] && !wins[u].minimized; });
+      if (!urls.length) return;
+
+      var W = window.innerWidth, H = window.innerHeight;
+      urls.forEach(function (url, i) {
+        var w = wins[url];
+        if (w.maxed) toggleMaxWin(url);
+        var off = i * 32;
+        w.x = clamp(off + 24, 0, Math.max(0, W - 160));
+        w.y = clamp(TASKBAR_H + off, TASKBAR_H, Math.max(TASKBAR_H, H - 40));
+        applyGeo(w);
+        w.snap = null;
+      });
+    }
+
+    function minimizeAll() {
+      Object.keys(wins).forEach(function (url) { minimizeWin(url); });
+    }
+
+    // ===== 任务栏：窗口按钮 =====
+    var taskBtns = {}; // url -> 按钮节点（closeWin 删窗口在先，别指望从 wins 里拿）
+
+    function addTaskBtn(w) {
+      var btn = document.createElement('button');
+      btn.className = 'tb-app';
+      btn.title = w.app.name;
+      btn.innerHTML = '<span class="tb-icon">' + escHtml(w.app.icon) + '</span>' +
+        '<span class="tb-name">' + escHtml(w.app.name) + '</span>';
+      btn.addEventListener('click', function () {
+        var win = wins[w.app.url];
+        if (!win) return;
+        // 已经是最前面 → 再点一下收进任务栏（和 Windows 一致）
+        if (!win.minimized && winOrder[winOrder.length - 1] === w.app.url) {
+          minimizeWin(w.app.url);
+          return;
+        }
+        restoreWin(w.app.url);
+      });
+      // 右键直接给个「关闭」，不用先把它捞到最前再去找 ✕
+      btn.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        popupMenu([
+          { label: '关闭窗口', danger: true, act: function () { closeWin(w.app.url); } }
+        ], e.clientX, e.clientY);
+      });
+      taskBtns[w.app.url] = btn;
+      w.taskBtn = btn;
+      $('tb-center').appendChild(btn);
+    }
+
+    function removeTaskBtn(url) {
+      var btn = taskBtns[url];
+      if (!btn) return;
+      btn.remove();
+      delete taskBtns[url];
+    }
+
+    $('tb-split').addEventListener('click', tileWindows);
+
+    // ===== 开始菜单 =====
+    function makeSmItem(app) {
+      var item = document.createElement('div');
+      item.className = 'sm-item';
+      item.innerHTML = '<span class="icon">' + escHtml(app.icon) + '</span><span>' + escHtml(app.name) + '</span>';
+      item.addEventListener('click', function () {
+        toggleStartMenu(false);
+        openApp(app);
+      });
+      return item;
+    }
+
+    function toggleStartMenu(force) {
+      var open = typeof force === 'boolean' ? force : !startMenu.classList.contains('open');
+      if (open) closeSearchDrop();
+      startMenu.classList.toggle('open', open);
+    }
+
+    function closeStartMenu() {
+      startMenu.classList.remove('open');
+    }
+
+    $('btn-start').addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleStartMenu();
+    });
+
+    // 点菜单外面就收起。iframe 里点的看不见，bindFrame 那边补了
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) toggleStartMenu(false);
+      if (!e.target.closest('#tb-search') && !e.target.closest('#search-drop')) closeSearchDrop();
+    });
+
+    // 「最近使用」：后端存 vb_user_info.recent_apps（/index/recent）。
+    // 本地先改先画不等接口；去重和挪最前跟后端同一套算法
+    var RECENT_MAX = 10;
+    var recentApps = [];
+
+    function renderRecent() {
+      var box = $('sm-recent');
+      box.innerHTML = '';
+
+      // 存下来的 url 可能已不在 APPS 里（应用下架/改路径），认不出来的直接丢
+      var apps = recentApps
+        .map(function (url) {
+          return APPS.filter(function (a) { return a.url === url; })[0];
+        })
+        .filter(Boolean)
+        .slice(0, RECENT_MAX);
+
+      if (!apps.length) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = '';
+
+      var title = document.createElement('div');
+      title.className = 'sm-title';
+      title.textContent = '最近使用';
+      box.appendChild(title);
+
+      var grid = document.createElement('div');
+      grid.className = 'sm-grid';
+      apps.forEach(function (app) { grid.appendChild(makeSmItem(app)); });
+      box.appendChild(grid);
+    }
+
+    function saveRecent(url) {
+      recentApps = recentApps.filter(function (u) { return u !== url; });
+      recentApps.unshift(url);
+      renderRecent();
+
+      if (!TOKEN) return;
+      fetch('/index/recent', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + TOKEN },
+        body: new URLSearchParams({ url: url })
+      }).catch(function () {});
+    }
+
+    APPS.forEach(function (app) { $('sm-list').appendChild(makeSmItem(app)); });
+    renderRecent();
+
+    (function () {
+      if (!TOKEN) return;
+      jfetch('/index/recent').then(function (res) {
+        if (!res || res.code !== 200 || !res.data || !Array.isArray(res.data.recent)) return;
+        recentApps = res.data.recent;
+        renderRecent();
+      });
+    })();
+
+    // 页脚：头像 + 名字取自 vb_user（/users/info，同 app/homepage.html 的资料头）
+    (function () {
+      if (!TOKEN) return;
+      jfetch('/users/info').then(function (res) {
+        if (!res || res.code !== 200 || !res.data) return;
+        if (res.data.avatar) $('sm-user').querySelector('img').src = '/avatar/' + res.data.avatar;
+        $('sm-user-name').textContent = res.data.display_name || '';
+      });
+    })();
+
+    // 头像 + 名字点了 = 打开「我的主页」（配置从 APPS 现取，不另写一份）
+    $('sm-user').addEventListener('click', function () {
+      toggleStartMenu(false);
+      var app = APPS.filter(function (a) { return a.name === '我的主页'; })[0];
+      if (app) openApp(app);
+    });
+
+    $('sm-logout').addEventListener('click', function () {
+      toggleStartMenu(false);
+      askConfirm('您确定要退出登录吗？', function () {
+        localStorage.removeItem('access_token');
+        location.href = '/login';
+      });
+    });
+
+    // ===== 任务栏搜索 =====
+    // 原版这个框只有样式没绑事件；这里真搜：按应用名过滤，回车/点击打开。
+    // 搜的是全量 APPS —— 从桌面删掉的图标只是不摆出来，应用还在，搜得到
+    var tsInput = $('ts-input');
+    var searchDrop = document.createElement('div');
+    searchDrop.id = 'search-drop';
+    document.body.appendChild(searchDrop);
+
+    var sdHits = [];
+    var sdIndex = -1;
+
+    function closeSearchDrop() {
+      searchDrop.style.display = 'none';
+    }
+
+    function markSd() {
+      Array.prototype.forEach.call(searchDrop.querySelectorAll('.sd-item'), function (el, i) {
+        el.classList.toggle('on', i === sdIndex);
+      });
+    }
+
+    function renderSearch() {
+      var q = tsInput.value.trim().toLowerCase();
+      if (!q) { closeSearchDrop(); return; }
+
+      sdHits = APPS.filter(function (a) {
+        return a.name.toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 8);
+
+      searchDrop.innerHTML = '';
+      if (sdHits.length) {
+        sdHits.forEach(function (app) {
+          var it = document.createElement('div');
+          it.className = 'sd-item';
+          it.innerHTML = '<span class="icon">' + escHtml(app.icon) + '</span><span>' + escHtml(app.name) + '</span>';
+          // mousedown + preventDefault：先把输入框的失焦挡掉，点完再收，
+          // 不然 blur 先把下拉收了、click 落空
+          it.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            openApp(app);
+            tsInput.value = '';
+            closeSearchDrop();
+            tsInput.blur();
+          });
+          searchDrop.appendChild(it);
+        });
+      } else {
+        searchDrop.innerHTML = '<div class="sd-empty">没有匹配的应用</div>';
+      }
+      sdIndex = sdHits.length ? 0 : -1;
+      markSd();
+
+      var r = $('tb-search').getBoundingClientRect();
+      searchDrop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 338)) + 'px';
+      searchDrop.style.top = (r.bottom + 8) + 'px';
+      searchDrop.style.display = 'block';
+    }
+
+    tsInput.addEventListener('input', renderSearch);
+
+    tsInput.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!sdHits.length) return;
+        e.preventDefault();
+        sdIndex = e.key === 'ArrowDown'
+          ? Math.min(sdIndex + 1, sdHits.length - 1)
+          : Math.max(sdIndex - 1, 0);
+        markSd();
+      } else if (e.key === 'Enter') {
+        var app = sdHits[sdIndex];
+        if (app) {
+          openApp(app);
+          tsInput.value = '';
+          closeSearchDrop();
+          tsInput.blur();
+        }
+      } else if (e.key === 'Escape') {
+        tsInput.value = '';
+        closeSearchDrop();
+        tsInput.blur();
+      }
+    });
+
+    // Ctrl K 聚焦搜索；Esc 收掉各路浮层
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        tsInput.focus();
+        tsInput.select();
+      } else if (e.key === 'Escape') {
+        closeStartMenu();
+        closeCtxMenus();
+        closeSearchDrop();
+      }
+    });
+
+    // ===== 壁纸 =====
+    // 当前是第几张存在 vb_option.wallpaper_index，存的是下标不是那串 CSS。
+    // 首张不带过渡（原版同一个理由：不能让人看见「换上去」），点按钮那次才挂
+    function setWallpaper(i, animate) {
+      wpIndex = i;
+      if (animate) wpEl.style.transition = 'background 1s ease';
+      wpEl.style.background = WALLPAPERS[i];
+    }
+
+    function nextWallpaper() {
+      setWallpaper((wpIndex + 1) % WALLPAPERS.length, true);
+      if (!TOKEN) return;
+      fetch('/desktop/saveWallpaper', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': 'Bearer ' + TOKEN
+        },
+        body: new URLSearchParams({ wallpaper_index: wpIndex })
+      }).catch(function () {});
+    }
+
+    $('tb-wallpaper').addEventListener('click', nextWallpaper);
+
+    (function () {
+      jfetch('/desktop/loadWallpaper').then(function (res) {
+        var i = res && res.code === 200 && res.data ? res.data.wallpaper_index : null;
+        // 越界值（WALLPAPERS 改短了）当没存过，落回第一张
+        if (typeof i === 'number' && i >= 0 && i < WALLPAPERS.length) setWallpaper(i, false);
+      }).then(bootReady);
+    })();
+
+    // ===== 任务栏站名 + 站点图标 =====
+    var DEFAULT_INSTANCE_NAME = '可类云';
+
+    function setInstanceName(v) {
+      var name = String(v == null ? '' : v).trim() || DEFAULT_INSTANCE_NAME;
+      $('brand-text').textContent = name;
+      document.title = name; // 标签页标题跟着站名走
+      $('brand-text').classList.add('ready');
+    }
+
+    // favicon 跟着站点图标走。head 里本来没有 <link rel="icon">，现建一个，
+    // 节点只建一次，换图标时改 href
+    var faviconLink = null;
+
+    function setFavicon(url) {
+      if (!faviconLink) {
+        faviconLink = document.createElement('link');
+        faviconLink.rel = 'icon';
+        document.head.appendChild(faviconLink);
+      }
+      faviconLink.href = url;
+    }
+
+    // 空串 = 没配过，什么都不换，🪟 留着当兜底（同原版的规矩：
+    // 库里给空，展示层才决定拿什么顶上）
+    function setInstanceIcon(v) {
+      var url = String(v == null ? '' : v).trim();
+      if (url) {
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        var box = $('brand-icon');
+        box.innerHTML = '';
+        box.appendChild(img);
+        setFavicon(url);
+      }
+      $('brand-icon').classList.add('ready');
+    }
+
+    (function () {
+      jfetch('/desktop/loadInstanceName').then(function (res) {
+        if (!res || res.code !== 200 || !res.data) {
+          setInstanceName('');
+          setInstanceIcon('');
+          return;
+        }
+        setInstanceName(res.data.instance_name);
+        setInstanceIcon(res.data.instance_icon);
+      }).then(bootReady);
+    })();
+
+    // 设置页在 iframe 里改完站名会 postMessage 推过来；窗口里的页面也能请求
+    // 「再开一个窗口」（iframe 自己开不了桌面这套窗口，只能托这边代开）
+    window.addEventListener('message', function (e) {
+      // 同源校验：不加判断等于认了外来数据
+      if (e.origin !== location.origin) return;
+      if (e.data && e.data.type === 'instance-name') setInstanceName(e.data.value);
+      if (e.data && e.data.type === 'open-app') {
+        var req = e.data;
+        // url 只收站内绝对路径：这段数据的来源是窗口里的页面，
+        // 放行 javascript: / http:// 等于把这个入口交出去
+        if (typeof req.url !== 'string' || req.url.charAt(0) !== '/') return;
+        openApp({
+          name: typeof req.name === 'string' && req.name ? req.name : '窗口',
+          icon: typeof req.icon === 'string' && req.icon ? req.icon : '🪟',
+          url: req.url
+        });
+      }
+    });
+
+    // ===== 任务栏时钟 =====
+    function tickClock() {
+      var d = new Date();
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      $('clock-time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      $('clock-date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'.charAt(d.getDay());
+    }
+
+    tickClock();
+    setInterval(tickClock, 15000);
+
+    // 浏览器一变尺寸，钉在坐标上的浮层（右键菜单、搜索下拉）可能出屏，一并收掉
+    window.addEventListener('resize', function () {
+      closeCtxMenus();
+      closeSearchDrop();
+    });
+  </script>
+</body>
+
+</html>

@@ -6,3 +6,5 @@ nas-php/data/
 
 nas-php/public/public-drive/*
 !nas-php/public/public-drive/.gitkeep
+
+.workbuddy/
