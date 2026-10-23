@@ -36,6 +36,8 @@ class Note extends BaseController
 
     $orderField = $orderFieldTable[$orderBy];
 
+    // 最新一版按 id 来 JOIN：毫秒时间戳会撞（并发自动保存可能在同一毫秒写入两条），
+    // 用 created_time 关联会一个 note 查出多行，列表里重复、翻页还少一条。
     $sql = <<<SQL
     SELECT
       note.id AS note_id,
@@ -49,14 +51,19 @@ class Note extends BaseController
       JOIN(
         SELECT
           note_id,
-          MAX(created_time) AS created_time
-        FROM
-          vb_note_wikilog
-        GROUP BY
-          note_id
+          id
+        FROM(
+          SELECT
+            note_id,
+            id,
+            ROW_NUMBER() OVER (PARTITION BY note_id ORDER BY created_time DESC, id DESC) AS rn
+          FROM
+            vb_note_wikilog
+        ) AS ranked
+        WHERE
+          rn = 1
       ) AS latest ON note.id = latest.note_id
-      JOIN vb_note_wikilog AS wikilog ON wikilog.note_id = latest.note_id
-      AND wikilog.created_time = latest.created_time
+      JOIN vb_note_wikilog AS wikilog ON wikilog.id = latest.id
     WHERE
       note.user_id = $userId
     ORDER BY
