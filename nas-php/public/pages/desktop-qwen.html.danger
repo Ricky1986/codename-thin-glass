@@ -1680,7 +1680,7 @@
       },
       {
         // 手机版页面，默认那 72% 在宽屏上会把内容摊成中间一条竖线
-        name: '我的主页_移动版', url: '/app/profile-black.html', h: 340, maxW: 440,
+        name: '我的主页_移动版', url: '/app/profile.html', h: 340, maxW: 440,
         g: ico('<rect x="6.4" y="2.6" width="11.2" height="18.8" rx="2.6"/><circle cx="12" cy="10" r="2.4"/><path d="M8.6 17.6a3.4 3.4 0 016.8 0"/>')
       },
       {
