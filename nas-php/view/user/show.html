@@ -10,16 +10,27 @@
     :root {
       color-scheme: dark;
 
-      /* 跟 profile-black.html 一套的深色配色：整页黑底 */
+      /* 黑卡片 + 灰底：内容面是纯黑，分区块之间的底是灰的。
+         --bg 是内容面（卡片、顶栏、tabbar 这些面），--page 是它们之间的底，
+         所以 --page 比 --bg 亮一档，面才浮得起来 */
       --bg: #000;
+      --page: #121214;   /* 分区块之间的底 */
       --line: #26262b;
+      --line-2: #34343c;
 
       --ink: #ededf0;
       --ink-2: #a6a6af;
+      --ink-3: #8a8a93;
+
+      --brand: #2174ff;     /* 那个蓝色按钮和描边的颜色 */
+      --brand-ink: #6aa8ff; /* 黑底上的蓝字，比 --brand 亮一档才看得清 */
+      --navy: #ededf0;      /* logo 深蓝，黑底上换成浅灰 */
+      --blue: #6aa8ff;      /* logo 亮蓝 */
     }
 
     html {
-      background: var(--bg);
+      background: var(--page);
+      /* 横屏时别让浏览器自己放大字号 */
       -webkit-text-size-adjust: 100%;
     }
 
@@ -29,45 +40,108 @@
 
     body {
       margin: 0;
-      background: var(--bg);
+      background: var(--page);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
       font-size: 15px;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      /* 点哪都是手指，别留那圈灰底 */
       -webkit-tap-highlight-color: transparent;
+      /* 给底部固定 tabbar 让位，不然最后一行会被盖住 */
+      padding-bottom: calc(58px + env(safe-area-inset-bottom));
     }
 
-    /* 手机上就是一整屏宽；640 是桌面浏览器里打开时的兜底 */
+    /* 手机上就是一整屏宽。上限 640 是给在桌面浏览器里打开时兜底的：
+       不设的话整页会被拉成一整条，看着不像个手机版 */
     .wrap {
       max-width: 640px;
       margin: 0 auto;
-      min-height: 100vh;
-      padding: calc(16px + env(safe-area-inset-top)) 16px 24px;
       background: var(--bg);
+      min-height: 100vh;
     }
 
-    /* 资料卡片：黑底，跟 profile-black.html 的 .card 一样。
-       高度定死，名字再长也只在卡片里占一行，不会把下面的内容顶下去 */
-    .profile-card {
+    /* ---------- 头图：logo 是横着的，右边超出就裁掉 ---------- */
+    .banner {
+      position: relative;
+      height: 96px;
+      overflow: hidden;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .logo {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
       display: flex;
       align-items: center;
-      gap: 14px;
-      height: 112px;
-      padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--bg);
-      overflow: hidden;
+      gap: 10px;
+      /* logo 比屏幕宽，右边那句 PHARMATECH 会被切一半，跟原图一样 */
+      white-space: nowrap;
+    }
+
+    /* KB 两个字母压在一起，K 亮蓝、B 深蓝 */
+    .logo-mark {
+      position: relative;
+      flex: none;
+      font-weight: 800;
+      font-size: 62px;
+      line-height: 1;
+      letter-spacing: -14px;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .logo-mark .k {
+      color: var(--blue);
+    }
+
+    .logo-mark .b {
+      color: var(--navy);
+    }
+
+    .logo-bar {
+      flex: none;
+      width: 6px;
+      height: 60px;
+      background: var(--navy);
+    }
+
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 30px;
+      line-height: 1.05;
+      letter-spacing: 1px;
+    }
+
+    /* ---------- 头像 + 铃铛 ---------- */
+    .avatar-row {
+      position: relative;
+      padding: 0 16px;
+      /* 头像往上压进头图 40px */
+      margin-top: -40px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
     }
 
     .avatar {
-      flex: none;
-      width: 72px;
-      height: 72px;
+      width: 92px;
+      height: 92px;
       border-radius: 50%;
-      overflow: hidden;
+      border: 3px solid var(--bg);
       background: linear-gradient(160deg, #b9c2cc, #6b7785);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      overflow: hidden;
     }
 
     .avatar img {
@@ -77,42 +151,344 @@
       display: block;
     }
 
-    /* min-width: 0 让长名字能在 flex 里省略，不把卡片撑破 */
-    .meta {
-      min-width: 0;
+    .bell {
+      border: 0;
+      background: none;
+      padding: 6px;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    /* ---------- 资料 ---------- */
+    .profile {
+      padding: 10px 16px 0;
     }
 
     .name {
       margin: 0;
-      font-size: 20px;
+      font-size: 23px;
       font-weight: 600;
-      line-height: 1.3;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.25;
     }
 
-    .uid {
-      margin-top: 4px;
+    .headline {
+      margin: 6px 0 0;
+      font-size: 16px;
+    }
+
+    /* 挪的 homepage.html 那套 .tags，只把配色换成本页的浅色 */
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      padding: 1px 9px;
+      border: 1px solid var(--line-2);
+      border-radius: 999px;
+      background: var(--page);
       color: var(--ink-2);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .conn {
+      margin: 8px 0 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    /* ---------- 三个按钮 ---------- */
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px 18px;
+    }
+
+    .btn {
+      height: 38px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: 1px solid var(--brand);
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .btn-outline {
+      flex: 1;
+      border: 1px solid var(--brand);
+      background: transparent;
+      color: var(--brand-ink);
+    }
+
+    .btn-more {
+      flex: none;
+      width: 38px;
+      padding: 0;
+      border: 1px solid var(--ink-2);
+      background: transparent;
+      color: var(--ink);
+      letter-spacing: 1px;
+    }
+
+    /* ---------- 分区块 ---------- */
+    .section {
+      border-top: 8px solid var(--page);
+      padding: 16px;
+    }
+
+    .section h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .bio {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    /* 「更多」展开前把后面的行裁掉 */
+    .bio .more-text {
+      display: none;
+    }
+
+    .bio.expanded .more-text {
+      display: inline;
+    }
+
+    .bio:not(.expanded) .ellipsis {
+      display: inline;
+    }
+
+    .bio.expanded .ellipsis {
+      display: none;
+    }
+
+    .toggle {
+      border: 0;
+      background: none;
+      padding: 0;
+      font: inherit;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+
+    /* ---------- 底部 tabbar ---------- */
+    .tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      display: flex;
+      background: var(--bg);
+      border-top: 1px solid var(--line);
+      padding-bottom: env(safe-area-inset-bottom);
+      /* 跟 .wrap 一样居中，宽屏下别把两个图标摊到整屏 */
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 7px 0 6px;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: var(--ink);
     }
   </style>
 </head>
 
 <body>
   <div class="wrap">
-    <section class="profile-card">
+
+    <!-- 头图：公司 logo。真实素材应该换成一张 img，这里用字拼了个近似的 -->
+    <div class="banner">
+      <div class="logo">
+        <span class="logo-mark"><span class="k">K</span><span class="b">B</span></span>
+        <span class="logo-bar"></span>
+        <span class="logo-text"><span>KINGBO</span><span>PHARMATECH</span></span>
+      </div>
+    </div>
+
+    <!-- 头像压着头图，右边一个铃铛 -->
+    <div class="avatar-row">
       <div class="avatar">
         <img src="/avatar/{$avatar}" alt="{$display_name}">
       </div>
-      <div class="meta">
-        <h1 class="name">{$display_name}</h1>
-        <div class="uid">ID: {$id}</div>
+      <button class="bell" type="button" aria-label="通知">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path
+            d="M12 2a6 6 0 0 0-6 6v3.6L4.3 15a1 1 0 0 0 .9 1.5h13.6a1 1 0 0 0 .9-1.5L18 11.6V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 2.8-2H9.2A3 3 0 0 0 12 22Z" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 资料 -->
+    <div class="profile">
+      <h1 class="name">{$display_name}</h1>
+      <p class="headline">可类云 业务拓展专员</p>
+      <div class="tags">
+        <!-- 性别（vb_user.sex）跟年龄（vb_user.birthday 算出来的）合成这一条，
+             由下面那段 JS 填。年龄还得「公开年龄」开着才露。
+             两截都没填就整条收起来 —— 空着也是个带边框底色的小圆点 -->
+        <span class="tag" id="tag-sex-age" hidden></span>
+        <span class="tag">ID: {$id}</span>
+        <span class="tag">北京城市学院</span>
+        <span class="tag">获赞: 222</span>
       </div>
-    </section>
+      <p class="conn">500+ 好友</p>
+    </div>
+
+    <!-- 发消息 / 关注 / 更多 -->
+    <div class="actions">
+      <button class="btn btn-primary" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M2.5 3.2 21 12 2.5 20.8 5 13l9-1-9-1-2.5-7.8Z" />
+        </svg>
+        发消息
+      </button>
+      <button class="btn btn-outline" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+          stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        关注
+      </button>
+      <button class="btn btn-more" type="button" aria-label="更多">···</button>
+    </div>
+
+    <!-- 个人简介 -->
+    <div class="section">
+      <h2>个人简介</h2>
+      <p class="bio" id="bio">
+        Kingbo shareholder, "API + Industry Solutions," a one-stop solution provider for the pharmaceutical
+        industry, specializing in API + Pharmaceutical Equipment + Engineering Services + Medical Devices +
+        Technology Transfer<span class="ellipsis">...</span><span class="more-text">, serving clients across
+        China, Europe and Southeast Asia. We help partners move from lab-scale process to commercial
+        production, covering route development, equipment supply, plant engineering and regulatory
+        documentation.</span><button class="toggle" type="button" id="bioToggle">更多</button>
+      </p>
+    </div>
+
   </div>
+
+  <!-- 底部 tabbar -->
+  <nav class="tabbar">
+    <button class="tab active" type="button">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="12" cy="7.5" r="4" />
+        <path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5H4Z" />
+      </svg>
+      我的主页
+    </button>
+    <button class="tab" type="button">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Z" />
+        <path d="M20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.33a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.82-1.84Z" />
+      </svg>
+      修改个人信息
+    </button>
+  </nav>
+
+  <!-- 只有「更多」要展开，其余按钮都还没接后端 -->
+  <script>
+    document.getElementById('bioToggle').addEventListener('click', function () {
+      var bio = document.getElementById('bio');
+      var open = bio.classList.toggle('expanded');
+      this.textContent = open ? '收起' : '更多';
+    });
+
+    // 名字、头像、性别年龄都取自 vb_user（名字是 display_name，avatar 存的是 public/avatar/ 下的文件名），
+    // 读接口是 /users/info，和 homepage.html、desktop.html 的资料头同一个。
+    // 本页看的是别人，所以带上 user_id 读被查看的那个人，不是当前登录用户。
+    // 取不到就保持 HTML 里服务端渲染好的那样（名字、头像、性别年龄那条不回），不弹提示
+    (function () {
+      var token = localStorage.getItem('access_token');
+      if (!token) return;
+
+      // 'YYYY-MM-DD'（库里是 date 列，取出来可能是 '1995-03-02 00:00:00'，
+      // 后面的时分秒不管）-> 年龄那截文字：满一岁给「40岁」，不满一岁给「6个月」。
+      // 生日空着、认不出来、或者填到未来去了，都给空串，调用方拿它当「没有年龄」。
+      //
+      // 不建 Date 对象：new Date('1995-03-02') 是按 UTC 零点解的，
+      // 在 UTC- 的时区里本地那侧会退回 3 月 1 日，生日当天能少算一岁。
+      // 光比年月日的数字就没这问题。跟 homepage.html 里那份是同一个
+      function ageTextOf(birthday) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday);
+        if (!m) return '';
+
+        var today = new Date();
+        var year = today.getFullYear();
+        var month = today.getMonth() + 1;
+        var day = today.getDate();
+
+        // 生日在后头就没年龄可算。比大小用 20261009 这样的数字，比三段分开比省事
+        if (Number(m[1] + m[2] + m[3]) > year * 10000 + month * 100 + day) return '';
+
+        // 一共过了多少个月。整月才算数：今年的生日日还没到就再减一个月
+        var months = (year - Number(m[1])) * 12 + (month - Number(m[2]));
+        if (day < Number(m[3])) months--;
+
+        // 满 12 个月就是 1 岁；不满的（含刚出生那个月）按月说
+        return months < 12 ? months + '个月' : Math.floor(months / 12) + '岁';
+      }
+
+      fetch('/users/info?user_id={$id}', { headers: { 'Authorization': 'Bearer ' + token } })
+        // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
+        // body 为空时 .json() 会抛错，一并兜住
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (res) {
+          if (!res || res.code !== 200 || !res.data) return;
+          document.querySelector('.name').textContent = res.data.display_name || '';
+          // 空（没传过）就用 0.jpg，也就是 HTML 里本来就摆着的那张，不动它
+          if (res.data.avatar) document.querySelector('.avatar img').src = '/avatar/' + res.data.avatar;
+
+          // 性别：1 男 / 2 女，0（没填）不给这截。Number() 兜一下：
+          // tinyint 出库可能是数字也可能是字符串
+          var sex = Number(res.data.sex);
+          var sexText = sex === 1 ? '♂️男' : (sex === 2 ? '♀️女' : '');
+
+          // 年龄由生日算出来，用户填不了它，所以生日空着就是没年龄可显示。
+          // 另外还得「公开年龄」开着（age_is_public=1）才露 —— 0 是默认值
+          var ageText = Number(res.data.age_is_public) === 1 ? ageTextOf(String(res.data.birthday || '')) : '';
+
+          // 两截拼一条，「·」只在两截都有的时候出来；都没有就整条收起来
+          var sexAgeBox = document.getElementById('tag-sex-age');
+          sexAgeBox.textContent = sexText + (sexText && ageText ? '·' : '') + ageText;
+          sexAgeBox.hidden = !sexAgeBox.textContent;
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 
 </html>
