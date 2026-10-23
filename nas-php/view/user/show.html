@@ -11,7 +11,7 @@
       color-scheme: dark;
 
       /* 黑卡片 + 灰底：内容面是纯黑，分区块之间的底是灰的。
-         --bg 是内容面（卡片、顶栏、tabbar 这些面），--page 是它们之间的底，
+         --bg 是内容面（卡片、顶栏这些面），--page 是它们之间的底，
          所以 --page 比 --bg 亮一档，面才浮得起来 */
       --bg: #000;
       --page: #121214;   /* 分区块之间的底 */
@@ -48,8 +48,6 @@
       -webkit-font-smoothing: antialiased;
       /* 点哪都是手指，别留那圈灰底 */
       -webkit-tap-highlight-color: transparent;
-      /* 给底部固定 tabbar 让位，不然最后一行会被盖住 */
-      padding-bottom: calc(58px + env(safe-area-inset-bottom));
     }
 
     /* 手机上就是一整屏宽。上限 640 是给在桌面浏览器里打开时兜底的：
@@ -194,13 +192,6 @@
       line-height: 18px;
     }
 
-    .conn {
-      margin: 8px 0 0;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink-2);
-    }
-
     /* ---------- 三个按钮 ---------- */
     .actions {
       display: flex;
@@ -290,40 +281,6 @@
       cursor: pointer;
     }
 
-    /* ---------- 底部 tabbar ---------- */
-    .tabbar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      display: flex;
-      background: var(--bg);
-      border-top: 1px solid var(--line);
-      padding-bottom: env(safe-area-inset-bottom);
-      /* 跟 .wrap 一样居中，宽屏下别把两个图标摊到整屏 */
-      max-width: 640px;
-      margin: 0 auto;
-    }
-
-    .tab {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      padding: 7px 0 6px;
-      border: 0;
-      background: none;
-      color: var(--ink-3);
-      font-size: 12px;
-      font-family: inherit;
-      cursor: pointer;
-    }
-
-    .tab.active {
-      color: var(--ink);
-    }
   </style>
 </head>
 
@@ -357,15 +314,8 @@
       <h1 class="name">{$display_name}</h1>
       <p class="headline">可类云 业务拓展专员</p>
       <div class="tags">
-        <!-- 性别（vb_user.sex）跟年龄（vb_user.birthday 算出来的）合成这一条，
-             由下面那段 JS 填。年龄还得「公开年龄」开着才露。
-             两截都没填就整条收起来 —— 空着也是个带边框底色的小圆点 -->
-        <span class="tag" id="tag-sex-age" hidden></span>
         <span class="tag">ID: {$id}</span>
-        <span class="tag">北京城市学院</span>
-        <span class="tag">获赞: 222</span>
       </div>
-      <p class="conn">500+ 好友</p>
     </div>
 
     <!-- 发消息 / 关注 / 更多 -->
@@ -401,24 +351,6 @@
 
   </div>
 
-  <!-- 底部 tabbar -->
-  <nav class="tabbar">
-    <button class="tab active" type="button">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <circle cx="12" cy="7.5" r="4" />
-        <path d="M4 20c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5H4Z" />
-      </svg>
-      我的主页
-    </button>
-    <button class="tab" type="button">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Z" />
-        <path d="M20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.33a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.82-1.84Z" />
-      </svg>
-      修改个人信息
-    </button>
-  </nav>
-
   <!-- 只有「更多」要展开，其余按钮都还没接后端 -->
   <script>
     document.getElementById('bioToggle').addEventListener('click', function () {
@@ -427,40 +359,13 @@
       this.textContent = open ? '收起' : '更多';
     });
 
-    // 名字、头像、性别年龄都取自 vb_user（名字是 display_name，avatar 存的是 public/avatar/ 下的文件名），
+    // 名字、头像都取自 vb_user（名字是 display_name，avatar 存的是 public/avatar/ 下的文件名），
     // 读接口是 /users/info，和 homepage.html、desktop.html 的资料头同一个。
     // 本页看的是别人，所以带上 user_id 读被查看的那个人，不是当前登录用户。
-    // 取不到就保持 HTML 里服务端渲染好的那样（名字、头像、性别年龄那条不回），不弹提示
+    // 取不到就保持 HTML 里服务端渲染好的那样（名字、头像不回），不弹提示
     (function () {
       var token = localStorage.getItem('access_token');
       if (!token) return;
-
-      // 'YYYY-MM-DD'（库里是 date 列，取出来可能是 '1995-03-02 00:00:00'，
-      // 后面的时分秒不管）-> 年龄那截文字：满一岁给「40岁」，不满一岁给「6个月」。
-      // 生日空着、认不出来、或者填到未来去了，都给空串，调用方拿它当「没有年龄」。
-      //
-      // 不建 Date 对象：new Date('1995-03-02') 是按 UTC 零点解的，
-      // 在 UTC- 的时区里本地那侧会退回 3 月 1 日，生日当天能少算一岁。
-      // 光比年月日的数字就没这问题。跟 homepage.html 里那份是同一个
-      function ageTextOf(birthday) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday);
-        if (!m) return '';
-
-        var today = new Date();
-        var year = today.getFullYear();
-        var month = today.getMonth() + 1;
-        var day = today.getDate();
-
-        // 生日在后头就没年龄可算。比大小用 20261009 这样的数字，比三段分开比省事
-        if (Number(m[1] + m[2] + m[3]) > year * 10000 + month * 100 + day) return '';
-
-        // 一共过了多少个月。整月才算数：今年的生日日还没到就再减一个月
-        var months = (year - Number(m[1])) * 12 + (month - Number(m[2]));
-        if (day < Number(m[3])) months--;
-
-        // 满 12 个月就是 1 岁；不满的（含刚出生那个月）按月说
-        return months < 12 ? months + '个月' : Math.floor(months / 12) + '岁';
-      }
 
       fetch('/users/info?user_id={$id}', { headers: { 'Authorization': 'Bearer ' + token } })
         // 401 走的是 HTTP 200（见 die_json），fetch 不会 reject，业务码得自己判；
@@ -471,20 +376,6 @@
           document.querySelector('.name').textContent = res.data.display_name || '';
           // 空（没传过）就用 0.jpg，也就是 HTML 里本来就摆着的那张，不动它
           if (res.data.avatar) document.querySelector('.avatar img').src = '/avatar/' + res.data.avatar;
-
-          // 性别：1 男 / 2 女，0（没填）不给这截。Number() 兜一下：
-          // tinyint 出库可能是数字也可能是字符串
-          var sex = Number(res.data.sex);
-          var sexText = sex === 1 ? '♂️男' : (sex === 2 ? '♀️女' : '');
-
-          // 年龄由生日算出来，用户填不了它，所以生日空着就是没年龄可显示。
-          // 另外还得「公开年龄」开着（age_is_public=1）才露 —— 0 是默认值
-          var ageText = Number(res.data.age_is_public) === 1 ? ageTextOf(String(res.data.birthday || '')) : '';
-
-          // 两截拼一条，「·」只在两截都有的时候出来；都没有就整条收起来
-          var sexAgeBox = document.getElementById('tag-sex-age');
-          sexAgeBox.textContent = sexText + (sexText && ageText ? '·' : '') + ageText;
-          sexAgeBox.hidden = !sexAgeBox.textContent;
         })
         .catch(function () {});
     })();
