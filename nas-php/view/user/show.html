@@ -107,34 +107,35 @@
       min-width: 0;
     }
 
+    /* 名字和性别符号用 flex 排，两者垂直居中对齐（符号和文字的基线对不齐） */
     .name {
       margin: 0;
       font-size: 23px;
       font-weight: 600;
       line-height: 1.25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 名字右边那截性别，比名字小一号、灰一点 */
+    .sex {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-2);
     }
 
     .headline {
       margin: 6px 0 0;
-      font-size: 16px;
-    }
-
-    /* 挪的 homepage.html 那套 .tags，只把配色换成本页的浅色 */
-    .tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-
-    .tag {
-      padding: 1px 9px;
-      border: 1px solid var(--line-2);
-      border-radius: 999px;
-      background: var(--page);
+      font-size: 14px;
       color: var(--ink-2);
-      font-size: 12px;
-      line-height: 18px;
+    }
+
+    /* ID 就是一行灰字，不做成小药丸徽章 */
+    .id {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: var(--ink-2);
     }
 
     /* ---------- 三个按钮 ---------- */
@@ -214,11 +215,9 @@
 
       <!-- 资料 -->
       <div class="profile">
-        <h1 class="name">{$display_name}</h1>
+        <h1 class="name"><span id="name-text">{$display_name}</span><span class="sex">{$sex_text}</span></h1>
         <p class="headline">可类云 业务拓展专员</p>
-        <div class="tags">
-          <span class="tag">ID: {$id_text}</span>
-        </div>
+        <p class="id">ID: {$id_text}</p>
       </div>
 
       <button class="bell" type="button" aria-label="通知">
@@ -264,7 +263,8 @@
         .then(function (res) { return res.json().catch(function () { return null; }); })
         .then(function (res) {
           if (!res || res.code !== 200 || !res.data) return;
-          document.querySelector('.name').textContent = res.data.display_name || '';
+          // 只换名字那截，别把右边显示性别的 span 一起盖掉
+          document.getElementById('name-text').textContent = res.data.display_name || '';
           // 空（没传过）就用 0.jpg，也就是 HTML 里本来就摆着的那张，不动它
           if (res.data.avatar) document.querySelector('.avatar img').src = '/avatar/' + res.data.avatar;
         })

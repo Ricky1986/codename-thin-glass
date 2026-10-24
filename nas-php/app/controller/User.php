@@ -29,7 +29,7 @@ class User extends BaseController
   public function show(string $user)
   {
     // ctype_digit 只认纯数字串：'1' 走 id，'RickyC' / 'abc1' 走用户名
-    $query = Db::name('vb_user')->field('id,username,display_name,avatar,sign');
+    $query = Db::name('vb_user')->field('id,username,display_name,avatar,sign,sex');
 
     $row = ctype_digit($user)
       ? $query->where('id', (int) $user)->find()
@@ -58,6 +58,8 @@ class User extends BaseController
       // 页面上那个「ID」标签：设过用户名的就显示用户名，没设过才退回数字 id
       'id_text'      => $username !== '' ? $username : (string) $id,
       'display_name' => $name,
+      // 名字右边的性别符号：0 未填 / 1 男 / 2 女，没填就不显示
+      'sex_text'     => [1 => '♂️', 2 => '♀️'][(int) $row['sex']] ?? '',
       // 个人简介那一段：签名，没写过就是空串
       'sign'         => trim((string) $row['sign']),
       // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg
