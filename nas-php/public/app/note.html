@@ -554,25 +554,13 @@
       border-color: var(--border);
     }
 
-    /* 右侧正文：标题行（时间 + 复制）固定，内容在下面滚 */
+    /* 右侧正文：选中的那版内容，长内容自己滚 */
     .history-detail {
       flex: 1;
       min-width: 0;
       min-height: 0;
       display: flex;
       flex-direction: column;
-    }
-
-    .history-detail-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-shrink: 0;
-      padding: 8px 16px;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--muted);
     }
 
     .history-detail-body {
@@ -796,6 +784,7 @@
       <div class="modal-head">
         <span>历史版本</span>
         <span class="modal-actions">
+          <button v-if="historyPreview" @click="copyHistory" class="modal-btn">{{ copied ? '已复制' : '复制此版本' }}</button>
           <span @click="showHistory = false" class="modal-close">×</span>
         </span>
       </div>
@@ -815,10 +804,6 @@
           <!-- item 结束 -->
         </div>
         <div class="history-detail">
-          <div class="history-detail-head">
-            <span>{{ historyPreview ? date('Y-m-d H:i:s', historyPreview.created_time) : '' }}</span>
-            <button v-if="historyPreview" @click="copyHistory" class="modal-btn">{{ copied ? '已复制' : '复制' }}</button>
-          </div>
           <pre v-if="historyPreview" class="history-detail-body">{{ historyPreview.content }}</pre>
           <div v-else class="history-empty">{{ history.length ? '选择左侧版本查看内容' : '暂无历史版本' }}</div>
         </div>
