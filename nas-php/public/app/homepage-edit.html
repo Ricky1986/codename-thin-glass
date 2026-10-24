@@ -475,24 +475,55 @@
       justify-content: flex-start;
     }
 
-    /* 账号那两行的标题定宽：两行各按自己内容排的话，「ID」和「用户名」不一样宽，
-       右边的值就一前一后对不齐。3.5em 是「用户名」三个全角字（3em）再加半个字余量，
-       字体差一点也不会折行 */
+    /* 账号那几行的标题定宽：各按自己内容排的话，「ID」「用户名」「安全邮箱」
+       不一样宽，右边的值就一前一后对不齐。4.5em 是「安全邮箱」四个全角字（4em）
+       再加半个字余量，字体差一点也不会折行 */
     .setting-left > span:first-child {
       flex: none;
-      width: 3.5em;
+      width: 4.5em;
     }
 
-    /* 用户名右边那颗「修改」。就一个词，不该是一颗整高的按钮，
+    /* 用户名 / 安全邮箱右边那颗「修改」。就一个词，不该是一颗整高的按钮，
        尺寸照着列表里那对「编辑/删除」来（.entry-btns button） */
-    #username-edit {
+    #username-edit,
+    #email-edit {
       padding: 3px 10px;
       font-size: 12px;
       color: var(--ink-2);
     }
 
-    #username-edit:hover {
+    #username-edit:hover,
+    #email-edit:hover {
       color: var(--ink);
+    }
+
+    /* 邮箱可能很长，允许它折行，别把右边那颗按钮挤出屏幕 */
+    #f-email {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* 绑定邮箱弹窗里邮箱、验证码两栏上下排。不能写全局的 .field + .field：
+       .fields 里那几个 label 也是彼此的兄弟，会被一起加上 margin-top */
+    .email-fields > .field + .field {
+      margin-top: 12px;
+    }
+
+    /* 验证码那一行：输入框自己撑满剩下的一截，发送按钮按内容宽站在右边 */
+    .code-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .code-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .code-row .btn {
+      flex: none;
+      white-space: nowrap;
     }
 
     /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
@@ -886,10 +917,10 @@
         </section>
 
         <section class="tab-panel" id="tab-account" role="tabpanel" aria-labelledby="tab-btn-account" tabindex="0" hidden>
-          <!-- 这张卡没有标题栏：里面就三行，再写一遍「账号」跟标签栏撞脸。
-               三行都只能看不能改，所以都是纯文字、没有框 ——
-               做成只读的框会让人以为它也能改。
-               改名走用户名右边那颗「修改」弹出来的框，所以卡底下没有「保存」 -->
+          <!-- 这张卡没有标题栏：里面就四行，再写一遍「账号」跟标签栏撞脸。
+               值都只读，所以都是纯文字、没有框 —— 做成只读的框会让人以为它也能改。
+               改名走用户名右边那颗「修改」，绑邮箱走安全邮箱右边那颗「绑定」，
+               所以卡底下没有「保存」 -->
           <div class="panel">
             <div class="card-bd">
               <div class="setting setting-left">
@@ -905,6 +936,13 @@
               <div class="setting setting-left">
                 <span>手机号</span>
                 <span id="f-mobile"></span>
+              </div>
+              <!-- 安全邮箱：没绑时写「未绑定」、按钮写「绑定」；
+                   绑过之后显示地址、按钮变「修改」，改绑也是验证新地址 -->
+              <div class="setting setting-left">
+                <span>安全邮箱</span>
+                <span id="f-email" class="empty">未绑定</span>
+                <button type="button" class="btn" id="email-edit">绑定</button>
               </div>
             </div>
           </div>
@@ -1010,6 +1048,32 @@
         <span class="spacer"></span>
         <button type="button" class="btn" data-uact="cancel">取消</button>
         <button type="button" class="btn btn-primary" data-uact="save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 绑定 / 改绑安全邮箱。验证码发到新填的地址，验过了才写库。
+       标题和保存按钮上的字由 JS 按当前绑没绑改 -->
+  <div class="mask" id="email-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true" aria-labelledby="email-dlg-hd">
+      <div class="dlg-hd" id="email-dlg-hd">绑定安全邮箱</div>
+      <div class="dlg-bd">
+        <div class="email-fields">
+          <label class="field"><span>邮箱</span><input type="email" id="f-email-input" placeholder="name@example.com" autocomplete="email"></label>
+          <!-- 验证码那行不是 label：一个 label 套输入框加按钮，点标题只会聚焦到输入框上 -->
+          <div class="field"><span>验证码</span>
+            <div class="code-row">
+              <input type="text" id="f-email-code" inputmode="numeric" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code">
+              <button type="button" class="btn" id="email-send">发送验证码</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">绑定后可用于找回密码、接收账号安全提醒。</p>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-eact="cancel">取消</button>
+        <button type="button" class="btn btn-primary" data-eact="save">绑定</button>
       </div>
     </div>
   </div>
@@ -2004,7 +2068,8 @@
       var accountFields = {
         username: document.getElementById('f-username'),
         userId: document.getElementById('f-user-id'),
-        mobile: document.getElementById('f-mobile')
+        mobile: document.getElementById('f-mobile'),
+        email: document.getElementById('f-email')
       };
 
       // 进来先把库里那份填上。接口挂了就留着空行，跟别的卡片那边一样
@@ -2014,6 +2079,8 @@
         accountFields.userId.textContent = data.id;
         // 手机号是登录凭据，也只显示不改
         accountFields.mobile.textContent = data.mobile;
+        // 没绑过就是空串，那一行写「未绑定」、按钮写「绑定」
+        setAccountEmail(data.email);
         fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
       });
 
@@ -2122,6 +2189,155 @@
         if (btn && btn.getAttribute('data-uact') === 'save') return saveUserName();
 
         closeUserName();
+      });
+
+      // ===== 绑定安全邮箱 =====
+      // 账号卡上那一行只显示，绑 / 改绑都走弹窗：填新地址、收验证码、验过了后端才写库
+
+      var emailMask = document.getElementById('email-mask');
+      var emailHd = document.getElementById('email-dlg-hd');
+      var emailInput = document.getElementById('f-email-input');
+      var emailCode = document.getElementById('f-email-code');
+      var emailSend = document.getElementById('email-send');
+      var emailEditBtn = document.getElementById('email-edit');
+      var emailSave = emailMask.querySelector('[data-eact="save"]');
+
+      var emailSaving = false;
+      var emailSending = false;
+      // 弹窗开的时候是「改绑」还是头一次「绑定」：决定标题和按钮上的字
+      var emailBound = false;
+      var emailCountdown = 0;
+      var emailTimer = 0;
+
+      // 账号卡上那一行：没绑写「未绑定」（灰色）、按钮写「绑定」；
+      // 绑了就显示地址、按钮变「修改」
+      function setAccountEmail(email) {
+        accountFields.email.textContent = email || '未绑定';
+        accountFields.email.classList.toggle('empty', !email);
+        emailEditBtn.textContent = email ? '修改' : '绑定';
+      }
+
+      function stopEmailCountdown() {
+        clearInterval(emailTimer);
+        emailTimer = 0;
+        emailCountdown = 0;
+        emailSend.disabled = false;
+        emailSend.textContent = '发送验证码';
+      }
+
+      // 发成功后锁住按钮倒数，免得连点、也跟后端的 60 秒冷却对上
+      function startEmailCountdown(seconds) {
+        stopEmailCountdown();
+
+        emailCountdown = Math.max(1, parseInt(seconds, 10) || 60);
+        emailSend.disabled = true;
+        emailSend.textContent = emailCountdown + 's 后重发';
+
+        emailTimer = setInterval(function() {
+          emailCountdown--;
+          if (emailCountdown <= 0) return stopEmailCountdown();
+          emailSend.textContent = emailCountdown + 's 后重发';
+        }, 1000);
+      }
+
+      function setEmailSaving(on) {
+        emailSaving = on;
+        emailSave.disabled = on;
+        emailSave.textContent = on ? (emailBound ? '保存中…' : '绑定中…') : (emailBound ? '保存' : '绑定');
+      }
+
+      function closeEmail() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新哪儿
+        if (emailSaving) return;
+        emailMask.hidden = true;
+        stopEmailCountdown();
+      }
+
+      emailEditBtn.addEventListener('click', function() {
+        emailBound = !accountFields.email.classList.contains('empty');
+
+        emailHd.textContent = emailBound ? '修改安全邮箱' : '绑定安全邮箱';
+        // 改绑也要走一遍验证码，所以不把旧地址填进去，让用户从头写新地址
+        emailInput.value = '';
+        emailCode.value = '';
+        stopEmailCountdown();
+        setEmailSaving(false);
+
+        emailMask.hidden = false;
+        emailInput.focus();
+      });
+
+      emailCode.addEventListener('input', function() {
+        emailCode.value = emailCode.value.replace(/\D/g, '').slice(0, 6);
+      });
+
+      emailSend.addEventListener('click', function() {
+        if (emailSending || emailCountdown > 0) return;
+
+        var email = emailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('邮箱格式不对');
+
+        emailSending = true;
+        emailSend.disabled = true;
+        emailSend.textContent = '发送中…';
+
+        // 失败时要区分出来：成功那边由倒计时接管按钮，失败这边得把按钮放开
+        var sent = false;
+
+        req('POST', '/profile/sendEmailCode', {
+          email: email
+        }, '验证码发送失败', function(data) {
+          sent = true;
+          startEmailCountdown(data && data.cooldown);
+          toast('验证码已发送');
+        }).then(function() {
+          emailSending = false;
+
+          if (!sent) {
+            emailSend.textContent = '发送验证码';
+            emailSend.disabled = false;
+          }
+        });
+      });
+
+      function saveEmail() {
+        if (emailSaving) return;
+
+        var email = emailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('邮箱格式不对');
+
+        var code = emailCode.value.trim();
+        if (!/^\d{6}$/.test(code)) return toast('验证码要写 6 位数字');
+
+        setEmailSaving(true);
+
+        req('POST', '/profile/bindEmail', {
+          email: email,
+          code: code
+        }, '绑定失败', function(data) {
+          setAccountEmail(data.email);
+          // 得先把 saving 放下来，否则下面 closeEmail() 会被它自己那句
+          // 「正在提交就先别关」挡掉，弹窗关不上
+          setEmailSaving(false);
+          closeEmail();
+          toast(emailBound ? '已修改安全邮箱' : '已绑定安全邮箱');
+        }).then(function() {
+          // 失败时上面那个回调不跑，saving 得在这儿放下来，
+          // 不然框一直卡在「绑定中…」且关不掉
+          setEmailSaving(false);
+        });
+      }
+
+      emailMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-eact]');
+
+        // 点框外面＝不绑了，跟别的弹窗一个规矩
+        if (!btn && e.target !== emailMask) return;
+
+        // 底下就「取消」和「绑定 / 保存」两颗，不是保存就是关掉
+        if (btn && btn.getAttribute('data-eact') === 'save') return saveEmail();
+
+        closeEmail();
       });
 
       // ===== 标签页 =====

@@ -77,3 +77,6 @@ Route::post('profile/saveJobs', 'Profile/saveJobs');
 Route::post('profile/saveEducation', 'Profile/saveEducation');
 Route::post('profile/saveResidence', 'Profile/saveResidence');
 Route::post('profile/saveSnapshot', 'Profile/saveSnapshot');
+// 绑定安全邮箱：发送验证码、校验并写入。两个都是驼峰
+Route::post('profile/sendEmailCode', 'Profile/sendEmailCode');
+Route::post('profile/bindEmail', 'Profile/bindEmail');

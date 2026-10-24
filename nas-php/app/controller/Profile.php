@@ -3,6 +3,7 @@
 namespace app\controller;
 
 use app\BaseController;
+use app\service\Mailer;
 use think\facade\Db;
 
 /**
@@ -21,7 +22,10 @@ use think\facade\Db;
  * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
  * 读写是 GET|POST /profile/basic，头像那个是文件上传。
  *
- * 账号（username 可改，id / mobile 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
+ * 账号（username 可改，id / mobile / email 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
+ *
+ * 安全邮箱（vb_user.email）只显示在账号那一页，绑 / 改绑走 POST /profile/sendEmailCode
+ * （往新地址发 6 位验证码）和 POST /profile/bindEmail（校验后写入）。发信参数在 .env 的 SMTP_*。
  *
  * 另有 GET /profile/info：把当前用户在 vb_user_info 上的整行原样吐出来（id、user_id 除外），
  * 编辑器右下角那颗「原始数据」按钮用，只读；POST /profile/saveSnapshot 把同一份存进
@@ -753,13 +757,15 @@ class Profile extends BaseController
   private const USERNAME_PATTERN = '/^[A-Za-z0-9-]*$/';
 
   /**
-   * GET  /profile/account   读，返回 { id, username, mobile, username_cooldown_days, username_unlock_at }
+   * GET  /profile/account   读，返回 { id, username, mobile, email, username_cooldown_days, username_unlock_at }
    * POST /profile/account   写，Body: username
    *
-   * 三项也都是 vb_user 自己的列：
+   * 这几项也都是 vb_user 自己的列：
    *   id        主键，只读。username 没设过时主页资料头显示的就是它
    *   username  展示名，可以留空。空着就是「没设过」，资料头那儿同样退回 id
    *   mobile    手机号，只读。登录凭据，这一页只显示不给改
+   *   email     安全邮箱，只读展示；绑定 / 改绑走 sendEmailCode + bindEmail，
+   *             验证码发到新地址，验过了才写库
    *
    * 读的多带一个 username_cooldown_days：改名弹窗上那句「每几天只能改一次」要按它拼，
    * 写死在页面上就会跟库里的配置对不上。没配就是 0，页面那边据此把那句话藏掉。
@@ -788,9 +794,11 @@ class Profile extends BaseController
       return $this->saveAccount();
     }
 
+    $userId = $this->readUserId();
+
     $user = Db::name('vb_user')
-      ->field('id,username,mobile')
-      ->where('id', $this->readUserId())
+      ->field('id,username,mobile,email')
+      ->where('id', $userId)
       ->find();
 
     // 查不到就直说，跟 basic() 一个规矩
@@ -806,6 +814,9 @@ class Profile extends BaseController
       'username' => (string) $user['username'],
       // 手机号，只读。没设过就是空串
       'mobile'   => (string) $user['mobile'],
+      // 安全邮箱只有本人能看到：这个接口带 user_id 时能读别人的手机号，
+      // 邮箱是绑定凭据，不再跟着一起摊出去
+      'email'    => $userId === get_current_user_id() ? (string) $user['email'] : '',
       // 页面拿它拼那句冷静期提示，不写死在天数上
       'username_cooldown_days' => $cooldownDays,
       // 还没到能改的时候就是那天（跟 saveAccount() 报错时一个格式），能改了就是空串
@@ -1004,5 +1015,188 @@ class Profile extends BaseController
     }
 
     return null;
+  }
+
+  // ===== 安全邮箱 =====
+
+  /** 验证码有效期，跟登录短信一样 5 分钟 */
+  private const EMAIL_CODE_TTL = 300;
+
+  /** 两次发信至少隔这么久，防着连点，也少给邮件服务器添麻烦 */
+  private const EMAIL_CODE_COOLDOWN = 60;
+
+  /**
+   * POST /profile/sendEmailCode
+   * Body: email
+   *
+   * 给要绑的地址发一封 6 位验证码。一个用户只留一份待验证的码，重发就覆盖，
+   * 存在 vb_user_email_code（user_id 上唯一）。
+   *
+   * 发信之前先查这个邮箱有没有被别人绑走：不然白让人等一封邮件，填完才说不行。
+   */
+  public function sendEmailCode()
+  {
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '该接口仅支持 POST');
+    }
+
+    $userId = get_current_user_id();
+    $email  = $this->normalizeEmail((string) input('param.email', ''));
+
+    $err = $this->emailError($email);
+    if ($err) {
+      return die_json(code: 400, msg: $err);
+    }
+
+    // 没配 SMTP 的话发不出去，早点说清楚：不然用户只会看到「发送失败，稍后再试」
+    if (!Mailer::configured()) {
+      return die_json(code: 500, msg: '邮件服务未配置，请联系管理员');
+    }
+
+    if ($this->emailTakenByOther($userId, $email)) {
+      return die_json(code: 400, msg: '这个邮箱已经绑在别的账号上了');
+    }
+
+    // 冷却期按上一次发信算，不区分发给哪个地址：都是同一个账号在发
+    $row = Db::name('vb_user_email_code')->where('user_id', $userId)->find();
+    if ($row) {
+      $wait = (int) $row['create_time'] + self::EMAIL_CODE_COOLDOWN - time();
+      if ($wait > 0) {
+        return die_json(code: 400, msg: '验证码刚发过，' . $wait . ' 秒后再试');
+      }
+    }
+
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $now  = time();
+
+    if ($row) {
+      Db::name('vb_user_email_code')
+        ->where('id', $row['id'])
+        ->update([
+          'email'       => $email,
+          'code'        => $code,
+          'create_time' => $now,
+        ]);
+    } else {
+      Db::name('vb_user_email_code')->insert([
+        'user_id'     => $userId,
+        'email'       => $email,
+        'code'        => $code,
+        'create_time' => $now,
+      ]);
+    }
+
+    try {
+      Mailer::send(
+        $email,
+        '绑定安全邮箱',
+        '你的验证码是 ' . $code . '，' . (int) (self::EMAIL_CODE_TTL / 60) . ' 分钟内有效。'
+          . "\n\n如果这不是你本人操作的，忽略这封信就行。"
+      );
+    } catch (\Throwable $e) {
+      trace('email code send failed: ' . $e->getMessage(), 'error');
+
+      // 没发出去就把码删掉：留着的话冷却期会挡住用户立刻重试
+      Db::name('vb_user_email_code')->where('user_id', $userId)->delete();
+
+      return die_json(code: 500, msg: '验证码发送失败，请稍后再试');
+    }
+
+    return die_json(msg: '验证码已发送', data: ['cooldown' => self::EMAIL_CODE_COOLDOWN]);
+  }
+
+  /**
+   * POST /profile/bindEmail
+   * Body: email, code
+   *
+   * 核对验证码，对了就写 vb_user.email。改绑也走这条：验证的是新地址，
+   * 老地址不参与 —— 能收到新地址的信就说明新地址是本人的。
+   */
+  public function bindEmail()
+  {
+    if (!request()->isPost()) {
+      return die_json(code: 405, msg: '该接口仅支持 POST');
+    }
+
+    $userId = get_current_user_id();
+    $email  = $this->normalizeEmail((string) input('param.email', ''));
+    $code   = trim((string) input('param.code', ''));
+
+    $err = $this->emailError($email);
+    if ($err) {
+      return die_json(code: 400, msg: $err);
+    }
+
+    if (!preg_match('/^\d{6}$/', $code)) {
+      return die_json(code: 400, msg: '验证码要写 6 位数字');
+    }
+
+    $row = Db::name('vb_user_email_code')->where('user_id', $userId)->find();
+    if (!$row) {
+      return die_json(code: 400, msg: '请先获取验证码');
+    }
+
+    if ((int) $row['create_time'] + self::EMAIL_CODE_TTL < time()) {
+      Db::name('vb_user_email_code')->where('user_id', $userId)->delete();
+
+      return die_json(code: 400, msg: '验证码已过期，请重新获取');
+    }
+
+    // 码是发给那个地址的，换个地址再交同一个码不算数
+    if ($row['email'] !== $email || !hash_equals((string) $row['code'], $code)) {
+      return die_json(code: 400, msg: '验证码错误');
+    }
+
+    // 发信之后到现在可能被别人绑走了：发信时查过一遍，写之前再查一遍
+    if ($this->emailTakenByOther($userId, $email)) {
+      return die_json(code: 400, msg: '这个邮箱已经绑在别的账号上了');
+    }
+
+    Db::name('vb_user')->where('id', $userId)->update(['email' => $email]);
+
+    // 用完即焚，免得同一个码反复交
+    Db::name('vb_user_email_code')->where('user_id', $userId)->delete();
+
+    system_log($userId, '安全邮箱', $email);
+
+    return die_json(data: ['email' => $email]);
+  }
+
+  /**
+   * 邮箱归一：去空白、统一小写。
+   *
+   * 严格说 @ 前面那段大小写敏感，但主流邮箱都按不区分处理；
+   * 不归一的话 Foo@x.com 和 foo@x.com 会被当成两个地址，查重就漏了。
+   */
+  private function normalizeEmail(string $email): string
+  {
+    return strtolower(trim($email));
+  }
+
+  /** 邮箱的规矩，合规返回 null，不合规返回该提示的那句话 */
+  private function emailError(string $email): ?string
+  {
+    if ($email === '') {
+      return '邮箱不能为空';
+    }
+
+    if (mb_strlen($email) > 255) {
+      return '邮箱太长了';
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+      return '邮箱格式不对';
+    }
+
+    return null;
+  }
+
+  /** 这个邮箱被别的账号绑着吗 */
+  private function emailTakenByOther(int $userId, string $email): bool
+  {
+    return (bool) Db::name('vb_user')
+      ->where('email', $email)
+      ->where('id', '<>', $userId)
+      ->find();
   }
 }
