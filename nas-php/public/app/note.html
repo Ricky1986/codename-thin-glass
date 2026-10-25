@@ -484,6 +484,14 @@
       border-radius: var(--radius);
     }
 
+    /* 历史版本请求中：面板里先占个位，别让人对着上一次的旧列表 */
+    .history-loading {
+      padding: 16px 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--faint);
+    }
+
     /* ---- 历史版本弹窗 ----
        这页引的 layui v2.6.4 里 layer 是坏的（layer.msg() 都不生成元素），
        所以弹窗照 tiku.html 的做法自己写一套，配色沿用同一组 token */
@@ -776,6 +784,10 @@
           <button @click="showHistory = false" class="history-close" title="关闭历史版本">×</button>
 
           <div class="history">
+          <!-- 请求期间先显示加载中，别把上一次的结果当成这次的历史 -->
+          <div v-if="historyLoading" class="history-loading">加载中…</div>
+
+          <template v-else>
           <!-- item 开始 -->
           <div v-for="item in history" :key="item.created_time" @click="previewHistory(item)" class="item">
             <div class="bar">
@@ -787,6 +799,7 @@
             </div>
           </div>
           <!-- item 结束 -->
+          </template>
           </div>
         </div>
       </div>
@@ -890,6 +903,8 @@
         // 历史版本面板是否展开 + 当前笔记的历史版本，纯前端状态，不落库
         showHistory: false,
         history: [],
+        // 历史版本正在请求；面板里靠它显示「加载中」
+        historyLoading: false,
 
         // 「操作」下拉是否展开，纯前端状态，不落库
         showActions: false,
@@ -1446,18 +1461,26 @@
         // 还没存过的新笔记没有历史版本
         if (this.currentNoteId === -1) {
           this.history = []
+          this.historyLoading = false
           return
         }
 
         let that = this
+
+        this.historyLoading = true
+
         $.get('/note/history', {
           note_id: this.currentNoteId
         }, function(res) {
           console.log(res)
 
+          that.historyLoading = false
+
           if (res.code === 200) {
             that.history = res.data
           }
+        }).fail(function() {
+          that.historyLoading = false
         })
       },
 
