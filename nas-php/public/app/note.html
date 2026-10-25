@@ -1052,6 +1052,9 @@
       },
 
       create() {
+        // 先存掉正在编辑的这条，再开新的
+        this.saveBeforeSwitch()
+
         this.currentNoteId = -1
         this.currentContent = ''
         this.savedContent = ''
@@ -1319,11 +1322,46 @@
         }
       },
 
+      //切到别的笔记（或新建）之前，把编辑区里还没保存的改动先存掉
+      saveBeforeSwitch() {
+        const content = this.currentContent
+
+        // 没改动、或只剩空白，就跟 save() 里「空内容不存」的规则一样跳过
+        if (content === this.savedContent || !content.trim()) return
+
+        const noteId = this.currentNoteId
+        let that = this
+
+        // 不能直接调 save()：它的回调会把 currentNoteId / savedContent 写回成这条笔记，
+        // 可那时编辑区已经换到下一条了。params 在 $.post 时就定死，所以现在发请求、
+        // 立刻切走是安全的
+        $.post('/note/save', {
+          note_id: noteId,
+          content: content
+        }, function(res) {
+          console.log(res)
+          if (res.code !== 200) return
+
+          if (noteId === -1) {
+            // 新建的这条刚落到库里，本地列表里还没有它，重新拉一遍才看得见
+            that.getList()
+          } else {
+            // 只把这条的预览换成刚存的内容，不走 getList：别把正在往下翻的列表弹回顶部
+            that.setListItemContent(noteId, content)
+          }
+        })
+      },
+
       // 改为直接收 item：列表已拆成 pinnedList / normalList 两组，
       // 下标不再对应 this.list，按下标取会取错笔记
       changeCurrent(item) {
 
         console.log(item)
+
+        // 换到另一条笔记前，先把当前这条没保存的改动存掉，否则会直接丢掉
+        if (Number(item.note_id) !== Number(this.currentNoteId)) {
+          this.saveBeforeSwitch()
+        }
 
         this.saveAble = false
         this.currentNoteId = item.note_id
@@ -1435,6 +1473,13 @@
         const item = this.list.find(i => Number(i.note_id) === Number(noteId))
 
         if (item) item.is_starred = starred
+      },
+
+      //就地换列表里某条的内容预览，不用重新拉列表
+      setListItemContent(noteId, content) {
+        const item = this.list.find(i => Number(i.note_id) === Number(noteId))
+
+        if (item) item.content = content
       },
 
       //展开/收起「操作」下拉
