@@ -448,6 +448,18 @@
       border-radius: var(--radius);
     }
 
+    /* textarea 和历史版本面板之间的黄色分隔条：负边距吃掉 .edit-row 的 gap，两边贴紧 */
+    .yellow-mark {
+      flex: 0 0 6px;
+      margin: 0 -14px;
+      background: transparent;
+      border-radius: 3px;
+    }
+
+    .yellow-mark:hover {
+      cursor: pointer;
+    }
+
     /* ---- 历史版本弹窗 ----
        这页引的 layui v2.6.4 里 layer 是坏的（layer.msg() 都不生成元素），
        所以弹窗照 tiku.html 的做法自己写一套，配色沿用同一组 token */
@@ -733,6 +745,8 @@
 
       <div class="edit-row">
         <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+
+        <div v-if="showHistory" class="yellow-mark" @click="showHistory = false"></div>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
         <div v-if="showHistory" class="history">
