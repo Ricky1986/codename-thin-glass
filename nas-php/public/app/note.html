@@ -466,6 +466,10 @@
     .history-wrap {
       position: relative;
       flex: 0 0 320px;
+      /* flex 项的自动最小宽度是 min-content，条目里 nowrap 的长行会把它撑开，
+         面板就跟着变宽、.note-line-one 永远溢出不了也就没有省略号。
+         钉成 0 才能让宽度老老实实是 320px，超出的部分走省略号 */
+      min-width: 0;
       min-height: 0;
     }
 
