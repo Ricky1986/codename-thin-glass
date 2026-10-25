@@ -3,7 +3,9 @@
 namespace app\controller;
 
 use app\BaseController;
+use app\service\AliyunSms;
 use think\facade\Db;
+use think\facade\Log;
 
 class Login extends BaseController
 {
@@ -14,6 +16,11 @@ class Login extends BaseController
 
     if (empty($mobile)) {
       die_json(code: 400, msg: '手机号不能为空');
+    }
+
+    // 没配短信就发不出去，早点说清楚，别让用户等一条永远不会到的验证码
+    if (!AliyunSms::configured()) {
+      die_json(code: 500, msg: '短信服务未配置，请联系管理员');
     }
 
     $user = Db::name('vb_user')
@@ -51,6 +58,20 @@ class Login extends BaseController
           'sms_password' => $smsPassword,
           'create_time' => time(),
         ]);
+    }
+
+    try {
+      AliyunSms::send($mobile, $smsPassword);
+    } catch (\Throwable $e) {
+      // 用 write 而不是 trace：后面马上 die_json，trace 的缓冲日志会跟着请求一起丢掉
+      Log::write('login sms send failed: ' . $e->getMessage(), 'error');
+
+      // 没发出去就把码删掉，别留一条用户永远收不到的验证码
+      Db::name('vb_user_sms_password')
+        ->where('user_id', $user['id'])
+        ->delete();
+
+      die_json(code: 500, msg: '验证码发送失败，请稍后再试');
     }
 
     die_json(code: 200, msg: '验证码已发送', data: [
