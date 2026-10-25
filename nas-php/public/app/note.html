@@ -89,16 +89,14 @@
     }
 
     .list-scroll::-webkit-scrollbar,
-    .history-list::-webkit-scrollbar,
-    .history-detail-body::-webkit-scrollbar,
+    .history::-webkit-scrollbar,
     .modal-body::-webkit-scrollbar,
     #content::-webkit-scrollbar {
       width: 8px;
     }
 
     .list-scroll::-webkit-scrollbar-thumb,
-    .history-list::-webkit-scrollbar-thumb,
-    .history-detail-body::-webkit-scrollbar-thumb,
+    .history::-webkit-scrollbar-thumb,
     .modal-body::-webkit-scrollbar-thumb,
     #content::-webkit-scrollbar-thumb {
       background: rgba(255, 255, 255, .14);
@@ -106,16 +104,14 @@
     }
 
     .list-scroll::-webkit-scrollbar-thumb:hover,
-    .history-list::-webkit-scrollbar-thumb:hover,
-    .history-detail-body::-webkit-scrollbar-thumb:hover,
+    .history::-webkit-scrollbar-thumb:hover,
     .modal-body::-webkit-scrollbar-thumb:hover,
     #content::-webkit-scrollbar-thumb:hover {
       background: rgba(255, 255, 255, .24);
     }
 
     .list-scroll::-webkit-scrollbar-track,
-    .history-list::-webkit-scrollbar-track,
-    .history-detail-body::-webkit-scrollbar-track,
+    .history::-webkit-scrollbar-track,
     .modal-body::-webkit-scrollbar-track,
     #content::-webkit-scrollbar-track {
       background: transparent;
@@ -431,6 +427,27 @@
       background: transparent;
     }
 
+    /* 编辑区一行：textarea 占满，历史版本面板展开时挤在它右侧 */
+    .edit-row {
+      display: flex;
+      flex: 1;
+      gap: 14px;
+      min-height: 0;
+      margin-top: 12px;
+    }
+
+    /* 历史版本面板：和左侧笔记列表同款外观 */
+    .history {
+      flex: 0 0 320px;
+      min-height: 0;
+      padding: 6px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
     /* ---- 历史版本弹窗 ----
        这页引的 layui v2.6.4 里 layer 是坏的（layer.msg() 都不生成元素），
        所以弹窗照 tiku.html 的做法自己写一套，配色沿用同一组 token */
@@ -513,7 +530,7 @@
       background: var(--panel-hover);
     }
 
-    /* 弹窗正文：只读展示，长内容在框内滚动 */
+    /* 版本正文：只读展示，长内容在框内滚动 */
     .modal-body {
       flex: 1;
       min-height: 0;
@@ -526,63 +543,6 @@
       font-size: 14px;
       line-height: 1.7;
       color: var(--text);
-    }
-
-    /* 历史版本弹窗：左边列表，右边选中的那版正文 */
-    .modal-history {
-      max-width: 1000px;
-    }
-
-    .history-body {
-      display: flex;
-      flex: 1;
-      min-height: 0;
-    }
-
-    /* 左侧列表：条目外观沿用左侧笔记列表，各自滚动 */
-    .history-list {
-      flex: 0 0 300px;
-      min-height: 0;
-      padding: 6px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      border-right: 1px solid var(--border);
-    }
-
-    /* 弹窗底色和条目同色（都是 panel-2），留一圈描边才分得清 */
-    .history-list .item {
-      border-color: var(--border);
-    }
-
-    /* 右侧正文：选中的那版内容，长内容自己滚 */
-    .history-detail {
-      flex: 1;
-      min-width: 0;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .history-detail-body {
-      flex: 1;
-      min-height: 0;
-      margin: 0;
-      padding: 14px 16px;
-      overflow: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-family: var(--mono);
-      font-size: 14px;
-      line-height: 1.7;
-      color: var(--text);
-    }
-
-    /* 一条历史都没有、或还没选中时的占位 */
-    .history-empty {
-      padding: 22px 12px;
-      text-align: center;
-      font-size: 13px;
-      color: var(--faint);
     }
 
     /* ---- 快捷键弹窗 ----
@@ -645,7 +605,6 @@
     #content {
       flex: 1;
       min-height: 0;
-      margin-top: 12px;
       width: 100%;
       padding: 14px 16px;
       resize: none;
@@ -761,7 +720,7 @@
               <button @click="saveAsNew(); showActions = false" class="menu-item">转存为新笔记</button>
 
               <!-- 新建但还没保存的笔记没有 id，也就没有历史，置灰 -->
-              <button @click="openHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">历史版本</button>
+              <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
 
               <button @click="showShortcuts = true; showActions = false" class="menu-item">快捷键</button>
             </div>
@@ -772,27 +731,13 @@
 
       </div>
 
-      <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
-    </div>
-  </div>
+      <div class="edit-row">
+        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
 
-  <!-- 历史版本弹窗：左边列表，右边选中的那版内容；只看，不动 textarea；点遮罩或 × 关闭 -->
-  <!-- 必须放在 .pad 外面：.pad>div:last-child 那条规则是给右侧编辑列用的，
-       弹窗一旦成了 .pad 的最后一个 div，就会把那条规则抢走 -->
-  <div v-if="showHistory" @click="showHistory = false" class="modal-mask">
-    <div @click.stop class="modal modal-history">
-      <div class="modal-head">
-        <span>历史版本</span>
-        <span class="modal-actions">
-          <button v-if="historyPreview" @click="copyHistory" class="modal-btn">{{ copied ? '已复制' : '复制此版本' }}</button>
-          <span @click="showHistory = false" class="modal-close">×</span>
-        </span>
-      </div>
-      <div class="history-body">
-        <div class="history-list">
-          <div v-if="!history.length" class="history-empty">暂无历史版本</div>
+        <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
+        <div v-if="showHistory" class="history">
           <!-- item 开始 -->
-          <div v-for="item in history" :key="item.created_time" @click="selectHistory(item)" class="item" :class="{'currentItem': historyPreview && historyPreview.created_time === item.created_time}">
+          <div v-for="item in history" :key="item.created_time" @click="previewHistory(item)" class="item">
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
             </div>
@@ -803,11 +748,23 @@
           </div>
           <!-- item 结束 -->
         </div>
-        <div class="history-detail">
-          <pre v-if="historyPreview" class="history-detail-body">{{ historyPreview.content }}</pre>
-          <div v-else class="history-empty">{{ history.length ? '选择左侧版本查看内容' : '暂无历史版本' }}</div>
-        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 历史版本弹窗：只看，不动 textarea；点遮罩或 × 关闭 -->
+  <!-- 必须放在 .pad 外面：.pad>div:last-child 那条规则是给右侧编辑列用的，
+       弹窗一旦成了 .pad 的最后一个 div，就会把那条规则抢走 -->
+  <div v-if="historyPreview" @click="historyPreview = null" class="modal-mask">
+    <div @click.stop class="modal">
+      <div class="modal-head">
+        <span>{{ date('Y-m-d H:i:s', historyPreview.created_time) }}</span>
+        <span class="modal-actions">
+          <button @click="copyHistory" class="modal-btn">{{ copied ? '已复制' : '复制' }}</button>
+          <span @click="historyPreview = null" class="modal-close">×</span>
+        </span>
+      </div>
+      <pre class="modal-body">{{ historyPreview.content }}</pre>
     </div>
   </div>
 
@@ -889,7 +846,7 @@
         // 置顶分组是否展开：默认折叠，纯前端状态，不落库
         showPinned: false,
 
-        // 历史版本列表弹窗是否打开 + 当前笔记的历史版本，纯前端状态，不落库
+        // 历史版本面板是否展开 + 当前笔记的历史版本，纯前端状态，不落库
         showHistory: false,
         history: [],
 
@@ -899,7 +856,7 @@
         // 快捷键说明弹窗是否打开，纯前端状态，不落库
         showShortcuts: false,
 
-        // 历史版本弹窗里选中的那一版，null 表示没选
+        // 正在弹窗查看的历史版本，null 表示弹窗没开
         historyPreview: null,
 
         // 复制按钮是否处于「已复制」的短暂反馈态
@@ -1048,7 +1005,7 @@
         this.history = []
         this.historyPreview = null
 
-        // 一并关掉历史版本弹窗：新笔记没有历史
+        // 一并收起面板：新建时按钮是置灰的，留着开的面板就没有关闭入口了
         this.showHistory = false
       },
 
@@ -1322,6 +1279,11 @@
         // 弹窗里是上一条笔记的版本，换笔记就关掉
         this.historyPreview = null
 
+        // 面板开着时跟着换到新笔记的历史版本
+        if (this.showHistory) {
+          this.getHistory()
+        }
+
       },
 
       //重新从第一页装列表：保存、置顶、取消置顶之后，当前这条会排到最前面
@@ -1427,20 +1389,22 @@
         this.showActions = !this.showActions
       },
 
-      //打开历史版本列表弹窗
-      openHistory() {
+      //展开/收起 textarea 右侧的历史版本面板
+      toggleHistory() {
         // 新建但还没保存的笔记没有 id，也就没有历史；按钮是置灰的，这里再挡一道
         if (this.currentNoteId === -1) return
 
-        this.showHistory = true
-        this.getHistory()
+        this.showHistory = !this.showHistory
+
+        if (this.showHistory) {
+          this.getHistory()
+        }
       },
 
       getHistory() {
         // 还没存过的新笔记没有历史版本
         if (this.currentNoteId === -1) {
           this.history = []
-          this.historyPreview = null
           return
         }
 
@@ -1452,21 +1416,12 @@
 
           if (res.code === 200) {
             that.history = res.data
-
-            // 选中那版还在就留着（弹窗开着时自动保存会重新拉一遍）；
-            // 不在、或者还没选过，就选最新的一版
-            const stillThere = that.historyPreview &&
-              res.data.some(i => i.created_time === that.historyPreview.created_time)
-
-            if (!stillThere) {
-              that.selectHistory(res.data[0] || null)
-            }
           }
         })
       },
 
-      //点某个历史版本：右侧显示内容，不碰 textarea
-      selectHistory(item) {
+      //点某个历史版本：只弹窗看内容，不碰 textarea
+      previewHistory(item) {
         this.historyPreview = item
         this.copied = false
       },
@@ -1518,7 +1473,7 @@
             that.saveAble = false
             that.savedContent = that.currentContent
 
-            // 历史版本弹窗开着时，刚存下的这版也要补进列表
+            // 刚存下的这版也要出现在历史里
             if (that.showHistory) {
               that.getHistory()
             }
