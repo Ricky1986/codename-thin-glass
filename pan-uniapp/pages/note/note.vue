@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app'
 import { noteStore } from '@/stores/noteStore'
 import { request, reqLog } from '@/utils/api'
 
@@ -29,6 +29,7 @@ function formatTime(ts: number): string {
 }
 
 const NOTE_LIST_URL = '/note/list'
+const PAGE_SIZE = 20
 
 // reqLog 是本页和首页共用的同一份模块级日志（utils/api.ts），items[0] 只是
 // 「最近一条请求」，可能是首页 initGrid 刚发完的 loadGrid/loadSites，
@@ -71,32 +72,106 @@ function describeError(e: any, seenLog: any): string {
   return parts.join('\n')
 }
 
+// 当前已装到列表里的最后一页、服务端总数
+const page = ref(1)
+const total = ref(0)
+const loadingMore = ref(false)
+// 正在整体重拉列表：从详情页返回时 loading 不出遮罩，但这时也不能再追加下一页
+const refreshing = ref(false)
+// 列表被整体重置时自增，用来作废还在路上的旧请求结果
+let listSeq = 0
+
+function mapItems(list: any[]): NoteItem[] {
+  return list.map(item => ({
+    id: item.note_id,
+    content: item.content,
+    date: formatTime(item.created_time),
+    pinned: item.is_pinned === 1,
+  }))
+}
+
+// 后端 /note/list 返回 { list, total, page, page_size }
+function applyPage(data: any, replace: boolean) {
+  const list = (data && data.list) || []
+  notes.value = replace ? mapItems(list) : notes.value.concat(mapItems(list))
+  total.value = Number(data && data.total) || 0
+  page.value = Number(data && data.page) || 1
+  noteStore.notes = notes.value
+}
+
+// 重新从第一页拉。已经翻出来的页数照样拉回来，别把用户往下翻出来的列表
+// 缩回第一页（从详情页返回时 onShow 会走这里）。
 async function fetchNotes(showLoading = true) {
+  const seq = ++listSeq
+  refreshing.value = true
   if (showLoading) {
     loading.value = true
   }
   error.value = false
   // 发请求前先记下本页已有的那条日志，catch 里靠它区分「这次写的新日志」和「上一轮的旧日志」
   const seenLog = findNoteListLog()
+
+  const wantedPages = Math.max(1, Math.ceil(notes.value.length / PAGE_SIZE))
+
+  try {
+    let items: any[] = []
+    let totalCount = 0
+
+    for (let p = 1; p <= wantedPages; p++) {
+      const res = await request({
+        url: NOTE_LIST_URL,
+        method: 'GET',
+        data: { page: p, page_size: PAGE_SIZE },
+      })
+      if (seq !== listSeq) return
+
+      const data = (res.data as any).data || {}
+      const list = data.list || []
+      items = items.concat(list)
+      totalCount = Number(data.total) || 0
+
+      // 不够一页或已经装完总数，后面没有东西可拉了
+      if (list.length < PAGE_SIZE || items.length >= totalCount) break
+    }
+
+    if (seq !== listSeq) return
+    notes.value = mapItems(items)
+    total.value = totalCount
+    page.value = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+    noteStore.notes = notes.value
+    errorDetail.value = ''
+  } catch (e) {
+    if (seq !== listSeq) return
+    if (showLoading) error.value = true
+    errorDetail.value = describeError(e, seenLog)
+  } finally {
+    if (seq === listSeq) {
+      loading.value = false
+      refreshing.value = false
+    }
+  }
+}
+
+// 滚到底部时追加下一页
+async function loadMore() {
+  if (refreshing.value || loadingMore.value) return
+  if (notes.value.length >= total.value) return
+
+  const seq = listSeq
+  const next = page.value + 1
+  loadingMore.value = true
   try {
     const res = await request({
       url: NOTE_LIST_URL,
       method: 'GET',
+      data: { page: next, page_size: PAGE_SIZE },
     })
-    const list = (res.data as any).data as any[]
-    notes.value = (list || []).map(item => ({
-      id: item.note_id,
-      content: item.content,
-      date: formatTime(item.created_time),
-      pinned: item.is_pinned === 1,
-    }))
-    noteStore.notes = notes.value
-    errorDetail.value = ''
-  } catch (e) {
-    if (showLoading) error.value = true
-    errorDetail.value = describeError(e, seenLog)
+    if (seq !== listSeq) return
+    applyPage((res.data as any).data, false)
+  } catch {
+    // 下一页失败就停在这，下次滚到底再试
   } finally {
-    loading.value = false
+    loadingMore.value = false
   }
 }
 
@@ -110,6 +185,10 @@ onShow(() => {
     return
   }
   fetchNotes(false)
+})
+
+onReachBottom(() => {
+  loadMore()
 })
 
 const pinnedNotes = computed(() => notes.value.filter(n => n.pinned))
