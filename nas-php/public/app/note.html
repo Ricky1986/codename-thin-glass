@@ -1051,11 +1051,19 @@
       //不能先拼 HTML 再塞词，正文里带 < 或 & 会把结构冲掉
       highlightedContent() {
         const text = this.currentContent
-        const keyword = this.keyword.trim()
+        //跟后端同一套切法：空格（含全角）分开，多个词都标出来
+        const keywords = this.keyword.split(/[\s　]+/).filter(Boolean)
 
-        if (!keyword) return this.escapeHtml(text)
+        if (!keywords.length) return this.escapeHtml(text)
 
-        const re = new RegExp(this.escapeRegExp(keyword), 'gi')
+        //长的排前面：有「王」和「王迪」两个词时，正则先试长的，整段一起标，不会碎成两截
+        const pattern = keywords
+          .slice()
+          .sort((a, b) => b.length - a.length)
+          .map(this.escapeRegExp)
+          .join('|')
+
+        const re = new RegExp(pattern, 'gi')
         let out = ''
         let last = 0
         let m

@@ -37,14 +37,16 @@ class Note extends BaseController
     $orderField = $orderFieldTable[$orderBy];
 
     // 关键词只跟每条笔记最新的那一版比：先按下面的 latest 定出最新版本，再筛 wikilog.content，
-    // 旧版本里出现过的词不算命中。转义 % 和 _，免得用户输个通配符就把整库捞出来
+    // 旧版本里出现过的词不算命中。转义 % 和 _，免得用户输个通配符就把整库捞出来。
+    // 空格（含全角空格）分开的多个词是「与」：每个词都得出现，跟 Tiku 的模块筛子一个思路
     $keyword = trim((string) input('param.keyword', ''));
+    $terms = preg_split('/[\s\x{3000}]+/u', $keyword, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     $keywordWhere = '';
     $bind = [];
 
-    if ($keyword !== '') {
-      $keywordWhere = 'AND wikilog.content LIKE :keyword';
-      $bind['keyword'] = '%' . addcslashes($keyword, '%_\\') . '%';
+    foreach ($terms as $i => $term) {
+      $keywordWhere .= " AND wikilog.content LIKE :kw$i";
+      $bind["kw$i"] = '%' . addcslashes($term, '%_\\') . '%';
     }
 
     // 最新一版按 id 来 JOIN：毫秒时间戳会撞（并发自动保存可能在同一毫秒写入两条），
