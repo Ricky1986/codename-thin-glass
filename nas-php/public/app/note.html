@@ -350,6 +350,13 @@
       color: var(--muted);
     }
 
+    /* 搜索结果第二行里命中的词：跟编辑区同一个蓝底，字提亮一档保证看得清 */
+    .note-line-two mark {
+      background: #00f;
+      color: var(--text);
+      border-radius: 2px;
+    }
+
     /* ---- 右侧工具栏 ---- */
     .right-bar {
       display: flex;
@@ -838,7 +845,7 @@
             </div>
             <div class="list-content">
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
-              <div class="note-line-two">{{ previewLineTwo(item.content) }}</div>
+              <div class="note-line-two" v-html="highlightText(previewLineTwo(item.content))"></div>
             </div>
           </div>
           <!-- item 结束 -->
@@ -856,7 +863,7 @@
         </div>
         <div class="list-content">
           <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
-          <div class="note-line-two">{{ previewLineTwo(item.content) }}</div>
+          <div class="note-line-two" v-html="highlightText(previewLineTwo(item.content))"></div>
         </div>
       </div>
       <!-- item 结束 -->
@@ -1079,34 +1086,9 @@
         return this.list.filter(item => Number(item.is_pinned) !== 1)
       },
 
-      //当前笔记正文 + 搜索词 → 高亮层的 HTML：先转义再包 <mark>，
-      //不能先拼 HTML 再塞词，正文里带 < 或 & 会把结构冲掉
+      //当前笔记正文的高亮层 HTML
       highlightedContent() {
-        const text = this.currentContent
-        //跟后端同一套切法：空格（含全角）分开，多个词都标出来
-        const keywords = this.keyword.split(/[\s　]+/).filter(Boolean)
-
-        if (!keywords.length) return this.escapeHtml(text)
-
-        //长的排前面：有「王」和「王迪」两个词时，正则先试长的，整段一起标，不会碎成两截
-        const pattern = keywords
-          .slice()
-          .sort((a, b) => b.length - a.length)
-          .map(this.escapeRegExp)
-          .join('|')
-
-        const re = new RegExp(pattern, 'gi')
-        let out = ''
-        let last = 0
-        let m
-
-        while ((m = re.exec(text)) !== null) {
-          out += this.escapeHtml(text.slice(last, m.index))
-          out += '<mark>' + this.escapeHtml(m[0]) + '</mark>'
-          last = m.index + m[0].length
-        }
-
-        return out + this.escapeHtml(text.slice(last))
+        return this.highlightText(this.currentContent)
       },
 
       //高亮层内层跟着 textarea 滚，不然关键词底色会留在原地
@@ -1606,6 +1588,35 @@
       //把搜索词里会被正则当成元字符的字符转义，用户输入 . * ( 之类也能按字面搜
       escapeRegExp(text) {
         return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      },
+
+      //把一段纯文本里的关键词都包成 <mark>，返回可直接 v-html 的字符串。
+      //先转义再拼，正文里带 < 或 & 不会把结构冲掉
+      highlightText(text) {
+        //跟后端同一套切法：空格（含全角）分开，多个词都标出来
+        const keywords = this.keyword.split(/[\s　]+/).filter(Boolean)
+
+        if (!keywords.length) return this.escapeHtml(text)
+
+        //长的排前面：有「王」和「王迪」两个词时，正则先试长的，整段一起标，不会碎成两截
+        const pattern = keywords
+          .slice()
+          .sort((a, b) => b.length - a.length)
+          .map(this.escapeRegExp)
+          .join('|')
+
+        const re = new RegExp(pattern, 'gi')
+        let out = ''
+        let last = 0
+        let m
+
+        while ((m = re.exec(text)) !== null) {
+          out += this.escapeHtml(text.slice(last, m.index))
+          out += '<mark>' + this.escapeHtml(m[0]) + '</mark>'
+          last = m.index + m[0].length
+        }
+
+        return out + this.escapeHtml(text.slice(last))
       },
 
       //搜索框输入：停顿一下再查，别每敲一个字发一次请求
