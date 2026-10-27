@@ -722,9 +722,9 @@
   <div class="pad">
     <div class="list-col">
 
-      <!-- 搜索框只做样式，还没接筛选逻辑 -->
+      <!-- 搜索框：输入停顿一下再查；后端只拿关键词跟每条笔记最新一版比 -->
       <div class="list-search">
-        <input type="text" placeholder="搜索笔记">
+        <input type="text" v-model="keyword" @input="onSearchInput" placeholder="搜索笔记">
       </div>
 
       <div class="list">
@@ -941,6 +941,11 @@
         listLoading: false,
         // 列表每次整体重置就加一，用来丢掉重置前发出去、重置后才回来的请求
         listSeq: 0,
+
+        // 搜索关键词：跟列表页一起传给后端，翻页时也得带着，不然第二页会变回全部笔记
+        keyword: '',
+        // 输入防抖的定时器，不是响应式状态，放这儿只是为了不挂到 this 之外
+        searchTimer: null,
 
         currentNoteId: -1,
         currentContent: '',
@@ -1433,6 +1438,12 @@
 
       },
 
+      //搜索框输入：停顿一下再查，别每敲一个字发一次请求
+      onSearchInput() {
+        clearTimeout(this.searchTimer)
+        this.searchTimer = setTimeout(() => this.getList(), 300)
+      },
+
       //重新从第一页装列表：保存、置顶、取消置顶之后，当前这条会排到最前面
       getList() {
         let that = this
@@ -1443,6 +1454,7 @@
         $.get('/note/list', {
           page: 1,
           page_size: this.pageSize,
+          keyword: this.keyword.trim(),
         }, function(res) {
           //请求期间列表又被重置了一次，这份结果作废
           if (seq !== that.listSeq) return
@@ -1484,6 +1496,7 @@
         $.get('/note/list', {
           page: next,
           page_size: this.pageSize,
+          keyword: this.keyword.trim(),
         }, function(res) {
           //请求期间列表被整体重置过，这一页已经不属于现在的列表了
           if (seq !== that.listSeq) return

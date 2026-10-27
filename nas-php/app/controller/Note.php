@@ -36,8 +36,38 @@ class Note extends BaseController
 
     $orderField = $orderFieldTable[$orderBy];
 
+    // 关键词只跟每条笔记最新的那一版比：先按下面的 latest 定出最新版本，再筛 wikilog.content，
+    // 旧版本里出现过的词不算命中。转义 % 和 _，免得用户输个通配符就把整库捞出来
+    $keyword = trim((string) input('param.keyword', ''));
+    $keywordWhere = '';
+    $bind = [];
+
+    if ($keyword !== '') {
+      $keywordWhere = 'AND wikilog.content LIKE :keyword';
+      $bind['keyword'] = '%' . addcslashes($keyword, '%_\\') . '%';
+    }
+
     // 最新一版按 id 来 JOIN：毫秒时间戳会撞（并发自动保存可能在同一毫秒写入两条），
     // 用 created_time 关联会一个 note 查出多行，列表里重复、翻页还少一条。
+    $latestJoin = <<<SQL
+    JOIN(
+      SELECT
+        note_id,
+        id
+      FROM(
+        SELECT
+          note_id,
+          id,
+          ROW_NUMBER() OVER (PARTITION BY note_id ORDER BY created_time DESC, id DESC) AS rn
+        FROM
+          vb_note_wikilog
+      ) AS ranked
+      WHERE
+        rn = 1
+    ) AS latest ON note.id = latest.note_id
+    JOIN vb_note_wikilog AS wikilog ON wikilog.id = latest.id
+SQL;
+
     $sql = <<<SQL
     SELECT
       note.id AS note_id,
@@ -48,46 +78,30 @@ class Note extends BaseController
       note.is_starred
     FROM
       vb_note AS note
-      JOIN(
-        SELECT
-          note_id,
-          id
-        FROM(
-          SELECT
-            note_id,
-            id,
-            ROW_NUMBER() OVER (PARTITION BY note_id ORDER BY created_time DESC, id DESC) AS rn
-          FROM
-            vb_note_wikilog
-        ) AS ranked
-        WHERE
-          rn = 1
-      ) AS latest ON note.id = latest.note_id
-      JOIN vb_note_wikilog AS wikilog ON wikilog.id = latest.id
+      $latestJoin
     WHERE
       note.user_id = $userId
+      $keywordWhere
     ORDER BY
       note.is_pinned DESC,  $orderField.created_time DESC
     LIMIT $offset, $pageSize;
 SQL;
 
-    $data = Db::query($sql);
+    $data = Db::query($sql, $bind);
 
-    // 总数按同一条 JOIN 来数：没有历史版本的笔记列表里也不会出现，别把它算进页数
+    // 总数跟列表同一条 JOIN、同一个关键词：没有历史版本的笔记列表里也不会出现，
+    // 搜不到词的也别算进页数
     $countSql = <<<SQL
     SELECT COUNT(*) AS total
     FROM
       vb_note AS note
-      JOIN(
-        SELECT note_id
-        FROM vb_note_wikilog
-        GROUP BY note_id
-      ) AS latest ON note.id = latest.note_id
+      $latestJoin
     WHERE
-      note.user_id = $userId;
+      note.user_id = $userId
+      $keywordWhere;
 SQL;
 
-    $total = Db::query($countSql)[0]['total'];
+    $total = Db::query($countSql, $bind)[0]['total'];
 
     die_json(data: [
       'list' => $data,
