@@ -58,9 +58,21 @@
       padding: 14px;
     }
 
-    /* 左侧列：固定宽度，条目区滚动到最底下时自动加载下一页 */
-    .list {
+    /* 左列：搜索框 + 列表面板，整体固定宽度 */
+    .list-col {
       flex: 0 0 320px;
+      /* flex 项的自动最小宽度是 min-content，条目里 nowrap 的长行会把它撑开，
+         搜索框跟着变宽、.note-line-one 也就永远走不到省略号。钉成 0 才守得住 320px */
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 列表面板：条目区滚动到最底下时自动加载下一页 */
+    .list {
+      flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
@@ -68,6 +80,38 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: var(--radius);
+    }
+
+    /* 搜索框：在列表面板外面，不随条目滚动 */
+    .list-search {
+      flex-shrink: 0;
+    }
+
+    .list-search input {
+      width: 100%;
+      height: 32px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .list-search input::placeholder {
+      color: var(--faint);
+    }
+
+    .list-search input:hover {
+      border-color: var(--border-strong);
+    }
+
+    .list-search input:focus {
+      border-color: rgba(91, 141, 239, .55);
+      box-shadow: 0 0 0 3px rgba(91, 141, 239, .14);
     }
 
     /* 条目区：这里才是滚动容器 */
@@ -676,7 +720,14 @@
 
 
   <div class="pad">
-    <div class="list">
+    <div class="list-col">
+
+      <!-- 搜索框只做样式，还没接筛选逻辑 -->
+      <div class="list-search">
+        <input type="text" placeholder="搜索笔记">
+      </div>
+
+      <div class="list">
 
       <div class="list-scroll" @scroll="onListScroll">
 
@@ -730,6 +781,8 @@
         </div>
       </div>
       <!-- item 结束 -->
+
+      </div>
 
       </div>
 
