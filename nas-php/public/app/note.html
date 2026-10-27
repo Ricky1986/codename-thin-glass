@@ -1236,6 +1236,24 @@
       },
 
       previewLineTwo(content) {
+        //搜索时：从最早命中的那个关键词往前推 5 个字符开始，让命中的词尽量落在可见的那一截里
+        const keywords = this.keyword.split(/[\s　]+/).filter(Boolean)
+
+        if (keywords.length) {
+          let hit = -1
+
+          keywords.forEach(kw => {
+            const i = content.toLowerCase().indexOf(kw.toLowerCase())
+            if (i !== -1 && (hit === -1 || i < hit)) hit = i
+          })
+
+          if (hit !== -1) {
+            //不是从文档开头截的，前面补个省略号，免得看着像正文第一句
+            const start = Math.max(0, hit - 5)
+            return (start > 0 ? '...' : '') + content.slice(start)
+          }
+        }
+
         const lines = content.split('\n')
         for (let i = 1; i < lines.length; i++) {
           if (lines[i].trim()) return lines[i]
