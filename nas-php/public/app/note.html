@@ -689,16 +689,65 @@
       text-align: right;
     }
 
+    /* 编辑区外框：背景和边框放这儿，textarea 本身透明，下面的高亮层才透得出来 */
+    .editor {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      background: rgba(9, 12, 18, .55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .editor:focus-within {
+      border-color: rgba(91, 141, 239, .55);
+      box-shadow: 0 0 0 3px rgba(91, 141, 239, .14);
+    }
+
+    /* 高亮层：垫在 textarea 底下，只画搜索词的底色，文字设成透明 */
+    .editor-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      color: transparent;
+    }
+
+    /* 内层跟着 textarea 的滚动位移；内边距、字体、换行规则必须和 #content 一模一样，
+       右边多留 8px，抵掉 textarea 常驻滚动条占掉的那一块，否则换行位置会对不上 */
+    .editor-backdrop-inner {
+      padding: 14px 24px 14px 16px;
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.7;
+      tab-size: 6;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+
+    /* 关键词底色：不加 padding / border，免得把字挤歪 */
+    .editor-backdrop mark {
+      background: rgba(30, 144, 255, .5);
+      color: transparent;
+      border-radius: 2px;
+    }
+
     /* 编辑区 */
     #content {
+      position: relative;
+      z-index: 1;
       flex: 1;
       min-height: 0;
       width: 100%;
       padding: 14px 16px;
       resize: none;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: rgba(9, 12, 18, .55);
+      border: 0;
+      border-radius: inherit;
+      background: transparent;
       color: var(--text);
       font-family: var(--mono);
       font-size: 14px;
@@ -706,12 +755,10 @@
       caret-color: var(--accent);
       outline: none;
       tab-size: 6;
-      transition: border-color .18s ease, box-shadow .18s ease;
-    }
-
-    #content:focus {
-      border-color: rgba(91, 141, 239, .55);
-      box-shadow: 0 0 0 3px rgba(91, 141, 239, .14);
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      /* 滚动条常驻占位，宽度始终和高亮层对得上 */
+      scrollbar-gutter: stable;
     }
   </style>
 </head>
@@ -829,7 +876,14 @@
       </div>
 
       <div class="edit-row">
-        <textarea id="content" v-model="currentContent" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+        <!-- 编辑区：textarea 下面垫一层只画关键词底色的高亮层，两层滚动同步 -->
+        <div class="editor">
+          <div class="editor-backdrop" aria-hidden="true">
+            <div class="editor-backdrop-inner" :style="backdropStyle" v-html="highlightedContent"></div>
+          </div>
+
+          <textarea id="content" ref="content" v-model="currentContent" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+        </div>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
         <div v-if="showHistory" class="history-wrap">
@@ -947,6 +1001,10 @@
         // 输入防抖的定时器，不是响应式状态，放这儿只是为了不挂到 this 之外
         searchTimer: null,
 
+        // 高亮层要跟着 textarea 的滚动位移，滚多少这里记多少
+        editorScrollTop: 0,
+        editorScrollLeft: 0,
+
         currentNoteId: -1,
         currentContent: '',
         // 上次保存（或刚打开）时的内容，用来判断编辑区是不是真的改过
@@ -987,6 +1045,42 @@
 
       normalList() {
         return this.list.filter(item => Number(item.is_pinned) !== 1)
+      },
+
+      //当前笔记正文 + 搜索词 → 高亮层的 HTML：先转义再包 <mark>，
+      //不能先拼 HTML 再塞词，正文里带 < 或 & 会把结构冲掉
+      highlightedContent() {
+        const text = this.currentContent
+        const keyword = this.keyword.trim()
+
+        if (!keyword) return this.escapeHtml(text)
+
+        const re = new RegExp(this.escapeRegExp(keyword), 'gi')
+        let out = ''
+        let last = 0
+        let m
+
+        while ((m = re.exec(text)) !== null) {
+          out += this.escapeHtml(text.slice(last, m.index))
+          out += '<mark>' + this.escapeHtml(m[0]) + '</mark>'
+          last = m.index + m[0].length
+        }
+
+        return out + this.escapeHtml(text.slice(last))
+      },
+
+      //高亮层内层跟着 textarea 滚，不然关键词底色会留在原地
+      backdropStyle() {
+        return {
+          transform: `translate(${-this.editorScrollLeft}px, ${-this.editorScrollTop}px)`,
+        }
+      },
+    },
+
+    watch: {
+      //换笔记、新建时内容是程序改的，textarea 的滚动条不一定派发 scroll 事件，补一次同步
+      currentContent() {
+        this.$nextTick(this.syncEditorScroll)
       },
     },
 
@@ -1436,6 +1530,24 @@
           this.getHistory()
         }
 
+      },
+
+      //高亮层跟 textarea 的滚动位置走
+      syncEditorScroll() {
+        const el = this.$refs.content
+        if (!el) return
+
+        this.editorScrollTop = el.scrollTop
+        this.editorScrollLeft = el.scrollLeft
+      },
+
+      escapeHtml(text) {
+        return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      },
+
+      //把搜索词里会被正则当成元字符的字符转义，用户输入 . * ( 之类也能按字面搜
+      escapeRegExp(text) {
+        return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       },
 
       //搜索框输入：停顿一下再查，别每敲一个字发一次请求
