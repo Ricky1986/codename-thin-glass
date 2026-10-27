@@ -858,8 +858,12 @@
         <div class="bar">
           <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
-          <!-- 这组没有置顶胶囊，星标直接当 bar 的第二个子元素，靠 space-between 靠右 -->
-          <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
+          <!-- 搜索时置顶笔记也走这一组，置顶胶囊照常显示；平时这组里没有置顶项，判断自然不成立 -->
+          <span class="bar-tags">
+            <span v-if="Number(item.is_starred) === 1" class="item-star">★</span>
+
+            <span v-if="Number(item.is_pinned) === 1" class="item-pin">置顶</span>
+          </span>
         </div>
         <div class="list-content">
           <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
