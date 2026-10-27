@@ -1078,11 +1078,16 @@
     computed: {
       // is_pinned 可能是数字 1/0，也可能是字符串 "1"/"0"，
       // 用 Number() 归一化，避免 "0" 在 JS 里被当成真值
+      // 搜索时不分置顶组：结果全走 normalList，排序仍由后端给（置顶的排前面）
       pinnedList() {
+        if (this.keyword.trim()) return []
+
         return this.list.filter(item => Number(item.is_pinned) === 1)
       },
 
       normalList() {
+        if (this.keyword.trim()) return this.list
+
         return this.list.filter(item => Number(item.is_pinned) !== 1)
       },
 
