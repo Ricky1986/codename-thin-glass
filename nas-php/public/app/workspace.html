@@ -618,7 +618,7 @@
   const MS_PER_DAY = 86400000;
 
   // ── 接口调用的整页加载遮罩 ───────────────────────
-  // 首屏可能同时有几个请求在跑（refresh / updates / repoList），
+  // 首屏可能同时有几个请求在跑（refresh / updates），
   // 所以按计数算，最后一个结束才收起遮罩，否则先回来的那个会提前撤掉。
   const loadingMask = document.getElementById('loading-mask');
   let loadingCount = 0;
@@ -629,11 +629,12 @@
     });
   }
 
-  // 页面转静态后，扫描各仓库、统计出主图和仓库面板要用的那两个文件的那一步，
+  // 页面转静态后，扫描各仓库、统计出主图和仓库面板要用的数据的那一步，
   // 从原来的 Workspace::index() 挪到了 GET /workspace/refresh。
-  // 统计结果写在 nas-php/data 下，由 /workspace/updates 和 /workspace/repoList 读出来。
-  // 所以先把这次刷新 await 掉，否则读到的是上一次打开时的快照；
-  // 刷新失败（接口挂了 / git 跑不动）那两个接口读到的就是上一次写下的结果，总比整页空白强。
+  // 仓库面板的数据随 refresh 的响应直接返回；热力图那张合并表由 refresh 写进
+  // nas-php/data/git-updates.json，再由 /workspace/updates 读出来。
+  // 所以先把这次刷新 await 掉，否则读到的是上一次打开时的图；
+  // 刷新失败（接口挂了 / git 跑不动）热力图读到的就是上一次写下的结果，总比整页空白强。
   const refreshed = loading(fetch('/workspace/refresh').then(r => r.json()))
     .catch(() => null);
 
@@ -845,8 +846,7 @@
   // ── 仓库面板 ────────────────────────────────────
   (async function renderRepos() {
     try {
-      await refreshed;
-      const list = (await loading(fetch('/workspace/repoList').then(r => r.json()))).data || [];
+      const list = (await refreshed)?.data?.repoList || [];
       if (!list.length) return;
 
       document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';

@@ -250,7 +250,7 @@ class Workspace extends BaseController
    * data/ 下那几个 json 的路径
    *
    * 放在 nas-php/data 而不是 public/ 或 config/ 里：repos.json 是仓库清单、
-   * git-updates.json 和 repos-info.json 是统计出来的缓存，都是本机自己的东西，
+   * git-updates.json 是统计出来的缓存，都是本机自己的东西，
    * 没必要躺在 webroot 下被直接下走。
    */
   private function dataFile(string $name): string
@@ -290,19 +290,9 @@ class Workspace extends BaseController
   }
 
   /**
-   * GET /workspace/repoList
-   * 各仓库的提交数与最近一次提交日期，形如 [{name, count, last, ok}]。
-   * 同样读 /workspace/refresh 写出的 data/repos-info.json。
-   */
-  public function repoList()
-  {
-    return die_json(data: $this->readData('repos-info'));
-  }
-
-  /**
    * GET /workspace/refresh
-   * 重新统计各仓库的提交，写出 data/git-updates.json 和 data/repos-info.json，
-   * 供 updates()/repoList() 两个接口读给页面。
+   * 重新统计各仓库的提交，翻热力图用的每日提交数写出 data/git-updates.json；
+   * 各仓库自己的统计（失败态也要）没有落盘的必要，直接随这次响应返回。
    *
    * 这段原是 index() 在渲染视图前顺手做的，页面转静态后单独拆出来。
    * 和以前一样不要求登录：只读 git 日志和仓库名，写出的 json 里不含服务器路径。
@@ -310,7 +300,6 @@ class Workspace extends BaseController
   public function refresh()
   {
     $outputFile = $this->dataFile('git-updates');
-    $reposFile  = $this->dataFile('repos-info');
 
     // 确保 data 目录存在
     $dataDir = dirname($outputFile);
@@ -349,16 +338,10 @@ class Workspace extends BaseController
       }
     }
 
-    // 仓库列表始终写出（只含名字和数量，不含服务器路径），失败状态才能显示到页面上
-    file_put_contents(
-      $reposFile,
-      json_encode($repoStats, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
-    );
-
     // 一个仓库都没读成功时保留上一次的结果，避免把图清空
     if ($ok === 0) {
       trace('Workspace: 所有仓库都读取失败，保留上一次的统计结果', 'error');
-      return die_json(200);
+      return die_json(200, 'success', ['repoList' => $repoStats]);
     }
 
     ksort($counts);
@@ -373,7 +356,7 @@ class Workspace extends BaseController
       json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
     );
 
-    return die_json(200);
+    return die_json(200, 'success', ['repoList' => $repoStats]);
   }
 
   /**
