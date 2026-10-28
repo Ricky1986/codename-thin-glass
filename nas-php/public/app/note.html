@@ -916,12 +916,12 @@
 
               <button v-if="currentIsStarred" @click="unstar(); showActions = false" class="menu-item">取消加星</button>
 
-              <button @click="saveAsNew(); showActions = false" class="menu-item">转存为新笔记</button>
+              <button @click="showShortcuts = true; showActions = false" class="menu-item">快捷键</button>
 
               <!-- 新建但还没保存的笔记没有 id，也就没有历史，置灰 -->
               <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
 
-              <button @click="showShortcuts = true; showActions = false" class="menu-item">快捷键</button>
+              <button @click="saveAsNew(); showActions = false" class="menu-item">转存为新笔记</button>
             </div>
           </span>
 
