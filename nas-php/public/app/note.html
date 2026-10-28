@@ -324,6 +324,18 @@
       border: 1px solid rgba(255, 186, 92, .3);
     }
 
+    /* 冲突版本：别的设备写过、和本地这版撞上的那一版，标在历史条目右上角 */
+    .item-conflict {
+      flex-shrink: 0;
+      padding: 0 8px;
+      font-size: 11px;
+      line-height: 18px;
+      border-radius: 999px;
+      color: var(--danger);
+      background: rgba(255, 138, 128, .12);
+      border: 1px solid rgba(255, 138, 128, .3);
+    }
+
     .list-content {
       overflow: hidden;
     }
@@ -959,6 +971,9 @@
           <div v-for="item in history" :key="item.created_time" @click="previewHistory(item)" class="item">
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
+
+              <!-- 冲突时数据库里那版更新的内容，标出来免得和刚存下的混在一起 -->
+              <span v-if="Number(item.id) === Number(conflictWikilogId)" class="item-conflict">冲突</span>
             </div>
             <div class="list-content">
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -1086,6 +1101,8 @@
         history: [],
         // 历史版本正在请求；面板里靠它显示「加载中」
         historyLoading: false,
+        // 冲突时库里更新的那一版 wikilog id，历史面板里给它标「冲突」；没有冲突为 -1
+        conflictWikilogId: -1,
 
         // 「操作」下拉是否展开，纯前端状态，不落库
         showActions: false,
@@ -1290,6 +1307,7 @@
         this.currentIsStarred = false
         this.saveAble = false
         this.history = []
+        this.conflictWikilogId = -1
         this.historyPreview = null
 
         // 一并收起面板：新建时按钮是置灰的，留着开的面板就没有关闭入口了
@@ -1600,8 +1618,9 @@
         this.currentIsPinned = Number(item.is_pinned) === 1
         this.currentIsStarred = Number(item.is_starred) === 1
 
-        // 弹窗里是上一条笔记的版本，换笔记就关掉
+        // 弹窗里是上一条笔记的版本，换笔记就关掉；冲突标记也只属于上一条
         this.historyPreview = null
+        this.conflictWikilogId = -1
 
         // 面板开着时跟着换到新笔记的历史版本
         if (this.showHistory) {
@@ -1854,6 +1873,7 @@
 
         this.currentNoteId = -1
         this.currentWikilogId = -1
+        this.conflictWikilogId = -1
         this.save()
       },
 
@@ -1886,6 +1906,7 @@
 
           if (hasNewer) {
             // 本地也改过：两版都留着，自己这版存成新版本，再亮出历史让人自己挑
+            that.conflictWikilogId = Number(latest.id)
             that.doSave(true)
             return
           }
