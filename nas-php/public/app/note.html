@@ -1552,6 +1552,7 @@
         if (content === this.savedContent || !content.trim()) return
 
         const noteId = this.currentNoteId
+        const baseId = this.currentWikilogId
         let that = this
 
         // 不能直接调 save()：它的回调会把 currentNoteId / savedContent 写回成这条笔记，
@@ -1559,7 +1560,9 @@
         // 立刻切走是安全的
         $.post('/note/save', {
           note_id: noteId,
-          content: content
+          content: content,
+          base_id: baseId,
+          has_changes: 1
         }, function(res) {
           console.log(res)
           if (res.code !== 200) return
@@ -1853,56 +1856,36 @@
         this.save()
       },
 
-      // 保存前先问库里最新的版本：比本地这版新，说明别的设备/标签页在这期间写过
+      // 有没有冲突由后端判断：带上手里那一版的 id（base_id），
+      // 后端发现库里有更新的版本会返回 conflict，前端再决定怎么处理。
+      // 本地没改动时 has_changes=0，后端不写库，只把库里最新那版带回来。
       save() {
-        // 新建的笔记还没有版本可比，照常直接存
-        if (this.currentNoteId === -1) {
-          if (this.saveAble) this.doSave(false)
-          return
-        }
+        const noteId = this.currentNoteId
+        const hasChanges = this.saveAble
 
-        let that = this
+        // 新建的空笔记没有要存的，也不用去后端探测
+        if (noteId === -1 && !hasChanges) return
 
-        $.get('/note/latest', {
-          note_id: this.currentNoteId
-        }, function(res) {
-          console.log(res)
-          if (res.code !== 200) return
-
-          const latest = res.data
-          const hasNewer = latest && Number(latest.id) > Number(that.currentWikilogId)
-
-          if (hasNewer && !that.saveAble) {
-            // 本地没改动：直接把库里更新的那版换到编辑区
-            that.currentContent = latest.content
-            that.savedContent = latest.content
-            that.currentWikilogId = Number(latest.id)
-            return
-          }
-
-          if (hasNewer) {
-            // 本地也改过：两版都留着，自己这版存成新版本，再亮出历史让人自己挑
-            that.conflictWikilogId = Number(latest.id)
-            that.doSave(true)
-            return
-          }
-
-          if (that.saveAble) {
-            that.doSave(false)
-          }
-        })
-      },
-
-      // 真正提交保存。conflict 为真表示这次是冲突后的保存，存完要打开历史并提示
-      doSave(conflict) {
         let that = this
 
         $.post('/note/save', {
-          note_id: this.currentNoteId,
-          content: this.currentContent
+          note_id: noteId,
+          content: this.currentContent,
+          base_id: this.currentWikilogId,
+          has_changes: hasChanges ? 1 : 0
         }, function(res) {
           console.log(res)
-          if (res.code !== 200) return
+          if (res.code !== 200 || !res.data) return
+
+          // 本地没改动：有更新就把库里那版换进编辑区，否则什么也不做
+          if (!hasChanges) {
+            if (res.data.conflict) {
+              that.currentContent = res.data.content
+              that.savedContent = res.data.content
+              that.currentWikilogId = Number(res.data.id)
+            }
+            return
+          }
 
           that.currentNoteId = res.data.note_id
           that.currentWikilogId = Number(res.data.id)
@@ -1910,8 +1893,9 @@
           that.saveAble = false
           that.savedContent = that.currentContent
 
-          if (conflict) {
-            // 刚存的和别的设备写的那版都在历史里，让人自己决定留哪一版
+          if (res.data.conflict) {
+            // 后端已经存下了本地这版；把别处写的那版在历史里标出来，让人自己挑
+            that.conflictWikilogId = Number(res.data.conflict_wikilog_id)
             that.showHistory = true
             that.getHistory()
             layer.msg('产生冲突日志')

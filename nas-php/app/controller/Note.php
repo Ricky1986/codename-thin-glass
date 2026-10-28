@@ -126,6 +126,10 @@ SQL;
   }
 
 
+  // 保存，顺带判断有没有冲突：前端会传手里那一版的 id（base_id），
+  // 库里最新一版比它大，就说明这期间别的设备/标签页写过更新的内容。
+  // 冲突时照常存下本地这版，并把冲突版本的 id 一并返回，由前端负责提示和标注。
+  // has_changes=0 表示本地没改动、只是来探一下库里有没有更新，这种情况不写库。
   function save()
   {
     $userId = get_current_user_id();
@@ -135,15 +139,29 @@ SQL;
     $content = input('param.content');
     $noteId = input('param.note_id');
 
+    // 前端手里那一版的 id；不传（旧页面）就不做冲突判断
+    $baseId = input('param.base_id', null);
+    // 不传按有改动处理，保持旧页面「直接保存」的行为
+    $hasChanges = (int) input('param.has_changes', 1) === 1;
 
     $isCreate = $noteId === '-1' || $noteId === -1;
 
     if ($isCreate) {
+      // 新建的笔记没有版本可比；只是探测的话连笔记都不用建
+      if (!$hasChanges) {
+        die_json(data: [
+          'conflict' => false,
+          'conflict_wikilog_id' => null,
+        ]);
+      }
+
       $noteId = Db::name('vb_note')
         ->insertGetId([
           'created_time' => $now,
           'user_id' => $userId,
         ]);
+
+      $latest = null;
     } else {
       $existing = Db::name('vb_note')->where('id', $noteId)->find();
       if (!$existing) {
@@ -152,18 +170,37 @@ SQL;
       if ((int)$existing['user_id'] !== $userId) {
         die_json(403, '无权操作此笔记');
       }
+
+      // 最新一版按 id 取：created_time 是毫秒，并发时可能撞
+      $latest = Db::name('vb_note_wikilog')
+        ->where('note_id', $noteId)
+        ->order('id', 'desc')
+        ->find();
+    }
+
+    $conflict = $baseId !== null
+      && $latest
+      && (int)$latest['id'] > (int)$baseId;
+
+    $conflictInfo = [
+      'conflict' => $conflict,
+      'conflict_wikilog_id' => $conflict ? (int)$latest['id'] : null,
+    ];
+
+    // 本地没改动：不写库，只把库里最新那版带回去，前端自己决定要不要换进编辑区
+    if (!$hasChanges) {
+      die_json(data: array_merge($latest ?: [], $conflictInfo));
     }
 
     // 与最新一版内容相同就不再写新版本：改回原样再触发自动保存、或前端重复提交，
     // 都会在 wikilog 里堆出一串一模一样的版本，历史面板里全是噪音。
-    // 注意只跟「时间最大的那一版」比，所以先改了再改回来，仍然会存出新的一版。
-    $latest = Db::name('vb_note_wikilog')
-      ->where('note_id', $noteId)
-      ->order('created_time', 'desc')
-      ->find();
-
+    // 注意只跟「最新那一版」比，所以先改了再改回来，仍然会存出新的一版。
+    // 内容已经撞成一样就不算冲突，不然前端会白开一次历史面板。
     if ($latest && $latest['content'] === $content) {
-      die_json(code: 200, data: $latest);
+      die_json(data: array_merge($latest, [
+        'conflict' => false,
+        'conflict_wikilog_id' => null,
+      ]));
     }
 
     $data = [
@@ -178,7 +215,7 @@ SQL;
 
     if ($id) {
       $data['id'] = $id;
-      die_json(code: 200, data: $data);
+      die_json(data: array_merge($data, $conflictInfo));
     }
   }
 
@@ -202,31 +239,6 @@ SQL;
       ->where('note_id', $noteId)
       ->order('created_time', 'desc')
       ->select();
-
-    die_json(data: $data);
-  }
-
-
-  // 某条笔记在库里最新的那一版。前端保存前拿它的 id 跟本地的 currentWikilogId 比：
-  // 比它大就说明别的设备/标签页在这期间写过更新的内容，用来发现冲突
-  function latest()
-  {
-    $userId = get_current_user_id();
-
-    $noteId = input('param.note_id');
-
-    $note = Db::name('vb_note')->where('id', $noteId)->find();
-    if (!$note) {
-      die_json(404, '笔记不存在');
-    }
-    if ((int)$note['user_id'] !== $userId) {
-      die_json(403, '无权操作此笔记');
-    }
-
-    $data = Db::name('vb_note_wikilog')
-      ->where('note_id', $noteId)
-      ->order('id', 'desc')
-      ->find();
 
     die_json(data: $data);
   }
