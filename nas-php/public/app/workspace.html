@@ -519,6 +519,10 @@
   /* 仓库信息只有几行，模态框收窄才不像个空盒子 */
   .modal-mask.narrow .modal { max-width: 520px; }
 
+  /* 文件夹浏览器固定高度，翻目录时框不会跟着内容长短跳动 */
+  #disk-modal .modal { height: 70vh; }
+  #disk-modal .modal-body { flex: 1; min-height: 0; }
+
   /* ── 文件夹浏览器 ─────────────────────────────── */
   .folder-list {
     list-style: none;
