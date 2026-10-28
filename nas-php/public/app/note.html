@@ -956,7 +956,7 @@
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
               <!-- 冲突时数据库里那版更新的内容，标出来免得和刚存下的混在一起 -->
-              <span v-if="Number(item.id) === Number(conflictWikilogId)" class="item-conflict">由其他界面保存</span>
+              <span v-if="conflictWikilogIds.includes(Number(item.id))" class="item-conflict">由其他界面保存</span>
             </div>
             <div class="list-content">
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
@@ -1081,8 +1081,8 @@
         history: [],
         // 历史版本正在请求；面板里靠它显示「加载中」
         historyLoading: false,
-        // 冲突时库里更新的那一版 wikilog id，历史面板里给它标「由其他界面保存」；没有冲突为 -1
-        conflictWikilogId: -1,
+        // 冲突过的 wikilog id（库里比基线新的那些版本），历史面板里给它们标「由其他界面保存」
+        conflictWikilogIds: [],
 
         // 「操作」下拉是否展开，纯前端状态，不落库
         showActions: false,
@@ -1283,7 +1283,6 @@
         this.currentIsStarred = false
         this.saveAble = false
         this.history = []
-        this.conflictWikilogId = -1
         this.historyPreview = null
 
         // 一并收起面板：新建时按钮是置灰的，留着开的面板就没有关闭入口了
@@ -1597,9 +1596,8 @@
         this.currentIsPinned = Number(item.is_pinned) === 1
         this.currentIsStarred = Number(item.is_starred) === 1
 
-        // 弹窗里是上一条笔记的版本，换笔记就关掉；冲突标记也只属于上一条
+        // 弹窗里是上一条笔记的版本，换笔记就关掉
         this.historyPreview = null
-        this.conflictWikilogId = -1
 
         // 面板开着时跟着换到新笔记的历史版本
         if (this.showHistory) {
@@ -1852,7 +1850,6 @@
 
         this.currentNoteId = -1
         this.currentWikilogId = -1
-        this.conflictWikilogId = -1
         this.save()
       },
 
@@ -1895,7 +1892,7 @@
 
           if (res.data.conflict) {
             // 后端已经存下了本地这版；把别处写的那版在历史里标出来，让人自己挑
-            that.conflictWikilogId = Number(res.data.conflict_wikilog_id)
+            that.conflictWikilogIds.push(Number(res.data.conflict_wikilog_id))
             that.showHistory = true
             that.getHistory()
             layer.msg('产生冲突日志')
