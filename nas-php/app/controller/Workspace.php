@@ -247,11 +247,10 @@ class Workspace extends BaseController
   }
 
   /**
-   * data/ 下那几个 json 的路径
+   * data/ 下的 json 路径
    *
-   * 放在 nas-php/data 而不是 public/ 或 config/ 里：repos.json 是仓库清单、
-   * git-updates.json 是统计出来的缓存，都是本机自己的东西，
-   * 没必要躺在 webroot 下被直接下走。
+   * 放在 nas-php/data 而不是 public/ 或 config/ 里：repos.json 是仓库清单，
+   * 是本机自己的东西，没必要躺在 webroot 下被直接下走。
    */
   private function dataFile(string $name): string
   {
@@ -259,59 +258,19 @@ class Workspace extends BaseController
   }
 
   /**
-   * 读 data/ 下的缓存文件。
-   * 文件不在 / 内容坏了 / 解出来不是数组，一律当空数据返回，不抛异常：
-   * 这是随时能重新统计出来的缓存，坏一次不该让接口 500、页面打不开。
-   */
-  private function readData(string $name): array
-  {
-    $file = $this->dataFile($name);
-    if (!is_file($file)) return [];
-
-    $data = json_decode((string) file_get_contents($file), true);
-    if (!is_array($data)) {
-      trace("Workspace: data/{$name}.json 不是合法 JSON", 'error');
-      return [];
-    }
-
-    return $data;
-  }
-
-  /**
-   * GET /workspace/updates
-   * 各仓库合并后的每日提交数，形如 [{date, count}]，热力图主图用它。
-   *
-   * 数据由 /workspace/refresh 统计后写在 data/git-updates.json。
-   * 页面照旧先调 refresh 再调这里，所以 refresh 失败时读到的就是上一次的结果。
-   */
-  public function updates()
-  {
-    return die_json(data: $this->readData('git-updates'));
-  }
-
-  /**
    * GET /workspace/refresh
-   * 重新统计各仓库的提交，翻热力图用的每日提交数写出 data/git-updates.json；
-   * 各仓库自己的统计（失败态也要）没有落盘的必要，直接随这次响应返回。
+   * 重新统计各仓库的提交，一次返回页面要的两份数据：
+   * updates（合并后的每日提交数，热力图用）和 repoList（各仓库自己的统计，含失败态）。
    *
    * 这段原是 index() 在渲染视图前顺手做的，页面转静态后单独拆出来。
-   * 和以前一样不要求登录：只读 git 日志和仓库名，写出的 json 里不含服务器路径。
+   * 和以前一样不要求登录：只读 git 日志和仓库名，返回的内容里不含服务器路径。
    */
   public function refresh()
   {
-    $outputFile = $this->dataFile('git-updates');
-
-    // 确保 data 目录存在
-    $dataDir = dirname($outputFile);
-    if (!is_dir($dataDir)) {
-      mkdir($dataDir, 0755, true);
-    }
-
     // 逐个仓库取提交日期，合并统计成一张贡献图
     $repos = $this->repos();
     $counts = [];
     $repoStats = [];
-    $ok = 0;
 
     foreach ($repos as $repo) {
       [$rc, $raw, $err] = $this->git($repo['path'], ['log', '--format=%ad', '--date=short']);
@@ -323,7 +282,6 @@ class Workspace extends BaseController
         continue;
       }
 
-      $ok++;
       $dates = array_filter(explode("\n", trim($raw)));
       $repoStats[] = [
         'name'  => $repo['name'],
@@ -338,25 +296,14 @@ class Workspace extends BaseController
       }
     }
 
-    // 一个仓库都没读成功时保留上一次的结果，避免把图清空
-    if ($ok === 0) {
-      trace('Workspace: 所有仓库都读取失败，保留上一次的统计结果', 'error');
-      return die_json(200, 'success', ['repoList' => $repoStats]);
-    }
-
     ksort($counts);
 
-    $result = [];
+    $updates = [];
     foreach ($counts as $date => $count) {
-      $result[] = ['date' => $date, 'count' => $count];
+      $updates[] = ['date' => $date, 'count' => $count];
     }
 
-    file_put_contents(
-      $outputFile,
-      json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
-    );
-
-    return die_json(200, 'success', ['repoList' => $repoStats]);
+    return die_json(200, 'success', ['updates' => $updates, 'repoList' => $repoStats]);
   }
 
   /**

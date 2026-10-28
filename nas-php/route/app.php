@@ -57,9 +57,6 @@ Route::get('workspace/repo', 'Workspace/repo');
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
 
-// updates 是单词，自动路由也认，写出来是为了和上面几个排在一起
-Route::get('workspace/updates', 'Workspace/updates');
-
 // tiku 的 list/save/modules 都是单词，自动路由就够了；驼峰的那几个得显式注册
 Route::post('tiku/saveModule', 'Tiku/saveModule');
 Route::post('tiku/updateModule', 'Tiku/updateModule');
