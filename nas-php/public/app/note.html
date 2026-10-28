@@ -336,6 +336,18 @@
       border: 1px solid rgba(255, 138, 128, .3);
     }
 
+    /* 调试模式下，列表条目右下角显示这条笔记的 note_id / wikilog_id */
+    .item-debug {
+      position: absolute;
+      right: 8px;
+      bottom: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1;
+      color: var(--faint);
+      pointer-events: none;
+    }
+
     .list-content {
       overflow: hidden;
     }
@@ -808,6 +820,21 @@
       /* 滚动条常驻占位，宽度始终和高亮层对得上 */
       scrollbar-gutter: stable;
     }
+
+    /* 调试模式标记：右下角常驻一小块，提示当前正在调试 */
+    .debug-badge {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 90;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #fff;
+      background: var(--accent);
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(91, 141, 239, .35);
+      pointer-events: none;
+    }
   </style>
 </head>
 
@@ -859,6 +886,9 @@
               <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
               <div class="note-line-two" v-html="highlightText(previewLineTwo(item.content))"></div>
             </div>
+
+            <!-- 调试模式：右下角显示这条笔记的 note_id / wikilog_id -->
+            <span v-if="debugMode" class="item-debug">id: {{ item.note_id }}, wikilog_id: {{ item.wikilog_id }}</span>
           </div>
           <!-- item 结束 -->
         </div>
@@ -881,6 +911,9 @@
           <div class="note-line-one">{{ previewLineOne(item.content) }}</div>
           <div class="note-line-two" v-html="highlightText(previewLineTwo(item.content))"></div>
         </div>
+
+        <!-- 调试模式：右下角显示这条笔记的 note_id / wikilog_id -->
+        <span v-if="debugMode" class="item-debug">id: {{ item.note_id }}, wikilog_id: {{ item.wikilog_id }}</span>
       </div>
       <!-- item 结束 -->
 
@@ -922,6 +955,8 @@
               <button @click="toggleHistory(); showActions = false" class="menu-item" :class="{'menu-item-disabled': currentNoteId === -1}">{{ showHistory ? '隐藏历史版本' : '显示历史版本' }}</button>
 
               <button @click="saveAsNew(); showActions = false" class="menu-item">转存为新笔记</button>
+
+              <button @click="debugMode = true; showActions = false" class="menu-item">调试模式</button>
             </div>
           </span>
 
@@ -1026,6 +1061,9 @@
       </div>
     </div>
   </div>
+
+  <!-- 调试模式标记 -->
+  <div v-if="debugMode" class="debug-badge">调试模式</div>
 </body>
 <script src="//static.class4ever.com/vuejs/v3.0.2/vue.global.prod.js"></script>
 <script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
@@ -1089,6 +1127,9 @@
 
         // 快捷键说明弹窗是否打开，纯前端状态，不落库
         showShortcuts: false,
+
+        // 调试模式是否开启，纯前端状态，不落库
+        debugMode: false,
 
         // 正在弹窗查看的历史版本，null 表示弹窗没开
         historyPreview: null,
