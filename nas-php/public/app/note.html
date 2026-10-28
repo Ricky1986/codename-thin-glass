@@ -737,23 +737,6 @@
       text-align: right;
     }
 
-    /* 轻提示：底部居中，两秒后自己消失 */
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 40px;
-      z-index: 200;
-      transform: translateX(-50%);
-      padding: 9px 18px;
-      font-size: 13px;
-      color: var(--text);
-      background: var(--panel-2);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
-      pointer-events: none;
-    }
-
     /* 编辑区外框：背景和边框放这儿，textarea 本身透明，下面的高亮层才透得出来 */
     .editor {
       position: relative;
@@ -1043,9 +1026,6 @@
       </div>
     </div>
   </div>
-
-  <!-- 轻提示：这页的 layer.msg 不生成元素，自己弹一个 -->
-  <div v-if="toastText" class="toast">{{ toastText }}</div>
 </body>
 <script src="//static.class4ever.com/vuejs/v3.0.2/vue.global.prod.js"></script>
 <script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
@@ -1115,10 +1095,6 @@
 
         // 复制按钮是否处于「已复制」的短暂反馈态
         copied: false,
-
-        // 轻提示的文字和定时器；这页的 layer.msg 是坏的（不生成元素），自己弹一个
-        toastText: '',
-        toastTimer: null,
       }
     },
 
@@ -1938,21 +1914,12 @@
             // 刚存的和别的设备写的那版都在历史里，让人自己决定留哪一版
             that.showHistory = true
             that.getHistory()
-            that.toast('产生冲突日志')
+            layer.msg('产生冲突日志')
           } else if (that.showHistory) {
             // 刚存下的这版也要出现在历史里
             that.getHistory()
           }
         })
-      },
-
-      //轻提示：两秒后自动消失
-      toast(text) {
-        this.toastText = text
-        clearTimeout(this.toastTimer)
-        this.toastTimer = setTimeout(() => {
-          this.toastText = ''
-        }, 2000)
       }
     }
 
