@@ -61,6 +61,29 @@
     color: #58a6ff;
   }
 
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .ghost-btn {
+    padding: 5px 11px;
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #c9d1d9;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .ghost-btn:hover {
+    background: #30363d;
+    border-color: #8b949e;
+    color: #e6edf3;
+  }
+
   /* 左侧仓库窄栏 */
   .repo-panel {
     flex: none;
@@ -496,6 +519,35 @@
   /* 仓库信息只有几行，模态框收窄才不像个空盒子 */
   .modal-mask.narrow .modal { max-width: 520px; }
 
+  /* ── 文件夹浏览器 ─────────────────────────────── */
+  .folder-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .folder-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #c9d1d9;
+    cursor: pointer;
+    word-break: break-all;
+  }
+
+  .folder-item:hover { background: #1c2128; color: #e6edf3; }
+
+  .folder-icon { flex: none; }
+
+  .folder-empty {
+    padding: 4px 0;
+    font-size: 12px;
+    color: #8b949e;
+  }
+
   .muted { color: #8b949e; }
 
   /* diff */
@@ -560,7 +612,10 @@
 <div class="container">
   <div class="header">
     <h2>📊 提交记录</h2>
-    <div class="total" id="total-info"></div>
+    <div class="header-right">
+      <div class="total" id="total-info"></div>
+      <button class="ghost-btn" id="disk-btn">🗂 浏览文件夹</button>
+    </div>
   </div>
 
   <div class="layout">
@@ -608,6 +663,17 @@
     </div>
     <div class="modal-meta" id="modal-meta"></div>
     <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div class="modal-mask narrow" id="disk-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>🗂 浏览文件夹</h3>
+      <button class="modal-close" id="disk-close" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="modal-meta" id="disk-path"></div>
+    <div class="modal-body" id="disk-body"></div>
   </div>
 </div>
 
@@ -742,6 +808,58 @@
   document.getElementById('modal-close').addEventListener('click', closeModal);
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  // ── 文件夹浏览器 ─────────────────────────────────
+  // 只列子文件夹，不读文件内容；数据来自 GET /workspace/dirs。
+  // 首次打开不带 path，后端从站点所在磁盘的根开始。
+  const diskModal = document.getElementById('disk-modal');
+  const $diskPath = document.getElementById('disk-path');
+  const $diskBody = document.getElementById('disk-body');
+
+  function closeDisk() {
+    diskModal.style.display = 'none';
+  }
+
+  document.getElementById('disk-btn').addEventListener('click', () => {
+    diskModal.style.display = 'flex';
+    loadDir('');
+  });
+
+  document.getElementById('disk-close').addEventListener('click', closeDisk);
+  diskModal.addEventListener('click', e => { if (e.target === diskModal) closeDisk(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDisk(); });
+
+  async function loadDir(path) {
+    $diskBody.innerHTML = '<div class="day-status">加载中…</div>';
+    try {
+      const url = '/workspace/dirs' + (path ? '?path=' + encodeURIComponent(path) : '');
+      const json = await loading(fetch(url).then(r => r.json()));
+      if (json.code !== 200) throw new Error(json.msg || '读取失败');
+      renderDir(json.data);
+    } catch (e) {
+      $diskPath.textContent = path;
+      $diskBody.innerHTML = `<div class="diff-note error">${esc(e.message)}</div>`;
+    }
+  }
+
+  function renderDir(d) {
+    $diskPath.innerHTML = `<code>${esc(d.path)}</code>`;
+
+    const rows = d.dirs.map(dir =>
+      `<li class="folder-item" data-path="${esc(dir.path)}"><span class="folder-icon">📁</span>${esc(dir.name)}</li>`
+    );
+    if (d.parent) {
+      rows.unshift(`<li class="folder-item" data-path="${esc(d.parent)}"><span class="folder-icon">⬆️</span>上一级</li>`);
+    }
+
+    $diskBody.innerHTML = rows.length
+      ? `<ul class="folder-list">${rows.join('')}</ul>`
+      : '<div class="folder-empty">这个目录下没有子文件夹</div>';
+
+    $diskBody.querySelectorAll('.folder-item').forEach(li => {
+      li.addEventListener('click', () => loadDir(li.dataset.path));
+    });
+  }
 
   function renderDiff(files) {
     if (!files.length) return '<div class="diff-note">这次提交没有文件改动</div>';

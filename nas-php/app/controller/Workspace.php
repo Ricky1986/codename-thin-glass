@@ -307,6 +307,65 @@ class Workspace extends BaseController
   }
 
   /**
+   * GET /workspace/dirs?path=...
+   * 列出站点所在磁盘上某个目录的子文件夹，工作台的文件夹浏览器用它。
+   *
+   * 不传 path 就从盘符根开始（Windows 的 D:\、类 Unix 的 /）。
+   * 只回文件夹名和路径，不读文件内容；realpath 会把 .. 和符号链接解析掉，
+   * 越界不了 —— 但这也意味着这个接口能看到整块盘，页面本身又不要求登录，
+   * 和 day()/commit() 放一起只当它是只读信息。
+   */
+  public function dirs()
+  {
+    $path = trim((string)input('param.path', ''));
+    $real = realpath($path === '' ? $this->diskRoot() : $path);
+
+    if ($real === false || !is_dir($real)) {
+      return die_json(400, '目录不存在或不可读');
+    }
+
+    $entries = @scandir($real);
+    if ($entries === false) {
+      return die_json(400, '目录不可读');
+    }
+
+    $dirs = [];
+    foreach ($entries as $name) {
+      if ($name === '.' || $name === '..') continue;
+      $child = $real . DIRECTORY_SEPARATOR . $name;
+      if (!is_dir($child)) continue;
+      $dirs[] = ['name' => $name, 'path' => $child];
+    }
+
+    // 大小写不敏感排序，Windows 和 NAS 上的结果一致
+    usort($dirs, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+
+    $parent = dirname($real);
+    return die_json(200, 'success', [
+      'path'   => $real,
+      'parent' => $parent === $real ? null : $parent,
+      'dirs'   => $dirs,
+    ]);
+  }
+
+  /**
+   * 站点所在的那个盘的根目录：逐级往上退到 dirname 不再变化为止。
+   * Windows 上是 D:\ 这样，类 Unix 上是 /。
+   */
+  private function diskRoot(): string
+  {
+    $root = realpath($this->appRepoRoot());
+    if ($root === false) return DIRECTORY_SEPARATOR;
+
+    $parent = dirname($root);
+    while ($parent !== $root) {
+      $root = $parent;
+      $parent = dirname($root);
+    }
+    return $root;
+  }
+
+  /**
    * GET /workspace/repo?name=thin-glass
    * 单个仓库的概况：当前分支、提交总数、最近一次提交、远程地址。
    *
