@@ -1566,6 +1566,12 @@
           console.log(res)
           if (res.code !== 200) return
 
+          // 切走前的保存也可能撞上别处写的新版本：只记标记、提示一声，不在这里开历史面板
+          if (res.data && res.data.conflict) {
+            that.conflictWikilogIds.push(Number(res.data.conflict_wikilog_id))
+            layer.msg('产生冲突日志')
+          }
+
           if (noteId === -1) {
             // 新建的这条刚落到库里，本地列表里还没有它，重新拉一遍才看得见
             that.getList()
