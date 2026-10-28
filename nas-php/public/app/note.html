@@ -1619,6 +1619,7 @@
           } else {
             // 只把这条的预览换成刚存的内容，不走 getList：别把正在往下翻的列表弹回顶部
             that.setListItemContent(noteId, content)
+            that.setListItemWikilogId(noteId, res.data.id)
           }
         })
       },
@@ -1817,6 +1818,13 @@
         if (item) item.content = content
       },
 
+      //就地换列表里某条的 wikilog_id：保存后 base_id 得跟着走，别停在旧版本上
+      setListItemWikilogId(noteId, wikilogId) {
+        const item = this.list.find(i => Number(i.note_id) === Number(noteId))
+
+        if (item) item.wikilog_id = Number(wikilogId)
+      },
+
       //展开/收起「操作」下拉
       toggleActions() {
         // 新建但还没保存的笔记没有 id，置顶/加星/历史都落不到实处；按钮是置灰的，这里再挡一道
@@ -1927,12 +1935,16 @@
               that.currentContent = res.data.content
               that.savedContent = res.data.content
               that.currentWikilogId = Number(res.data.id)
+              that.setListItemContent(res.data.note_id, res.data.content)
+              that.setListItemWikilogId(res.data.note_id, res.data.id)
             }
             return
           }
 
           that.currentNoteId = res.data.note_id
           that.currentWikilogId = Number(res.data.id)
+          that.setListItemContent(res.data.note_id, res.data.content)
+          that.setListItemWikilogId(res.data.note_id, res.data.id)
           that.getList()
           that.saveAble = false
           that.savedContent = that.currentContent
