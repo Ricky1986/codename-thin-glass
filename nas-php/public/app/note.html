@@ -725,6 +725,23 @@
       text-align: right;
     }
 
+    /* 轻提示：底部居中，两秒后自己消失 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 40px;
+      z-index: 200;
+      transform: translateX(-50%);
+      padding: 9px 18px;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
+      pointer-events: none;
+    }
+
     /* 编辑区外框：背景和边框放这儿，textarea 本身透明，下面的高亮层才透得出来 */
     .editor {
       position: relative;
@@ -1011,6 +1028,9 @@
       </div>
     </div>
   </div>
+
+  <!-- 轻提示：这页的 layer.msg 不生成元素，自己弹一个 -->
+  <div v-if="toastText" class="toast">{{ toastText }}</div>
 </body>
 <script src="//static.class4ever.com/vuejs/v3.0.2/vue.global.prod.js"></script>
 <script src="//static.class4ever.com/jquery/jquery-3.6.0.min.js"></script>
@@ -1049,6 +1069,8 @@
         editorScrollLeft: 0,
 
         currentNoteId: -1,
+        // 当前笔记正在编辑的那一版 wikilog 的 id；还没存过 / 新建笔记时为 -1
+        currentWikilogId: -1,
         currentContent: '',
         // 上次保存（或刚打开）时的内容，用来判断编辑区是不是真的改过
         savedContent: '',
@@ -1076,6 +1098,10 @@
 
         // 复制按钮是否处于「已复制」的短暂反馈态
         copied: false,
+
+        // 轻提示的文字和定时器；这页的 layer.msg 是坏的（不生成元素），自己弹一个
+        toastText: '',
+        toastTimer: null,
       }
     },
 
@@ -1257,6 +1283,7 @@
         this.saveBeforeSwitch()
 
         this.currentNoteId = -1
+        this.currentWikilogId = -1
         this.currentContent = ''
         this.savedContent = ''
         this.currentIsPinned = false
@@ -1566,6 +1593,8 @@
 
         this.saveAble = false
         this.currentNoteId = item.note_id
+        // 列表带的是这条笔记最新版本的 id，保存前拿它判断库里有没有被别处写过更新的版本
+        this.currentWikilogId = Number(item.wikilog_id)
         this.currentContent = item.content
         this.savedContent = item.content
         this.currentIsPinned = Number(item.is_pinned) === 1
@@ -1824,33 +1853,85 @@
         this.currentIsStarred = false
 
         this.currentNoteId = -1
+        this.currentWikilogId = -1
         this.save()
       },
 
+      // 保存前先问库里最新的版本：比本地这版新，说明别的设备/标签页在这期间写过
       save() {
+        // 新建的笔记还没有版本可比，照常直接存
+        if (this.currentNoteId === -1) {
+          if (this.saveAble) this.doSave(false)
+          return
+        }
 
-        if (!this.saveAble) return
+        let that = this
 
+        $.get('/note/latest', {
+          note_id: this.currentNoteId
+        }, function(res) {
+          console.log(res)
+          if (res.code !== 200) return
+
+          const latest = res.data
+          const hasNewer = latest && Number(latest.id) > Number(that.currentWikilogId)
+
+          if (hasNewer && !that.saveAble) {
+            // 本地没改动：直接把库里更新的那版换到编辑区
+            that.currentContent = latest.content
+            that.savedContent = latest.content
+            that.currentWikilogId = Number(latest.id)
+            return
+          }
+
+          if (hasNewer) {
+            // 本地也改过：两版都留着，自己这版存成新版本，再亮出历史让人自己挑
+            that.doSave(true)
+            return
+          }
+
+          if (that.saveAble) {
+            that.doSave(false)
+          }
+        })
+      },
+
+      // 真正提交保存。conflict 为真表示这次是冲突后的保存，存完要打开历史并提示
+      doSave(conflict) {
         let that = this
 
         $.post('/note/save', {
           note_id: this.currentNoteId,
           content: this.currentContent
         }, function(res) {
-          // alert(333)
           console.log(res)
-          if (res.code === 200) {
-            that.currentNoteId = res.data.note_id
-            that.getList()
-            that.saveAble = false
-            that.savedContent = that.currentContent
+          if (res.code !== 200) return
 
+          that.currentNoteId = res.data.note_id
+          that.currentWikilogId = Number(res.data.id)
+          that.getList()
+          that.saveAble = false
+          that.savedContent = that.currentContent
+
+          if (conflict) {
+            // 刚存的和别的设备写的那版都在历史里，让人自己决定留哪一版
+            that.showHistory = true
+            that.getHistory()
+            that.toast('产生冲突日志')
+          } else if (that.showHistory) {
             // 刚存下的这版也要出现在历史里
-            if (that.showHistory) {
-              that.getHistory()
-            }
+            that.getHistory()
           }
         })
+      },
+
+      //轻提示：两秒后自动消失
+      toast(text) {
+        this.toastText = text
+        clearTimeout(this.toastTimer)
+        this.toastTimer = setTimeout(() => {
+          this.toastText = ''
+        }, 2000)
       }
     }
 

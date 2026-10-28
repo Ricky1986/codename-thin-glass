@@ -74,6 +74,7 @@ SQL;
     SELECT
       note.id AS note_id,
       note.created_time,
+      wikilog.id AS wikilog_id,
       wikilog.created_time AS updated_time,
       wikilog.content,
       note.is_pinned,
@@ -171,10 +172,12 @@ SQL;
       'created_time' => $now
     ];
 
-    $res = Db::name('vb_note_wikilog')
-      ->insert($data);
+    // 前端要靠这一版的 id 判断之后库里有没有更新的版本，所以得把插入后的 id 一并返回
+    $id = Db::name('vb_note_wikilog')
+      ->insertGetId($data);
 
-    if ($res) {
+    if ($id) {
+      $data['id'] = $id;
       die_json(code: 200, data: $data);
     }
   }
@@ -199,6 +202,31 @@ SQL;
       ->where('note_id', $noteId)
       ->order('created_time', 'desc')
       ->select();
+
+    die_json(data: $data);
+  }
+
+
+  // 某条笔记在库里最新的那一版。前端保存前拿它的 id 跟本地的 currentWikilogId 比：
+  // 比它大就说明别的设备/标签页在这期间写过更新的内容，用来发现冲突
+  function latest()
+  {
+    $userId = get_current_user_id();
+
+    $noteId = input('param.note_id');
+
+    $note = Db::name('vb_note')->where('id', $noteId)->find();
+    if (!$note) {
+      die_json(404, '笔记不存在');
+    }
+    if ((int)$note['user_id'] !== $userId) {
+      die_json(403, '无权操作此笔记');
+    }
+
+    $data = Db::name('vb_note_wikilog')
+      ->where('note_id', $noteId)
+      ->order('id', 'desc')
+      ->find();
 
     die_json(data: $data);
   }
