@@ -813,6 +813,12 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
+  // 热力图滚到最右端（最新的日子）
+  const graphWrapper = document.querySelector('.graph-wrapper');
+  function scrollGraphToRight() {
+    graphWrapper.scrollLeft = graphWrapper.scrollWidth;
+  }
+
   // ── 文件夹浏览器 ─────────────────────────────────
   // 只列子文件夹，不读文件内容；数据来自 GET /workspace/dirs。
   // 首次打开不带 path，后端从站点所在磁盘的根开始。
@@ -1073,6 +1079,9 @@
       grid.appendChild(cell);
     }
   }
+
+  // 格子铺完后再等 10ms 滚，此时 scrollWidth 才是最终值
+  setTimeout(scrollGraphToRight, 10);
 })();
 </script>
 
