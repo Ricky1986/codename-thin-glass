@@ -6,7 +6,7 @@ use app\BaseController;
 use think\facade\Db;
 
 /**
- * 账号系统的注册方式，存在 vb_option.account_mode 一行里。
+ * 账号系统的注册方式，存在 vb_system_option.account_mode 一行里。
  *
  * 目前只有设置页在读写它，还没有哪段注册逻辑消费这个值。
  */
@@ -64,14 +64,14 @@ class Account extends BaseController
         $before = $this->currentMode();
 
         try {
-            $exists = Db::name('vb_option')->where('key', self::OPTION_KEY)->find();
+            $exists = Db::name('vb_system_option')->where('key', self::OPTION_KEY)->find();
 
             if ($exists) {
                 // 用 where('key') 而不是 where('id')：万一表里已有重复行，
                 // 这样能把同 key 的所有行一起刷成新值（自愈），同 Manage::save
-                Db::name('vb_option')->where('key', self::OPTION_KEY)->update(['value' => $mode]);
+                Db::name('vb_system_option')->where('key', self::OPTION_KEY)->update(['value' => $mode]);
             } else {
-                Db::name('vb_option')->insert(['key' => self::OPTION_KEY, 'value' => $mode]);
+                Db::name('vb_system_option')->insert(['key' => self::OPTION_KEY, 'value' => $mode]);
             }
         } catch (\Throwable $e) {
             trace('account/save failed: ' . $e->getMessage(), 'error');

@@ -8,7 +8,7 @@ use think\facade\Db;
 class Manage extends BaseController
 {
     // 只允许改这两行。key 名绝不能从请求参数取，
-    // 否则等于开放 vb_option 任意行的写入（包括 site_uri / domain 等）
+    // 否则等于开放 vb_system_option 任意行的写入（包括 site_uri / domain 等）
     private const OPTION_KEYS = ['instance_name', 'instance_icon'];
     private const NAME_MAX = 40;
     private const ICON_MAX = 255;
@@ -77,15 +77,15 @@ class Manage extends BaseController
 
         try {
             foreach ($save as $k => $v) {
-                $exists = Db::name('vb_option')->where('key', $k)->find();
+                $exists = Db::name('vb_system_option')->where('key', $k)->find();
 
                 if ($exists) {
                     // 用 where('key') 而不是 where('id')：万一表里已有重复行，
                     // 这样能把同 key 的所有行一起刷成新值（自愈）。只改一行的话，
                     // 另一行留着旧值，下次 load 读到哪行全看 MySQL 心情
-                    Db::name('vb_option')->where('key', $k)->update(['value' => $v]);
+                    Db::name('vb_system_option')->where('key', $k)->update(['value' => $v]);
                 } else {
-                    Db::name('vb_option')->insert(['key' => $k, 'value' => $v]);
+                    Db::name('vb_system_option')->insert(['key' => $k, 'value' => $v]);
                 }
             }
         } catch (\Throwable $e) {

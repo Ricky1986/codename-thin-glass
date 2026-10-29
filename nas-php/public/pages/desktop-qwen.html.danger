@@ -170,7 +170,7 @@
       position: absolute;
       inset: 0;
       visibility: hidden;
-      /* 壁纸由 JS 从 vb_option.wallpaper_index 取回来才刷（见文件末尾）。
+      /* 壁纸由 JS 从 vb_system_option.wallpaper_index 取回来才刷（见文件末尾）。
          这里不写死任何一张：写死了每次进桌面会先铺那张、接口回来再换成用户
          存的，一眼就看见换了。transition 也不写在这儿 —— 刷首张必须立即生效 */
     }
@@ -1728,7 +1728,7 @@
     // ==========================================================================
     // 3. 壁纸
     // ==========================================================================
-    // 当前是第几张存在 vb_option.wallpaper_index（和站名同一张表）。
+    // 当前是第几张存在 vb_system_option.wallpaper_index（和站名同一张表）。
     // ⚠ 前 3 张必须与旧版逐字一致、顺序不变：那个下标是持久化在库里的，
     //   旧版桌面和本页共用同一个值，改前面这几张会让老用户存的下标指向别的图。
     //   新增一律往后追加。
@@ -1824,7 +1824,7 @@
     // ==========================================================================
 
     // ---- 5.1 站名 + 站点图标 ----
-    // 都存在 vb_option，设置页的「站点管理」tab 改的就是它们。只在加载时取一次：
+    // 都存在 vb_system_option，设置页的「站点管理」tab 改的就是它们。只在加载时取一次：
     // 不常变，没必要轮询；改完由设置页那边 postMessage 推过来（见第 12 节）
     var DEFAULT_INSTANCE_NAME = '可类云'; // 库里没配 instance_name 时的兜底，沿用旧版
     var brandEl = $('brand'), bnameEl = $('bname');
@@ -1850,7 +1850,7 @@
       faviconLink.href = url;
     }
 
-    // 站点图标存在 vb_option.instance_icon，值是一条站内图片路径
+    // 站点图标存在 vb_system_option.instance_icon，值是一条站内图片路径
     //（Manage::normalizeIcon 只让存站内路径，外链和引号在保存时就被挡掉了）。
     // 空串 = 没配过，那就什么都不换，按钮上原来那个 🪟 留着当兜底
     function setInstanceIcon(v) {

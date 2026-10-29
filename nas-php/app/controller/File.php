@@ -17,7 +17,7 @@ class File extends BaseController
   /** 每页条数，页码条那边也是照这个算的 */
   const PER_PAGE = 20;
 
-  /** 全站文件总数的缓存：vb_option 里 key 为 file_total 的一行，refreshTotal() 写，list() 读 */
+  /** 全站文件总数的缓存：vb_system_option 里 key 为 file_total 的一行，refreshTotal() 写，list() 读 */
   const TOTAL_KEY = 'file_total';
 
   /**
@@ -96,7 +96,7 @@ class File extends BaseController
 
   /**
    * GET /file/refreshTotal
-   * 重新数一遍 vb_file，把总数写进 vb_option 的 file_total 一行。
+   * 重新数一遍 vb_file，把总数写进 vb_system_option 的 file_total 一行。
    *
    * 文件是外部系统传进去的，这边没有上传/删除的钩子，所以什么时候刷新只能由外面定 ——
    * 跟 /workspace/refresh 一个路子。没人调就一直用旧值。
@@ -107,12 +107,12 @@ class File extends BaseController
 
     // 用 where('key') 而不是 where('id')：同 key 若有重复行一起刷成新值（自愈），
     // 否则另一行留着旧值，读的时候拿到哪行全看 MySQL 心情（同 Desktop::saveWallpaper）
-    $exists = Db::name('vb_option')->where('key', self::TOTAL_KEY)->find();
+    $exists = Db::name('vb_system_option')->where('key', self::TOTAL_KEY)->find();
 
     if ($exists) {
-      Db::name('vb_option')->where('key', self::TOTAL_KEY)->update(['value' => (string) $total]);
+      Db::name('vb_system_option')->where('key', self::TOTAL_KEY)->update(['value' => (string) $total]);
     } else {
-      Db::name('vb_option')->insert(['key' => self::TOTAL_KEY, 'value' => (string) $total]);
+      Db::name('vb_system_option')->insert(['key' => self::TOTAL_KEY, 'value' => (string) $total]);
     }
 
     return die_json(200, 'success', ['total' => $total]);

@@ -15,7 +15,7 @@ use think\facade\Db;
  * 挂载点只能是 public 里的子目录 —— 路径里既不许有 ..，也不接受绝对路径，
  * 所以最坏情况也不过是把 public 下的目录挂进来，读不到 public 外面的东西。
  *
- * 配置存在 vb_option 的 mount_disks 一行里，值是挂载点数组的 JSON。
+ * 配置存在 vb_system_option 的 mount_disks 一行里，值是挂载点数组的 JSON。
  */
 class Mount extends BaseController
 {
@@ -128,14 +128,14 @@ class Mount extends BaseController
 
         try {
             $json   = json_encode($save, JSON_UNESCAPED_UNICODE);
-            $exists = Db::name('vb_option')->where('key', self::OPTION_KEY)->find();
+            $exists = Db::name('vb_system_option')->where('key', self::OPTION_KEY)->find();
 
             if ($exists) {
                 // 用 where('key') 而不是 where('id')：表里万一有重复行，一起刷掉（自愈），
                 // 同 Manage::save
-                Db::name('vb_option')->where('key', self::OPTION_KEY)->update(['value' => $json]);
+                Db::name('vb_system_option')->where('key', self::OPTION_KEY)->update(['value' => $json]);
             } else {
-                Db::name('vb_option')->insert(['key' => self::OPTION_KEY, 'value' => $json]);
+                Db::name('vb_system_option')->insert(['key' => self::OPTION_KEY, 'value' => $json]);
             }
         } catch (\Throwable $e) {
             trace('mount/save failed: ' . $e->getMessage(), 'error');

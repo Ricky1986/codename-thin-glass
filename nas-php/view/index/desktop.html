@@ -41,7 +41,7 @@
       font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       user-select: none;
       -webkit-user-select: none;
-      /* 桌面页的底。真实壁纸是 JS 从 vb_option 取回来刷在 #desktop 上的(见文件
+      /* 桌面页的底。真实壁纸是 JS 从 vb_system_option 取回来刷在 #desktop 上的(见文件
          末尾),在那之前、以及首屏整个藏着的这段时间(见 #desktop 的 visibility),
          露出来的就是这一层。给深色而不是留给浏览器默认的白 —— 那会白一下 */
       background: #14161c;
@@ -76,7 +76,7 @@
     }
 
     /* ===== 壁纸 =====
-       这里不写任何一张具体的壁纸:真实那张由 JS 从 vb_option.wallpaper_index
+       这里不写任何一张具体的壁纸:真实那张由 JS 从 vb_system_option.wallpaper_index
        取回来才刷(见文件末尾)。写死一张的话每次进桌面都先把那张铺上、等接口
        回来再换成用户存的那张,一眼就能看见换了。
        在它刷上之前不显示任何东西:启动那几个接口都回来了才由 bootReady 放出来
@@ -397,7 +397,7 @@
       visibility: visible;
     }
 
-    /* 站点图标（vb_option.instance_icon，设置页「站点管理」tab 改的就是它）。
+    /* 站点图标（vb_system_option.instance_icon，设置页「站点管理」tab 改的就是它）。
        藏/放的规矩跟上面的站名一模一样：同一个接口一起回来，一起放出来，
        不然会先闪一下那个 🪟 兜底再换成真图标。
        用 visibility 而不是 display：留占位，图标出现时不会把站名挤着挪一下 */
@@ -1408,7 +1408,7 @@
       faviconLink.href = url;
     }
 
-    // 站点图标存在 vb_option.instance_icon，值是一条站内图片路径（Manage::normalizeIcon
+    // 站点图标存在 vb_system_option.instance_icon，值是一条站内图片路径（Manage::normalizeIcon
     // 只让存站内路径，外链和引号那些在保存时就被挡掉了）。
     // 空串 = 没配过，那就什么都不换，按钮上原来那个 🪟 留着当兜底 ——
     // 跟站名的兜底是同一个规矩：库里给空，展示层才决定拿什么顶上。
@@ -1430,7 +1430,7 @@
       brandIcon.classList.add('ready'); // 藏着的那份样式放出来，见 .brand-icon 的 visibility
     }
 
-    // 站名和图标都存在 vb_option，设置页的「站点管理」tab 改的就是它们。
+    // 站名和图标都存在 vb_system_option，设置页的「站点管理」tab 改的就是它们。
     // 只在页面加载时取一次：它们不常变，没必要轮询；改完由设置页那边 postMessage 推过来。
     // 取不到就退回默认名和兜底图标，不弹提示 —— 任务栏少个名字不值得打断整个桌面。
     (function() {
@@ -2307,7 +2307,7 @@
     }
 
     // ===== 壁纸 =====
-    // 当前是第几张存在 vb_option.wallpaper_index（和站名同一张表，见 /desktop/loadInstanceName）。
+    // 当前是第几张存在 vb_system_option.wallpaper_index（和站名同一张表，见 /desktop/loadInstanceName）。
     // 读写都不弹提示：换壁纸当场就生效了，存不上只当这次没记住。
     // 淡入淡出也挂在这条路上、不写在 CSS 里：进页面刷首张走的是同一个 background
     // 赋值，写进 CSS 会把那次也带上，而首张必须立即生效（见 #desktop 那条）。

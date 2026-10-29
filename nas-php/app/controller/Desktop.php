@@ -11,7 +11,7 @@ class Desktop extends BaseController
 
   /**
    * GET /desktop/loadInstanceName
-   * 任务栏开始按钮上的站名和图标，取自 vb_option.instance_name / instance_icon
+   * 任务栏开始按钮上的站名和图标，取自 vb_system_option.instance_name / instance_icon
    * （设置页「站点管理」tab 改的就是这两个）。
    *
    * 图标跟站名是同一样东西的两半，都在按钮上、都只在加载时取一次，所以走同一个
@@ -298,7 +298,7 @@ class Desktop extends BaseController
 
   /**
    * GET /desktop/loadWallpaper
-   * 桌面上当前用的那张壁纸，取自 vb_option.wallpaper_index（就是前端 WALLPAPERS 的下标）。
+   * 桌面上当前用的那张壁纸，取自 vb_system_option.wallpaper_index（就是前端 WALLPAPERS 的下标）。
    *
    * 存的是下标不是那串 CSS：下标越界时前端自己会落回第一张，而这串渐变里
    * 全是逗号和括号，存回来再喂给 style.background 等于把库当 CSS 用。
@@ -334,14 +334,14 @@ class Desktop extends BaseController
     $index = max(0, (int) $raw);
 
     try {
-      $exists = Db::name('vb_option')->where('key', 'wallpaper_index')->find();
+      $exists = Db::name('vb_system_option')->where('key', 'wallpaper_index')->find();
 
       if ($exists) {
         // 用 where('key') 而不是 where('id')：同 key 若有重复行一起刷成新值（自愈），
         // 否则另一行留着旧值，load 读到哪行全看 MySQL 心情（同 Manage::save）
-        Db::name('vb_option')->where('key', 'wallpaper_index')->update(['value' => (string) $index]);
+        Db::name('vb_system_option')->where('key', 'wallpaper_index')->update(['value' => (string) $index]);
       } else {
-        Db::name('vb_option')->insert(['key' => 'wallpaper_index', 'value' => (string) $index]);
+        Db::name('vb_system_option')->insert(['key' => 'wallpaper_index', 'value' => (string) $index]);
       }
     } catch (\Throwable $e) {
       trace('desktop/saveWallpaper failed: ' . $e->getMessage(), 'error');
