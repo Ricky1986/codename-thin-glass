@@ -496,10 +496,15 @@
 
   .modal-head h3 {
     flex: 1;
+    min-width: 0;
     font-size: 14px;
     font-weight: 600;
     color: #e6edf3;
     word-break: break-word;
+  }
+
+  .modal-head .ghost-btn {
+    flex: none;
   }
 
   .modal-close {
@@ -721,6 +726,7 @@
   <div class="modal">
     <div class="modal-head">
       <h3>🗂 浏览文件夹</h3>
+      <button class="ghost-btn" id="disk-add" style="display:none">添加此仓库</button>
       <button class="modal-close" id="disk-close" title="关闭 (Esc)">✕</button>
     </div>
     <div class="modal-meta" id="disk-path"></div>
@@ -872,14 +878,49 @@
   const diskModal = document.getElementById('disk-modal');
   const $diskPath = document.getElementById('disk-path');
   const $diskBody = document.getElementById('disk-body');
+  const $diskAdd = document.getElementById('disk-add');
+  let currentDir = '';        // 当前浏览的目录，添加仓库时提交的就是它
 
   function closeDisk() {
     diskModal.style.display = 'none';
   }
 
+  // 添加失败时在列表上方留一行提示，不要把已经列出来的目录冲掉
+  function showDiskMsg(msg) {
+    let el = document.getElementById('disk-msg');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'disk-msg';
+      el.className = 'diff-note error';
+      $diskBody.prepend(el);
+    }
+    el.textContent = msg;
+  }
+
   document.getElementById('disk-btn').addEventListener('click', () => {
     diskModal.style.display = 'flex';
+    $diskAdd.style.display = 'none';
     loadDir('');
+  });
+
+  $diskAdd.addEventListener('click', async () => {
+    $diskAdd.disabled = true;
+    try {
+      const json = await loading(fetch('/workspace/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'path=' + encodeURIComponent(currentDir),
+      }).then(r => r.json()));
+      if (json.code !== 200) throw new Error(json.msg || '添加失败');
+
+      // 热力图和仓库栏都来自 /workspace/refresh，整页重载最省事
+      closeDisk();
+      location.reload();
+    } catch (e) {
+      showDiskMsg(e.message);
+    } finally {
+      $diskAdd.disabled = false;
+    }
   });
 
   document.getElementById('disk-close').addEventListener('click', closeDisk);
@@ -888,6 +929,7 @@
 
   async function loadDir(path) {
     $diskBody.innerHTML = '<div class="day-status">加载中…</div>';
+    $diskAdd.style.display = 'none';
     try {
       const url = '/workspace/dirs' + (path ? '?path=' + encodeURIComponent(path) : '');
       const json = await loading(fetch(url).then(r => r.json()));
@@ -901,6 +943,9 @@
 
   function renderDir(d) {
     $diskPath.innerHTML = `<code>${esc(d.path)}</code>`;
+
+    currentDir = d.path;
+    $diskAdd.style.display = d.git ? '' : 'none';
 
     const rows = d.dirs.map(dir =>
       `<li class="folder-item" data-path="${esc(dir.path)}"><span class="folder-icon">📁</span>${esc(dir.name)}</li>`

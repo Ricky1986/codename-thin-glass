@@ -65,6 +65,43 @@ class Workspace extends BaseController
   }
 
   /**
+   * 仓库配置里的路径解析成实际路径：空 = 本应用自身仓库，相对路径相对项目根
+   */
+  private function resolveRepoPath(string $path): string
+  {
+    if ($path === '') return $this->appRepoRoot();
+    if ($this->isAbsolute($path)) return $path;
+    return $this->appRepoRoot() . '/' . $path;
+  }
+
+  /**
+   * 路径比较用的规范形式：统一斜杠，Windows 上再忽略大小写
+   */
+  private function normPath(string $path): string
+  {
+    $path = str_replace('\\', '/', $path);
+    return PHP_OS_FAMILY === 'Windows' ? strtolower($path) : $path;
+  }
+
+  /**
+   * 目录本身是不是一个 git 仓库的根（普通工作区或裸仓库）
+   *
+   * 不能只看 rev-parse 成不成功：在仓库的子目录里它也会命中外层仓库，
+   * 这种目录加进来会和外层仓库重复统计。所以普通仓库还要比一层根路径；
+   * 裸仓库没有工作区，--show-toplevel 会失败，改问 --is-bare-repository。
+   */
+  private function isRepoRoot(string $path): bool
+  {
+    [$rc, $top] = $this->git($path, ['rev-parse', '--show-toplevel']);
+    if ($rc === 0) {
+      return $this->normPath(trim($top)) === $this->normPath($path);
+    }
+
+    [$rcBare, $bare] = $this->git($path, ['rev-parse', '--is-bare-repository']);
+    return $rcBare === 0 && trim($bare) === 'true';
+  }
+
+  /**
    * 读取 data/repos.json 的仓库列表
    *
    * 每项两个字段：
@@ -98,14 +135,7 @@ class Workspace extends BaseController
       $name = trim((string)($item['name'] ?? ''));
       if ($name === '') continue;
 
-      $path = trim((string)($item['path'] ?? ''));
-      if ($path === '') {
-        $path = $root;
-      } elseif (!$this->isAbsolute($path)) {
-        $path = $root . '/' . $path;
-      }
-
-      $repos[] = ['name' => $name, 'path' => $path];
+      $repos[] = ['name' => $name, 'path' => $this->resolveRepoPath(trim((string)($item['path'] ?? '')))];
     }
 
     return $repos ?: $fallback;
@@ -345,7 +375,69 @@ class Workspace extends BaseController
       'path'   => $real,
       'parent' => $parent === $real ? null : $parent,
       'dirs'   => $dirs,
+      // 当前目录本身是不是 git 仓库根，页面据此决定给不给「添加」按钮
+      'git'    => $this->isRepoRoot($real),
     ]);
+  }
+
+  /**
+   * POST /workspace/add
+   * 把文件夹浏览器里选中的目录加进跟踪列表（data/repos.json）。
+   *
+   * 只有目录本身是 git 仓库根才接受，否则热力图里它只会是一片空。
+   * 页面和其他 workspace 接口一样不要求登录，这里也不额外校验身份。
+   */
+  public function add()
+  {
+    $path = trim((string)input('param.path', ''));
+    $real = $path === '' ? false : realpath($path);
+
+    if ($real === false || !is_dir($real)) {
+      return die_json(400, '目录不存在或不可读');
+    }
+    if (!$this->isRepoRoot($real)) {
+      return die_json(400, '这个文件夹不是 git 仓库');
+    }
+
+    $file = $this->dataFile('repos');
+
+    // 读原始条目而不是 repos() 的结果：repos() 会在文件缺失时补上本仓库，
+    // 那是只读场景的兜底，回写时也要把同样的兜底落进文件里，不能悄悄丢掉。
+    $list = [];
+    if (is_file($file)) {
+      $decoded = json_decode(file_get_contents($file), true);
+      if (is_array($decoded)) $list = $decoded;
+    }
+    if (!$list) {
+      $list = [['name' => basename($this->appRepoRoot())]];
+    }
+
+    $names = [];
+    foreach ($list as $item) {
+      $name = trim((string)($item['name'] ?? ''));
+      if ($name !== '') $names[] = $name;
+
+      $itemPath = $this->resolveRepoPath(trim((string)($item['path'] ?? '')));
+      $itemReal = realpath($itemPath) ?: $itemPath;
+      if ($this->normPath($itemReal) === $this->normPath($real)) {
+        return die_json(400, '这个仓库已经添加过了');
+      }
+    }
+
+    // 重名时加序号：name 只用于展示和接口查仓库，不必逼用户去改文件
+    $name = basename($real);
+    for ($i = 2; in_array($name, $names, true); $i++) {
+      $name = basename($real) . '-' . $i;
+    }
+
+    $list[] = ['name' => $name, 'path' => $real];
+    $json = json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents($file, $json . "\n", LOCK_EX) === false) {
+      trace('Workspace: 写入 data/repos.json 失败', 'error');
+      return die_json(500, '保存仓库列表失败');
+    }
+
+    return die_json(data: ['name' => $name]);
   }
 
   /**
