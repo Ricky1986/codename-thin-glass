@@ -1513,13 +1513,13 @@
         list: [],
         // 顶上那个「显示所有答案」开关。它管的是「默认」：开着时每道题一进来就是摊开的，
         // 单张那个「收起答案」照样能收（重新取一遍数又按这个默认来）。
-        // 跟模块那排选择一样存在后端（vb_user_info.tiku_options），下次打开还是它
+        // 跟模块那排选择一样存在后端（vb_user_app_option.tiku_options），下次打开还是它
         showAllAnswers: false,
 
         // 模块。modules 只装真模块；filterModuleId 是顶栏选中的那一个（单选）。
         // null = 一个都没选，右边就不显示题（判断在 getList 里），
         // 0 = 选了「默认」（没归模块的题）—— 它是合法值，别拿 `if (x)` 判
-        // 选中的那个存在后端（vb_user_info.tiku_options），下次打开还是它
+        // 选中的那个存在后端（vb_user_app_option.tiku_options），下次打开还是它
         modules: [],
         filterModuleId: null,
 
@@ -2546,7 +2546,7 @@
 
       // ===== 取数 =====
 
-      // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 vb_user_info 的 tiku_options 列。
+      // 顶上那个「显示所有答案」开关上次是开着还是关着，后端存在 vb_user_app_option 的 tiku_options 列。
       // 得在取列表之前拿到：每道题的答案摊不摊开是取列表时按它落的（见 getList），
       // 慢一步回来就会先画一版收着的，再跳一下
       function getShowAll() {
@@ -2556,7 +2556,7 @@
       }
 
       // 上次在顶栏选了哪个模块。题目和模块清单在库里，这个只是一份页面偏好，
-      // 后端存在 vb_user_info 的 tiku_options 列。
+      // 后端存在 vb_user_app_option 的 tiku_options 列。
       // 得先把它拿回来再取别的：题目是按这个筛的（getList），先取就白筛一次
       function getPicked() {
         req('GET', '/tiku/filter', null, '筛选状态加载失败', function(data) {

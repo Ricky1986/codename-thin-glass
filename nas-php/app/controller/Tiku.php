@@ -376,7 +376,7 @@ class Tiku extends BaseController
    *   { "12": [5, 3, 9] }
    * 外层按 user_id 分人，值是这个人模块 id 的先后。
    *
-   * 为什么是文件不是 vb_user_info 那一列（tiku_options 就在那儿，filter/showall 都存它）：
+   * 为什么是文件不是 vb_user_app_option 那一列（tiku_options 就在那儿，filter/showall 都存它）：
    * 这一份是照要求放的，路径跟 Workspace 那几个缓存同一个 data/ 目录。
    * 认人还是得认 —— 模块是按人分的，不套这一层，两个人 id 撞上就会互相把顺序搅乱。
    */
@@ -620,7 +620,7 @@ class Tiku extends BaseController
   }
 
   /**
-   * 题库页的那几项页面偏好，存在 vb_user_info 的 tiku_options 列（MySQL 的 json 类型），
+   * 题库页的那几项页面偏好，存在 vb_user_app_option 的 tiku_options 列（MySQL 的 json 类型），
    * 形如：
    *   { "modules": [0, 3], "show_all": true }
    * 一个键一项偏好：
@@ -643,7 +643,7 @@ class Tiku extends BaseController
    */
   private function readOptions(int $userId): array
   {
-    $raw = Db::name('vb_user_info')
+    $raw = Db::name('vb_user_app_option')
       ->where('user_id', $userId)
       ->value('tiku_options');
 
@@ -678,17 +678,17 @@ class Tiku extends BaseController
       die_json(code: 500, msg: '题库选项序列化失败');
     }
 
-    // 行可能是这次才有的：注册流程没在 vb_user_info 里建过行，第一次勾模块就是这行的第一次写。
+    // 行可能是这次才有的：注册流程没在 vb_user_app_option 里建过行，第一次勾模块就是这行的第一次写。
     // 先查一次再决定 update / insert，不拿 update 的返回值判：值没变的时候
     // MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开（同 Profile::saveField）
-    $exists = Db::name('vb_user_info')
+    $exists = Db::name('vb_user_app_option')
       ->where('user_id', $userId)
       ->find();
 
     if ($exists) {
-      Db::name('vb_user_info')->where('user_id', $userId)->update(['tiku_options' => $json]);
+      Db::name('vb_user_app_option')->where('user_id', $userId)->update(['tiku_options' => $json]);
     } else {
-      Db::name('vb_user_info')->insert([
+      Db::name('vb_user_app_option')->insert([
         'user_id'      => $userId,
         'tiku_options' => $json,
       ]);

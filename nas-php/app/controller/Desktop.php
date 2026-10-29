@@ -58,7 +58,7 @@ class Desktop extends BaseController
    */
   public function loadGrid()
   {
-    $row = Db::name('vb_user_info')
+    $row = Db::name('vb_user_app_option')
       ->where('user_id', $this->userId)
       ->find();
 
@@ -101,16 +101,16 @@ class Desktop extends BaseController
 
     $gridJson = json_encode($grid);
 
-    $exists = Db::name('vb_user_info')
+    $exists = Db::name('vb_user_app_option')
       ->where('user_id', $this->userId)
       ->find();
 
     if ($exists) {
-      Db::name('vb_user_info')
+      Db::name('vb_user_app_option')
         ->where('user_id', $this->userId)
         ->update(['desktop_grid_remote' => $gridJson]);
     } else {
-      Db::name('vb_user_info')
+      Db::name('vb_user_app_option')
         ->insert([
           'user_id' => $this->userId,
           'desktop_grid_remote' => $gridJson,
@@ -126,7 +126,7 @@ class Desktop extends BaseController
    */
   public function loadSites()
   {
-    $row = Db::name('vb_user_info')
+    $row = Db::name('vb_user_app_option')
       ->where('user_id', $this->userId)
       ->find();
 
@@ -166,16 +166,16 @@ class Desktop extends BaseController
 
     $sitesJson = json_encode($sites);
 
-    $exists = Db::name('vb_user_info')
+    $exists = Db::name('vb_user_app_option')
       ->where('user_id', $this->userId)
       ->find();
 
     if ($exists) {
-      Db::name('vb_user_info')
+      Db::name('vb_user_app_option')
         ->where('user_id', $this->userId)
         ->update(['siteStore_sites_remote' => $sitesJson]);
     } else {
-      Db::name('vb_user_info')
+      Db::name('vb_user_app_option')
         ->insert([
           'user_id' => $this->userId,
           'siteStore_sites_remote' => $sitesJson,
@@ -190,7 +190,7 @@ class Desktop extends BaseController
    *   { "1": ["/app/settings.html", "/app/videos/index.html"] }
    * 外层按 user_id 分人，值是这个人桌面上摆着的应用 url。
    *
-   * 为什么是文件不是 vb_user_info 那一列：这一份是照要求放的，路径跟
+   * 为什么是文件不是 vb_user_app_option 那一列：这一份是照要求放的，路径跟
    * Workspace 那几个缓存、题库的模块顺序同一个 data/ 目录。
    */
   private function iconsFile(): string

@@ -10,16 +10,16 @@ use think\facade\Db;
  * 个人主页（简历）的接口。
  *
  * 数据一段经历一类，各占一列，存的都是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面），
- * 都在 vb_user 上（早先放在 vb_user_info，已经迁过来），列名是 profile_ 开头的三个：
+ * 都在 vb_user 上（早先放在 vb_user_app_option，已经迁过来），列名是 profile_ 开头的三个：
  *   profile_jobs        工作经历
  *   profile_education   教育经历
  *   profile_residence   居住历史
  * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
  *
- * 另有 profile_scopes 一列（还在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
+ * 另有 profile_scopes 一列（还在 vb_user_app_option 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
  * 工作经历 / 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
  *
- * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
+ * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_app_option 上，是 vb_user 自己的列，
  * 读写是 GET|POST /profile/basic，头像那个是文件上传。
  *
  * 账号（username 可改，id / mobile / email 只读）也是 vb_user 自己的列，读写是 GET|POST /profile/account。
@@ -27,7 +27,7 @@ use think\facade\Db;
  * 安全邮箱（vb_user.email）只显示在账号那一页，绑 / 改绑走 POST /profile/sendEmailCode
  * （往新地址发 6 位验证码）和 POST /profile/bindEmail（校验后写入）。发信参数在 .env 的 SMTP_*。
  *
- * 另有 GET /profile/info：把当前用户在 vb_user_info 上的整行原样吐出来（id、user_id 除外），
+ * 另有 GET /profile/info：把当前用户在 vb_user_app_option 上的整行原样吐出来（id、user_id 除外），
  * 编辑器右下角那颗「原始数据」按钮用，只读；POST /profile/saveSnapshot 把同一份存进
  * vb_user_snapshot 留档。
  *
@@ -73,7 +73,7 @@ class Profile extends BaseController
 
   /**
    * GET /profile/info
-   * 当前登录用户在 vb_user_info 上那一整行，原样返回，id 和 user_id 去掉。
+   * 当前登录用户在 vb_user_app_option 上那一整行，原样返回，id 和 user_id 去掉。
    *
    * 编辑器右下角那颗「原始数据」按钮拿它整份摊开给人看，图的是能一眼瞅见库里
    * 这几列到底存的什么，所以除了那两个主键什么都不过滤、不解析：
@@ -125,14 +125,14 @@ class Profile extends BaseController
   }
 
   /**
-   * 取某个用户在 vb_user_info 上那一行，去掉两个主键。
+   * 取某个用户在 vb_user_app_option 上那一行，去掉两个主键。
    *
    * 没这行就是空数组。info 和 saveSnapshot 共用：摊在页面上的那份和存进快照的那份
    * 必须是同一个东西，不然「看到的」和「存下的」两回事。
    */
   private function infoRow(int $userId): array
   {
-    $row = Db::name('vb_user_info')
+    $row = Db::name('vb_user_app_option')
       ->where('user_id', $userId)
       ->find();
 
@@ -149,9 +149,9 @@ class Profile extends BaseController
   /**
    * 接口上的字段名 -> [表名, 列名, 认人的列]，只列换了表的。
    *
-   * 三段经历在库里的列名都是 profile_ 开头，放在 vb_user 上（早先在 vb_user_info），
+   * 三段经历在库里的列名都是 profile_ 开头，放在 vb_user 上（早先在 vb_user_app_option），
    * 认人按 id；接口名和表单字段名没变，页面那边不用动。
-   * 没写的就是 vb_user_info 上的同名列、按 user_id 认人 —— 现在只剩 profile_scopes 一个。
+   * 没写的就是 vb_user_app_option 上的同名列、按 user_id 认人 —— 现在只剩 profile_scopes 一个。
    */
   private const FIELDS = [
     'jobs'      => ['vb_user', 'profile_jobs', 'id'],
@@ -162,7 +162,7 @@ class Profile extends BaseController
   /** 字段名查它落在哪张表的哪一列、按哪一列认人 */
   private function fieldOf(string $name): array
   {
-    return self::FIELDS[$name] ?? ['vb_user_info', $name, 'user_id'];
+    return self::FIELDS[$name] ?? ['vb_user_app_option', $name, 'user_id'];
   }
 
   /**
@@ -283,9 +283,9 @@ class Profile extends BaseController
    *
    * 先查一次再决定 update / insert，而不是拿 update 的返回值判：值没变的时候
    * MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开，照那个插会插出重复行
-   * （vb_user_info 的 user_id 上没有唯一索引，拦不住）。
+   * （vb_user_app_option 的 user_id 上没有唯一索引，拦不住）。
    *
-   * 认人的列跟着表走：vb_user_info 按 user_id（Desktop 也在写那张表），
+   * 认人的列跟着表走：vb_user_app_option 按 user_id（Desktop 也在写那张表），
    * vb_user 按 id。
    *
    * @param string $name   接口上的字段名
@@ -492,7 +492,7 @@ class Profile extends BaseController
    * GET  /profile/scopes   读，返回 { scopes: { liked: 'instance', audio: 'private', ... } }
    * POST /profile/scopes   写，Body 就是这五个字段，一次交齐五项
    *
-   * 数据在 vb_user_info 的 profile_scopes 列（MySQL 的 json 类型），
+   * 数据在 vb_user_app_option 的 profile_scopes 列（MySQL 的 json 类型），
    * 整份五项存一个对象，跟三段经历那几列一个存法。
    * 原来是 public/json/profile-scopes.json，里面的记录已按同样的语义导进这一列。
    *
@@ -576,7 +576,7 @@ class Profile extends BaseController
    * GET  /profile/basic   读，返回 { display_name, sign, sex, birthday, age_is_public, avatar }
    * POST /profile/basic   写，Body: display_name / sign / sex / birthday / age_is_public / avatar（文件，可以不传）
    *
-   * 这几项是 vb_user 自己的列，不在 vb_user_info 上：
+   * 这几项是 vb_user 自己的列，不在 vb_user_app_option 上：
    *   display_name   名字
    *   sign           签名，没写就是空串（跟 Users::info 那边一样）
    *   sex            性别，0 未填 / 1 男 / 2 女

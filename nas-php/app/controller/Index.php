@@ -20,7 +20,7 @@ class Index extends BaseController
      */
     private function readRecent(int $userId): array
     {
-        $raw = Db::name('vb_user_info')
+        $raw = Db::name('vb_user_app_option')
             ->where('user_id', $userId)
             ->value('recent_apps');
 
@@ -38,7 +38,7 @@ class Index extends BaseController
      * 读写合一个 action，靠请求方法区分（跟 /videos/autonext、/tiku/filter 一个走法）：
      * 两件事操作的就是同一份数据，拆成两个 URL 就得在两边各写一遍列名和读那一行。
      *
-     * 数据在 vb_user_info 的 recent_apps 列（MySQL 的 json 类型），一个人一条应用 url
+     * 数据在 vb_user_app_option 的 recent_apps 列（MySQL 的 json 类型），一个人一条应用 url
      * 的有序数组，最近点开的排在最前面。原来是 public/json/recent-apps.json，外层按
      * user_id 分人；改到这一列之后认人交给 where，值里不再套那一层（同 Profile::scopes）。
      *
@@ -87,16 +87,16 @@ class Index extends BaseController
             return die_json(code: 500, msg: '最近应用序列化失败');
         }
 
-        // 行可能是这次才有的：注册流程没在 vb_user_info 里建过行，第一次点应用就是这行的第一次写
+        // 行可能是这次才有的：注册流程没在 vb_user_app_option 里建过行，第一次点应用就是这行的第一次写
         // （同 Desktop::saveGrid）
-        $exists = Db::name('vb_user_info')
+        $exists = Db::name('vb_user_app_option')
             ->where('user_id', $userId)
             ->find();
 
         if ($exists) {
-            Db::name('vb_user_info')->where('user_id', $userId)->update(['recent_apps' => $json]);
+            Db::name('vb_user_app_option')->where('user_id', $userId)->update(['recent_apps' => $json]);
         } else {
-            Db::name('vb_user_info')->insert([
+            Db::name('vb_user_app_option')->insert([
                 'user_id'     => $userId,
                 'recent_apps' => $json,
             ]);

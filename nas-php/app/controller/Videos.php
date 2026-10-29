@@ -191,7 +191,7 @@ class Videos extends BaseController
   }
 
   /**
-   * 连播开关，存在 vb_user_info 的 video_auto_next 列（1 开 0 关）。
+   * 连播开关，存在 vb_user_app_option 的 video_auto_next 列（1 开 0 关）。
    *
    * 原来是 public/json/video-auto-next.json，形如 { "1": true }，外层按 user_id 分人；
    * 挪到这一列之后认人交给 where，值里不再套那一层（同 Tiku 的 tiku_options、
@@ -213,7 +213,7 @@ class Videos extends BaseController
 
     if (!request()->isPost()) {
       //没记过的人就是没开
-      $value = Db::name('vb_user_info')
+      $value = Db::name('vb_user_app_option')
         ->where('user_id', $userId)
         ->value('video_auto_next');
 
@@ -227,19 +227,19 @@ class Videos extends BaseController
 
     $value = (bool) $value;
 
-    // 行可能是这次才有的：注册流程没在 vb_user_info 里建过行，第一次拨开关就是这行的第一次写。
+    // 行可能是这次才有的：注册流程没在 vb_user_app_option 里建过行，第一次拨开关就是这行的第一次写。
     // 先查一次再决定 update / insert，不拿 update 的返回值判：值没变的时候
     // MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开（同 Tiku::writeOptions）
-    $exists = Db::name('vb_user_info')
+    $exists = Db::name('vb_user_app_option')
       ->where('user_id', $userId)
       ->find();
 
     $column = ['video_auto_next' => $value ? 1 : 0];
 
     if ($exists) {
-      Db::name('vb_user_info')->where('user_id', $userId)->update($column);
+      Db::name('vb_user_app_option')->where('user_id', $userId)->update($column);
     } else {
-      Db::name('vb_user_info')->insert(['user_id' => $userId] + $column);
+      Db::name('vb_user_app_option')->insert(['user_id' => $userId] + $column);
     }
 
     die_json(200, 'success', ['value' => $value]);

@@ -1094,14 +1094,14 @@
     </div>
   </div>
 
-  <!-- 右下角那颗悬浮的「原始数据」：把当前用户在 vb_user_info 上的那一整行摊开看看。
+  <!-- 右下角那颗悬浮的「原始数据」：把当前用户在 vb_user_app_option 上的那一整行摊开看看。
        只读，除了取数不发任何写请求 -->
   <button class="btn raw-btn" type="button" id="raw-btn">原始数据</button>
 
   <!-- 上面那颗按钮摊开的东西。纯展示，一颗按钮都没有，点框外或按 Esc 就收 -->
   <div class="mask" id="raw-mask" hidden>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="raw-hd">
-      <div class="dlg-hd" id="raw-hd">vb_user_info 原始数据</div>
+      <div class="dlg-hd" id="raw-hd">vb_user_app_option 原始数据</div>
       <div class="dlg-bd">
         <pre class="raw-json" id="raw-json"></pre>
       </div>
@@ -1248,7 +1248,7 @@
       });
 
       // ===== 原始数据 =====
-      // 右下角那颗按钮：拉当前用户在 vb_user_info 上的整行（两个主键接口那边已经去掉），
+      // 右下角那颗按钮：拉当前用户在 vb_user_app_option 上的整行（两个主键接口那边已经去掉），
       // 格式化后摊在框里。面儿上是给人看的，唯一会写库的是框里那颗「保存快照」
       var rawBtn = document.getElementById('raw-btn');
       var rawMask = document.getElementById('raw-mask');
@@ -1954,7 +1954,7 @@
 
       // ===== 基本资料 =====
       // 名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像一起读写（GET|POST /profile/basic）。
-      // 跟别的卡片不一样：这几项不是 vb_user_info 上那几列 json，是 vb_user 自己的列
+      // 跟别的卡片不一样：这几项不是 vb_user_app_option 上那几列 json，是 vb_user 自己的列
 
       var basicInputs = {
         avatar: document.getElementById('f-avatar'),
