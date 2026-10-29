@@ -10,13 +10,13 @@ use think\facade\Db;
  * 个人主页（简历）的接口。
  *
  * 数据一段经历一类，各占一列，存的都是整份数组的紧凑 JSON 字符串（不带缩进，软删的那些也在里面），
- * 全在 vb_user_info 上，列名是 profile_ 开头的三个：
+ * 都在 vb_user 上（早先放在 vb_user_info，已经迁过来），列名是 profile_ 开头的三个：
  *   profile_jobs        工作经历
  *   profile_education   教育经历
  *   profile_residence   居住历史
  * 读是 GET /profile/jobs|education|residence，写是 POST /profile/saveJobs|…，一一对应。
  *
- * 另有 profile_scopes 一列（也在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
+ * 另有 profile_scopes 一列（还在 vb_user_info 上），存五项「公开范围」的选择（喜欢 / 听过的音频 /
  * 工作经历 / 教育经历 / 居住历史），读写是 GET|POST /profile/scopes。
  *
  * 基本资料（名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像）不在 vb_user_info 上，是 vb_user 自己的列，
@@ -147,21 +147,22 @@ class Profile extends BaseController
   }
 
   /**
-   * 接口上的字段名 -> [表名, 列名]，只列改了名的。
+   * 接口上的字段名 -> [表名, 列名, 认人的列]，只列换了表的。
    *
-   * 三段经历在库里的列名都是 profile_ 开头，接口名和表单字段名没变，页面那边不用动。
-   * 没写的就是 vb_user_info 上的同名列 —— 现在只剩 profile_scopes 一个，它前后同名。
+   * 三段经历在库里的列名都是 profile_ 开头，放在 vb_user 上（早先在 vb_user_info），
+   * 认人按 id；接口名和表单字段名没变，页面那边不用动。
+   * 没写的就是 vb_user_info 上的同名列、按 user_id 认人 —— 现在只剩 profile_scopes 一个。
    */
   private const FIELDS = [
-    'jobs'      => ['vb_user_info', 'profile_jobs'],
-    'education' => ['vb_user_info', 'profile_education'],
-    'residence' => ['vb_user_info', 'profile_residence'],
+    'jobs'      => ['vb_user', 'profile_jobs', 'id'],
+    'education' => ['vb_user', 'profile_education', 'id'],
+    'residence' => ['vb_user', 'profile_residence', 'id'],
   ];
 
-  /** 字段名查它落在哪张表的哪一列 */
+  /** 字段名查它落在哪张表的哪一列、按哪一列认人 */
   private function fieldOf(string $name): array
   {
-    return self::FIELDS[$name] ?? ['vb_user_info', $name];
+    return self::FIELDS[$name] ?? ['vb_user_info', $name, 'user_id'];
   }
 
   /**
@@ -177,10 +178,10 @@ class Profile extends BaseController
     // 未登录 / token 无效会在这里 die_json(401) 终止，内容一个字都不返回
     $userId = $this->readUserId();
 
-    [$table, $column] = $this->fieldOf($name);
+    [$table, $column, $key] = $this->fieldOf($name);
 
     $raw = Db::name($table)
-      ->where('user_id', $userId)
+      ->where($key, $userId)
       ->value($column);
 
     $list = json_decode((string) $raw, true);
@@ -282,10 +283,10 @@ class Profile extends BaseController
    *
    * 先查一次再决定 update / insert，而不是拿 update 的返回值判：值没变的时候
    * MySQL 的 affected_rows 也是 0，跟「这行不存在」分不开，照那个插会插出重复行
-   * （user_id 上没有唯一索引，拦不住）。
+   * （vb_user_info 的 user_id 上没有唯一索引，拦不住）。
    *
-   * 查行按 user_id 找、更新也按 user_id 更，不绕 id：vb_user_info 那边（Desktop 也在写）
-   * 就是按 user_id 找行的。
+   * 认人的列跟着表走：vb_user_info 按 user_id（Desktop 也在写那张表），
+   * vb_user 按 id。
    *
    * @param string $name   接口上的字段名
    * @param string $json   整份数组的紧凑 JSON
@@ -293,18 +294,18 @@ class Profile extends BaseController
    */
   private function saveField(string $name, string $json, int $userId): void
   {
-    [$table, $column] = $this->fieldOf($name);
+    [$table, $column, $key] = $this->fieldOf($name);
 
     $exists = Db::name($table)
-      ->where('user_id', $userId)
+      ->where($key, $userId)
       ->find();
 
     if ($exists) {
-      Db::name($table)->where('user_id', $userId)->update([$column => $json]);
+      Db::name($table)->where($key, $userId)->update([$column => $json]);
     } else {
       Db::name($table)->insert([
-        'user_id' => $userId,
-        $column   => $json,
+        $key    => $userId,
+        $column => $json,
       ]);
     }
   }
@@ -507,10 +508,10 @@ class Profile extends BaseController
   public function scopes()
   {
     if (!request()->isPost()) {
-      [$table, $column] = $this->fieldOf('profile_scopes');
+      [$table, $column, $key] = $this->fieldOf('profile_scopes');
 
       $raw = Db::name($table)
-        ->where('user_id', $this->readUserId())
+        ->where($key, $this->readUserId())
         ->value($column);
 
       return die_json(data: ['scopes' => $this->fillScopes(json_decode((string) $raw, true))]);
