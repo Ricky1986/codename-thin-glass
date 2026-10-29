@@ -174,6 +174,26 @@
     padding: 20px 24px 16px;
     background: #161b22;
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #30363d transparent;
+  }
+
+  .graph-wrapper::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  .graph-wrapper::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 0 4px;
+  }
+
+  .graph-wrapper::-webkit-scrollbar-thumb {
+    background: #30363d;
+    border-radius: 4px;
+  }
+
+  .graph-wrapper::-webkit-scrollbar-thumb:hover {
+    background: #484f58;
   }
 
   .graph-inner {
@@ -618,7 +638,7 @@
     <h2>📊 提交记录</h2>
     <div class="header-right">
       <div class="total" id="total-info"></div>
-      <button class="ghost-btn" id="disk-btn">🗂 浏览文件夹</button>
+      <button class="ghost-btn" id="disk-btn">🗂 添加</button>
     </div>
   </div>
 
