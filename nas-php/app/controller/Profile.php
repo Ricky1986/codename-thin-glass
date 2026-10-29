@@ -27,7 +27,7 @@ use think\facade\Db;
  * 安全邮箱（vb_user.email）只显示在账号那一页，绑 / 改绑走 POST /profile/sendEmailCode
  * （往新地址发 6 位验证码）和 POST /profile/bindEmail（校验后写入）。发信参数在 .env 的 SMTP_*。
  *
- * 另有 GET /profile/info：把当前用户在 vb_user_app_option 上的整行原样吐出来（id、user_id 除外），
+ * 另有 GET /profile/info：把当前用户在 vb_user 上的整行原样吐出来（id 除外），
  * 编辑器右下角那颗「原始数据」按钮用，只读；POST /profile/saveSnapshot 把同一份存进
  * vb_user_snapshot 留档。
  *
@@ -73,10 +73,10 @@ class Profile extends BaseController
 
   /**
    * GET /profile/info
-   * 当前登录用户在 vb_user_app_option 上那一整行，原样返回，id 和 user_id 去掉。
+   * 当前登录用户在 vb_user 上那一整行，原样返回，id 去掉。
    *
    * 编辑器右下角那颗「原始数据」按钮拿它整份摊开给人看，图的是能一眼瞅见库里
-   * 这几列到底存的什么，所以除了那两个主键什么都不过滤、不解析：
+   * 这几列到底存的什么，所以除了主键什么都不过滤、不解析：
    * json 那几列就是它们本来的字符串。
    *
    * 认的只有当前登录用户，URL 上带了 user_id 也不认（跟几个写接口一个规矩）。
@@ -125,23 +125,23 @@ class Profile extends BaseController
   }
 
   /**
-   * 取某个用户在 vb_user_app_option 上那一行，去掉两个主键。
+   * 取某个用户在 vb_user 上那一行，去掉主键。
    *
    * 没这行就是空数组。info 和 saveSnapshot 共用：摊在页面上的那份和存进快照的那份
    * 必须是同一个东西，不然「看到的」和「存下的」两回事。
    */
   private function infoRow(int $userId): array
   {
-    $row = Db::name('vb_user_app_option')
-      ->where('user_id', $userId)
+    $row = Db::name('vb_user')
+      ->where('id', $userId)
       ->find();
 
     if (!$row) {
       return [];
     }
 
-    // 两个主键不摆出来：这行就是「当前用户那一行」，编号没有可看的
-    unset($row['id'], $row['user_id']);
+    // 主键不摆出来：这行就是「当前用户那一行」，编号没有可看的
+    unset($row['id']);
 
     return $row;
   }
