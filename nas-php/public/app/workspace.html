@@ -94,10 +94,35 @@
     background: #161b22;
   }
 
+  .repo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
   .repo-panel h3 {
     font-size: 13px;
     font-weight: 600;
     color: #e6edf3;
+  }
+
+  .repo-head .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .icon-plus {
+    width: 11px;
+    height: 11px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
 
   .repo-panel .repo-total {
@@ -638,13 +663,15 @@
     <h2>📊 提交记录</h2>
     <div class="header-right">
       <div class="total" id="total-info"></div>
-      <button class="ghost-btn" id="disk-btn">🗂 添加</button>
     </div>
   </div>
 
   <div class="layout">
     <div class="repo-panel" id="repo-panel" style="display:none">
-      <h3>📦 跟踪的仓库</h3>
+      <div class="repo-head">
+        <h3>📦 跟踪的仓库</h3>
+        <button class="ghost-btn" id="disk-btn"><svg class="icon-plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>添加</button>
+      </div>
       <span class="repo-total" id="repo-total"></span>
       <ul class="repo-list" id="repo-list"></ul>
     </div>
@@ -991,9 +1018,8 @@
   (async function renderRepos() {
     try {
       const list = (await refreshed)?.data?.repoList || [];
-      if (!list.length) return;
 
-      document.getElementById('repo-total').textContent = '共 ' + list.length + ' 个';
+      document.getElementById('repo-total').textContent = list.length ? '共 ' + list.length + ' 个' : '暂未添加';
       document.getElementById('repo-list').innerHTML = list.map(r => `
         <li class="repo-item${r.ok ? '' : ' error'}" data-repo="${esc(r.name)}">
           <span class="repo-name"><span class="repo-dot"></span>${esc(r.name)}</span>
