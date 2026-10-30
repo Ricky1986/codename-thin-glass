@@ -26,7 +26,7 @@ Route::post('login/verifyCode', 'Login/verifyCode');
 Route::post('admin/login/login', 'Login/login');
 
 Route::get('desktop/loadGrid', 'Desktop/loadGrid');
-// 桌面图标清单（data/desktop-icons.json），驼峰名同样得显式注册
+// 桌面图标清单（vb_user_app_option.desktop_web），驼峰名同样得显式注册
 Route::get('desktop/loadIcons', 'Desktop/loadIcons');
 Route::post('desktop/saveIcons', 'Desktop/saveIcons');
 Route::get('desktop/loadInstanceName', 'Desktop/loadInstanceName');

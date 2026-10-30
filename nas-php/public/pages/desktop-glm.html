@@ -1219,7 +1219,7 @@
       delete iconEls[url];
     }
 
-    // 把当前桌面上的图标整份存回 data/desktop-icons.json。
+    // 把当前桌面上的图标整份存回 vb_user_app_option.desktop_web（/desktop/saveIcons）。
     // 发 form-urlencoded（同原版 wire 格式），存不上就算了，不弹提示打断
     function saveIcons() {
       if (!TOKEN) return;
@@ -1261,7 +1261,7 @@
       iconsEl.appendChild(div);
     });
 
-    // 这个人桌面上实际摆哪几个，存在 nas-php/data/desktop-icons.json。
+    // 这个人桌面上实际摆哪几个，存在 vb_user_app_option.desktop_web（/desktop/loadIcons）。
     // 没记过（接口回 null）就保持全量；记过就按清单把多出来的摘掉。
     // 拉不到也保持全量 —— 少删几个图标不值得把桌面拦下来
     (function () {
