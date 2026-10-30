@@ -2035,7 +2035,7 @@
       smRecent.style.display = '';
     }
 
-    // 记一笔「最近点开的应用」到 vb_user_app_option.recent_apps（后端 Index::recent）。
+    // 记一笔「最近点开的应用」到 vb_user_app_option.desktop_web_recent（后端 Index::recent）。
     // 本地这份先改、先重画,不等接口回来才变 —— 点了应用马上再开开始菜单,
     // 那一栏就是新的了。去重和「挪到最前」跟后端那段是同一件事,两边算法一样。
     // 请求发 form-urlencoded 而不是 JSON body:和后台那些 save 接口同一个 wire 格式。

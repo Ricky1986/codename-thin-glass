@@ -1909,7 +1909,7 @@
       if (!e.target.closest('#tb-search') && !e.target.closest('#search-drop')) closeSearchDrop();
     });
 
-    // 「最近使用」：后端存 vb_user_app_option.recent_apps（/index/recent）。
+    // 「最近使用」：后端存 vb_user_app_option.desktop_web_recent（/index/recent）。
     // 本地先改先画不等接口；去重和挪最前跟后端同一套算法
     var RECENT_MAX = 10;
     var recentApps = [];

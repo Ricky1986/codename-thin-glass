@@ -195,7 +195,7 @@ class Videos extends BaseController
    *
    * 原来是 public/json/video-auto-next.json，形如 { "1": true }，外层按 user_id 分人；
    * 挪到这一列之后认人交给 where，值里不再套那一层（同 Tiku 的 tiku_options、
-   * Index 的 recent_apps）。和喜欢一样按登录用户存：换台设备登同一个账号，
+   * Index 的 desktop_web_recent）。和喜欢一样按登录用户存：换台设备登同一个账号，
    * 开关还是那个状态。
    *
    * 读：没这行 / 这列还是 NULL（没记过这个人的），就是没开，不抛异常 ——

@@ -190,7 +190,7 @@ class Desktop extends BaseController
    * 一个人一条 url 数组，就是这个人桌面上摆着的应用 url，按摆放顺序。
    *
    * 原来是 data/desktop-icons.json，外层按 user_id 分人；改到这一列之后认人交给
-   * where，值里不再套那一层（同 Index::recent 的 recent_apps）。
+   * where，值里不再套那一层（同 Index::recent 的 desktop_web_recent）。
    *
    * 没这行 / 这列是 NULL / 存进去的不是数组，一律当「没记过」，返回 null ——
    * 前端按 APPS 全量铺。坏一次不该让接口 500（同 Index::readRecent）。
