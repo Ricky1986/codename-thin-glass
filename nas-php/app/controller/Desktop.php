@@ -64,16 +64,16 @@ class Desktop extends BaseController
 
     $grid = [];
     $diag = '';
-    if ($row && !empty($row['desktop_grid_remote'])) {
-      $grid = json_decode($row['desktop_grid_remote'], true);
+    if ($row && !empty($row['desktop_mobile_grid'])) {
+      $grid = json_decode($row['desktop_mobile_grid'], true);
       if (!is_array($grid)) {
         // 存进去的不是 JSON 数组，多半是双重编码（见 saveGrid 的说明）
         $diag = 'json_decode 后不是数组: ' . gettype($grid)
-          . ' raw=' . mb_substr((string) $row['desktop_grid_remote'], 0, 40);
+          . ' raw=' . mb_substr((string) $row['desktop_mobile_grid'], 0, 40);
         $grid = [];
       }
     } else {
-      $diag = $this->explainEmpty($row, 'desktop_grid_remote', 'grid');
+      $diag = $this->explainEmpty($row, 'desktop_mobile_grid', 'grid');
     }
 
     return die_json(msg: $diag ?: 'success', data: $grid);
@@ -108,12 +108,12 @@ class Desktop extends BaseController
     if ($exists) {
       Db::name('vb_user_app_option')
         ->where('user_id', $this->userId)
-        ->update(['desktop_grid_remote' => $gridJson]);
+        ->update(['desktop_mobile_grid' => $gridJson]);
     } else {
       Db::name('vb_user_app_option')
         ->insert([
           'user_id' => $this->userId,
-          'desktop_grid_remote' => $gridJson,
+          'desktop_mobile_grid' => $gridJson,
         ]);
     }
 
@@ -132,15 +132,15 @@ class Desktop extends BaseController
 
     $sites = [];
     $diag = '';
-    if ($row && !empty($row['siteStore_sites_remote'])) {
-      $sites = json_decode($row['siteStore_sites_remote'], true);
+    if ($row && !empty($row['desktop_mobile'])) {
+      $sites = json_decode($row['desktop_mobile'], true);
       if (!is_array($sites)) {
         $diag = 'json_decode 后不是数组: ' . gettype($sites)
-          . ' raw=' . mb_substr((string) $row['siteStore_sites_remote'], 0, 40);
+          . ' raw=' . mb_substr((string) $row['desktop_mobile'], 0, 40);
         $sites = [];
       }
     } else {
-      $diag = $this->explainEmpty($row, 'siteStore_sites_remote', 'site');
+      $diag = $this->explainEmpty($row, 'desktop_mobile', 'mobile');
     }
 
     return die_json(msg: $diag ?: 'success', data: $sites);
@@ -173,12 +173,12 @@ class Desktop extends BaseController
     if ($exists) {
       Db::name('vb_user_app_option')
         ->where('user_id', $this->userId)
-        ->update(['siteStore_sites_remote' => $sitesJson]);
+        ->update(['desktop_mobile' => $sitesJson]);
     } else {
       Db::name('vb_user_app_option')
         ->insert([
           'user_id' => $this->userId,
-          'siteStore_sites_remote' => $sitesJson,
+          'desktop_mobile' => $sitesJson,
         ]);
     }
 

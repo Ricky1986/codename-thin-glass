@@ -173,7 +173,7 @@ function onSaveConfirm() {
 /**
  * 保存站点 = 站点入列表 + 图标占位 + 刷新桌面，都要落到当前实例上。
  * 本机实例写 unistorage（desktop_grid_local / siteStore_sites_local），
- * 远程实例写服务端（desktop_grid_remote / siteStore_sites_remote）。
+ * 远程实例写服务端（desktop_mobile_grid / desktop_mobile）。
  *
  * 全程不弹 loading：App 上 showLoading 和 showToast 抢同一个原生提示位，
  * 请求失败时那句提示会被 loading 盖掉。写盘快的时候没什么可等的，
@@ -306,7 +306,7 @@ const gridLoadNote = ref('');
 // 首屏（下面那次 reloadDesktop）也要算在内，所以初值是 true
 const loading = ref(true);
 
-// 从当前实例的来源重新装载桌面：远程实例走 API（读 desktop_grid_remote / siteStore_sites_remote），
+// 从当前实例的来源重新装载桌面：远程实例走 API（读 desktop_mobile_grid / desktop_mobile），
 // 本机实例走本地存储（读 desktop_grid_local / siteStore_sites_local）
 // force=true 强制重新拉取；false 时站点沿用「已属于该实例就跳过」的判断
 // 返回站点列表这次是否装载成功：桌面刷新和站点刷新是两条独立路径，失败要分开报
@@ -499,7 +499,7 @@ function askDeleteSite(id: number) {
     title: `删除“${site ? site.name : ''}”？`,
     success: (res) => {
       if (!res.confirm) return;
-      // 两处都要清：桌面格子（desktop_grid_local）+ 站点列表（siteStore_sites_local / 远端的 siteStore_sites_remote）
+      // 两处都要清：桌面格子（desktop_grid_local）+ 站点列表（siteStore_sites_local / 远端的 desktop_mobile）
       grid.forEach((s) => { if (s.siteId === id) s.siteId = 0; });
       siteStore.remove(id);
       saveGrid();
