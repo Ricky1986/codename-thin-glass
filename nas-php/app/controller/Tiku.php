@@ -372,81 +372,38 @@ class Tiku extends BaseController
   }
 
   /**
-   * 模块拖出来的先后，存在 data/tiku-module-order.json，形如：
-   *   { "12": [5, 3, 9] }
-   * 外层按 user_id 分人，值是这个人模块 id 的先后。
-   *
-   * 为什么是文件不是 vb_user_app_option 那一列（tiku_options 就在那儿，filter/showall 都存它）：
-   * 这一份是照要求放的，路径跟 Workspace 那几个缓存同一个 data/ 目录。
-   * 认人还是得认 —— 模块是按人分的，不套这一层，两个人 id 撞上就会互相把顺序搅乱。
-   */
-  private function orderFile(): string
-  {
-    return dirname(__DIR__, 2) . '/data/tiku-module-order.json';
-  }
-
-  /**
    * 读这个人存下来的先后。
    *
-   * 文件不在 / 内容坏了 / 解出来不是数组 / 这个人没记过，一律当空，不抛异常 ——
+   * 存在 vb_user_app_option 的 tiku_options 列，键名 module_order，形如 [5, 3, 9] ——
+   * 一个人一行，认人交给 where，值里不套 user_id 那一层（同 checked_modules）。
+   * 原来是 data/tiku-module-order.json，外层按 user_id 分人。
+   *
+   * 没这行 / 这列是 NULL / 解出来不是数组 / 这个人没记过，一律当空，不抛异常 ——
    * 这是拖一下就能再攒回来的东西，坏一次不该让接口 500。
    *
    * @return int[] 没记过就是空数组
    */
   private function readModuleOrder(int $userId): array
   {
-    $file = $this->orderFile();
-    if (!is_file($file)) return [];
-
-    $all = json_decode((string) file_get_contents($file), true);
-    if (!is_array($all)) {
-      trace('Tiku: data/tiku-module-order.json 不是合法 JSON', 'error');
-      return [];
-    }
-
-    $ids = $all[$userId] ?? [];
+    $ids = $this->readOptions($userId)['module_order'] ?? [];
     if (!is_array($ids)) return [];
 
-    // 过一遍 intval + array_values：文件是手也能改的，里头可能是字符串、也可能被人
+    // 过一遍 intval + array_values：这一列是手也能改的，里头可能是字符串、也可能被人
     // 删出一串不连号的键，下游（modules() 那张名次表）要的是一张干净的整数列表
     //（同 Index::recent 读的时候也补这一道）
     return array_values(array_map('intval', $ids));
   }
 
   /**
-   * 整份读出来换掉这个人那一格再写回：这个文件是所有人共用的一份，
-   * 只写自己那一格会把别人抹了（同 writeOptions 对整列的读改写）。
+   * 把先后并进 tiku_options 写回：改这一项也得先把没动的那几项读出来补上，
+   * 交给 writeOptions 对整列做读改写（同 checked_modules 那几项）。
    *
-   * 空数组 = 没拖过，不留这一格：没有这一格和「是空的」是同一个意思，
+   * 空数组 = 没拖过，不留这个键：没有这个键和「是空的」是同一个意思，
    * 多一种写法读的时候就得两头都防。
    */
   private function writeModuleOrder(int $userId, array $ids): void
   {
-    $file = $this->orderFile();
-
-    $all = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
-    if (!is_array($all)) $all = [];
-
-    if ($ids) {
-      $all[$userId] = array_values($ids);
-    } else {
-      unset($all[$userId]);
-    }
-
-    $dir = dirname($file);
-    if (!is_dir($dir)) {
-      mkdir($dir, 0755, true);
-    }
-
-    // 带缩进：这个文件躺在 data/ 下，是给人也能打开看的（同 Workspace 写的两个缓存），
-    // 不像 tiku_options 那一列是纯给程序读的。
-    // 外层转成对象再编码：php 的空数组会编成 []，这一份该是个对象
-    $json = json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-    if ($json === false) {
-      die_json(code: 500, msg: '模块顺序序列化失败');
-    }
-
-    file_put_contents($file, $json);
+    $this->writeOptions($userId, ['module_order' => $ids ?: null]);
   }
 
   /**
@@ -622,10 +579,11 @@ class Tiku extends BaseController
   /**
    * 题库页的那几项页面偏好，存在 vb_user_app_option 的 tiku_options 列（MySQL 的 json 类型），
    * 形如：
-   *   { "modules": [0, 3], "show_all": true }
+   *   { "checked_modules": [0, 3], "show_all_answer": true }
    * 一个键一项偏好：
-   *   modules   左栏勾中的模块 id（0 = 左栏那个「默认」）
-   *   show_all  顶上「显示所有答案」开关开没开
+   *   checked_modules  左栏勾中的模块 id（0 = 左栏那个「默认」）
+   *   show_all_answer  顶上「显示所有答案」开关开没开
+   *   module_order     顶上那排模块拖出来的先后（模块 id 列表）
    *
    * 原来是 public/json/tiku-options.json（再往前是 tiku-filter.json 和
    * tiku-show-all.json 两个文件），外层按 user_id 分人；挪到这一列之后认人交给 where，
@@ -712,7 +670,7 @@ class Tiku extends BaseController
 
     if (!request()->isPost()) {
       // 那一项不是数组（有人手改过这一列）就当没勾
-      $ids = $this->readOptions($userId)['modules'] ?? [];
+      $ids = $this->readOptions($userId)['checked_modules'] ?? [];
 
       return die_json(data: ['module_id' => is_array($ids) ? array_values(array_map('intval', $ids)) : []]);
     }
@@ -723,7 +681,7 @@ class Tiku extends BaseController
     // 「选择全部」点两下要不要重取）对不上。不排序 —— 勾选本身没有顺序的意思
     $ids = $raw === '' ? [] : array_values(array_unique(array_map('intval', explode(',', $raw))));
 
-    $this->writeOptions($userId, ['modules' => $ids ?: null]);
+    $this->writeOptions($userId, ['checked_modules' => $ids ?: null]);
 
     return die_json(data: ['module_id' => $ids]);
   }
@@ -741,13 +699,13 @@ class Tiku extends BaseController
 
     if (!request()->isPost()) {
       // 没记过的人就是没开
-      return die_json(data: ['value' => !empty($this->readOptions($userId)['show_all'])]);
+      return die_json(data: ['value' => !empty($this->readOptions($userId)['show_all_answer'])]);
     }
 
     $value = (bool) input('param.value');
 
     // 关掉就是没这一项，不留 false
-    $this->writeOptions($userId, ['show_all' => $value ?: null]);
+    $this->writeOptions($userId, ['show_all_answer' => $value ?: null]);
 
     return die_json(data: ['value' => $value]);
   }
