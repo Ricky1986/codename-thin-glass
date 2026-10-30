@@ -408,18 +408,6 @@
       color: #ffc978;
     }
 
-    /* 空闲状态胶囊：只在长时间没操作时出现在标题右边 */
-    .idle-badge {
-      flex-shrink: 0;
-      padding: 2px 10px;
-      font-size: 12px;
-      line-height: 18px;
-      color: var(--muted);
-      background: var(--panel-2);
-      border: 1px solid var(--border-strong);
-      border-radius: 999px;
-    }
-
     .right-bar-right {
       display: flex;
       align-items: center;
@@ -940,9 +928,6 @@
 
         <span class="detail-first-line"><span v-if="currentIsStarred" class="detail-star">★</span>{{ previewLineOne(currentContent) }}</span>
 
-        <!-- 长时间没操作时顶栏亮出来的状态，任何操作都会把它收掉 -->
-        <span v-if="isIdle" class="idle-badge">空闲</span>
-
         <div class="right-bar-right">
 
           <button @click="create" class="layui-btn layui-btn-danger">新建</button>
@@ -1153,7 +1138,7 @@
         // 复制按钮是否处于「已复制」的短暂反馈态
         copied: false,
 
-        // 页面长时间没有操作，顶栏据此显示「空闲」
+        // 页面长时间没有操作：停定时保存，恢复时先探测远端更新
         isIdle: false,
 
         // 从空闲恢复时正在探测远端更新，这期间 textarea 只读
@@ -1218,8 +1203,8 @@
         }
       })
 
-      // 空闲判定：超过 idleLimit 毫秒没有任何操作，就在顶栏显示「空闲」
-      const idleLimit = 5 * 1000
+      // 空闲判定：超过 idleLimit 毫秒没有任何操作就进入空闲
+      const idleLimit = 30 * 1000
       let lastActiveAt = Date.now()
 
       // 只负责重置时间戳；capture 让 scroll 这类不冒泡的事件也能收到
@@ -1235,7 +1220,7 @@
         document.addEventListener(name, markActive, { capture: true, passive: true })
       })
 
-      // 切回前台按一次操作算，不然刚回来就顶着「空闲」
+      // 切回前台按一次操作算，不然刚回来就还是空闲态
       document.addEventListener('visibilitychange', function() {
         if (!document.hidden) markActive()
       })
