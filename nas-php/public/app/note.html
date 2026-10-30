@@ -987,7 +987,8 @@
             <div class="editor-backdrop-inner" :style="backdropStyle" v-html="highlightedContent"></div>
           </div>
 
-          <textarea id="content" ref="content" v-model="currentContent" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+          <!-- 从空闲恢复时先探测远端更新，渲染完成前不给编辑 -->
+          <textarea id="content" ref="content" v-model="currentContent" :readonly="isWaking" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
         </div>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
@@ -1154,6 +1155,9 @@
 
         // 页面长时间没有操作，顶栏据此显示「空闲」
         isIdle: false,
+
+        // 从空闲恢复时正在探测远端更新，这期间 textarea 只读
+        isWaking: false,
       }
     },
 
@@ -1202,7 +1206,8 @@
 
       let that = this
       setInterval(function() {
-        that.save()
+        // 空闲时停掉定时保存；有操作后 isIdle 变回 false，下一拍照常存
+        if (!that.isIdle) that.save()
       }, 1000 * circle)
 
       // 拦截 Ctrl+S / Cmd+S，等价于点击保存按钮
@@ -1220,7 +1225,11 @@
       // 只负责重置时间戳；capture 让 scroll 这类不冒泡的事件也能收到
       let markActive = function() {
         lastActiveAt = Date.now()
-        that.isIdle = false
+
+        // 空闲后的第一次操作不解锁，先探一次远端更新，渲染完再解锁
+        if (!that.isIdle || that.isWaking) return
+
+        that.wakeFromIdle()
       }
       ;['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll'].forEach(function(name) {
         document.addEventListener(name, markActive, { capture: true, passive: true })
@@ -1950,15 +1959,32 @@
         this.save()
       },
 
+      // 退出空闲：先走一次 save()（本地没改动时就是探测远端更新），
+      // 等返回的内容渲染进 textarea 之后才放开编辑
+      wakeFromIdle() {
+        let that = this
+        this.isWaking = true
+
+        this.save(function() {
+          that.$nextTick(function() {
+            that.isWaking = false
+            that.isIdle = false
+          })
+        })
+      },
+
       // 有没有冲突由后端判断：带上手里那一版的 id（base_id），
       // 后端发现库里有更新的版本会返回 conflict，前端再决定怎么处理。
       // 本地没改动时 has_changes=0，后端不写库，只把库里最新那版带回来。
-      save() {
+      save(onDone) {
         const noteId = this.currentNoteId
         const hasChanges = this.saveAble
 
         // 新建的空笔记没有要存的，也不用去后端探测
-        if (noteId === -1 && !hasChanges) return
+        if (noteId === -1 && !hasChanges) {
+          if (onDone) onDone()
+          return
+        }
 
         let that = this
 
@@ -1969,7 +1995,10 @@
           has_changes: hasChanges ? 1 : 0
         }, function(res) {
           console.log(res)
-          if (res.code !== 200 || !res.data) return
+          if (res.code !== 200 || !res.data) {
+            if (onDone) onDone()
+            return
+          }
 
           // 本地没改动：有更新就把库里那版换进编辑区，否则什么也不做
           if (!hasChanges) {
@@ -1980,6 +2009,7 @@
               that.setListItemContent(res.data.note_id, res.data.content)
               that.setListItemWikilogId(res.data.note_id, res.data.id)
             }
+            if (onDone) onDone()
             return
           }
 
@@ -2001,6 +2031,11 @@
             // 刚存下的这版也要出现在历史里
             that.getHistory()
           }
+
+          if (onDone) onDone()
+        }).fail(function() {
+          // 请求失败也要解锁，不然 textarea 会一直只读
+          if (onDone) onDone()
         })
       }
     }
