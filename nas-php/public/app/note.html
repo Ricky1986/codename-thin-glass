@@ -1231,6 +1231,8 @@
           console.log('进入空闲状态')
           // 进入空闲后失焦，避免光标停在编辑区
           if (that.$refs.content) that.$refs.content.blur()
+          // 进入空闲的这一刻先存一次
+          that.save()
         }
       }, 1000)
     },
