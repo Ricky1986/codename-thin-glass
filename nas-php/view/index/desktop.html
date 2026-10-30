@@ -150,10 +150,12 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
     }
 
-    /* ===== 桌面图标的右键菜单 =====
+    /* ===== 右键菜单(桌面图标 / 开始菜单「全部应用」) =====
        位置由 JS 按鼠标点写到 left/top(fixed 到视口),这里只管长相。
-       z 压在任务栏那档之上:菜单跟着鼠标走,贴着屏幕顶边弹出来时不该被任务栏切掉 */
-    #icon-menu {
+       z 压在任务栏那档之上:菜单跟着鼠标走,贴着屏幕顶边弹出来时不该被任务栏切掉。
+       两处菜单共用这一份样式,只差有哪些项 */
+    #icon-menu,
+    #sm-app-menu {
       display: none;
       position: fixed;
       z-index: 20000001;
@@ -167,11 +169,13 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
     }
 
-    #icon-menu.open {
+    #icon-menu.open,
+    #sm-app-menu.open {
       display: block;
     }
 
-    #icon-menu .icon-menu-item {
+    #icon-menu .icon-menu-item,
+    #sm-app-menu .icon-menu-item {
       padding: 7px 12px;
       border-radius: 5px;
       color: #fff;
@@ -181,8 +185,15 @@
       cursor: pointer;
     }
 
-    #icon-menu .icon-menu-item:hover {
+    #icon-menu .icon-menu-item:hover,
+    #sm-app-menu .icon-menu-item:hover {
       background: rgba(255, 255, 255, .12);
+    }
+
+    /* 这个菜单是从开始菜单上弹出来的,得压过开始菜单本身:两者同层(20000001)
+       时,排在文档后面的开始菜单会把它整个盖住 */
+    #sm-app-menu {
+      z-index: 20000002;
     }
 
     /* ===== 应用窗口(layui layer) =====
@@ -1025,7 +1036,8 @@
 
     /* 标题条:layer 默认是浅底深字,压在深色对话框上很突兀,跟面板同色。
        —— 确认框那边干脆没有标题(title: false),这个面板要靠标题说明它是干什么的 */
-    .layui-layer.dt-split .layui-layer-title {
+    .layui-layer.dt-split .layui-layer-title,
+    .layui-layer.dt-props .layui-layer-title {
       height: 40px;
       line-height: 40px;
       padding: 0 14px;
@@ -1089,6 +1101,33 @@
     .dt-split-item .side.on {
       display: block;
     }
+
+    /* ===== 应用属性框(layer.open,skin: dt-dialog dt-props) =====
+       壳子和标题条沿用并排面板那条,这里只换内容区:一行一项的键值表 */
+    .layui-layer.dt-props .layui-layer-content {
+      padding: 8px 16px 16px;
+      text-align: left;
+    }
+
+    .dt-props-row {
+      display: flex;
+      gap: 12px;
+      padding: 7px 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .dt-props-row .k {
+      flex: 0 0 72px;
+      color: rgba(255, 255, 255, .55);
+    }
+
+    /* 地址可能是一整条路径,得让它换行,别把框撑出去 */
+    .dt-props-row .v {
+      flex: 1;
+      color: #fff;
+      word-break: break-all;
+    }
   </style>
 </head>
 
@@ -1104,6 +1143,12 @@
     <!-- 桌面图标的右键菜单,位置和显隐都由 JS 管 -->
     <div id="icon-menu">
       <div class="icon-menu-item" id="icon-menu-remove">从桌面删除</div>
+    </div>
+
+    <!-- 开始菜单「全部应用」格子的右键菜单,同上 -->
+    <div id="sm-app-menu">
+      <div class="icon-menu-item" id="sm-app-menu-add">添加到桌面</div>
+      <div class="icon-menu-item" id="sm-app-menu-props">属性</div>
     </div>
 
     <!-- 任务栏 -->
@@ -1235,7 +1280,10 @@
     var membersApp = null; // 「全员」那条（见下面那段 fetch）
     var membersLabel = null; // 它的图标文字节点
     var iconEls = {}; // url -> 图标节点,右键删除和按后端清单收图标都按 url 找
-    APPS.forEach(function(app) {
+
+    // 建一个桌面图标节点。首次摆图标和「添加到桌面」共用这一份,
+    // 否则补回来的那个图标会少掉点击、回车这些行为
+    function makeIconEl(app) {
       var div = document.createElement('div');
       div.className = 'desktop-icon';
       div.dataset.url = app.url;
@@ -1254,9 +1302,24 @@
       div.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') { selectIcon(div); openApp(app); }
       });
+      return div;
+    }
+
+    APPS.forEach(function(app) {
+      var div = makeIconEl(app);
       iconEls[app.url] = div;
       iconArea.appendChild(div);
     });
+
+    // 「添加到桌面」:把摘掉的图标补回来并落盘。已经在了就不动 ——
+    // 菜单项本身就只在不在桌面的时候才显示(见右键那条)
+    function addIconEl(app) {
+      if (iconEls[app.url]) return;
+      var div = makeIconEl(app);
+      iconEls[app.url] = div;
+      iconArea.appendChild(div);
+      saveIcons();
+    }
 
     // 这个人桌面上实际摆哪几个,存在 nas-php/data/desktop-icons.json。
     // 没记过（接口回 null）就保持全量；记过就按清单把多出来的摘掉。
@@ -2025,7 +2088,72 @@
     smList.className = 'sm-list sm-grid';
     smBody.appendChild(smList);
 
-    APPS.forEach(function(app) { smList.appendChild(makeSmItem(app)); });
+    // ===== 开始菜单「全部应用」的右键菜单 =====
+    // 位置算法和桌面图标那份右键菜单一样:先放出来再量尺寸(藏着时 offsetWidth 是 0),
+    // 再贴边收回来
+    var smAppMenu = $('sm-app-menu');
+    var smAppMenuApp = null; // 菜单现在对着哪个应用
+    var smAppMenuAdd = $('sm-app-menu-add');
+
+    function hideSmAppMenu() {
+      smAppMenu.classList.remove('open');
+      smAppMenuApp = null;
+    }
+
+    APPS.forEach(function(app) {
+      var item = makeSmItem(app);
+      item.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+        smAppMenuApp = app;
+
+        // 已经在桌面上的图标没得「添加」,只留「属性」
+        smAppMenuAdd.style.display = iconEls[app.url] ? 'none' : '';
+
+        smAppMenu.classList.add('open');
+        var x = Math.min(e.clientX, window.innerWidth - smAppMenu.offsetWidth - 4);
+        var y = Math.min(e.clientY, window.innerHeight - smAppMenu.offsetHeight - 4);
+        smAppMenu.style.left = Math.max(4, x) + 'px';
+        smAppMenu.style.top = Math.max(4, y) + 'px';
+      });
+      smList.appendChild(item);
+    });
+
+    $('sm-app-menu-add').addEventListener('click', function() {
+      var app = smAppMenuApp;
+      hideSmAppMenu();
+      if (app) addIconEl(app);
+    });
+
+    $('sm-app-menu-props').addEventListener('click', function() {
+      var app = smAppMenuApp;
+      hideSmAppMenu();
+      if (app) showAppProps(app);
+    });
+
+    // 「属性」:把 APPS 里这一条的配置摊开给人看。壳子沿用确认框/并排面板那套
+    // (dt-dialog),内容区换成一行一项的键值表(见 .dt-props-row)
+    function showAppProps(app) {
+      if (!layer) return; // layui 没加载出来,和 openApp 一样点了不响应
+
+      function row(k, v) {
+        return '<div class="dt-props-row"><span class="k">' + k + '</span>' +
+          '<span class="v">' + escHtml(v) + '</span></div>';
+      }
+
+      layer.open({
+        type: 1,
+        title: '属性',
+        area: ['420px', 'auto'],
+        shade: 0.45,
+        shadeClose: true, // 点遮罩 = 关闭
+        skin: 'dt-dialog dt-props',
+        content: row('名称', app.name) +
+          row('图标', app.icon) +
+          row('地址', app.url) +
+          row('窗口宽度', app.width || '72%（默认）') +
+          row('窗口高度', app.height || '74%（默认）')
+      });
+    }
 
     // 退出:与后台控制台右上角下拉菜单里的退出同一套做法
     // ——清掉 localStorage 的 access_token 再跳登录页(那边靠它判断是否已登录)
@@ -2100,11 +2228,14 @@
     function toggleStartMenu(force) {
       var open = typeof force === 'boolean' ? force : !startMenu.classList.contains('open');
       startMenu.classList.toggle('open', open);
+      // 菜单收起来时,它上面那个右键菜单也跟着收,不然会孤零零挂在屏幕上
+      if (!open) hideSmAppMenu();
     }
 
     document.addEventListener('click', function(e) {
       // 右键菜单点别处就收起来(点菜单项自己那条在它自己的 click 里处理)
       if (!e.target.closest('#icon-menu')) hideIconMenu();
+      if (!e.target.closest('#sm-app-menu')) hideSmAppMenu();
       if (!e.target.closest('#start-menu') && !e.target.closest('#btn-start')) {
         toggleStartMenu(false);
       }
