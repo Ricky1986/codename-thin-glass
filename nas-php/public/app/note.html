@@ -1210,11 +1210,21 @@
       let markActive = function() {
         lastActiveAt = Date.now()
 
-        // 一有活动就立刻退出空闲，不做 save
+        // 一有活动就立刻退出空闲
         if (!that.isIdle) return
 
         that.isIdle = false
         console.log('退出空闲状态')
+
+        if (that.saving) {
+          // 上一次保存还没回来，直接放开编辑
+          if (that.$refs.content) that.$refs.content.removeAttribute('readonly')
+        } else {
+          // 先 save（本地没改动时就是探测远端更新），回调里再放开编辑
+          that.save(function() {
+            if (that.$refs.content) that.$refs.content.removeAttribute('readonly')
+          })
+        }
       }
       ;['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll'].forEach(function(name) {
         document.addEventListener(name, markActive, { capture: true, passive: true })
@@ -1229,6 +1239,8 @@
         if (!that.isIdle && Date.now() - lastActiveAt > idleLimit) {
           that.isIdle = true
           console.log('进入空闲状态')
+          // 进入空闲后给 textarea 加上 readonly，不让编辑
+          if (that.$refs.content) that.$refs.content.setAttribute('readonly', 'readonly')
           // 进入空闲后失焦，避免光标停在编辑区
           if (that.$refs.content) that.$refs.content.blur()
           // 进入空闲的这一刻先存一次
