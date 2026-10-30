@@ -1139,6 +1139,9 @@
 
         // 页面长时间没有操作：停定时保存，有操作就立刻退出空闲
         isIdle: false,
+
+        // 上一次 save() 还没回来，期间不再发起新的 save()
+        saving: false,
       }
     },
 
@@ -1950,6 +1953,9 @@
       // 后端发现库里有更新的版本会返回 conflict，前端再决定怎么处理。
       // 本地没改动时 has_changes=0，后端不写库，只把库里最新那版带回来。
       save(onDone) {
+        // 上一次还没回来，这次的保存直接跳过
+        if (this.saving) return
+
         const noteId = this.currentNoteId
         const hasChanges = this.saveAble
 
@@ -1960,6 +1966,7 @@
         }
 
         let that = this
+        this.saving = true
 
         $.post('/note/save', {
           note_id: noteId,
@@ -2007,8 +2014,10 @@
 
           if (onDone) onDone()
         }).fail(function() {
-          // 请求失败也要解锁，不然 textarea 会一直只读
+          // 请求失败也要解锁，不能一直卡在 saving
           if (onDone) onDone()
+        }).always(function() {
+          that.saving = false
         })
       }
     }
