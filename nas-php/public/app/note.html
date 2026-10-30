@@ -1217,8 +1217,12 @@
         console.log('退出空闲状态')
 
         if (that.saving) {
-          // 上一次保存还没回来，直接放开编辑
-          if (that.$refs.content) that.$refs.content.removeAttribute('readonly')
+          // 等这次保存回来再放开编辑，免得请求回调改内容和输入撞车
+          let unwatch = that.$watch('saving', function(val) {
+            if (val) return
+            unwatch()
+            if (!that.isIdle && that.$refs.content) that.$refs.content.removeAttribute('readonly')
+          })
         } else {
           // 先 save（本地没改动时就是探测远端更新），回调里再放开编辑
           that.save(function() {
