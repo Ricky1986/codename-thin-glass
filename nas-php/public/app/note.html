@@ -972,8 +972,7 @@
             <div class="editor-backdrop-inner" :style="backdropStyle" v-html="highlightedContent"></div>
           </div>
 
-          <!-- 从空闲恢复时先探测远端更新，渲染完成前不给编辑 -->
-          <textarea id="content" ref="content" v-model="currentContent" :readonly="isWaking" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+          <textarea id="content" ref="content" v-model="currentContent" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
         </div>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
@@ -1138,11 +1137,8 @@
         // 复制按钮是否处于「已复制」的短暂反馈态
         copied: false,
 
-        // 页面长时间没有操作：停定时保存，恢复时先探测远端更新
+        // 页面长时间没有操作：停定时保存，有操作就立刻退出空闲
         isIdle: false,
-
-        // 从空闲恢复时正在探测远端更新，这期间 textarea 只读
-        isWaking: false,
       }
     },
 
@@ -1211,10 +1207,11 @@
       let markActive = function() {
         lastActiveAt = Date.now()
 
-        // 空闲后的第一次操作不解锁，先探一次远端更新，渲染完再解锁
-        if (!that.isIdle || that.isWaking) return
+        // 一有活动就立刻退出空闲，不做 save
+        if (!that.isIdle) return
 
-        that.wakeFromIdle()
+        that.isIdle = false
+        console.log('退出空闲状态')
       }
       ;['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll'].forEach(function(name) {
         document.addEventListener(name, markActive, { capture: true, passive: true })
@@ -1947,21 +1944,6 @@
         this.currentNoteId = -1
         this.currentWikilogId = -1
         this.save()
-      },
-
-      // 退出空闲：先走一次 save()（本地没改动时就是探测远端更新），
-      // 等返回的内容渲染进 textarea 之后才放开编辑
-      wakeFromIdle() {
-        let that = this
-        this.isWaking = true
-
-        this.save(function() {
-          that.$nextTick(function() {
-            that.isWaking = false
-            that.isIdle = false
-            console.log('退出空闲状态')
-          })
-        })
       },
 
       // 有没有冲突由后端判断：带上手里那一版的 id（base_id），
