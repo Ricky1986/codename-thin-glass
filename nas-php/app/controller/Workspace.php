@@ -109,7 +109,8 @@ class Workspace extends BaseController
    *   path  选填，仓库路径。省略 = 本应用自身所在仓库；
    *         绝对路径直接用；相对路径相对项目根解析（如 "../other-repo"）
    *
-   * 文件缺失或解析失败时回退到「只有本仓库」，保证页面不会白屏。
+   * 文件缺失或解析失败时回退到「只有本仓库」，保证页面不会白屏；
+   * 文件里明确写着 [] 则按「一个都不跟踪」处理，不补本仓库。
    *
    * @return array<int, array{name: string, path: string}>
    */
@@ -138,7 +139,9 @@ class Workspace extends BaseController
       $repos[] = ['name' => $name, 'path' => $this->resolveRepoPath(trim((string)($item['path'] ?? '')))];
     }
 
-    return $repos ?: $fallback;
+    // 走到这里，文件内容是明确的；哪怕是 []（一个都不跟踪，删光了就是这样），
+    // 也不能再把本仓库塞回来
+    return $repos;
   }
 
   /**
@@ -403,12 +406,17 @@ class Workspace extends BaseController
 
     // 读原始条目而不是 repos() 的结果：repos() 会在文件缺失时补上本仓库，
     // 那是只读场景的兜底，回写时也要把同样的兜底落进文件里，不能悄悄丢掉。
+    // 但文件里明确写着 [] 时（仓库被删光了）不能再补本仓库，否则删掉的那个会跟着新仓库一起回来。
     $list = [];
+    $loaded = false;
     if (is_file($file)) {
       $decoded = json_decode(file_get_contents($file), true);
-      if (is_array($decoded)) $list = $decoded;
+      if (is_array($decoded)) {
+        $list = $decoded;
+        $loaded = true;
+      }
     }
-    if (!$list) {
+    if (!$loaded) {
       $list = [['name' => basename($this->appRepoRoot())]];
     }
 
@@ -432,6 +440,63 @@ class Workspace extends BaseController
 
     $list[] = ['name' => $name, 'path' => $real];
     $json = json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents($file, $json . "\n", LOCK_EX) === false) {
+      trace('Workspace: 写入 data/repos.json 失败', 'error');
+      return die_json(500, '保存仓库列表失败');
+    }
+
+    return die_json(data: ['name' => $name]);
+  }
+
+  /**
+   * POST /workspace/remove
+   * 把某个仓库从跟踪列表（data/repos.json）里去掉。
+   *
+   * 只摘配置，不动磁盘上那个仓库本身。按名字找：名字在 add() 里保证唯一，
+   * 页面查仓库也都是按名字。
+   */
+  public function remove()
+  {
+    $name = trim((string)input('param.name', ''));
+    if ($name === '') {
+      return die_json(400, 'name 参数不能为空');
+    }
+
+    $file = $this->dataFile('repos');
+
+    // 和 add() 一样读原始条目：不能拿 repos() 的结果回写，
+    // 那样会把只读兜底补出来的本仓库当成真实配置落盘。
+    // 但文件缺失/读坏时页面展示的正是本仓库兜底，对它的删除也得生效，
+    // 所以这里只在「没读到有效内容」时把兜底项拿来参与匹配，结果写成 []。
+    $list = [];
+    $loaded = false;
+    if (is_file($file)) {
+      $decoded = json_decode(file_get_contents($file), true);
+      if (is_array($decoded)) {
+        $list = $decoded;
+        $loaded = true;
+      }
+    }
+    if (!$loaded) {
+      $list = [['name' => basename($this->appRepoRoot())]];
+    }
+
+    $next = [];
+    $found = false;
+    foreach ($list as $item) {
+      if (trim((string)($item['name'] ?? '')) === $name) {
+        $found = true;
+        continue;
+      }
+      $next[] = $item;
+    }
+
+    if (!$found) {
+      return die_json(404, '仓库不存在');
+    }
+
+    // 删光时写成 []，repos() 见到这个明确的空列表就不会再回退到本仓库
+    $json = json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false || file_put_contents($file, $json . "\n", LOCK_EX) === false) {
       trace('Workspace: 写入 data/repos.json 失败', 'error');
       return die_json(500, '保存仓库列表失败');

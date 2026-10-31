@@ -57,6 +57,7 @@ Route::get('workspace/repo', 'Workspace/repo');
 Route::get('workspace/day', 'Workspace/day');
 Route::get('workspace/commit', 'Workspace/commit');
 Route::post('workspace/add', 'Workspace/add');
+Route::post('workspace/remove', 'Workspace/remove');
 
 // tiku 的 list/save/modules 都是单词，自动路由就够了；驼峰的那几个得显式注册
 Route::post('tiku/saveModule', 'Tiku/saveModule');
