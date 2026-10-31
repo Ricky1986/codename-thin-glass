@@ -427,6 +427,17 @@
         return diff > 0 ? '还有 ' + diff + ' 天' : (-diff) + ' 天前';
       }
 
+      // 复活节星期一之后，今年的复活节已经过完，默认看下一年
+      function defaultYear() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const easter = westernEaster(year);
+        const monday = addDays(easter.year, easter.month, easter.day, 1);
+        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const mondayUtc = Date.UTC(monday.year, monday.month - 1, monday.day);
+        return today > mondayUtc ? Math.min(MAX_YEAR, year + 1) : year;
+      }
+
       function renderRelated(west) {
         relatedList.innerHTML = RELATED.map(function (item) {
           const d = addDays(west.year, west.month, west.day, item[1]);
@@ -471,7 +482,7 @@
 
       function step(delta) {
         const current = parseInt(yearInput.value, 10);
-        const base = Number.isInteger(current) ? current : new Date().getFullYear();
+        const base = Number.isInteger(current) ? current : defaultYear();
         yearInput.value = String(Math.min(MAX_YEAR, Math.max(MIN_YEAR, base + delta)));
         render();
       }
@@ -486,7 +497,7 @@
       yearInput.addEventListener('input', render);
       yearInput.addEventListener('blur', function () {
         if (yearInput.value.trim() === '') {
-          yearInput.value = String(new Date().getFullYear());
+          yearInput.value = String(defaultYear());
           render();
           return;
         }
@@ -500,7 +511,7 @@
         }
       });
 
-      yearInput.value = String(new Date().getFullYear());
+      yearInput.value = String(defaultYear());
       render();
     })();
   </script>
