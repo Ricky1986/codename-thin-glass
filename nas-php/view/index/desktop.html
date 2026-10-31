@@ -48,9 +48,9 @@
     }
 
     /* ===== 首屏 =====
-       启动那几个接口还没齐的时候,屏幕上只有这一块(bootReady 一放行就把它摘掉,
-       见 JS 里的「首屏闸门」)。钉在视口正中,不参与 #desktop 那套布局 —— body 上就它和
-       #desktop 两个兄弟,留在流里会把桌面顶下去。 */
+       闸门没放行的时候,屏幕上只有这一块(见 JS 里的 whenRendered:接口齐了、首屏
+       资源落地了、第一帧也画出来了才摘掉它)。钉在视口正中,不参与 #desktop 那套
+       布局 —— body 上就它和 #desktop 两个兄弟,留在流里会把桌面顶下去。 */
     #boot-loading {
       position: fixed;
       left: 50%;
@@ -79,8 +79,9 @@
        这里不写任何一张具体的壁纸:真实那张由 JS 从 vb_system_option.wallpaper_index
        取回来才刷(见文件末尾)。写死一张的话每次进桌面都先把那张铺上、等接口
        回来再换成用户存的那张,一眼就能看见换了。
-       在它刷上之前不显示任何东西:启动那几个接口都回来了才由 bootReady 放出来
-       (见 JS 里的「首屏闸门」),这一段露的是 html/body 那层底色,不是某张壁纸。
+       在它刷上之前不显示任何东西:启动那几个接口都回来了、首屏资源也渲染好了才由
+       whenRendered 放出来(见 JS 里的「首屏闸门」),这一段露的是 html/body 那层
+       底色,不是某张壁纸。
        transition 也不在这儿 —— 刷首张和点按钮换壁纸共用同一个 background 赋值,
        写进来首张那次也会被带上,而首张必须立即生效(见文件末尾换壁纸那段)。 */
     #desktop {
@@ -420,6 +421,16 @@
 
     #btn-start .brand-icon.ready {
       visibility: visible;
+    }
+
+    /* 上面那两个 .ready 只表示"数据到了",不代表桌面已经露出来了。
+       visibility 虽然是继承属性,但子元素自己写了 visible 就能盖过父元素的 hidden
+       —— 光靠 #desktop 那层的 hidden 挡不住它俩。站名那个接口比别的快时会先挂在
+       任务栏位置上,加载中还挂着就先看到半截桌面。闸门放行(#desktop.ready)之前
+       一律按藏着算。 */
+    #desktop:not(.ready) #btn-start .brand-text,
+    #desktop:not(.ready) #btn-start .brand-icon {
+      visibility: hidden;
     }
 
     /* 库里配的是站内图片路径，渲染成 img，按按钮上那个 emoji 的字号对齐。
@@ -1133,8 +1144,8 @@
 
 <body>
 
-  <!-- 首屏。启动那几个接口都回来之后由 bootReady 连 #desktop 一起换掉（见 JS 里的「首屏闸门」），
-       所以在 #desktop 外面 —— 里面是藏着的 -->
+  <!-- 首屏。接口回来、首屏资源和第一帧都备好之后由 whenRendered 连 #desktop 一起换掉
+       （见 JS 里的「首屏闸门」），所以在 #desktop 外面 —— 里面是藏着的 -->
   <div id="boot-loading"><i class="layui-icon layui-icon-loading-1 layui-anim layui-anim-rotate layui-anim-loop"></i>加载中</div>
 
   <div id="desktop">
@@ -1262,9 +1273,11 @@
     var wallpaperBtn = $('tb-wallpaper'); // 最右那个壁纸按钮,同理(它更靠右,先被压住)
 
     // ===== 首屏闸门 =====
-    // 启动时发的那几个接口都回来了,#desktop 才从 visibility 里放出来(见那条样式),
-    // 同时把那个「⟳ 加载中」摘掉。等齐再画,而不是先画个没有数据的桌面、再一样样
-    // 补上去。
+    // 启动时发的那几个接口都回来,并且首屏真的渲染出来之后,#desktop 才从 visibility
+    // 里放出来(见那条样式),同时把那个「⟳ 加载中」摘掉。等齐再露,而不是先露个
+    // 没有数据的桌面、再一样样补上去。
+    // 接口回来只代表数据写进了 DOM:图片(站点图标)可能还在路上,字体可能还没到,
+    // 浏览器这时也还没把这一帧画出来 —— 这些都在 whenRendered 里补齐。
     // 数的是"走完"不是"成功":每个链自己都兜了 catch,失败的照样会调到这里 ——
     // 否则任一个接口挂住,桌面就永远藏着,那句加载中也就一直挂在那儿了。
     var BOOT_TOTAL = 4; // 成员数 / 站名 / 壁纸 / 桌面图标,四处 fetch 的链尾各调一次 bootReady
@@ -1272,8 +1285,49 @@
 
     function bootReady() {
       if (++bootDone < BOOT_TOTAL) return;
-      desktop.classList.add('ready');
-      $('boot-loading').remove();
+      whenRendered(function() {
+        desktop.classList.add('ready');
+        $('boot-loading').remove();
+      });
+    }
+
+    // 首屏渲染完再叫 done。等的是三样:
+    //   1) 会出现在首屏上的图片都解码好了。img.complete 只说明字节到了,真能画出来
+    //      还得等 decode;开始菜单是 display:none,里面那个头像是点开才看得见的,
+    //      用 getClientRects 是空把它滤掉,不让它拖住桌面。
+    //   2) 字体就绪(document.fonts.ready)。字体没到时浏览器先拿兜底字体画,字一到
+    //      再换一次,首屏上就能看见跳一下。
+    //   3) 两帧之后。第一帧让浏览器把刚写好的这些真正拍出来,第二帧再放桌面 ——
+    //      露出来的第一帧就是成型的,不会先闪一下再补。
+    // 每一项都按"成不成都放行"处理:一张图挂了不该把整个桌面关在加载中后面。
+    function whenRendered(done) {
+      var jobs = [];
+
+      Array.prototype.forEach.call(desktop.querySelectorAll('img'), function(img) {
+        // display:none 底下的(img.getClientRects 为空)不看 —— 它不在首屏上
+        if (!img.getClientRects().length) return;
+
+        if (img.decode) {
+          // 解码失败(404、坏图)也放行,和下面 load/error 一个规矩
+          jobs.push(img.decode().catch(function() {}));
+        } else if (!img.complete) {
+          jobs.push(new Promise(function(resolve) {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+          }));
+        }
+      });
+
+      if (document.fonts && document.fonts.ready) jobs.push(document.fonts.ready);
+
+      var frameThenShow = function() {
+        requestAnimationFrame(function() {
+          requestAnimationFrame(done);
+        });
+      };
+
+      if (!jobs.length) { frameThenShow(); return; }
+      Promise.all(jobs).then(frameThenShow, frameThenShow);
     }
 
     // ===== 桌面图标 =====
