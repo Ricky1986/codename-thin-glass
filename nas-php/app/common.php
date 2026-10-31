@@ -130,6 +130,19 @@ function system_log(int $userId, string $label, string $value): void
 }
 
 
+/**
+ * 登录验证码的号码白名单，内部测试阶段写死：只有 0413 / 6413 结尾的号码放行。
+ *
+ * 注册、登录（Login::doLogin）、校验验证码（Login::verifyCode）和真正发短信
+ * （AliyunSms::send）都过这一道，绕过前端直接调接口也发不出去。
+ * 将来放开时只改这里。
+ */
+function is_allowed_login_mobile(string $mobile): bool
+{
+    return (bool) preg_match('/(0413|6413)$/', $mobile);
+}
+
+
 function safe($func, $maxTryTime = 10)
 {
   $tryTime = 0;

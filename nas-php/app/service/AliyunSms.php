@@ -45,6 +45,11 @@ class AliyunSms
    */
   public static function send(string $mobile, string $code): void
   {
+    // 号码白名单也放在发这一层兜底：调用方漏查也发不出去，钱花不到名单外的号上
+    if (!is_allowed_login_mobile($mobile)) {
+      throw new RuntimeException('该手机号不在验证码白名单内');
+    }
+
     if (!self::configured()) {
       throw new RuntimeException('阿里云短信未配置');
     }

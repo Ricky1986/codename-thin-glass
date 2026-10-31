@@ -10,12 +10,18 @@ use think\facade\Log;
 class Login extends BaseController
 {
 
+  // 白名单在 common.php 的 is_allowed_login_mobile()，发短信那一步也共用同一份
+
   function doLogin()
   {
     $mobile = input('param.mobile');
 
     if (empty($mobile)) {
       die_json(code: 400, msg: '手机号不能为空');
+    }
+
+    if (!is_allowed_login_mobile($mobile)) {
+      die_json(code: 403, msg: '该手机号暂不允许登录');
     }
 
     // 没配短信就发不出去，早点说清楚，别让用户等一条永远不会到的验证码
@@ -86,6 +92,10 @@ class Login extends BaseController
 
     if (empty($mobile) || empty($code)) {
       die_json(code: 400, msg: '手机号和验证码不能为空');
+    }
+
+    if (!is_allowed_login_mobile($mobile)) {
+      die_json(code: 403, msg: '该手机号暂不允许登录');
     }
 
     $user = Db::name('vb_user')
