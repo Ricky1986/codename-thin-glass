@@ -267,6 +267,7 @@
 
     .related .name {
       flex: 1;
+      min-width: 0;
       font-size: 14.5px;
     }
 
@@ -274,6 +275,7 @@
       font-size: 14.5px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .related .wd {
@@ -289,6 +291,26 @@
       font-size: 12px;
       line-height: 1.7;
       color: var(--faint);
+    }
+
+    @media (max-width: 480px) {
+      .related {
+        padding: 18px 16px;
+      }
+
+      .related li {
+        gap: 8px;
+      }
+
+      .related .name,
+      .related .when {
+        font-size: 14px;
+      }
+
+      .related .wd {
+        width: 48px;
+        font-size: 12px;
+      }
     }
 
   </style>
@@ -342,7 +364,6 @@
       const MAX_YEAR = 4099;
       const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const RELATED = [
-        ['圣灰星期三', -46],
         ['棕枝主日', -7],
         ['濯足节（圣周四）', -3],
         ['耶稣受难日', -2],
@@ -390,7 +411,7 @@
       }
 
       function dateLabel(date) {
-        return date.month + ' 月 ' + date.day + ' 日';
+        return date.year + ' 年 ' + date.month + ' 月 ' + date.day + ' 日';
       }
 
       function weekdayLabel(date) {
@@ -443,7 +464,7 @@
         const west = westernEaster(year);
 
         westDate.textContent = dateLabel(west);
-        westDetail.textContent = west.year + ' 年 · ' + weekdayLabel(west) + ' · ' + relativeLabel(west);
+        westDetail.textContent = weekdayLabel(west) + ' · ' + relativeLabel(west);
 
         renderRelated(west);
       }
