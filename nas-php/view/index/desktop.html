@@ -1232,6 +1232,10 @@
       { name: '全员', icon: '👥', url: '/app/members.html' },
       { name: '广场', icon: '🎪', url: '/app/expo.html' },
       { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
+      // 复活节页的内容本身收在 760px 里(见 .wrap 的 max-width),
+      // 按 72% 撑开只会把卡片拉到两边留白,窗口收窄到跟内容差不多宽。
+      // 取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
+      { name: '复活节的日期', icon: '🥚', url: '/app/easter.html', width: 'min(760px, 72%)' },
       // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/app/h5_audio/)。
       // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
       // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
