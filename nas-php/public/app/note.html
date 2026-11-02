@@ -1203,7 +1203,7 @@
       })
 
       // 空闲判定：超过 idleLimit 毫秒没有任何操作就进入空闲
-      const idleLimit = 30 * 1000
+      const idleLimit = 10 * 60 * 1000
       let lastActiveAt = Date.now()
 
       // 只负责重置时间戳；capture 让 scroll 这类不冒泡的事件也能收到
