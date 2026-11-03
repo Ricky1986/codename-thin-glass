@@ -821,6 +821,26 @@
       scrollbar-gutter: stable;
     }
 
+    /* 退出空闲到保存返回之间的遮罩：这段时间 readonly 还没解除，
+       盖住编辑区，免得看起来能编辑却敲不进字 */
+    .editor-mask {
+      position: absolute;
+      inset: 0;
+      z-index: 2; /* 压住 #content 的 z-index: 1 */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: inherit;
+      background: rgba(9, 12, 18, .6);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .editor-mask-text {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     /* 调试模式标记：右下角常驻一小块，提示当前正在调试 */
     .debug-badge {
       position: fixed;
@@ -973,6 +993,10 @@
           </div>
 
           <textarea id="content" ref="content" v-model="currentContent" @scroll="syncEditorScroll" @keyUp="ifChange" @keydown="handleKeys" @keydown.tab.prevent="handleTab"></textarea>
+
+          <div class="editor-mask" v-if="idleMaskVisible">
+            <span class="editor-mask-text">正在恢复编辑…</span>
+          </div>
         </div>
 
         <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
@@ -1140,6 +1164,9 @@
         // 页面长时间没有操作：停定时保存，有操作就立刻退出空闲
         isIdle: false,
 
+        // 退出空闲后、保存返回前盖住编辑区的遮罩
+        idleMaskVisible: false,
+
         // 上一次 save() 还没回来，期间不再发起新的 save()
         saving: false,
       }
@@ -1216,17 +1243,24 @@
         that.isIdle = false
         console.log('退出空闲状态')
 
+        // 保存返回前先盖住编辑区
+        that.idleMaskVisible = true
+
         if (that.saving) {
           // 等这次保存回来再放开编辑，免得请求回调改内容和输入撞车
           let unwatch = that.$watch('saving', function(val) {
             if (val) return
             unwatch()
             if (!that.isIdle && that.$refs.content) that.$refs.content.removeAttribute('readonly')
+            // 解除只读后再撤掉遮罩
+            that.idleMaskVisible = false
           })
         } else {
           // 先 save（本地没改动时就是探测远端更新），回调里再放开编辑
           that.save(function() {
             if (that.$refs.content) that.$refs.content.removeAttribute('readonly')
+            // 解除只读后再撤掉遮罩
+            that.idleMaskVisible = false
           })
         }
       }
