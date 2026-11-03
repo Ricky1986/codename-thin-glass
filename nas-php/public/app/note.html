@@ -152,8 +152,8 @@
       overflow-x: hidden;
     }
 
-    /* 右侧编辑区（占满剩余宽度） */
-    .pad>div:last-child {
+    /* 右侧面板（编辑列 / 分屏预览）：占满剩余宽度，多开一块时均分 */
+    .note-pad {
       flex: 1;
       min-width: 0;
       min-height: 0;
@@ -557,6 +557,19 @@
       background: transparent;
     }
 
+    /* ---- 列表条目右键菜单 ---- */
+    /* 定位在鼠标处（left/top 由内联样式给），层级要压过「操作」下拉 */
+    .ctx-menu {
+      position: fixed;
+      z-index: 52;
+      min-width: 150px;
+      padding: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+    }
+
     /* 编辑区一行：textarea 占满，历史版本面板展开时挤在它右侧 */
     .edit-row {
       display: flex;
@@ -841,6 +854,48 @@
       color: var(--muted);
     }
 
+    /* ---- 分屏预览（列表右键「打开至右侧」） ---- */
+    /* 正文面板外观对齐编辑区，只读，不参与保存 */
+    .split-view {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      margin-top: 12px;
+      padding: 14px 16px;
+      background: rgba(9, 12, 18, .55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .split-content {
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.7;
+      tab-size: 6;
+      color: var(--text);
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+
+    /* 关闭分屏：轻量按钮，不和主操作抢注意力 */
+    .split-close {
+      height: 28px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color .15s ease, border-color .15s ease;
+    }
+
+    .split-close:hover {
+      color: var(--text);
+      border-color: rgba(91, 141, 239, .55);
+    }
+
     /* 调试模式标记：右下角常驻一小块，提示当前正在调试 */
     .debug-badge {
       position: fixed;
@@ -890,7 +945,7 @@
         <div v-show="showPinned">
           <!-- item 开始 -->
           <!-- 用 Number 比：save 返回的 note_id 是 POST 里的字符串，list 里可能是数字，=== 会失配 -->
-          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
+          <div v-for="item in pinnedList" :key="item.note_id" @click="changeCurrent(item)" @contextmenu.prevent="openCtxMenu($event, item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
             <div class="bar">
               <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
@@ -916,7 +971,7 @@
 
       <!-- 其余笔记 -->
       <!-- item 开始 -->
-      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
+      <div v-for="item in normalList" :key="item.note_id" @click="changeCurrent(item)" @contextmenu.prevent="openCtxMenu($event, item)" class="item" :class="{'currentItem' : Number(item.note_id)===Number(currentNoteId)}">
         <div class="bar">
           <span>{{ date('Y-m-d H:i:s', item.created_time) }}</span>
 
@@ -943,7 +998,7 @@
 
     </div>
 
-    <div>
+    <div class="note-pad">
       <div class="right-bar">
 
         <span class="detail-first-line"><span v-if="currentIsStarred" class="detail-star">★</span>{{ previewLineOne(currentContent) }}</span>
@@ -1028,11 +1083,33 @@
         </div>
       </div>
     </div>
+
+    <!-- 分屏预览：列表条目右键「打开至右侧」后出现，挂在编辑列右边 -->
+    <div v-if="splitNote" class="note-pad">
+      <div class="right-bar">
+        <span class="detail-first-line"><span v-if="Number(splitNote.is_starred) === 1" class="detail-star">★</span>{{ previewLineOne(splitContent) }}</span>
+
+        <div class="right-bar-right">
+          <button @click="splitNote = null" class="split-close">关闭</button>
+        </div>
+      </div>
+
+      <div class="split-view">
+        <div class="split-content">{{ splitContent }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 列表条目右键菜单：透明遮罩接住「点了别处」，点哪儿都只是把菜单关掉 -->
+  <div v-if="ctxMenu">
+    <span @click="ctxMenu = null" class="menu-mask"></span>
+
+    <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
+      <button @click="openToRight(ctxMenu.item)" class="menu-item">打开至右侧</button>
+    </div>
   </div>
 
   <!-- 历史版本弹窗：只看，不动 textarea；点遮罩或 × 关闭 -->
-  <!-- 必须放在 .pad 外面：.pad>div:last-child 那条规则是给右侧编辑列用的，
-       弹窗一旦成了 .pad 的最后一个 div，就会把那条规则抢走 -->
   <div v-if="historyPreview" @click="historyPreview = null" class="modal-mask">
     <div @click.stop class="modal">
       <div class="modal-head">
@@ -1149,6 +1226,12 @@
         // 「操作」下拉是否展开，纯前端状态，不落库
         showActions: false,
 
+        // 列表条目右键菜单：null 表示没开；开着时记住鼠标坐标和点中的那条
+        ctxMenu: null,
+
+        // 右键「打开至右侧」的只读笔记，null 表示没有分屏
+        splitNote: null,
+
         // 快捷键说明弹窗是否打开，纯前端状态，不落库
         showShortcuts: false,
 
@@ -1198,6 +1281,18 @@
         return {
           transform: `translate(${-this.editorScrollLeft}px, ${-this.editorScrollTop}px)`,
         }
+      },
+
+      //右侧分屏的正文：打开的正好是编辑区这条时跟着编辑区实时走，
+      //别显示列表里那份（可能还没保存的）旧快照
+      splitContent() {
+        if (!this.splitNote) return ''
+
+        if (Number(this.splitNote.note_id) === Number(this.currentNoteId)) {
+          return this.currentContent
+        }
+
+        return this.splitNote.content || ''
       },
     },
 
@@ -1827,6 +1922,13 @@
           that.page = 1
           that.listLoading = false
 
+          //整表换新对象了，分屏开着的那条指回新列表里的同一条，
+          //否则它永远停在旧对象上，后续的星标/内容就地更新都跟不过去
+          if (that.splitNote) {
+            const fresh = that.list.find(i => Number(i.note_id) === Number(that.splitNote.note_id))
+            if (fresh) that.splitNote = fresh
+          }
+
           //排到最前面的那条在最上面，滚回顶部才看得见
           that.resetListScroll()
           that.fillListIfNeeded()
@@ -1914,6 +2016,30 @@
         const item = this.list.find(i => Number(i.note_id) === Number(noteId))
 
         if (item) item.wikilog_id = Number(wikilogId)
+      },
+
+      //列表条目右键：在鼠标位置弹出菜单。
+      //贴着视口右边/下边时往回收，别让菜单跑出去一半
+      openCtxMenu(event, item) {
+        // 菜单实际尺寸：min-width 150 + 内边距/边框，高度约一行菜单项
+        const menuWidth = 158
+        const menuHeight = 56
+
+        const x = Math.min(event.clientX, window.innerWidth - menuWidth - 8)
+        const y = Math.min(event.clientY, window.innerHeight - menuHeight - 8)
+
+        this.ctxMenu = {
+          // 视口比菜单还窄的极端情况：至少贴在左上角 8px 处
+          x: Math.max(8, x),
+          y: Math.max(8, y),
+          item,
+        }
+      },
+
+      //把右键点中的笔记开在编辑列右边；已经开着一块时换成这一条
+      openToRight(item) {
+        this.splitNote = item
+        this.ctxMenu = null
       },
 
       //展开/收起「操作」下拉
