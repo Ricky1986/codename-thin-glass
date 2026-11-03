@@ -980,7 +980,7 @@
             </div>
           </span>
 
-          <button @click="save" class="layui-btn" :class="{'layui-btn-disabled':!saveAble}">{{ saveAble ? '保存' : '已保存' }}</button>
+          <button @click="save()" class="layui-btn" :class="{'layui-btn-disabled':!saveAble}">{{ saveAble ? '保存' : '已保存' }}</button>
         </div>
 
       </div>
@@ -2003,6 +2003,9 @@
       // 后端发现库里有更新的版本会返回 conflict，前端再决定怎么处理。
       // 本地没改动时 has_changes=0，后端不写库，只把库里最新那版带回来。
       save(onDone) {
+        // 按钮直接绑 save 时 Vue 会把点击事件传进来，这里只认函数回调
+        const done = typeof onDone === 'function' ? onDone : null
+
         // 上一次还没回来，这次的保存直接跳过
         if (this.saving) return
 
@@ -2011,7 +2014,7 @@
 
         // 新建的空笔记没有要存的，也不用去后端探测
         if (noteId === -1 && !hasChanges) {
-          if (onDone) onDone()
+          if (done) done()
           return
         }
 
@@ -2026,7 +2029,7 @@
         }, function(res) {
           console.log(res)
           if (res.code !== 200 || !res.data) {
-            if (onDone) onDone()
+            if (done) done()
             return
           }
 
@@ -2039,7 +2042,7 @@
               that.setListItemContent(res.data.note_id, res.data.content)
               that.setListItemWikilogId(res.data.note_id, res.data.id)
             }
-            if (onDone) onDone()
+            if (done) done()
             return
           }
 
@@ -2062,10 +2065,10 @@
             that.getHistory()
           }
 
-          if (onDone) onDone()
+          if (done) done()
         }).fail(function() {
           // 请求失败也要解锁，不能一直卡在 saving
-          if (onDone) onDone()
+          if (done) done()
         }).always(function() {
           that.saving = false
         })
