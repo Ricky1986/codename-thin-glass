@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: 5174,
+      port: 5274,
       proxy: {
         '/note': {
           target: proxyTarget,

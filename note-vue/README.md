@@ -8,7 +8,7 @@
 ```bash
 npm install
 cp .env.example .env.local   # 改成自己的 PHP 服务地址
-npm run dev                  # http://localhost:5174
+npm run dev                  # http://localhost:5274
 ```
 
 `VITE_PROXY_TARGET` 只用于开发时把 `/note/*` 代理到后端，避免跨域。
