@@ -1,0 +1,2461 @@
+<!DOCTYPE html>
+<html lang="zh-CN" dark="true">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人主页编辑器</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+
+      --bg: #000;
+      --card: #121214;
+      --raise: #232329;
+      --line: #26262b;
+      --line-2: #34343c;
+
+      --ink: #ededf0;
+      --ink-2: #a6a6af;
+      --ink-3: #8a8a93;
+
+      --accent: #2174ff;
+      --accent-ink: #6aa8ff;
+      --accent-soft: rgba(33, 116, 255, .22);
+
+      --danger: #ff6b6b;
+      --danger-soft: rgba(255, 107, 107, .12);
+    }
+
+    html {
+      background: var(--bg);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Songti SC", "SimSun", "宋体", "Noto Serif CJK SC", serif;
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background: var(--accent-soft);
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+
+    /* ---------- 左上角悬浮的退出入口（跟 homepage.html 那个一套） ---------- */
+    .editor-link {
+      position: fixed;
+      left: 12px;
+      top: 12px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 9px 14px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.4;
+      text-decoration: none;
+      transition: border-color .15s ease;
+    }
+
+    /* 不写尺寸的话内联 svg 会按 300×150 撑开；整体左右翻转，门框在右、箭头朝左 */
+    .editor-link svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      transform: scaleX(-1);
+    }
+
+    .editor-link:hover {
+      border-color: var(--accent);
+    }
+
+    /* 右下角那颗悬浮的「原始数据」。位置之外全交给 .btn，跟页面上的按钮一个样 */
+    .raw-btn {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10;
+    }
+
+    /* ---------- 卡片（跟 homepage.html 一套） ---------- */
+    .panel {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+    }
+
+    /* 一个标签里不止一张卡时（工作经历那张公开范围、下面那张列表），
+       卡与卡之间留出跟 .wrap 内边距一样宽的空 */
+    .panel + .panel {
+      margin-top: 10px;
+    }
+
+    /* 标题栏是 flex：右边那颗「新增」靠 margin-left: auto 推过去 */
+    .card-hd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* 标题栏里那颗「新增」：推到最右边，比正文按钮小一圈、也矮一点，
+       不然 12px 的内边距被它撑得卡片头很胖 */
+    .card-hd .btn {
+      margin-left: auto;
+      padding: 4px 12px;
+      font-size: 12px;
+    }
+
+    .card-bd {
+      padding: 16px;
+    }
+
+    .card-ft {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* 悬停时整段底色高亮。为了高亮块有内边距、文字位置又跟 homepage.html 分毫不差，
+       四周的 padding 用负 margin 抵掉：横的抵消、竖的让相邻两段之间仍是 20px，
+       首尾两段再各抵一次，卡片内边距也还是 16px */
+    .entry {
+      position: relative;
+      margin: 0 -10px 4px;
+      /* 右边留宽点：给那对「编辑 / 删除」按钮让位，免得长职责压在它底下 */
+      padding: 8px 68px 8px 10px;
+      border-radius: 6px;
+      transition: background .15s ease;
+    }
+
+    .entry:first-child {
+      margin-top: -8px;
+    }
+
+    .entry:last-child {
+      margin-bottom: -8px;
+    }
+
+    .entry:hover {
+      background: var(--raise);
+    }
+
+    .entry .title,
+    .entry .school {
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .entry .sub {
+      color: var(--ink-2);
+    }
+
+    .entry .desc {
+      margin-top: 2px;
+    }
+
+    /* 每行右侧那对「编辑 / 删除」。常驻不藏：触屏没有 hover，
+       藏起来就没人知道这行能点。
+       竖排、各按自己内容宽，所以用 align-items: flex-end 让两个按钮右边缘对齐 */
+    .entry-btns {
+      position: absolute;
+      /* 跟 .entry 的 padding 对齐：右边缘退 10px（抵掉那个负 margin），
+         顶边退 8px 好跟职位那一行齐平 */
+      right: 10px;
+      top: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .entry-btns button {
+      padding: 3px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-2);
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: var(--raise);
+      cursor: pointer;
+      transition: border-color .15s ease, color .15s ease;
+    }
+
+    .entry-btns button:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    /* 删除那个 hover 换成告警色。排在上面那条后面：两条特异性一样，靠先后决出胜负 */
+    .entry-btns .entry-del:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .empty {
+      color: var(--ink-3);
+    }
+
+    /* ---------- tabs（跟 homepage.html 那个一套） ---------- */
+    .tabs-nav {
+      display: flex;
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      margin: 0;
+      padding: 0 8px;
+      scrollbar-width: thin;
+    }
+
+    .tab {
+      flex: 0 0 auto;
+      padding: 12px 18px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      color: var(--ink-2);
+      font: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color .15s ease;
+    }
+
+    .tab:hover {
+      color: var(--ink);
+    }
+
+    .tab[aria-selected="true"] {
+      border-bottom-color: var(--accent);
+      color: var(--ink);
+    }
+
+    /* 标签底下那一摊，跟标签栏之间留出跟卡片之间一样宽的空 */
+    .tabs-body {
+      margin-top: 10px;
+    }
+
+    .tab-panel:focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
+    }
+
+    /* ---------- 按钮 ---------- */
+    .btn {
+      padding: 7px 16px;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      background: var(--raise);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      border-color: var(--accent-ink);
+    }
+
+    /* 确认框里那个「确认删除」。常驻红色，不是只在 hover 时才亮出来：
+       这是不可撤销的那一下，得一眼认出来 */
+    .btn-del {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .btn-del:hover {
+      background: var(--danger-soft);
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .btn:disabled:hover {
+      border-color: var(--line-2);
+    }
+
+    .btn-primary:disabled:hover {
+      border-color: var(--accent);
+    }
+
+    /* ---------- 弹窗 ---------- */
+    .mask {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, .6);
+    }
+
+    .dialog {
+      width: 100%;
+      max-width: 520px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--line-2);
+      border-radius: 8px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    }
+
+    .dlg-hd {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+    }
+
+    /* 确认框就一句问话，不用编辑弹窗那么宽 */
+    .dialog-sm {
+      max-width: 360px;
+    }
+
+    .dlg-bd {
+      padding: 18px;
+    }
+
+    .dlg-ft {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    /* 摊开的那一整行原始数据。json 里的值可能很长，让它自己折行，
+       别撑出横向滚动条；pre 默认那圈外边距也去掉 */
+    .raw-json {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--ink-2);
+    }
+
+    .field {
+      display: block;
+    }
+
+    /* 标题行。flex 是为了让「结束时间」后面能跟上「至今」勾选框；
+       只有一个子元素的标题行看不出区别 */
+    .field > span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    /* 工作内容那一栏跟在 .fields 后面，间距自己给。不能用 .field + .field：
+       .fields 里那四个 label 也是彼此的兄弟，那条规则会挨个加上 margin-top，
+       把同一行的两个框顶得一高一低（行距本来就已经由 grid 的 gap 管了） */
+    .fields + .field {
+      margin-top: 12px;
+    }
+
+    /* 反过来的时候：学校那一栏单独占一行，跟下面的 .fields 之间也得留一段 */
+    .field + .fields {
+      margin-top: 12px;
+    }
+
+    /* 收起「专业」时学历自己占满整行，不然右边空着半格 */
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    /* 固定两列：第一行职位+公司，第二行开始+结束。
+       用 auto-fit 的话窄一点的弹窗会挤成「职位/公司/开始」一行三个，
+       结束被甩到第二行，跟公司对不齐 */
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* 一项一行：基本资料那四栏挨着往下排。只把两列改成一列，行距比 .fields 的 12px 松一点 */
+    .fields-1col {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    /* 性别和生日并排一行。外面那层 .fields-1col 只有一列，想让它俩同行就得自己再套一层栅格。
+       没直接套 .fields：`.field + .fields` 会给它加 12px margin-top，跟外层的 gap 叠成 24px */
+    .field-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* 手机上并排放不下——日期框最小 180px，右边还站着一个「公开年龄」——退回上下两行 */
+    @media (max-width: 640px) {
+      .field-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* 一行一条设置：左边写这项是什么，右边的下拉选公开范围。
+       「喜欢的公开范围」跟「名字 / 生日」不是一回事：那几栏标题在上、框在下，
+       这条是标题在左、框在右，所以另起一套，不套 .field */
+    .setting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    /* 两条设置之间隔开。中间夹了一句 .hint 的也算：那时后一条前面是 hint 不是 setting，
+       单靠上面那条选不中 */
+    .setting + .setting,
+    .hint + .setting {
+      margin-top: 12px;
+    }
+
+    /* 得从上面那条 select 宽 100% 里逃出来：撑满整行的话它会跑到标题底下去，
+       跟这条「标题在左、框在右」的排法正好拧着 */
+    .setting > select {
+      width: auto;
+      min-width: 180px;
+    }
+
+    /* 账号那两行：标题和值挨着排在左边，不把值推到最右边去。
+       别的 .setting 是「标题在左、框在右」，那几行右边是一排一样宽的 select，
+       推齐才好看；这儿两行右边一个框一个字，推齐只是中间空一大段 */
+    .setting-left {
+      justify-content: flex-start;
+    }
+
+    /* 账号那几行的标题定宽：各按自己内容排的话，「ID」「用户名」「安全邮箱」
+       不一样宽，右边的值就一前一后对不齐。4.5em 是「安全邮箱」四个全角字（4em）
+       再加半个字余量，字体差一点也不会折行 */
+    .setting-left > span:first-child {
+      flex: none;
+      width: 4.5em;
+    }
+
+    /* 用户名 / 安全邮箱右边那颗「修改」。就一个词，不该是一颗整高的按钮，
+       尺寸照着列表里那对「编辑/删除」来（.entry-btns button） */
+    #username-edit,
+    #email-edit {
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    #username-edit:hover,
+    #email-edit:hover {
+      color: var(--ink);
+    }
+
+    /* 邮箱可能很长，允许它折行，别把右边那颗按钮挤出屏幕 */
+    #f-email {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* 绑定邮箱弹窗里邮箱、验证码两栏上下排。不能写全局的 .field + .field：
+       .fields 里那几个 label 也是彼此的兄弟，会被一起加上 margin-top */
+    .email-fields > .field + .field {
+      margin-top: 12px;
+    }
+
+    /* 验证码那一行：输入框自己撑满剩下的一截，发送按钮按内容宽站在右边 */
+    .code-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .code-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .code-row .btn {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    /* 跟在某条设置底下的一句补充说明，比正文小一号、灰一档。
+       显示与否由下面那段 JS 开关 visibility：不显示时留着等高的一块空位 */
+    .hint {
+      margin: 6px 0 0;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    /* 冷静期那句里的解锁日期，用告警色 */
+    .hint .hint-warn {
+      color: var(--danger);
+    }
+
+    /* 冷静期没满时用户名框也灰掉。:disabled 的浏览器默认色被上面那条 color 盖掉了，
+       不自己画一笔的话看着跟能改一模一样。跟 .btn:disabled 一个做法。
+       只点这个框：公开年龄那颗勾选框也常驻 disabled，不该跟着淡 */
+    #f-username-input:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    /* 排除勾选框：它不该吃这套宽 100%、7px 内边距的框样式 */
+    input:not([type="checkbox"]),
+    select,
+    textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: #0b0b0d;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    input:not([type="checkbox"]):focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    /* 文件框里那颗系统按钮也按 .btn 的样子来：
+       不画它的话，深色卡片里会突然冒出一块系统灰 */
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      padding: 5px 12px;
+      border: 1px solid var(--line-2);
+      border-radius: 5px;
+      background: var(--raise);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      border-color: var(--accent);
+    }
+
+    /* 头像那一栏：上面一张当前头像、下面一句「点击修改头像」，没有标题。
+       文件框本身摊在整块上、全透明，「选择文件」那个框就看不见了 ——
+       比 display:none 强的是键盘还 Tab 得到它，屏幕阅读器也认得出这是个上传控件。
+
+       96px 跟主页那张卡片上的头像一样大：编辑器里看见多大，主页上就多大。
+       宽度只写在这一条上，图按 aspect-ratio 自己成方，文件框撑满整块。
+
+       margin: 0 auto 让这一块居中：它是个定宽的 grid 项，两边的 auto 把空出来的格吃掉 */
+    .avatar-pick {
+      position: relative;
+      display: block;
+      width: 96px;
+      margin: 0 auto;
+      cursor: pointer;
+    }
+
+    .avatar-preview {
+      /* block：img 默认是行内的，底下会多出一条基线留的空 */
+      display: block;
+      width: 100%;
+      /* 方图：宽度定了高度自己跟上来，不用再抄一遍那个 96px */
+      aspect-ratio: 1;
+      border: 1px solid var(--line-2);
+      border-radius: 50%;
+      background: var(--raise);
+      object-fit: cover;
+    }
+
+    .avatar-tip {
+      display: block;
+      margin-top: 4px;
+      color: var(--ink-3);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    /* 这几条是拿回全局那条 input 规则给的东西：宽 100%、7px 内边距、
+       深色底加边框 —— 摊平在整块上就不该再有边框和底色。
+       inset: 0 盖住的是图加底下那句话，所以点哪儿都是选文件 */
+    .avatar-pick input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    /* 键盘 Tab 过来时圈画在图上：input 自己是透明的，它那个 outline 看不见 */
+    .avatar-pick:focus-within .avatar-preview {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
+    }
+
+    /* 生日那个日期框要宽一些：跟性别并排，它只占半行，撑到头也不会像满行时那样把日历按钮
+       顶到卡片另一头，右边始终跟着「公开年龄」。min-width 是兜底，窄屏退回上下排时别缩得太窄。
+       宽度只给这一个控件，全局那条 width: 100% 不动 —— 名字、签名还得是满宽 */
+    #f-birthday {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 180px;
+      height: 38px;
+    }
+
+    /* 这两个框并排，得一样高：默认高度是 padding 撑出来的，下拉比日期框矮一截，
+       所以俩都写死同一个数。要高要矮改这两处 */
+    #f-gender {
+      height: 38px;
+    }
+
+    /* 生日那一行：日期框在左、「公开年龄」的勾选框在右。得有个 flex 容器兜着 ——
+       「公开年龄」那个 label 自己是 flex（.now），直接摆会另起一行 */
+    .birthday-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 年份框 + 「年」+ 月份下拉。年份和月份各占一半，「年」那格按内容给。
+       中间那格必须是 auto 而不是 1fr，不然「年」会被拉得很开、离框老远 */
+    .ym {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 6px;
+    }
+
+    /* 单位字。自己占一格，默认会被拉伸到整格高、文字顶在上边，
+       跟框里的数字对不齐，所以单独居中 */
+    .unit {
+      align-self: center;
+      color: var(--ink-2);
+      font-size: 13px;
+    }
+
+    /* 勾了「至今」，结束那边的年份框会被 hidden 掉，「年」紧跟其后，
+       得跟着一起收——不然剩一个孤零零的「年」杵在那儿 */
+    .ym > input[hidden] + .unit {
+      display: none;
+    }
+
+    .now {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      color: var(--ink-2);
+    }
+
+    .now input {
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    /* 「工作到至今」推到标题行最右边，别紧贴着「离职时间」 */
+    .now-end {
+      margin-left: auto;
+    }
+
+    /* ---------- 轻提示（跟 tiku.html 一个做法） ---------- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 40px;
+      z-index: 1100;
+      transform: translateX(-50%);
+      padding: 9px 16px;
+      font-size: 13px;
+      color: var(--ink);
+      border: 1px solid var(--line-2);
+      border-radius: 8px;
+      background: var(--raise);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <a class="editor-link" href="/app/homepage.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>退出修改
+  </a>
+
+  <div class="wrap">
+
+    <!-- 一堆表单做成顶部几个标签：一次只看一摊，不用一路滚下去 -->
+    <div class="tabs" id="edit-tabs">
+      <div class="tabs-nav" role="tablist" aria-label="资料编辑器">
+        <button class="tab" role="tab" id="tab-btn-basic" aria-controls="tab-basic" aria-selected="true">基本资料</button>
+        <button class="tab" role="tab" id="tab-btn-liked" aria-controls="tab-liked" aria-selected="false" tabindex="-1">喜欢</button>
+        <button class="tab" role="tab" id="tab-btn-jobs" aria-controls="tab-jobs" aria-selected="false" tabindex="-1">工作经历</button>
+        <button class="tab" role="tab" id="tab-btn-edu" aria-controls="tab-edu" aria-selected="false" tabindex="-1">教育经历</button>
+        <button class="tab" role="tab" id="tab-btn-res" aria-controls="tab-res" aria-selected="false" tabindex="-1">居住历史</button>
+        <button class="tab" role="tab" id="tab-btn-account" aria-controls="tab-account" aria-selected="false" tabindex="-1">账号</button>
+      </div>
+
+      <div class="tabs-body">
+        <section class="tab-panel" id="tab-basic" role="tabpanel" aria-labelledby="tab-btn-basic" tabindex="0">
+          <div class="panel">
+            <div class="card-hd" id="basic-hd">基本资料</div>
+            <div class="card-bd">
+              <div class="fields fields-1col">
+                <!-- 头像这一栏没有标题：就一张能点的头像，下面跟一句说明。
+                     文件框摊在整块上（见样式），点哪儿都是选文件。
+                     alt 留空：底下那句「点击修改头像」才是屏幕阅读器念的名字 -->
+                <label class="avatar-pick">
+                  <img class="avatar-preview" id="f-avatar-preview" src="/api/avatar/0.jpg" alt="">
+                  <span class="avatar-tip">点击修改头像</span>
+                  <input type="file" id="f-avatar" accept="image/*">
+                </label>
+                <label class="field"><span>名字</span><input type="text" id="f-name" placeholder="张里琦"></label>
+                <label class="field"><span>签名</span><input type="text" id="f-sign" placeholder="做汉堡，送餐，做咖啡，写代码，装软件"></label>
+                <!-- 性别和生日同一行，所以这两个 .field 另套一层 .field-row -->
+                <div class="field-row">
+                  <label class="field"><span>性别</span>
+                    <!-- 值是 0/1/2：库里 sex 是 tinyint，0 是没填过（现在所有人都是它） -->
+                    <select id="f-gender">
+                      <option value="0">未填</option>
+                      <option value="1">男</option>
+                      <option value="2">女</option>
+                    </select>
+                  </label>
+                  <!-- 生日这一栏不是 label：一个 label 套两个控件，点标题只会聚焦到日期框上
+                       （跟工作经历弹窗里那两栏年月一个道理）。
+                       公开年龄跟日期框同一行，紧跟在它右边 -->
+                  <div class="field"><span>生日</span>
+                    <div class="birthday-row">
+                      <input type="date" id="f-birthday">
+                      <!-- 生日空着就没有年龄可公开，所以默认禁用，由下面 syncAgePublic() 开关 -->
+                      <label class="now"><input type="checkbox" id="f-age-public" disabled>公开年龄</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-ft">
+              <button class="btn btn-primary" type="button" id="basic-save">保存</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-liked" role="tabpanel" aria-labelledby="tab-btn-liked" tabindex="0" hidden>
+          <div class="panel">
+            <div class="card-hd" id="liked-hd">喜欢</div>
+            <div class="card-bd">
+              <div class="setting">
+                <span>「喜欢」的内容的公开范围</span>
+                <select id="f-liked-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="liked-scope-hint">将在您的主页显示您"喜欢"过的音频和视频</p>
+
+              <div class="setting">
+                <span>「听过的音频」的公开范围</span>
+                <!-- 五条公开范围的 select 都带 value：下面那段 JS 按值判。
+                     学历那条没人读值，照旧拿文字当值 -->
+                <select id="f-audio-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="audio-scope-hint">将在您的主页显示"近7日常听"和"历史最爱听"</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-jobs" role="tabpanel" aria-labelledby="tab-btn-jobs" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「主要工作经历」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「主要工作经历」的公开范围</span>
+                <select id="f-jobs-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="jobs-scope-hint">将在您的主页显示您的主要工作经历</p>
+
+              <div class="setting">
+                <span>选择一个在职的经历, 放在您主页的顶部卡片</span>
+                <!-- 选项以后由在读的那些工作经历填，现在先摆两条看着。「不放」打头，
+                     它也是默认那条：不选的话顶部卡片就不摆经历 -->
+                <select>
+                  <option>不放</option>
+                  <option>可类云 业务拓展专员</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="jobs-hd">主要工作经历
+              <button class="btn" type="button" id="jobs-add">+ 新增一段</button>
+            </div>
+            <div class="card-bd" id="jobs-list"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-edu" role="tabpanel" aria-labelledby="tab-btn-edu" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「教育经历」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「教育经历」的公开范围</span>
+                <select id="f-edu-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="edu-scope-hint">将在您的主页显示您的教育经历</p>
+
+              <div class="setting">
+                <span>选择一个学校, 放在您主页的顶部卡片</span>
+                <!-- 选项以后由教育经历那些学校填，现在先摆两条看着。「不放」打头，
+                     它也是默认那条：不选的话顶部卡片就不摆学校 -->
+                <select>
+                  <option>不放</option>
+                  <option>北京城市学院</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="edu-hd">教育经历
+              <button class="btn" type="button" id="edu-add">+ 新增一条</button>
+            </div>
+            <div class="card-bd" id="edu-list"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-res" role="tabpanel" aria-labelledby="tab-btn-res" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就一行，再写一遍「居住历史」跟下面那张撞脸 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting">
+                <span>「居住历史」的公开范围</span>
+                <select id="f-res-scope">
+                  <option value="instance">本实例:可类云</option>
+                  <option value="private">不公开</option>
+                </select>
+              </div>
+              <p class="hint" id="res-scope-hint">将在您的主页显示您的居住历史</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="card-hd" id="res-hd">居住历史
+              <button class="btn" type="button" id="res-add">+ 新增一条</button>
+            </div>
+            <div class="card-bd" id="res-list"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="tab-account" role="tabpanel" aria-labelledby="tab-btn-account" tabindex="0" hidden>
+          <!-- 这张卡没有标题栏：里面就四行，再写一遍「账号」跟标签栏撞脸。
+               值都只读，所以都是纯文字、没有框 —— 做成只读的框会让人以为它也能改。
+               改名走用户名右边那颗「修改」，绑邮箱走安全邮箱右边那颗「绑定」，
+               所以卡底下没有「保存」 -->
+          <div class="panel">
+            <div class="card-bd">
+              <div class="setting setting-left">
+                <span>ID</span>
+                <span id="f-user-id"></span>
+              </div>
+              <div class="setting setting-left">
+                <span>用户名</span>
+                <span id="f-username"></span>
+                <button type="button" class="btn" id="username-edit">修改</button>
+              </div>
+              <!-- 手机号是登录凭据，跟 ID 一样只读 -->
+              <div class="setting setting-left">
+                <span>手机号</span>
+                <span id="f-mobile"></span>
+              </div>
+              <!-- 安全邮箱：没绑时写「未绑定」、按钮写「绑定」；
+                   绑过之后显示地址、按钮变「修改」，改绑也是验证新地址 -->
+              <div class="setting setting-left">
+                <span>安全邮箱</span>
+                <span id="f-email" class="empty">未绑定</span>
+                <button type="button" class="btn" id="email-edit">绑定</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑弹窗。新增和编辑共用，靠 state.editing 区分（-1 = 新增）；
+       每个列表各一个，壳子长得一样，里面那几栏不一样 -->
+  <div class="mask" id="jobs-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="jobs-dlg-hd">
+      <div class="dlg-hd" id="jobs-dlg-hd">编辑工作经历</div>
+      <div class="dlg-bd">
+        <div class="fields">
+          <label class="field"><span>最后一个职位</span><input type="text" id="f-title"></label>
+          <label class="field"><span>公司/品牌</span><input type="text" id="f-company"></label>
+          <!-- 这两栏不是 label：一个 label 套两个控件，点标题只会聚焦到年份框上。
+               反正 .field > span 那条规则管的是里面的标题行 -->
+          <div class="field"><span>入职时间</span>
+            <div class="ym">
+              <input type="text" id="f-start-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <span class="unit">年</span>
+              <select id="f-start-month"></select>
+            </div>
+          </div>
+          <div class="field"><span><span id="f-end-lbl">离职时间</span><label class="now now-end"><input type="checkbox" id="f-end-now">工作到至今</label></span>
+            <div class="ym">
+              <input type="text" id="f-end-year" inputmode="numeric" maxlength="4" placeholder="2025">
+              <span class="unit">年</span>
+              <select id="f-end-month"></select>
+            </div>
+          </div>
+        </div>
+        <label class="field"><span>工作内容（一行一条）</span><textarea id="f-desc"></textarea></label>
+      </div>
+      <div class="dlg-ft"></div>
+    </div>
+  </div>
+
+  <!-- 教育经历只记年份，所以没有月份下拉、也没有「至今」：还在读就是毕业年份空着 -->
+  <div class="mask" id="edu-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edu-dlg-hd">
+      <div class="dlg-hd" id="edu-dlg-hd">编辑教育经历</div>
+      <div class="dlg-bd">
+        <label class="field"><span>学校</span><input type="text" id="f-edu-school"></label>
+        <div class="fields">
+          <label class="field"><span>入学年份</span><input type="text" id="f-edu-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <label class="field"><span>毕业年份</span><input type="text" id="f-edu-end-year" inputmode="numeric" maxlength="4" placeholder="2009"></label>
+          <!-- 没有「未填」那一项：值对不上选项时（空着，或者 json 里手写了别的），
+               下拉一项都不选中、框里是空的，存下去还是空串 -->
+          <label class="field" id="f-edu-degree-field"><span>学历</span>
+            <select id="f-edu-degree">
+              <option>小学</option>
+              <option>初中</option>
+              <option>高中</option>
+              <option>中专/职高/技校</option>
+              <option>高职/高专</option>
+              <option>本科</option>
+              <option>硕士</option>
+              <option>博士</option>
+            </select>
+          </label>
+          <!-- 小学 / 初中 / 高中时这一栏由 syncMajor() 收起来 -->
+          <label class="field" id="f-edu-major-field"><span>专业</span><input type="text" id="f-edu-major" placeholder="软件工程"></label>
+        </div>
+      </div>
+      <div class="dlg-ft"></div>
+    </div>
+  </div>
+
+  <!-- 居住历史一样只有年份：搬离年份空着就是还住着，页面按「至今」渲染 -->
+  <div class="mask" id="res-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="res-dlg-hd">
+      <div class="dlg-hd" id="res-dlg-hd">编辑居住历史</div>
+      <div class="dlg-bd">
+        <div class="fields">
+          <label class="field"><span>乡/镇/街道</span><input type="text" id="f-res-district" placeholder="西三旗街道"></label>
+          <label class="field"><span>城市</span><input type="text" id="f-res-city" placeholder="北京"></label>
+          <label class="field"><span>入住年份</span><input type="text" id="f-res-start-year" inputmode="numeric" maxlength="4" placeholder="2004"></label>
+          <!-- 勾了「至今」，搬离年份那一栏由 syncResEndNow() 收起来 -->
+          <label class="field"><span><span id="f-res-end-lbl">搬离年份</span><label class="now now-end"><input type="checkbox" id="f-res-end-now">至今仍在</label></span>
+            <input type="text" id="f-res-end-year" inputmode="numeric" maxlength="4" placeholder="2004">
+          </label>
+        </div>
+      </div>
+      <div class="dlg-ft"></div>
+    </div>
+  </div>
+
+  <!-- 改名弹窗。账号那行是纯文字，改名得点「修改」开这个框。
+       跟别的编辑弹窗一样不吃 Esc，只能按「取消」或「保存」走 -->
+  <div class="mask" id="user-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true" aria-labelledby="user-dlg-hd">
+      <div class="dlg-hd" id="user-dlg-hd">修改用户名</div>
+      <div class="dlg-bd">
+        <label class="field"><span>用户名</span><input type="text" id="f-username-input" placeholder="ricky"></label>
+        <!-- 改名冷静期。天数取 vb_system_option.USERNAME_CHANGE_COOLDOWN_DAYS，还锁着的话后端
+             再给一个解锁那天，两句拼成一行；没配冷静期就整句藏掉 -->
+        <p class="hint" id="user-cooldown-hint" hidden></p>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-uact="cancel">取消</button>
+        <button type="button" class="btn btn-primary" data-uact="save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 绑定 / 改绑安全邮箱。验证码发到新填的地址，验过了才写库。
+       标题和保存按钮上的字由 JS 按当前绑没绑改 -->
+  <div class="mask" id="email-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true" aria-labelledby="email-dlg-hd">
+      <div class="dlg-hd" id="email-dlg-hd">绑定安全邮箱</div>
+      <div class="dlg-bd">
+        <div class="email-fields">
+          <label class="field"><span>邮箱</span><input type="email" id="f-email-input" placeholder="name@example.com" autocomplete="email"></label>
+          <!-- 验证码那行不是 label：一个 label 套输入框加按钮，点标题只会聚焦到输入框上 -->
+          <div class="field"><span>验证码</span>
+            <div class="code-row">
+              <input type="text" id="f-email-code" inputmode="numeric" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code">
+              <button type="button" class="btn" id="email-send">发送验证码</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">绑定后可用于找回密码、接收账号安全提醒。</p>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-eact="cancel">取消</button>
+        <button type="button" class="btn btn-primary" data-eact="save">绑定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 确认框。三个列表、删除和保存两件事，共用这一个框。
+       删除没有撤销，保存一按下去就整份覆盖文件，两头都得先问一句。
+       问什么话、按钮上写什么，都由调用方给 -->
+  <div class="mask" id="confirm-mask" hidden>
+    <div class="dialog dialog-sm" role="dialog" aria-modal="true">
+      <div class="dlg-hd" id="confirm-hd"></div>
+      <div class="dlg-bd" id="confirm-text"></div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-cfact="cancel">取消</button>
+        <!-- 确认按钮的样式（红／蓝）和字都由 openConfirm() 现给 -->
+        <button type="button" class="btn" id="confirm-ok" data-cfact="ok"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右下角那颗悬浮的「原始数据」：把当前用户在 vb_user 上的那一整行摊开看看。
+       只读，除了取数不发任何写请求 -->
+  <button class="btn raw-btn" type="button" id="raw-btn">原始数据</button>
+
+  <!-- 上面那颗按钮摊开的东西。纯展示，一颗按钮都没有，点框外或按 Esc 就收 -->
+  <div class="mask" id="raw-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="raw-hd">
+      <div class="dlg-hd" id="raw-hd">vb_user 原始数据</div>
+      <div class="dlg-bd">
+        <pre class="raw-json" id="raw-json"></pre>
+      </div>
+      <div class="dlg-ft">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-rawact="save">保存快照</button>
+        <button type="button" class="btn" data-rawact="close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    (function() {
+      // ===== 公用：每个列表都用这一套 =====
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      /**
+       * 年份框 -> { year }。教育经历和居住历史都只有年份、没有月份，
+       * 空着就是「没填」（null），填了就得是 4 位数字。
+       * 出错返回 { err }，两种结果只有一种能用。
+       */
+      function readYear(el, label) {
+        var v = el.value.trim();
+        if (!v) return { year: null };
+        if (!/^\d{4}$/.test(v)) return { err: label + '年份要写 4 位数字' };
+
+        return { year: +v };
+      }
+
+      // ===== 提示 =====
+      var toastEl = document.getElementById('toast');
+      var toastTimer = 0;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+          toastEl.hidden = true;
+        }, 2000);
+      }
+
+      /**
+       * 统一的接口调用：带 token、解析 JSON、处理错误码。
+       *
+       * 跟 tiku.html 那套一样。注意 die_json 的 401 是 HTTP 200 的业务码，
+       * fetch 不会 reject，只能从 json.code 里判。
+       */
+      function req(method, url, data, failText, onOk) {
+        var opts = { method: method, headers: {} };
+
+        var token = localStorage.getItem('access_token');
+        if (token) {
+          opts.headers['Authorization'] = 'Bearer ' + token;
+        }
+
+        if (data instanceof FormData) {
+          // 带文件的（头像）走 multipart。Content-Type 不能自己设：
+          // 得让浏览器把 boundary 一起写上，手写的那个后端解不出来
+          opts.body = data;
+        } else if (data) {
+          // 后端用 input('param.xxx') 取值，普通表单编码就够
+          opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+          opts.body = new URLSearchParams(data).toString();
+        }
+
+        // 成败都会 resolve，调用方拿 .then 收尾（比如把 saving 放下来）
+        return fetch(url, opts)
+          .then(function(res) {
+            // 服务端炸了回的是 HTML 调试页，不是 die_json 的 JSON，解析会抛。
+            // 这里不往外扔，交回 json=null 让它走「HTTP 出错」那条路
+            return res.text().then(function(text) {
+              var json = null;
+              try {
+                json = JSON.parse(text);
+              } catch (e) {}
+              return { status: res.status, json: json };
+            });
+          })
+          .then(function(r) {
+            if (!r.json) return toast(failText + ' (HTTP ' + r.status + ')');
+            if (r.json.code === 401) return (window.location.href = '/login.html');
+            if (r.json.code !== 200) return toast(r.json.msg);
+            onOk(r.json.data);
+          })
+          .catch(function() {
+            toast(failText);
+          });
+      }
+
+      // ===== 确认框 =====
+      // 所有列表、删除和保存，共用这一个框。问什么话、确认之后干什么，
+      // 都由调用方传进来
+      var confirmMask = document.getElementById('confirm-mask');
+      var confirmHd = document.getElementById('confirm-hd');
+      var confirmText = document.getElementById('confirm-text');
+      var confirmOk = document.getElementById('confirm-ok');
+      var confirmCancel = confirmMask.querySelector('[data-cfact="cancel"]');
+      var confirmRun = null;
+
+      /**
+       * o: { title, text, okText, danger, onOk }
+       *
+       * danger 是「删了就没了」那类，确认按钮常驻红色（.btn-del），
+       * 其余（保存、新增）走蓝的 .btn-primary。
+       */
+      function openConfirm(o) {
+        confirmHd.textContent = o.title;
+        confirmText.textContent = o.text;
+        confirmOk.textContent = o.okText;
+        confirmOk.className = 'btn ' + (o.danger ? 'btn-del' : 'btn-primary');
+        confirmRun = o.onOk;
+
+        confirmMask.hidden = false;
+
+        // 焦点给「取消」：手一快敲了回车，是撤销不是确认
+        confirmCancel.focus();
+      }
+
+      function closeConfirm() {
+        confirmMask.hidden = true;
+        confirmRun = null;
+      }
+
+      confirmMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-cfact]');
+
+        // 点框外面＝不确认了
+        if (!btn && e.target !== confirmMask) return;
+
+        // 得先把它捞出来：下面 closeConfirm() 一跑，confirmRun 就清空了
+        var run = confirmRun;
+
+        // 先收框再干活：连点两下「确认」也就只走一次
+        closeConfirm();
+        if (btn && btn.getAttribute('data-cfact') === 'ok' && run) run();
+      });
+
+      // ===== 原始数据 =====
+      // 右下角那颗按钮：拉当前用户在 vb_user 上的整行（主键接口那边已经去掉），
+      // 格式化后摊在框里。面儿上是给人看的，唯一会写库的是框里那颗「保存快照」
+      var rawBtn = document.getElementById('raw-btn');
+      var rawMask = document.getElementById('raw-mask');
+      var rawJson = document.getElementById('raw-json');
+      var rawClose = rawMask.querySelector('[data-rawact="close"]');
+      var rawSave = rawMask.querySelector('[data-rawact="save"]');
+
+      rawBtn.addEventListener('click', function() {
+        req('GET', '/api/profile/info', null, '读取原始数据失败', function(data) {
+          // 缩进着打，不然整行挤成一坨没法看
+          rawJson.textContent = JSON.stringify(data, null, 2);
+          rawMask.hidden = false;
+        });
+      });
+
+      // 快照由后端现读一遍再存，这儿不用把摊着的这份传过去
+      rawSave.addEventListener('click', function() {
+        rawSave.disabled = true;
+
+        req('POST', '/api/profile/saveSnapshot', null, '保存快照失败', function() {
+          toast('已保存快照');
+        }).then(function() {
+          rawSave.disabled = false;
+        });
+      });
+
+      rawMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-rawact]');
+
+        // 点框外面＝收起来；框里的按钮只有「关闭」收，「保存快照」不关，
+        // 存完那份还摊着，能接着看
+        if (btn && btn !== rawClose) return;
+        if (!btn && e.target !== rawMask) return;
+
+        rawMask.hidden = true;
+      });
+
+      // ===== 列表编辑器 =====
+      // 每个列表一份。共用的就是下面这整套骨架：读 json、画列表、
+      // 开关弹窗、保存、软删；各边的差别都收在 cfg 里
+      var editors = [];
+
+      /**
+       * cfg:
+       *   noun        中文名，用在弹窗标题上
+       *   listId / addId / maskId   列表、新增按钮、编辑弹窗的元素 id
+       *   loadUrl / saveUrl / key   读哪儿、存哪儿、提交时表单里的字段名
+       *   unit        「共 N 段 / N 条」里的量词
+       *   emptyText / failText      空列表、加载失败时显示的话
+       *   line(item)  列表里那一条长什么样
+       *   blank()     新增时的空条目
+       *   fill(item)  条目 -> 表单
+       *   read()      { err } 或 { item }，两种结果只有一种能用
+       *   ask(item)   删除确认框里问的那句话
+       *   focus()     弹窗开了之后焦点给谁
+       */
+      function makeEditor(cfg) {
+        var listEl = document.getElementById(cfg.listId);
+        var addEl = document.getElementById(cfg.addId);
+        var mask = document.getElementById(cfg.maskId);
+        var dlgHd = mask.querySelector('.dlg-hd');
+        var dlgFt = mask.querySelector('.dlg-ft');
+
+        // editing = 正在改第几条，-1 表示弹窗开在「新增」
+        var state = { items: [], editing: -1, saving: false };
+
+        // 软删的那些还在 state.items 里（保存时整份传回去），只是不画出来。
+        // 按钮上带的 data-* 是它在 state.items 里的下标，不是画出来的第几行
+        function renderList() {
+          var html = '';
+
+          for (var i = 0; i < state.items.length; i++) {
+            if (state.items[i].is_deleted) continue;
+
+            html += '<div class="entry">' +
+              '<div class="entry-btns">' +
+              '<button type="button" class="entry-edit" data-edit="' + i + '" title="编辑这段经历">编辑</button>' +
+              '<button type="button" class="entry-del" data-del="' + i + '" title="删除这段经历">删除</button>' +
+              '</div>' +
+              cfg.line(state.items[i]) +
+              '</div>';
+          }
+
+          listEl.innerHTML = html || '<div class="empty">' + cfg.emptyText + '</div>';
+        }
+
+        function renderFooter() {
+          var saving = state.saving;
+
+          // 弹窗里没有删除：要删就在列表那一行点「删除」，那儿有问话行兜着
+          dlgFt.innerHTML =
+            '<span class="spacer"></span>' +
+            '<button type="button" class="btn" data-act="cancel"' + (saving ? ' disabled' : '') + '>取消</button>' +
+            '<button type="button" class="btn btn-primary" data-act="save"' + (saving ? ' disabled' : '') + '>' +
+            (saving ? '保存中…' : '保存') + '</button>';
+        }
+
+        // i = 要改第几条，-1 表示新增
+        function openModal(i) {
+          state.editing = i;
+
+          cfg.fill(i >= 0 ? state.items[i] : cfg.blank());
+          dlgHd.textContent = (i >= 0 ? '编辑' : '新增') + cfg.noun;
+          renderFooter();
+
+          mask.hidden = false;
+          cfg.focus();
+        }
+
+        function closeModal() {
+          // 正在提交就先别关，不然响应回来时找不到该刷新的界面
+          if (state.saving) return;
+          mask.hidden = true;
+          state.editing = -1;
+        }
+
+        /**
+         * 提交一整份新列表。
+         *
+         * 先发请求、成功了才换掉 state.items —— 失败时界面还是原来那份，
+         * 不用再写一套回滚。
+         */
+        function persist(next, okText) {
+          state.saving = true;
+          renderFooter();
+
+          var payload = {};
+          payload[cfg.key] = JSON.stringify(next);
+
+          req('POST', cfg.saveUrl, payload, '保存失败', function(data) {
+            // 得先把 saving 放下来，否则下面 closeModal() 会被它自己那句
+            // 「正在提交就先别关」挡掉，弹窗关不上
+            state.saving = false;
+
+            state.items = next;
+            renderList();
+            closeModal();
+            toast(okText + '，共 ' + data.count + ' ' + cfg.unit);
+          }).then(function() {
+            // 失败时上面那个回调不跑，saving 得在这儿放下来，
+            // 不然弹窗一直卡在「保存中…」且关不掉
+            state.saving = false;
+            renderFooter();
+          });
+        }
+
+        function submit() {
+          if (state.saving) return;
+
+          // 问在写之前：校验不过就别弹框了，直接提示哪栏填错
+          var form = cfg.read();
+          if (form.err) return toast(form.err);
+
+          var editing = state.editing >= 0;
+
+          var next = state.items.slice();
+          if (editing) {
+            // 整条换掉，软删标记得自己带上：form.item 是新造的，身上没有这个字段，
+            // 忘了带就等于编辑一下把删除记录抹了
+            form.item.is_deleted = !!state.items[state.editing].is_deleted;
+            next[state.editing] = form.item;
+          } else {
+            next.push(form.item);
+          }
+
+          // 保存是整份覆盖文件，按下去就发出去了，先问一句。
+          // editing 得在这儿定下来：persist 是确认之后才跑的，
+          // 那时 state 早不知道被谁动过了
+          openConfirm({
+            title: editing ? '保存' : '新增',
+            text: editing ? '保存对' + cfg.noun + '的修改？' : '新增一' + cfg.unit + cfg.noun + '？',
+            okText: '确认' + (editing ? '保存' : '新增'),
+            onOk: function() {
+              persist(next, editing ? '已保存' : '已新增');
+            }
+          });
+        }
+
+        /**
+         * 删第 i 条。调用方负责先确认过（上面那个确认框）。
+         *
+         * 是软删：那一条不从数组里摘掉，只把 is_deleted 打成 true，文件里留着，
+         * 页面不再显示它。
+         */
+        function removeAt(i) {
+          if (state.saving || i < 0) return;
+
+          var next = state.items.slice();
+
+          // 另造一个对象来打标记，不动 state.items 里那份：请求失败时界面还得是
+          // 原来那份，这是 persist 说好的规矩
+          var marked = {};
+          for (var k in next[i]) {
+            marked[k] = next[i][k];
+          }
+          marked.is_deleted = true;
+          next[i] = marked;
+
+          persist(next, '已删除');
+        }
+
+        listEl.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-edit],[data-del]');
+          if (!btn) return;
+
+          if (btn.hasAttribute('data-edit')) {
+            return openModal(Number(btn.getAttribute('data-edit')));
+          }
+
+          // 删除：先弹确认框，确认了才真删
+          var i = Number(btn.getAttribute('data-del'));
+          openConfirm({
+            title: '删除',
+            text: cfg.ask(state.items[i]),
+            okText: '确认删除',
+            danger: true,
+            onOk: function() {
+              removeAt(i);
+            }
+          });
+        });
+
+        addEl.addEventListener('click', function() {
+          openModal(-1);
+        });
+
+        dlgFt.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-act]');
+          if (!btn) return;
+
+          // 底下只剩「取消」和「保存」两个按钮，不是保存就是关掉
+          if (btn.getAttribute('data-act') === 'save') return submit();
+
+          closeModal();
+        });
+
+        // 点弹窗外面不关掉：只能按「取消」或「保存」走
+
+        // 读接口跟写接口一样要登录，所以这儿也得带 token（req() 是 POST 用的，
+        // 失败时只会 toast，覆盖不了下面那句「加载失败，刷新重试」）
+        var token = localStorage.getItem('access_token');
+
+        fetch(cfg.loadUrl, {
+            headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+          })
+          .then(function(res) {
+            return res.json();
+          })
+          .then(function(r) {
+            // die_json 的失败也是 HTTP 200，成不成只能看 code
+            if (r.code === 401) return (window.location.href = '/login.html');
+            if (r.code !== 200) throw new Error(r.msg);
+            state.items = r.data;
+            renderList();
+          })
+          .catch(function() {
+            listEl.innerHTML = '<div class="empty">' + cfg.failText + '</div>';
+          });
+
+        return {
+          isOpen: function() {
+            return !mask.hidden;
+          },
+          close: closeModal
+        };
+      }
+
+      // ===== 工作经历 =====
+
+      var inputs = {
+        title: document.getElementById('f-title'),
+        company: document.getElementById('f-company'),
+        startYear: document.getElementById('f-start-year'),
+        startMonth: document.getElementById('f-start-month'),
+        endYear: document.getElementById('f-end-year'),
+        endMonth: document.getElementById('f-end-month'),
+        endNow: document.getElementById('f-end-now'),
+        desc: document.getElementById('f-desc')
+      };
+
+      // ===== 年月（跟 homepage.html 同一套说法） =====
+
+      // 2025, 1 -> "2025年1月"；年份是主开关，没填（null）就是空串
+      function ymText(year, month) {
+        return year ? year + '年' + month + '月' : '';
+      }
+
+      // 干了多久。首尾两个月都算（+1），所以 2021年11月 - 2024年12月 = 38 个月 = 3年2个月；
+      // 勾了「至今」时结束那头按当前月算
+      function duration(job) {
+        if (!job.start_year) return '';
+
+        var to;
+        if (job.still_this_job) {
+          var now = new Date();
+          to = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        } else if (job.end_year) {
+          to = { year: job.end_year, month: job.end_month };
+        } else {
+          return '';
+        }
+
+        var n = (to.year - job.start_year) * 12 + (to.month - job.start_month) + 1;
+        if (n < 1) return '';   // 结束早于开始，不显示
+
+        var y = Math.floor(n / 12);
+        var m = n % 12;
+        return (y ? y + '年' : '') + (m ? m + '个月' : '');
+      }
+
+      // ===== 年月控件 =====
+
+      // 两处月份下拉一模一样：只有 12 个月，没有「未选」那一项
+      function fillMonths(sel) {
+        var html = '';
+        for (var i = 1; i <= 12; i++) {
+          html += '<option value="' + i + '">' + i + '月</option>';
+        }
+        sel.innerHTML = html;
+      }
+
+      fillMonths(inputs.startMonth);
+      fillMonths(inputs.endMonth);
+
+      // 存着的 start_year / start_month -> 年份框、月份下拉。
+      // 年份没填（null）就把框清空，由读的那边当成「没填」；
+      // 勾了「至今」的那段，结束那边的年月本来就是 null
+      function setYm(yearEl, monthEl, year, month) {
+        yearEl.value = year ? String(year) : '';
+
+        // 月份不能赋空串：下拉里已经没有 value="" 的项了，
+        // 那样会变成「一项都没选中」，框里空着，跟有值时分不出来
+        if (month) {
+          monthEl.value = String(month);
+        } else {
+          monthEl.selectedIndex = 0;
+        }
+      }
+
+      /**
+       * 年份框 + 月份下拉 -> { year, month }，没填就是 { year: null, month: null }。
+       * 出错返回 { err }，两种结果只有一种能用。
+       *
+       * 年份是主开关：下拉里只有 12 个月，永远显示着某个月，所以「填没填」
+       * 只能看年份框。年份空着就当这段时间没填，下拉选着「1月」也不作数。
+       * nowEl 是结束那边的「至今」勾选框，开始那边不传。
+       */
+      function readYm(yearEl, monthEl, label, nowEl) {
+        // 勾了「至今」就用不着年月了，所以放在最前面判
+        if (nowEl && nowEl.checked) return { year: null, month: null };
+
+        var y = yearEl.value.trim();
+        if (!y) return { year: null, month: null };
+        if (!/^\d{4}$/.test(y)) return { err: label + '时间：年份要写 4 位数字' };
+
+        // 月份从下拉来的一定是 1-12，转成数字好跟 json 里那两份对上
+        return { year: +y, month: +monthEl.value };
+      }
+
+      var endLabel = document.getElementById('f-end-lbl');
+
+      // 勾上「至今」，年月就不作数了，整个收起来，「离职时间」这四个字也一起收，
+      // 只剩一个勾选框在标题行右边。值是留着不清的，取消勾选时原样回来，不用重填
+      function syncEndNow() {
+        var on = inputs.endNow.checked;
+        endLabel.hidden = on;
+        inputs.endYear.hidden = on;
+        inputs.endMonth.hidden = on;
+      }
+
+      // 返回 { err: 提示语 } 或 { item }，两种结果只有一种能用
+      function readJobForm() {
+        var title = inputs.title.value.trim();
+        if (!title) return { err: '最后一个职位 不能为空' };
+
+        var start = readYm(inputs.startYear, inputs.startMonth, '开始');
+        if (start.err) return start;
+
+        var end = readYm(inputs.endYear, inputs.endMonth, '结束', inputs.endNow);
+        if (end.err) return end;
+
+        return {
+          item: {
+            title: title,
+            company: inputs.company.value.trim(),
+            start_year: start.year,
+            start_month: start.month,
+            end_year: end.year,
+            end_month: end.month,
+            // 勾了「至今」时 readYm 那头给的本来就是 null，两个字段说的是一回事
+            still_this_job: inputs.endNow.checked,
+            desc: inputs.desc.value.split('\n').map(function(s) {
+              return s.trim();
+            }).filter(function(s) {
+              return s !== '';
+            })
+          }
+        };
+      }
+
+      editors.push(makeEditor({
+        noun: '工作经历',
+        listId: 'jobs-list',
+        addId: 'jobs-add',
+        maskId: 'jobs-mask',
+        loadUrl: '/api/profile/jobs',
+        saveUrl: '/api/profile/saveJobs',
+        key: 'jobs',
+        unit: '段',
+        emptyText: '还没有工作经历，点下面「新增一段」。',
+        failText: '工作经历加载失败，刷新重试。',
+
+        line: function(job) {
+          var d = duration(job);
+          var desc = (job.desc || []).map(function(line) {
+            return '- ' + esc(line);
+          }).join('<br>');
+
+          return '<div class="title">' + esc(job.title) + '</div>' +
+            '<div class="sub">' + esc(job.company) + '</div>' +
+            '<div class="sub">' + esc(ymText(job.start_year, job.start_month)) + ' - ' +
+            (job.still_this_job ? '至今' : esc(ymText(job.end_year, job.end_month))) +
+            (d ? ' · ' + d : '') + '</div>' +
+            '<div class="desc">' + desc + '</div>';
+        },
+
+        blank: function() {
+          return { title: '', company: '', desc: [] };
+        },
+
+        fill: function(job) {
+          inputs.title.value = job.title || '';
+          inputs.company.value = job.company || '';
+          inputs.desc.value = (job.desc || []).join('\n');
+
+          setYm(inputs.startYear, inputs.startMonth, job.start_year, job.start_month);
+          setYm(inputs.endYear, inputs.endMonth, job.end_year, job.end_month);
+          inputs.endNow.checked = !!job.still_this_job;
+          syncEndNow();
+        },
+
+        read: readJobForm,
+
+        ask: function(job) {
+          return '删除「' + job.title + '」这段经历？';
+        },
+
+        focus: function() {
+          inputs.title.focus();
+        }
+      }));
+
+      // 年份框只收数字，输入法、粘贴进来的中文都拦掉
+      [inputs.startYear, inputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
+      });
+
+      inputs.endNow.addEventListener('change', syncEndNow);
+
+      // ===== 教育经历 =====
+
+      var eduInputs = {
+        school: document.getElementById('f-edu-school'),
+        major: document.getElementById('f-edu-major'),
+        degree: document.getElementById('f-edu-degree'),
+        startYear: document.getElementById('f-edu-start-year'),
+        endYear: document.getElementById('f-edu-end-year')
+      };
+
+      var eduMajorField = document.getElementById('f-edu-major-field');
+      var eduDegreeField = document.getElementById('f-edu-degree-field');
+
+      // 小学、初中、高中没有专业这一说
+      var NO_MAJOR_DEGREES = ['小学', '初中', '高中'];
+
+      // 选到那三档就把专业那一栏收起来，学历自己占满整行（不然右边空着半格）
+      function syncMajor() {
+        var hide = NO_MAJOR_DEGREES.indexOf(eduInputs.degree.value) >= 0;
+
+        eduMajorField.hidden = hide;
+        if (hide) {
+          eduDegreeField.classList.add('field-full');
+        } else {
+          eduDegreeField.classList.remove('field-full');
+        }
+      }
+
+      eduInputs.degree.addEventListener('change', syncMajor);
+
+      // 2004, 2009 -> "2004年 - 2009年"；只填了一头就只显示一头
+      function yearText(from, to) {
+        var parts = [];
+        if (from) parts.push(esc(from) + '年');
+        if (to) parts.push(esc(to) + '年');
+        return parts.join(' - ');
+      }
+
+      // 「软件工程 本科」；只填了学历（高中）时就是「高中」
+      function eduSub(item) {
+        return [item.major, item.degree].filter(Boolean).map(esc).join(' ');
+      }
+
+      editors.push(makeEditor({
+        noun: '教育经历',
+        listId: 'edu-list',
+        addId: 'edu-add',
+        maskId: 'edu-mask',
+        loadUrl: '/api/profile/education',
+        saveUrl: '/api/profile/saveEducation',
+        key: 'education',
+        unit: '条',
+        emptyText: '还没有教育经历，点下面「新增一条」。',
+        failText: '教育经历加载失败，刷新重试。',
+
+        line: function(item) {
+          return '<div class="school">' + esc(item.school) + '</div>' +
+            '<div class="sub">' + eduSub(item) + '</div>' +
+            '<div class="sub">' + yearText(item.start_year, item.end_year) + '</div>';
+        },
+
+        blank: function() {
+          return { school: '', major: '', degree: '', start_year: null, end_year: null };
+        },
+
+        fill: function(item) {
+          eduInputs.school.value = item.school || '';
+          eduInputs.major.value = item.major || '';
+          eduInputs.degree.value = item.degree || '';
+          eduInputs.startYear.value = item.start_year ? String(item.start_year) : '';
+          eduInputs.endYear.value = item.end_year ? String(item.end_year) : '';
+
+          // 学历是刚填进去的，专业那一栏收不收得跟着它看
+          syncMajor();
+        },
+
+        read: function() {
+          var school = eduInputs.school.value.trim();
+          if (!school) return { err: '学校不能为空' };
+
+          var start = readYear(eduInputs.startYear, '入学');
+          if (start.err) return start;
+
+          var end = readYear(eduInputs.endYear, '毕业');
+          if (end.err) return end;
+
+          return {
+            item: {
+              school: school,
+              major: eduInputs.major.value.trim(),
+              degree: eduInputs.degree.value.trim(),
+              start_year: start.year,
+              end_year: end.year
+            }
+          };
+        },
+
+        ask: function(item) {
+          return '删除「' + item.school + '」这条教育经历？';
+        },
+
+        focus: function() {
+          eduInputs.school.focus();
+        }
+      }));
+
+      // 年份框只收数字，跟工作经历那边一样
+      [eduInputs.startYear, eduInputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
+      });
+
+      // ===== 居住历史 =====
+
+      var resInputs = {
+        district: document.getElementById('f-res-district'),
+        city: document.getElementById('f-res-city'),
+        startYear: document.getElementById('f-res-start-year'),
+        endYear: document.getElementById('f-res-end-year'),
+        endNow: document.getElementById('f-res-end-now')
+      };
+
+      // 还住着：勾了「至今」就算；没勾但搬离年份空着的也算。
+      // 跟 homepage.html 那边一字不差
+      function resLivingHere(item) {
+        return !!item.still_living_here || !item.end_year;
+      }
+
+      // 住到哪年：还住着的就算到今年
+      function resEndYear(item) {
+        return resLivingHere(item) ? new Date().getFullYear() : item.end_year;
+      }
+
+      var resEndLabel = document.getElementById('f-res-end-lbl');
+
+      // 勾上「至今」，搬离年份就不作数了，整个收起来，「搬离年份」这四个字也一起收，
+      // 只剩一个勾选框在标题行右边。值是留着不清的，
+      // 取消勾选时原样回来，不用重填（跟工作经历那边的结束时间一个做法）
+      function syncResEndNow() {
+        var on = resInputs.endNow.checked;
+        resEndLabel.hidden = on;
+        resInputs.endYear.hidden = on;
+      }
+
+      resInputs.endNow.addEventListener('change', syncResEndNow);
+
+      // 「西三旗街道·北京」；只写得出城市、写不出街道的，就只显示城市。
+      // 跟 homepage.html 那边一字不差
+      function resPlace(item) {
+        return [item.district, item.city].filter(Boolean).map(esc).join('·');
+      }
+
+      // 「2004年 至今 · 22年」，跟 homepage.html 那边一字不差
+      function resSub(item) {
+        // 住了多久只按年份相减，两头不加一：1986 - 2004 = 18年。
+        // 入住年份是必填的（下面 read 里挡着），所以这个差一定算得出来
+        var n = resEndYear(item) - item.start_year;
+
+        return esc(item.start_year) + '年 ' +
+          (resLivingHere(item) ? '至今' : '- ' + esc(item.end_year) + '年') +
+          (n > 0 ? ' · ' + n + '年' : '');
+      }
+
+      editors.push(makeEditor({
+        noun: '居住历史',
+        listId: 'res-list',
+        addId: 'res-add',
+        maskId: 'res-mask',
+        loadUrl: '/api/profile/residence',
+        saveUrl: '/api/profile/saveResidence',
+        key: 'residence',
+        unit: '条',
+        emptyText: '还没有居住历史，点下面「新增一条」。',
+        failText: '居住历史加载失败，刷新重试。',
+
+        line: function(item) {
+          return '<div class="school">' + resPlace(item) + '</div>' +
+            '<div class="sub">' + resSub(item) + '</div>';
+        },
+
+        blank: function() {
+          return { district: '', city: '', start_year: null, end_year: null, still_living_here: false };
+        },
+
+        fill: function(item) {
+          resInputs.district.value = item.district || '';
+          resInputs.city.value = item.city || '';
+          resInputs.startYear.value = item.start_year ? String(item.start_year) : '';
+          resInputs.endYear.value = item.end_year ? String(item.end_year) : '';
+
+          resInputs.endNow.checked = !!item.still_living_here;
+          syncResEndNow();
+        },
+
+        read: function() {
+          // 城市必填，乡/镇/街道可以空着：写不出街道的只写城市也行，
+          // 那一行就只显示城市
+          var city = resInputs.city.value.trim();
+          if (!city) return { err: '城市不能为空' };
+
+          // 入住年份必填：这一行整段就是「从哪年住到哪年」，没有起始年份
+          // 的话页面那边会渲染成「年 至今 · 2026年」
+          var start = readYear(resInputs.startYear, '入住');
+          if (start.err) return start;
+          if (!start.year) return { err: '入住年份不能为空' };
+
+          // 勾了「至今」就用不着搬离年份了，所以放在最前面判（跟工作经历一样）
+          var now = resInputs.endNow.checked;
+          var end = now ? { year: null } : readYear(resInputs.endYear, '搬离');
+          if (end.err) return end;
+
+          return {
+            item: {
+              district: resInputs.district.value.trim(),
+              city: city,
+              start_year: start.year,
+              end_year: end.year,
+              // 勾了「至今」时上面那头给的本来就是 null，两个字段说的是一回事
+              still_living_here: now
+            }
+          };
+        },
+
+        // 这儿不能用上面那个 resPlace()：确认框走的是 textContent，
+        // 它转义出来的 &amp; 会原样显示在问话里
+        ask: function(item) {
+          return '删除「' + [item.district, item.city].filter(Boolean).join('·') + '」这条居住历史？';
+        },
+
+        focus: function() {
+          resInputs.district.focus();
+        }
+      }));
+
+      // 年份框只收数字，跟上面两个一样
+      [resInputs.startYear, resInputs.endYear].forEach(function(el) {
+        el.addEventListener('input', function() {
+          el.value = el.value.replace(/\D/g, '').slice(0, 4);
+        });
+      });
+
+      // ===== 基本资料 =====
+      // 名字 / 签名 / 性别 / 生日 / 公开年龄 / 头像一起读写（GET|POST /profile/basic）。
+      // 跟别的卡片不一样：这几项不是 vb_user_app_option 上那几列 json，是 vb_user 自己的列
+
+      var basicInputs = {
+        avatar: document.getElementById('f-avatar'),
+        preview: document.getElementById('f-avatar-preview'),
+        name: document.getElementById('f-name'),
+        sign: document.getElementById('f-sign'),
+        gender: document.getElementById('f-gender'),
+        birthday: document.getElementById('f-birthday'),
+        agePublic: document.getElementById('f-age-public')
+      };
+
+      var basicSave = document.getElementById('basic-save');
+
+      // 选中的文件先本地预览一份，还没发出去就能看见换的是哪张。
+      // object URL 得自己撤：每选一次都新生成一个，不撤就一直挂在内存里
+      var previewUrl = '';
+
+      basicInputs.avatar.addEventListener('change', function() {
+        var file = basicInputs.avatar.files[0];
+        if (!file) return;
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        basicInputs.preview.src = previewUrl;
+      });
+
+      // 生日空着就没有年龄可公开：勾选框置灰，而且必须是「未勾选」。
+      // 置灰还留着一个勾，用户点不动也去不掉，那块状态就是假的。
+      // 日期框给不出半个日期，value 非空就是有效值
+      function syncAgePublic() {
+        var hasBirthday = !!basicInputs.birthday.value;
+
+        basicInputs.agePublic.disabled = !hasBirthday;
+        if (!hasBirthday) basicInputs.agePublic.checked = false;
+      }
+
+      basicInputs.birthday.addEventListener('input', syncAgePublic);
+
+      // 提交中：按钮换成「保存中…」并锁住（锁住之后浏览器就不再派发 click 了）
+      function setBasicSaving(on) {
+        basicSave.disabled = on;
+        basicSave.textContent = on ? '保存中…' : '保存';
+      }
+
+      basicSave.addEventListener('click', function() {
+        // 名字必填，后端也挡一道，这儿先拦下来省一次往返
+        if (!basicInputs.name.value.trim()) return toast('名字不能为空');
+
+        // 按下去就整份覆盖了，跟别的卡片一个规矩：先问一句
+        openConfirm({
+          title: '保存',
+          text: '保存基本资料的修改？',
+          okText: '确认保存',
+          onOk: function() {
+            var fd = new FormData();
+            fd.append('display_name', basicInputs.name.value.trim());
+            fd.append('sign', basicInputs.sign.value.trim());
+            fd.append('sex', basicInputs.gender.value);
+            fd.append('birthday', basicInputs.birthday.value);
+            // 勾选框后端认 0 / 1 两个值，不勾就是 0（跟 sex 一样交字符串）
+            fd.append('age_is_public', basicInputs.agePublic.checked ? '1' : '0');
+
+            // 没选新文件就不带这个键，后端那边就不动 avatar 那一列
+            var file = basicInputs.avatar.files[0];
+            if (file) fd.append('avatar', file);
+
+            setBasicSaving(true);
+
+            req('POST', '/api/profile/basic', fd, '保存失败', function(data) {
+              // 存完把选中的清掉，预览换成服务端那张。文件名多半没变（还是 1.jpg），
+              // 加个时间戳免得显示缓存里那张旧的
+              if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = '';
+              }
+              basicInputs.avatar.value = '';
+              basicInputs.preview.src = '/api/avatar/' + (data.avatar || '0.jpg') + '?t=' + Date.now();
+
+              // 名字回填成后端认可的那份（它 trim 过）
+              basicInputs.name.value = data.display_name;
+
+              toast('已保存');
+            }).then(function() {
+              setBasicSaving(false);
+            });
+          }
+        });
+      });
+
+      // 进来先把库里那份填上。接口挂了就留着空框，跟三个列表那边一样
+      req('GET', '/api/profile/basic', null, '基本资料加载失败', function(data) {
+        basicInputs.name.value = data.display_name;
+        // 没写过就是空串，框跟着空着
+        basicInputs.sign.value = data.sign;
+        // 0 / 1 / 2 对上页面上三条 option 的 value
+        basicInputs.gender.value = String(data.sex);
+        // 没填过就是空串，日期框跟着空着
+        basicInputs.birthday.value = data.birthday;
+        // 0 / 1，后端给的是数字，别拿字符串判（'0' 是真值）
+        basicInputs.agePublic.checked = !!data.age_is_public;
+        // 生日填过才让勾「公开年龄」，HTML 里那个默认禁用要按库里的值重算一遍
+        syncAgePublic();
+        // 没传过头像就保持 HTML 里那个 0.jpg，不动
+        if (data.avatar) basicInputs.preview.src = '/api/avatar/' + data.avatar;
+      });
+
+      // ===== 账号 =====
+      // 用户名、ID、手机号都是 vb_user 自己的列，这一页三行都只读（GET /profile/account）。
+      // 改名在下面那个弹窗里，保存也就跟着挪过去了，卡底下那颗「保存」没用了，去掉了
+
+      var accountFields = {
+        username: document.getElementById('f-username'),
+        userId: document.getElementById('f-user-id'),
+        mobile: document.getElementById('f-mobile'),
+        email: document.getElementById('f-email')
+      };
+
+      // 进来先把库里那份填上。接口挂了就留着空行，跟别的卡片那边一样
+      req('GET', '/api/profile/account', null, '账号信息加载失败', function(data) {
+        accountFields.username.textContent = data.username;
+        // ID 是主键，只显示不改
+        accountFields.userId.textContent = data.id;
+        // 手机号是登录凭据，也只显示不改
+        accountFields.mobile.textContent = data.mobile;
+        // 没绑过就是空串，那一行写「未绑定」、按钮写「绑定」
+        setAccountEmail(data.email);
+        fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
+      });
+
+      // ===== 改名弹窗 =====
+
+      var userNameMask = document.getElementById('user-mask');
+      var userNameEdit = document.getElementById('f-username-input');
+      var userNameHint = document.getElementById('user-cooldown-hint');
+
+      // 这两句都由后端算：天数按 vb_system_option.USERNAME_CHANGE_COOLDOWN_DAYS，
+      // 还没满冷静期的话再给一个解锁那天（Y年n月j日），两句接成一行。
+      //
+      // 天数没配（0）就是不限次，整句藏掉 ——「每0天只能修改1次」不成话。
+      // 后端那边没配冷静期就不会给解锁时间，所以「有解锁时间但没天数」这种半截情况不会有
+      function fillCooldownHint(days, unlockAt) {
+        var n = parseInt(days, 10) || 0;
+        var text = n > 0 ? '每' + n + '天只能修改1次' : '';
+
+        userNameHint.hidden = !text;
+        userNameHint.textContent = text;
+
+        // 解锁那句单独用告警色，得拆成 span，不能跟前面那句一起 textContent 塞进去
+        if (text && unlockAt) {
+          userNameHint.appendChild(document.createTextNode(', '));
+
+          var warn = document.createElement('span');
+          warn.className = 'hint-warn';
+          warn.textContent = unlockAt + '后可修改';
+          userNameHint.appendChild(warn);
+        }
+
+        // 有解锁时间就是还没到能改的时候，名字一个字没动也改不了（后端一样会拦），
+        // 保存按钮跟着灰掉
+        userNameLocked = !!unlockAt;
+        syncUserNameSave();
+      }
+
+      var userNameSave = userNameMask.querySelector('[data-uact="save"]');
+      var userNameSaving = false;
+      var userNameLocked = false;
+
+      // 按钮灰不灰由这两件事定，分开管：提交完了要把 saving 放下来，
+      // 但冷静期没满的话不能跟着一起放开。输入框只看冷静期这一头
+      function syncUserNameSave() {
+        userNameSave.disabled = userNameSaving || userNameLocked;
+        userNameEdit.disabled = userNameLocked;
+      }
+
+      // 提交中：按钮换成「保存中…」并锁住，跟别的弹窗一个做法
+      function setUserNameSaving(on) {
+        userNameSaving = on;
+        syncUserNameSave();
+        userNameSave.textContent = on ? '保存中…' : '保存';
+      }
+
+      function closeUserName() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新哪儿
+        if (userNameSaving) return;
+        userNameMask.hidden = true;
+      }
+
+      // 开框时把当前那个名字填进去：改名多半是在原名上修修补补，
+      // 连内容一起选中，想整个换掉就是一键
+      document.getElementById('username-edit').addEventListener('click', function() {
+        userNameEdit.value = accountFields.username.textContent;
+        setUserNameSaving(false);
+        userNameMask.hidden = false;
+        // 灰着的时候不给焦点、不选中：反正也改不了
+        if (!userNameEdit.disabled) {
+          userNameEdit.focus();
+          userNameEdit.select();
+        }
+      });
+
+      function saveUserName() {
+        if (userNameSaving) return;
+
+        setUserNameSaving(true);
+
+        req('POST', '/api/profile/account', {
+          username: userNameEdit.value.trim()
+        }, '保存失败', function(data) {
+          // 回填成后端认可的那份（它 trim 过）
+          accountFields.username.textContent = data.username;
+          // 这一改就进了冷静期，提示跟着换成解锁那天，下次开框才对得上
+          fillCooldownHint(data.username_cooldown_days, data.username_unlock_at);
+          // 得先把 saving 放下来，否则下面 closeUserName() 会被它自己那句
+          // 「正在提交就先别关」挡掉，弹窗关不上
+          setUserNameSaving(false);
+          closeUserName();
+          toast('已保存');
+        }).then(function() {
+          // 失败时上面那个回调不跑，saving 得在这儿放下来，
+          // 不然框一直卡在「保存中…」且关不掉
+          setUserNameSaving(false);
+        });
+      }
+
+      userNameMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-uact]');
+
+        // 点框外面＝不改了，跟确认框一个规矩
+        if (!btn && e.target !== userNameMask) return;
+
+        // 底下就「取消」和「保存」两颗，不是保存就是关掉
+        if (btn && btn.getAttribute('data-uact') === 'save') return saveUserName();
+
+        closeUserName();
+      });
+
+      // ===== 绑定安全邮箱 =====
+      // 账号卡上那一行只显示，绑 / 改绑都走弹窗：填新地址、收验证码、验过了后端才写库
+
+      var emailMask = document.getElementById('email-mask');
+      var emailHd = document.getElementById('email-dlg-hd');
+      var emailInput = document.getElementById('f-email-input');
+      var emailCode = document.getElementById('f-email-code');
+      var emailSend = document.getElementById('email-send');
+      var emailEditBtn = document.getElementById('email-edit');
+      var emailSave = emailMask.querySelector('[data-eact="save"]');
+
+      var emailSaving = false;
+      var emailSending = false;
+      // 弹窗开的时候是「改绑」还是头一次「绑定」：决定标题和按钮上的字
+      var emailBound = false;
+      var emailCountdown = 0;
+      var emailTimer = 0;
+
+      // 账号卡上那一行：没绑写「未绑定」（灰色）、按钮写「绑定」；
+      // 绑了就显示地址、按钮变「修改」
+      function setAccountEmail(email) {
+        accountFields.email.textContent = email || '未绑定';
+        accountFields.email.classList.toggle('empty', !email);
+        emailEditBtn.textContent = email ? '修改' : '绑定';
+      }
+
+      function stopEmailCountdown() {
+        clearInterval(emailTimer);
+        emailTimer = 0;
+        emailCountdown = 0;
+        emailSend.disabled = false;
+        emailSend.textContent = '发送验证码';
+      }
+
+      // 发成功后锁住按钮倒数，免得连点、也跟后端的 60 秒冷却对上
+      function startEmailCountdown(seconds) {
+        stopEmailCountdown();
+
+        emailCountdown = Math.max(1, parseInt(seconds, 10) || 60);
+        emailSend.disabled = true;
+        emailSend.textContent = emailCountdown + 's 后重发';
+
+        emailTimer = setInterval(function() {
+          emailCountdown--;
+          if (emailCountdown <= 0) return stopEmailCountdown();
+          emailSend.textContent = emailCountdown + 's 后重发';
+        }, 1000);
+      }
+
+      function setEmailSaving(on) {
+        emailSaving = on;
+        emailSave.disabled = on;
+        emailSave.textContent = on ? (emailBound ? '保存中…' : '绑定中…') : (emailBound ? '保存' : '绑定');
+      }
+
+      function closeEmail() {
+        // 正在提交就先别关，不然响应回来时找不到该刷新哪儿
+        if (emailSaving) return;
+        emailMask.hidden = true;
+        stopEmailCountdown();
+      }
+
+      emailEditBtn.addEventListener('click', function() {
+        emailBound = !accountFields.email.classList.contains('empty');
+
+        emailHd.textContent = emailBound ? '修改安全邮箱' : '绑定安全邮箱';
+        // 改绑也要走一遍验证码，所以不把旧地址填进去，让用户从头写新地址
+        emailInput.value = '';
+        emailCode.value = '';
+        stopEmailCountdown();
+        setEmailSaving(false);
+
+        emailMask.hidden = false;
+        emailInput.focus();
+      });
+
+      emailCode.addEventListener('input', function() {
+        emailCode.value = emailCode.value.replace(/\D/g, '').slice(0, 6);
+      });
+
+      emailSend.addEventListener('click', function() {
+        if (emailSending || emailCountdown > 0) return;
+
+        var email = emailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('邮箱格式不对');
+
+        emailSending = true;
+        emailSend.disabled = true;
+        emailSend.textContent = '发送中…';
+
+        // 失败时要区分出来：成功那边由倒计时接管按钮，失败这边得把按钮放开
+        var sent = false;
+
+        req('POST', '/api/profile/sendEmailCode', {
+          email: email
+        }, '验证码发送失败', function(data) {
+          sent = true;
+          startEmailCountdown(data && data.cooldown);
+          toast('验证码已发送');
+        }).then(function() {
+          emailSending = false;
+
+          if (!sent) {
+            emailSend.textContent = '发送验证码';
+            emailSend.disabled = false;
+          }
+        });
+      });
+
+      function saveEmail() {
+        if (emailSaving) return;
+
+        var email = emailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('邮箱格式不对');
+
+        var code = emailCode.value.trim();
+        if (!/^\d{6}$/.test(code)) return toast('验证码要写 6 位数字');
+
+        setEmailSaving(true);
+
+        req('POST', '/api/profile/bindEmail', {
+          email: email,
+          code: code
+        }, '绑定失败', function(data) {
+          setAccountEmail(data.email);
+          // 得先把 saving 放下来，否则下面 closeEmail() 会被它自己那句
+          // 「正在提交就先别关」挡掉，弹窗关不上
+          setEmailSaving(false);
+          closeEmail();
+          toast(emailBound ? '已修改安全邮箱' : '已绑定安全邮箱');
+        }).then(function() {
+          // 失败时上面那个回调不跑，saving 得在这儿放下来，
+          // 不然框一直卡在「绑定中…」且关不掉
+          setEmailSaving(false);
+        });
+      }
+
+      emailMask.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-eact]');
+
+        // 点框外面＝不绑了，跟别的弹窗一个规矩
+        if (!btn && e.target !== emailMask) return;
+
+        // 底下就「取消」和「绑定 / 保存」两颗，不是保存就是关掉
+        if (btn && btn.getAttribute('data-eact') === 'save') return saveEmail();
+
+        closeEmail();
+      });
+
+      // ===== 标签页 =====
+
+      // 三个标签同一时刻只露一摊。只是 display 没了，另外两摊的列表还在 DOM 里，
+      // 切回来不用重新拉 json。做法跟 homepage.html 那套一样
+      function tabbed(rootId) {
+        var root = document.getElementById(rootId);
+        var nav = root.querySelector('.tabs-nav');
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll('.tab'));
+
+        function select(tab) {
+          tabs.forEach(function(item) {
+            var on = item === tab;
+            item.setAttribute('aria-selected', on ? 'true' : 'false');
+            item.tabIndex = on ? 0 : -1;
+
+            var panel = document.getElementById(item.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !on;
+          });
+        }
+
+        nav.addEventListener('click', function(e) {
+          var tab = e.target.closest('.tab');
+          if (tab) select(tab);
+        });
+
+        // 左右方向键切换
+        nav.addEventListener('keydown', function(e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!step) return;
+
+          var i = tabs.indexOf(document.activeElement);
+          if (i < 0) return;
+          e.preventDefault();
+
+          var next = tabs[(i + step + tabs.length) % tabs.length];
+          select(next);
+          next.focus();
+        });
+      }
+
+      tabbed('edit-tabs');
+
+      // ===== 公开范围 =====
+
+      // 五条公开范围各自管各自的：选到「本实例」时，底下补一句它会长在主页哪儿；
+      // 选「不公开」就收起来。选完即存 —— 这几项没有单独的「保存」按钮，
+      // 存到用户的 profile_scopes 列（接口见 Profile::scopes），一次把五项都交上去
+      (function() {
+        // [接口字段名, select 的 id, 提示那行的 id]
+        var pairs = [
+          ['liked', 'f-liked-scope', 'liked-scope-hint'],
+          ['audio', 'f-audio-scope', 'audio-scope-hint'],
+          ['jobs', 'f-jobs-scope', 'jobs-scope-hint'],
+          ['education', 'f-edu-scope', 'edu-scope-hint'],
+          ['residence', 'f-res-scope', 'res-scope-hint']
+        ];
+
+        function sel(pair) {
+          return document.getElementById(pair[1]);
+        }
+
+        function save() {
+          var payload = {};
+          pairs.forEach(function(pair) {
+            payload[pair[0]] = sel(pair).value;
+          });
+
+          req('POST', '/api/profile/scopes', payload, '保存公开范围失败', function() {
+            toast('已保存');
+          });
+        }
+
+        // 每条 select 各有一个 sync，填完存过的值要拿它把提示重新亮/收一遍。
+        // 不能靠派发 change 事件来触发：那会顺手再存一次
+        var syncs = pairs.map(function(pair) {
+          var hint = document.getElementById(pair[2]);
+
+          function sync() {
+            // 不公开时把这行留成等高的空位，不用 hidden：一收起来下面那条设置会往上跳
+            hint.style.visibility = sel(pair).value === 'instance' ? '' : 'hidden';
+          }
+
+          sel(pair).addEventListener('change', function() {
+            sync();
+            save();
+          });
+
+          return sync;
+        });
+
+        // 先按页面上的默认值把提示摆好：没登录或接口挂了时，看到的就是默认那一份
+        syncs.forEach(function(sync) {
+          sync();
+        });
+
+        // 存过的选择回来再覆盖一遍（没存过的人后端按「本实例」补一份）
+        req('GET', '/api/profile/scopes', null, '读取公开范围失败', function(data) {
+          pairs.forEach(function(pair, i) {
+            sel(pair).value = data.scopes[pair[0]];
+            syncs[i]();
+          });
+        });
+      })();
+
+      // ===== Esc =====
+
+      // 确认框和原始数据框吃 Esc；编辑弹窗不吃（只能按「取消」或「保存」走）
+      document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Escape') return;
+
+        if (!confirmMask.hidden) return closeConfirm();
+        if (!rawMask.hidden) rawMask.hidden = true;
+      });
+    })();
+  </script>
+
+</body>
+
+</html>
