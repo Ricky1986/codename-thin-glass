@@ -10,9 +10,7 @@ import { previewLineOne } from './utils/text'
 
 import SearchBox from './components/SearchBox.vue'
 import NoteList from './components/NoteList.vue'
-import EditorToolbar from './components/EditorToolbar.vue'
-import NoteEditor from './components/NoteEditor.vue'
-import HistoryPanel from './components/HistoryPanel.vue'
+import EditPad from './components/EditPad.vue'
 import SplitPreview from './components/SplitPreview.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import HistoryPreviewDialog from './components/HistoryPreviewDialog.vue'
@@ -174,46 +172,34 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div class="note-pad">
-      <EditorToolbar
-        :title="titleLine"
-        :starred="currentIsStarred"
-        :pinned="currentIsPinned"
-        :can-operate="currentNoteId !== -1"
-        :save-able="saveAble"
-        :history-open="historyOpen"
-        @create="create"
-        @save="save"
-        @pin="pin"
-        @unpin="unpin"
-        @star="star"
-        @unstar="unstar"
-        @shortcuts="showShortcuts = true"
-        @toggle-history="toggleHistory"
-        @save-as-new="saveAsNew"
-        @debug="debugMode = true"
-      />
-
-      <div class="edit-row">
-        <NoteEditor
-          :model-value="content"
-          :keyword="keyword"
-          :readonly="editorLocked"
-          :mask-visible="idleMaskVisible"
-          @update:model-value="setContent"
-        />
-
-        <!-- 历史版本（点按钮才出现）：条目样式复用左侧列表 -->
-        <HistoryPanel
-          v-if="historyOpen"
-          :history="history"
-          :loading="historyLoading"
-          :conflict-ids="conflictWikilogIds"
-          @close="closeHistory"
-          @preview="previewHistory"
-        />
-      </div>
-    </div>
+    <EditPad
+      :model-value="content"
+      :keyword="keyword"
+      :title="titleLine"
+      :starred="currentIsStarred"
+      :pinned="currentIsPinned"
+      :can-operate="currentNoteId !== -1"
+      :save-able="saveAble"
+      :history-open="historyOpen"
+      :readonly="editorLocked"
+      :mask-visible="idleMaskVisible"
+      :history="history"
+      :history-loading="historyLoading"
+      :conflict-ids="conflictWikilogIds"
+      @update:model-value="setContent"
+      @create="create"
+      @save="save"
+      @pin="pin"
+      @unpin="unpin"
+      @star="star"
+      @unstar="unstar"
+      @shortcuts="showShortcuts = true"
+      @toggle-history="toggleHistory"
+      @save-as-new="saveAsNew"
+      @debug="debugMode = true"
+      @close-history="closeHistory"
+      @preview="previewHistory"
+    />
 
     <!-- 分屏预览：列表条目右键「打开至右侧」后出现，挂在编辑列右边 -->
     <SplitPreview
