@@ -1,6 +1,6 @@
-// 所有请求统一带上登录 token（存在 localStorage，放进 Authorization 头），
-// 参数按表单编码发送，和原先 $.ajax 的行为保持一致。
-const TOKEN_KEY = 'access_token'
+// 所有请求统一带上登录 token（放在 Authorization 头），参数按表单编码发送，
+// 和原先 $.ajax 的行为保持一致。token 的读写和登录态统一由 useAuth 管。
+import { getToken, markUnauthorized } from '../composables/useAuth'
 
 function encodeParams(params = {}) {
   const search = new URLSearchParams()
@@ -16,7 +16,7 @@ function encodeParams(params = {}) {
 
 async function request(url, options = {}) {
   const headers = { ...(options.headers || {}) }
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = getToken()
 
   if (token) {
     headers.Authorization = `Bearer ${token}`
@@ -24,11 +24,23 @@ async function request(url, options = {}) {
 
   const res = await fetch(url, { ...options, headers })
 
+  if (res.status === 401) {
+    markUnauthorized()
+    throw new Error('HTTP 401')
+  }
+
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`)
   }
 
-  return res.json()
+  const data = await res.json()
+
+  // 后端把业务码放在 body 里：未登录时 HTTP 状态仍是 200（见 die_json）
+  if (data && Number(data.code) === 401) {
+    markUnauthorized()
+  }
+
+  return data
 }
 
 export function get(url, params) {

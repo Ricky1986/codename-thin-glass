@@ -13,6 +13,21 @@ npm run dev                  # http://localhost:5274
 
 `VITE_PROXY_TARGET` 只用于开发时把 `/note/*` 代理到后端，避免跨域。
 
+## 登录
+
+开发版通常是被 `nas-web/index.html` 的桌面用 iframe 打开的（「笔记开发版」图标），
+而 `localhost:5274` 和桌面不同源，localStorage 不共享，所以这里拿不到桌面那边的
+`access_token`。未登录（没有 token，或接口返回 401）时页面会显示登录浮层：
+
+1. 用户点「从父窗口登录」，页面向 `window.parent` 发
+   `{ type: 'request-access-token' }`；
+2. 桌面页确认来源是清单里的外部应用、且来自自己开着的 iframe 后，回
+   `{ type: 'access-token', token }`；
+3. 页面把 token 写进自己的 localStorage，并重新拉取列表。
+
+只在父窗口存在时可用；直接以顶层页面打开（生产环境 `/app/note-vue/`）时同源，
+登录页写入的 token 本来就能读到，不需要这条通道。
+
 ## 构建 / 部署
 
 ```bash

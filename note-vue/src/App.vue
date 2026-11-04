@@ -5,6 +5,7 @@ import { useNoteList } from './composables/useNoteList'
 import { useNoteEditor } from './composables/useNoteEditor'
 import { useIdleGuard } from './composables/useIdleGuard'
 import { useToast } from './composables/useToast'
+import { authed } from './composables/useAuth'
 import { previewLineOne } from './utils/text'
 
 import SearchBox from './components/SearchBox.vue'
@@ -17,6 +18,7 @@ import ContextMenu from './components/ContextMenu.vue'
 import HistoryPreviewDialog from './components/HistoryPreviewDialog.vue'
 import ShortcutsDialog from './components/ShortcutsDialog.vue'
 import ToastHost from './components/ToastHost.vue'
+import LoginGate from './components/LoginGate.vue'
 import DebugBadge from './components/DebugBadge.vue'
 
 const { show: toast } = useToast()
@@ -128,6 +130,8 @@ function openToRight(item) {
 
 // 拦截 Ctrl+S / Cmd+S，等价于点击保存按钮
 function onGlobalKeydown(event) {
+  if (!authed.value) return
+
   if ((event.ctrlKey || event.metaKey) && (event.key === 's' || event.key === 'S')) {
     event.preventDefault()
     save()
@@ -135,8 +139,15 @@ function onGlobalKeydown(event) {
 }
 
 onMounted(() => {
-  list.reload()
+  // 没 token 就不必先撞一次 401：登录浮层直接盖上来，
+  // 等从父窗口拿到 token 后由下面的 watch 补拉列表
+  if (authed.value) list.reload()
   document.addEventListener('keydown', onGlobalKeydown)
+})
+
+// 从父窗口拿到 token 后把列表补上（首次进入未登录时没有发过请求）
+watch(authed, (yes) => {
+  if (yes) list.reload()
 })
 
 onBeforeUnmount(() => {
@@ -240,4 +251,7 @@ onBeforeUnmount(() => {
 
   <!-- 轻提示 -->
   <ToastHost />
+
+  <!-- 未登录：盖住应用，只留「从父窗口登录」 -->
+  <LoginGate v-if="!authed" />
 </template>

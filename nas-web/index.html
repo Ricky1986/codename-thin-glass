@@ -1216,6 +1216,8 @@
       // iframe 会把它当站内相对路径;跨源是全的。openApp 挂的 ?_t= 时间戳对它同样有效。
       // 注意它不是站内 / 开头的 url:saveIcons 的后端只收站内路径,这个图标也就存不进
       // 个人的桌面清单,每次进桌面都按默认全量在这里。
+      // 跨源也意味着它读不到桌面的 localStorage:窗口里点「从父窗口登录」时,
+      // 由下面的 message 监听把 token 递过去。
       { name: '笔记开发版', icon: '🧪', url: 'http://localhost:5274' },
       // 题库是"260px 侧栏 + 内容区"的框架,默认那点高度把四块压得太扁,
       // 宽度又白送出去一圈。这里拉高、收窄,四块才有正经的版面。
@@ -1586,9 +1588,50 @@
         .then(function() { bootReady(); });
     })();
 
+    // 桌面清单里的外部应用（当前只有本地跑的 note-vue 开发版）和桌面不同源，
+    // 读不到桌面这个 origin 的 localStorage；它在窗口里点「从父窗口登录」时，
+    // 由桌面把 token 递过去。url 是代码里写死的，saveIcons 又不收外链，
+    // 所以"出现在 APPS 里的外部 origin"就是开发者明确放上去、可以信任的窗口。
+    var TOKEN_ORIGINS = {};
+    APPS.forEach(function(app) {
+      var url = typeof app.url === 'string' ? app.url : '';
+      if (!/^https?:\/\//.test(url)) return;
+      try { TOKEN_ORIGINS[new URL(url).origin] = true; } catch (err) { }
+    });
+    // 同源的应用窗口也认：它们本来就能直接读 localStorage，
+    // 这里只是让父窗口没登录时的提示从"没响应"变成"也没登录"
+    TOKEN_ORIGINS[location.origin] = true;
+
+    // 除 origin 白名单外再确认一层：请求真的来自 wins 里某个窗口的 iframe，
+    // 免得同 origin 的弹窗之类的窗口也能把 token 要走。
+    function isAppFrame(source) {
+      for (var url in wins) {
+        var frame = wins[url].layero && wins[url].layero.find('iframe')[0];
+        if (frame && frame.contentWindow === source) return true;
+      }
+      return false;
+    }
+
+    function replyAccessToken(e) {
+      if (!TOKEN_ORIGINS[e.origin] || !isAppFrame(e.source)) return;
+
+      var token = '';
+      try { token = localStorage.getItem('access_token') || ''; } catch (err) { }
+
+      // 只回给请求方那个 origin，不用 '*'
+      e.source.postMessage({ type: 'access-token', token: token }, e.origin);
+    }
+
     // 设置页在 iframe 窗口里改完站名后推过来的（见 public/app/settings.html 的 save）。
     // 外层桌面页不会因为 iframe 内部的变化重新渲染，不推这一下就得手动刷新才看得到新名字。
     window.addEventListener('message', function(e) {
+      // 跨源子应用来要登录 token（note-vue 开发版）。这条必须放在同源校验前面：
+      // 它的 origin 和桌面不同，正是要靠这里把桌面的登录状态递进去。
+      if (e.data && e.data.type === 'request-access-token') {
+        replyAccessToken(e);
+        return;
+      }
+
       // 同源校验：别的窗口/页面也能往这个窗口 postMessage，不加判断等于认了外来数据
       if (e.origin !== location.origin) return;
       if (e.data && e.data.type === 'instance-name') setInstanceName(e.data.value);
