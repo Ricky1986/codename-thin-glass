@@ -7,13 +7,6 @@ use think\facade\Db;
 
 class Index extends BaseController
 {
-    public function index()
-    {
-        // 桌面页本身不查库：任务栏站名由前端调 /desktop/loadInstanceName 取，
-        // 页面的渲染和数据库解耦，库挂了桌面也照样能开
-        return view('desktop');
-    }
-
     /**
      * 读这个人的那份。没这行 / 这列还是 NULL / 存进去的不是数组，一律当空数组返回，
      * 不抛异常：这是可以再生的数据，坏一次不该让接口 500，页面上再点一下应用就长回来了
