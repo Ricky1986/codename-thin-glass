@@ -12,5 +12,5 @@ set "NGINX_EXE=C:\Users\ricky\AppData\Local\Microsoft\WinGet\Packages\nginxinc.n
 rem Backend: ThinkPHP built-in server in its own window (Ctrl+C to stop)
 start "nas-php :8000" /D "%ROOT%nas-php" cmd /k php think run
 
-rem Frontend: nginx serves nas-web (9527) and proxies /api/ to nas-php
-start "nas-web :9527" /D "%ROOT%nas-web" "%NGINX_EXE%" -p "%ROOT%nas-web" -c nginx.conf
+rem Frontend: nginx (config in nas-web-nginx-config/) serves nas-web (9527) and proxies /api/ to nas-php
+start "nas-web :9527" /D "%ROOT%nas-web-nginx-config" "%NGINX_EXE%" -p "%ROOT%nas-web-nginx-config" -c nginx.conf
