@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>复活节计算器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f3ed;
+      --card: #fffdf8;
+      --ink: #1f2621;
+      --muted: #6c746c;
+      --faint: #9aa198;
+      --line: #e2ded2;
+      --accent: #2f7d5a;
+      --accent-ink: #1e5a3f;
+      --accent-soft: #eaf5ee;
+      --accent-line: #c9e3d4;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: clamp(24px, 5vw, 56px) 16px 40px;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 520px at 50% -220px, #e6f0e8 0%, transparent 70%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(30px, 6vw, 44px);
+      letter-spacing: 0.02em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 10px;
+      margin: 26px 0 8px;
+    }
+
+    .step {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .step:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .year-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .year-field label {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+    #year {
+      width: 150px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 30px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      -moz-appearance: textfield;
+    }
+
+    #year::-webkit-outer-spin-button,
+    #year::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    #year:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(47, 125, 90, 0.12);
+    }
+
+    #year.invalid {
+      border-color: #c0563f;
+      box-shadow: 0 0 0 3px rgba(192, 86, 63, 0.12);
+    }
+
+    .quick {
+      height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+
+    .quick:hover {
+      border-color: var(--accent-line);
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+
+    .hint {
+      min-height: 20px;
+      margin: 0 0 18px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .hint.error {
+      color: #b4472f;
+    }
+
+    .card {
+      padding: 20px 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+      box-shadow: 0 1px 2px rgba(31, 38, 33, 0.04);
+    }
+
+    .card.primary {
+      border-color: var(--accent-line);
+      background: linear-gradient(180deg, #eff7f2 0%, #fffdf8 72%);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .tag {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f0eee6;
+      color: var(--faint);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .primary .tag {
+      border: 1px solid var(--accent-line);
+      background: #fff;
+      color: var(--accent);
+    }
+
+    .date {
+      margin: 0;
+      font-size: clamp(26px, 5.4vw, 36px);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+    }
+
+    .primary .date {
+      color: var(--accent-ink);
+    }
+
+    .detail {
+      margin: 8px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .related {
+      margin-top: 26px;
+      padding: 20px 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+    }
+
+    .related h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .related ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .related li {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .related li:last-child {
+      padding-bottom: 2px;
+      border-bottom: 0;
+    }
+
+    .related .name {
+      flex: 1;
+      min-width: 0;
+      font-size: 14.5px;
+    }
+
+    .related .when {
+      font-size: 14.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .related .wd {
+      width: 64px;
+      text-align: right;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    .note {
+      margin: 20px 0 0;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--faint);
+    }
+
+    @media (max-width: 480px) {
+      .related {
+        padding: 18px 16px;
+      }
+
+      .related li {
+        gap: 8px;
+      }
+
+      .related .name,
+      .related .when {
+        font-size: 14px;
+      }
+
+      .related .wd {
+        width: 48px;
+        font-size: 12px;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <p class="eyebrow">Easter Calculator</p>
+      <h1>复活节的日期</h1>
+      <p class="sub">输入年份，计算当年的复活节日期。</p>
+    </header>
+
+    <section class="controls" aria-label="年份选择">
+      <button class="step" id="prevYear" type="button" aria-label="上一年">−</button>
+      <div class="year-field">
+        <label for="year">年份</label>
+        <input id="year" type="number" inputmode="numeric" min="1583" max="4099" step="1" autocomplete="off">
+      </div>
+      <button class="step" id="nextYear" type="button" aria-label="下一年">+</button>
+      <button class="quick" id="thisYear" type="button">今年</button>
+    </section>
+    <p class="hint" id="hint"></p>
+
+    <section class="results" aria-live="polite">
+      <article class="card primary">
+        <div class="card-head">
+          <h2>复活节</h2>
+          <span class="tag">公历</span>
+        </div>
+        <p class="date" id="westDate">—</p>
+        <p class="detail" id="westDetail"></p>
+      </article>
+    </section>
+
+    <section class="related" id="related" hidden>
+      <h2>以复活节推算的相关节日</h2>
+      <ul id="relatedList"></ul>
+    </section>
+
+    <p class="note">
+      采用格里高利历算法（Meeus/Jones/Butcher），即春分后首个满月之后的第一个星期日。
+    </p>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const MIN_YEAR = 1583;
+      const MAX_YEAR = 4099;
+      const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const RELATED = [
+        ['棕枝主日', -7],
+        ['濯足节（圣周四）', -3],
+        ['耶稣受难日', -2],
+        ['复活节星期一', 1],
+        ['耶稣升天节', 39],
+        ['圣灵降临节', 49]
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const yearInput = $('year');
+      const hint = $('hint');
+      const westDate = $('westDate');
+      const westDetail = $('westDetail');
+      const related = $('related');
+      const relatedList = $('relatedList');
+
+      // 用 UTC 做日期加减，避免本地时区和夏令时影响
+      function addDays(year, month, day, offset) {
+        const d = new Date(Date.UTC(year, month - 1, day + offset));
+        return {
+          year: d.getUTCFullYear(),
+          month: d.getUTCMonth() + 1,
+          day: d.getUTCDate(),
+          weekday: d.getUTCDay()
+        };
+      }
+
+      // 匿名格里高利算法（Meeus/Jones/Butcher）
+      function westernEaster(year) {
+        const a = year % 19;
+        const b = Math.floor(year / 100);
+        const c = year % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const month = Math.floor((h + l - 7 * m + 114) / 31);
+        const day = ((h + l - 7 * m + 114) % 31) + 1;
+        return addDays(year, month, day, 0);
+      }
+
+      function dateLabel(date) {
+        return date.year + ' 年 ' + date.month + ' 月 ' + date.day + ' 日';
+      }
+
+      function weekdayLabel(date) {
+        return WEEKDAYS[date.weekday];
+      }
+
+      function relativeLabel(date) {
+        const now = new Date();
+        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const target = Date.UTC(date.year, date.month - 1, date.day);
+        const diff = Math.round((target - today) / 86400000);
+        if (diff === 0) return '就是今天';
+        return diff > 0 ? '还有 ' + diff + ' 天' : (-diff) + ' 天前';
+      }
+
+      // 复活节星期一之后，今年的复活节已经过完，默认看下一年
+      function defaultYear() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const easter = westernEaster(year);
+        const monday = addDays(easter.year, easter.month, easter.day, 1);
+        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const mondayUtc = Date.UTC(monday.year, monday.month - 1, monday.day);
+        return today > mondayUtc ? Math.min(MAX_YEAR, year + 1) : year;
+      }
+
+      function renderRelated(west) {
+        relatedList.innerHTML = RELATED.map(function (item) {
+          const d = addDays(west.year, west.month, west.day, item[1]);
+          return '<li><span class="name">' + item[0] + '</span>' +
+            '<span class="when">' + dateLabel(d) + '</span>' +
+            '<span class="wd">' + weekdayLabel(d) + '</span></li>';
+        }).join('');
+        related.hidden = false;
+      }
+
+      function clearResults() {
+        westDate.textContent = '—';
+        westDetail.textContent = '';
+        relatedList.innerHTML = '';
+        related.hidden = true;
+      }
+
+      function render() {
+        const raw = yearInput.value.trim();
+        const year = Number(raw);
+        const valid = /^\d{4}$/.test(raw) && year >= MIN_YEAR && year <= MAX_YEAR;
+
+        if (!valid) {
+          yearInput.classList.add('invalid');
+          hint.textContent = '请输入 ' + MIN_YEAR + ' 至 ' + MAX_YEAR + ' 之间的年份';
+          hint.classList.add('error');
+          clearResults();
+          return;
+        }
+
+        yearInput.classList.remove('invalid');
+        hint.classList.remove('error');
+        hint.textContent = '公历 ' + year + ' 年 · 支持 ' + MIN_YEAR + '–' + MAX_YEAR + ' 年';
+
+        const west = westernEaster(year);
+
+        westDate.textContent = dateLabel(west);
+        westDetail.textContent = weekdayLabel(west) + ' · ' + relativeLabel(west);
+
+        renderRelated(west);
+      }
+
+      function step(delta) {
+        const current = parseInt(yearInput.value, 10);
+        const base = Number.isInteger(current) ? current : defaultYear();
+        yearInput.value = String(Math.min(MAX_YEAR, Math.max(MIN_YEAR, base + delta)));
+        render();
+      }
+
+      $('prevYear').addEventListener('click', function () { step(-1); });
+      $('nextYear').addEventListener('click', function () { step(1); });
+      $('thisYear').addEventListener('click', function () {
+        yearInput.value = String(new Date().getFullYear());
+        render();
+      });
+
+      yearInput.addEventListener('input', render);
+      yearInput.addEventListener('blur', function () {
+        if (yearInput.value.trim() === '') {
+          yearInput.value = String(defaultYear());
+          render();
+          return;
+        }
+        const year = parseInt(yearInput.value, 10);
+        if (Number.isInteger(year)) {
+          const clamped = Math.min(MAX_YEAR, Math.max(MIN_YEAR, year));
+          if (clamped !== year) {
+            yearInput.value = String(clamped);
+            render();
+          }
+        }
+      });
+
+      yearInput.value = String(defaultYear());
+      render();
+    })();
+  </script>
+</body>
+
+</html>

@@ -5,7 +5,16 @@
 - `index.html` —— 桌面页，来自 `nas-php/view/index/desktop.html`
 - `login.html` —— 登录页，来自 `nas-php/public/login.html`
 
-桌面上那些子应用（`/app/...`）还没有搬过来，点开是打不开的，属于预期。
+## 子应用
+
+`app/` 目录是从 `nas-php/public/app` 整体搬过来的桌面子应用，访问路径保持不变
+（`/app/settings.html`、`/app/videos/` 等）。迁移时只做了两类路径改写：
+
+- 后端接口统一加 `/api` 前缀：`/note/list` → `/api/note/list`；
+- 未登录跳转改到前端的登录页：`/login` → `/login.html`。
+
+页面之间的 `/app/...` 内部链接、`/avatar/...` 头像（已改为 `/api/avatar/...`）都按原有
+相对关系处理。
 
 ## 开发
 
@@ -40,8 +49,9 @@ nasApi('/users/info')  ->  /api/users/info
 npm run build
 ```
 
-产物在 `dist/`，`base` 是相对路径，可以挂在任意目录下。把 `dist/` 交给静态服务器，
-再把 `/api/` 反代到 `nas-php`（转发时去掉 `/api` 前缀）即可，例如 Nginx：
+产物在 `dist/`，`base` 是相对路径，可以挂在任意目录下。构建后会由
+`scripts/copy-static.js` 把 `app/` 和 `favicon.png` 原样拷进 `dist/`。
+把 `dist/` 交给静态服务器，再把 `/api/` 反代到 `nas-php`（转发时去掉 `/api` 前缀）即可，例如 Nginx：
 
 ```nginx
 location /api/ {
