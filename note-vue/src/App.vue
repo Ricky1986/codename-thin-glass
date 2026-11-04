@@ -11,7 +11,6 @@ import { previewLineOne } from './utils/text'
 import SearchBox from './components/SearchBox.vue'
 import NoteList from './components/NoteList.vue'
 import EditPad from './components/EditPad.vue'
-import SplitPreview from './components/SplitPreview.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import HistoryPreviewDialog from './components/HistoryPreviewDialog.vue'
 import ShortcutsDialog from './components/ShortcutsDialog.vue'
@@ -29,7 +28,6 @@ const {
   keyword,
   pinnedItems,
   normalItems,
-  items,
   listVersion,
   onSearchInput,
   clearSearch,
@@ -64,39 +62,56 @@ const {
   copyHistory,
 } = editor
 
-// 长时间无操作进入空闲；一有活动先保存再放开编辑
-const { idleMaskVisible, editorLocked } = useIdleGuard(save)
+// 右侧编辑区：和左边各持一份 useNoteEditor 状态，互不干扰。
+// 保存/置顶/加星仍通过同一个 list 就地更新左列。
+const rightEditor = useNoteEditor({ api: noteApi, toast, list })
+
+const {
+  currentNoteId: rightNoteId,
+  content: rightContent,
+  saveAble: rightSaveAble,
+  currentIsPinned: rightIsPinned,
+  currentIsStarred: rightIsStarred,
+  history: rightHistory,
+  historyLoading: rightHistoryLoading,
+  historyOpen: rightHistoryOpen,
+  conflictWikilogIds: rightConflictIds,
+  historyPreview: rightHistoryPreview,
+  copied: rightCopied,
+  setContent: setRightContent,
+  create: createRight,
+  changeCurrent: changeRightCurrent,
+  save: saveRight,
+  saveAsNew: saveRightAsNew,
+  pin: pinRight,
+  unpin: unpinRight,
+  star: starRight,
+  unstar: unstarRight,
+  toggleHistory: toggleRightHistory,
+  closeHistory: closeRightHistory,
+  previewHistory: previewRightHistory,
+  closeHistoryPreview: closeRightHistoryPreview,
+  copyHistory: copyRightHistory,
+} = rightEditor
 
 // ---- 纯前端 UI 状态，不落库 ----
 const showShortcuts = ref(false)
 const debugMode = ref(false)
 // 列表条目右键菜单：null 表示没开；开着时记住鼠标坐标和点中的那条
 const ctxMenu = ref(null)
-// 右键「打开至右侧」的只读笔记，null 表示没有分屏
-const splitNote = ref(null)
+// 右侧编辑区是否展开
+const rightOpen = ref(false)
+
+// 两块编辑区一起保存；右侧收起时不打扰它（收起前已经存过了）
+function saveAll() {
+  return rightOpen.value ? Promise.all([save(), saveRight()]) : save()
+}
+
+// 长时间无操作进入空闲；一有活动先保存再放开编辑
+const { idleMaskVisible, editorLocked } = useIdleGuard(saveAll)
 
 const titleLine = computed(() => previewLineOne(content.value))
-
-// 右侧分屏的正文：打开的正好是编辑区这条时跟着编辑区实时走，
-// 别显示列表里那份（可能还没保存的）旧快照
-const splitContent = computed(() => {
-  if (!splitNote.value) return ''
-
-  if (Number(splitNote.value.note_id) === Number(currentNoteId.value)) {
-    return content.value
-  }
-
-  return splitNote.value.content || ''
-})
-
-// 整表换新对象了，分屏开着的那条指回新列表里的同一条，
-// 否则它永远停在旧对象上，后续的星标/内容就地更新都跟不过去
-watch(listVersion, () => {
-  if (!splitNote.value) return
-
-  const fresh = items.value.find((item) => Number(item.note_id) === Number(splitNote.value.note_id))
-  if (fresh) splitNote.value = fresh
-})
+const rightTitle = computed(() => previewLineOne(rightContent.value))
 
 // 列表条目右键：在鼠标位置弹出菜单。
 // 贴着视口右边/下边时往回收，别让菜单跑出去一半
@@ -120,19 +135,45 @@ function closeCtxMenu() {
   ctxMenu.value = null
 }
 
-// 把右键点中的笔记开在编辑列右边；已经开着一块时换成这一条
+// 把右键点中的笔记开在右边的独立编辑区；已经开着一块时换成这一条
 function openToRight(item) {
-  splitNote.value = item
   ctxMenu.value = null
+
+  // 同一支笔记不能两边同时编辑：两边各拿一份缓冲，后保存的会把对方覆盖掉
+  if (Number(item.note_id) === Number(currentNoteId.value)) {
+    toast('该笔记已在左侧打开')
+    return
+  }
+
+  // 右侧开着的就是这条：保持原样，别冲掉它还没保存的改动
+  if (rightOpen.value && Number(item.note_id) === Number(rightNoteId.value)) return
+
+  rightOpen.value = true
+  changeRightCurrent(item)
 }
 
-// 拦截 Ctrl+S / Cmd+S，等价于点击保存按钮
+// 收起右侧编辑区之前，先存掉它没保存的改动
+async function closeRight() {
+  if (rightSaveAble.value) await saveRight()
+  rightOpen.value = false
+}
+
+// 左侧列表点选：点中的这条如果正在右侧编辑，先把它从右侧收起，
+// 否则同一支笔记会在两边各留一份缓冲
+async function selectNote(item) {
+  if (rightOpen.value && Number(item.note_id) === Number(rightNoteId.value)) {
+    await closeRight()
+  }
+  changeCurrent(item)
+}
+
+// 拦截 Ctrl+S / Cmd+S，等价于点击保存按钮（两块编辑区一起存）
 function onGlobalKeydown(event) {
   if (!authed.value) return
 
   if ((event.ctrlKey || event.metaKey) && (event.key === 's' || event.key === 'S')) {
     event.preventDefault()
-    save()
+    saveAll()
   }
 }
 
@@ -166,7 +207,7 @@ onBeforeUnmount(() => {
         :current-note-id="currentNoteId"
         :debug-mode="debugMode"
         :list-version="listVersion"
-        @select="changeCurrent"
+        @select="selectNote"
         @context="openCtxMenu"
         @load-more="loadMore"
       />
@@ -201,12 +242,37 @@ onBeforeUnmount(() => {
       @preview="previewHistory"
     />
 
-    <!-- 分屏预览：列表条目右键「打开至右侧」后出现，挂在编辑列右边 -->
-    <SplitPreview
-      v-if="splitNote"
-      :note="splitNote"
-      :content="splitContent"
-      @close="splitNote = null"
+    <!-- 右侧编辑区：列表条目右键「打开至右侧」后出现，和左边各自独立编辑 -->
+    <EditPad
+      v-if="rightOpen"
+      :model-value="rightContent"
+      :keyword="keyword"
+      :title="rightTitle"
+      :starred="rightIsStarred"
+      :pinned="rightIsPinned"
+      :can-operate="rightNoteId !== -1"
+      :save-able="rightSaveAble"
+      :history-open="rightHistoryOpen"
+      :readonly="editorLocked"
+      :mask-visible="idleMaskVisible"
+      :history="rightHistory"
+      :history-loading="rightHistoryLoading"
+      :conflict-ids="rightConflictIds"
+      closable
+      @update:model-value="setRightContent"
+      @create="createRight"
+      @save="saveRight"
+      @pin="pinRight"
+      @unpin="unpinRight"
+      @star="starRight"
+      @unstar="unstarRight"
+      @shortcuts="showShortcuts = true"
+      @toggle-history="toggleRightHistory"
+      @save-as-new="saveRightAsNew"
+      @debug="debugMode = true"
+      @close-history="closeRightHistory"
+      @preview="previewRightHistory"
+      @close="closeRight"
     />
   </div>
 
@@ -227,6 +293,15 @@ onBeforeUnmount(() => {
     :copied="copied"
     @copy="copyHistory"
     @close="closeHistoryPreview"
+  />
+
+  <!-- 历史版本弹窗：右侧编辑区也各有一份，只看，不动 textarea -->
+  <HistoryPreviewDialog
+    v-if="rightHistoryPreview"
+    :version="rightHistoryPreview"
+    :copied="rightCopied"
+    @copy="copyRightHistory"
+    @close="closeRightHistoryPreview"
   />
 
   <!-- 快捷键说明：纯展示 -->

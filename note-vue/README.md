@@ -52,10 +52,10 @@ src/
 ├── components/          展示组件
 │   ├── SearchBox.vue
 │   ├── NoteList.vue / NoteItem.vue
+│   ├── EditPad.vue      一块编辑区：工具栏 + 正文 + 历史版本，左右两块共用
 │   ├── EditorToolbar.vue
 │   ├── NoteEditor.vue   编辑区 + 关键词高亮层 + Tab/整行复制剪切
 │   ├── HistoryPanel.vue
-│   ├── SplitPreview.vue
 │   ├── BaseModal.vue / HistoryPreviewDialog.vue / ShortcutsDialog.vue
 │   ├── ContextMenu.vue
 │   └── ToastHost.vue / DebugBadge.vue
@@ -74,5 +74,7 @@ src/
 - 自动保存：每 30 秒一次；无改动时只向后端探测有没有别处写入的新版本。
 - 空闲：10 分钟无操作进入空闲，锁住编辑区并保存一次；有活动后先保存，返回前盖住编辑区。
 - 切换笔记 / 新建前，未保存的改动会先发一次保存请求。
+- 打开至右侧：列表条目右键可把另一条笔记开在右边，成为第二块独立编辑区，两边各自保存；
+  同一支笔记不会同时在两边打开，右侧收起时会先存掉未保存的改动。
 - 冲突：后端返回 `conflict` 时，把冲突版本在历史面板里标成「由其他界面保存」。
 - 快捷键：`Ctrl+S` 保存；`Ctrl+C` / `Ctrl+X` 在没有选区时复制 / 剪切整行；`Tab` / `Shift+Tab` 缩进。

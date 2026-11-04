@@ -44,6 +44,8 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
+  closable: Boolean,
 })
 
 const emit = defineEmits([
@@ -60,6 +62,7 @@ const emit = defineEmits([
   'debug',
   'close-history',
   'preview',
+  'close',
 ])
 </script>
 
@@ -72,6 +75,7 @@ const emit = defineEmits([
       :can-operate="canOperate"
       :save-able="saveAble"
       :history-open="historyOpen"
+      :closable="closable"
       @create="emit('create')"
       @save="emit('save')"
       @pin="emit('pin')"
@@ -82,6 +86,7 @@ const emit = defineEmits([
       @toggle-history="emit('toggle-history')"
       @save-as-new="emit('save-as-new')"
       @debug="emit('debug')"
+      @close="emit('close')"
     />
 
     <div class="edit-row">

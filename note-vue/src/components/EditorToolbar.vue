@@ -13,6 +13,8 @@ const props = defineProps({
   canOperate: Boolean,
   saveAble: Boolean,
   historyOpen: Boolean,
+  // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
+  closable: Boolean,
 })
 
 const emit = defineEmits([
@@ -26,6 +28,7 @@ const emit = defineEmits([
   'toggle-history',
   'save-as-new',
   'debug',
+  'close',
 ])
 
 // 「操作」下拉是否展开，纯前端状态，不落库
@@ -90,6 +93,9 @@ function run(action) {
         :class="{ 'btn-disabled': !saveAble }"
         @click="emit('save')"
       >{{ saveAble ? '保存' : '已保存' }}</button>
+
+      <!-- 右侧编辑区才有：收起这一块，左边常驻编辑区保持不变 -->
+      <button v-if="closable" type="button" class="btn btn-normal" @click="emit('close')">关闭</button>
     </div>
   </div>
 </template>
