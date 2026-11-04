@@ -11,7 +11,8 @@ cp .env.example .env.local   # 改成自己的 PHP 服务地址
 npm run dev                  # http://localhost:5274
 ```
 
-`VITE_PROXY_TARGET` 只用于开发时把 `/note/*` 代理到后端，避免跨域。
+`VITE_PROXY_TARGET` 只用于开发时把 `/api/note/*` 代理到后端（去掉 `/api`），避免跨域；
+线上同源，由 nginx 把 `/api/` 反代到后端，所以接口地址统一写成 `/api/note/*`。
 
 ## 登录
 
@@ -43,7 +44,7 @@ npm run build
 src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
-│   └── note.js          /note/list、/note/save、/note/op、/note/history
+│   └── note.js          /api/note/list、/api/note/save、/api/note/op、/api/note/history
 ├── composables/         状态与业务逻辑
 │   ├── useNoteList.js   列表、搜索防抖、滚动分页、就地更新条目
 │   ├── useNoteEditor.js 当前笔记、保存、冲突、历史版本、置顶/加星

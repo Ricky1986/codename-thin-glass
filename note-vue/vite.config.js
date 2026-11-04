@@ -21,9 +21,11 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5274,
       proxy: {
-        '/note': {
+        // 和线上 nginx 一致：/api/note/list -> http://backend/note/list
+        '/api': {
           target: proxyTarget,
           changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
         },
       },
     },
