@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+/**
+ * Dev launcher: nas-php (port 8000) + nas-web (nginx, port 9527).
+ * Node port of the old run-dev.bat. Usage: node start.js
+ */
+'use strict';
+
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = __dirname;
+const NAS_PHP_DIR = path.join(ROOT, 'nas-php');
+const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-config');
+
+// Keep in sync with stop.js. Override with the NGINX_EXE environment variable.
+const NGINX_EXE = process.env.NGINX_EXE ||
+  'C:\\Users\\ricky\\AppData\\Local\\Microsoft\\WinGet\\Packages\\nginxinc.nginx_Microsoft.Winget.Source_8wekyb3d8bbwe\\nginx-1.31.8\\nginx.exe';
+
+if (process.platform !== 'win32') {
+  console.error('start.js is Windows-only (it opens the backend in its own console window).');
+  process.exit(1);
+}
+
+if (!fs.existsSync(NGINX_EXE)) {
+  console.error(`nginx not found: ${NGINX_EXE}`);
+  console.error('Set the NGINX_EXE environment variable or update NGINX_EXE in start.js.');
+  process.exit(1);
+}
+
+// Backend: ThinkPHP built-in server in its own window (Ctrl+C there to stop).
+const php = spawn(
+  'cmd.exe',
+  ['/c', 'start', 'nas-php :8000', '/D', NAS_PHP_DIR, 'cmd', '/k', 'php', 'think', 'run'],
+  { stdio: 'ignore', windowsHide: false }
+);
+
+php.on('error', (err) => {
+  console.error(`[nas-php :8000] failed to open window: ${err.message}`);
+  process.exit(1);
+});
+
+// Frontend: nginx (config in nas-web-nginx-config/) serves nas-web on 9527
+// and proxies /api/ to nas-php. nginx stays in the foreground on Windows,
+// so detach it; otherwise this script would never return.
+const nginx = spawn(
+  NGINX_EXE,
+  ['-p', NGINX_DIR, '-c', 'nginx.conf'],
+  { cwd: NGINX_DIR, detached: true, stdio: 'ignore', windowsHide: true }
+);
+
+nginx.on('error', (err) => {
+  console.error(`[nas-web :9527] failed to start nginx: ${err.message}`);
+  process.exit(1);
+});
+
+nginx.unref();
+
+console.log('[nas-php :8000] php think run started in a separate window (Ctrl+C there to stop)');
+
+// Give nginx a moment to fail on a bad config or a taken port.
+setTimeout(() => {
+  if (nginx.exitCode !== null && nginx.exitCode !== 0) {
+    console.error(`[nas-web :9527] nginx exited with code ${nginx.exitCode}, see ${path.join(NGINX_DIR, 'logs', 'error.log')}`);
+    process.exit(1);
+  }
+  console.log('[nas-web :9527] nginx started: http://localhost:9527');
+  console.log('Stop both with: node stop.js');
+}, 800);

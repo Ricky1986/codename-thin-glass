@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+/**
+ * Dev stopper: stops nas-php (port 8000) and nas-web (nginx, port 9527).
+ * Node port of stop.bat / counterpart of start.js. Usage: node stop.js
+ */
+'use strict';
+
+const { execFileSync, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = __dirname;
+const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-config');
+const PID_FILE = path.join(NGINX_DIR, 'nginx.pid');
+
+const NGINX_PORT = 9527;
+const PHP_PORT = 8000;
+
+// Keep in sync with start.js. Override with the NGINX_EXE environment variable.
+const NGINX_EXE = process.env.NGINX_EXE ||
+  'C:\\Users\\ricky\\AppData\\Local\\Microsoft\\WinGet\\Packages\\nginxinc.nginx_Microsoft.Winget.Source_8wekyb3d8bbwe\\nginx-1.31.8\\nginx.exe';
+
+if (process.platform !== 'win32') {
+  console.error('stop.js is Windows-only (it relies on netstat/tasklist/taskkill).');
+  process.exit(1);
+}
+
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** PIDs listening on a local TCP port. */
+function findListeningPids(port) {
+  let out;
+  try {
+    out = execFileSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true });
+  } catch {
+    return [];
+  }
+  const pids = new Set();
+  for (const line of out.split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 5) continue;
+    const [proto, local, , state, pid] = parts;
+    if (proto.toUpperCase() !== 'TCP') continue;
+    if (!local.endsWith(`:${port}`)) continue;
+    if (state.toUpperCase() !== 'LISTENING') continue;
+    if (/^\d+$/.test(pid)) pids.add(Number(pid));
+  }
+  return [...pids];
+}
+
+function readPidFile() {
+  try {
+    const pid = Number(fs.readFileSync(PID_FILE, 'utf8').trim());
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+function isPhpProcess(pid) {
+  const r = spawnSync(
+    'tasklist',
+    ['/FI', 'IMAGENAME eq php.exe', '/FI', `PID eq ${pid}`, '/NH'],
+    { encoding: 'utf8', windowsHide: true }
+  );
+  return /php\.exe/i.test(r.stdout || '');
+}
+
+function killTree(pid) {
+  const r = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  return r.status === 0;
+}
+
+// Last resort when nginx.pid is gone: stop nginx processes launched from this
+// project's config directory (never other nginx instances on the machine).
+function killNginxByCommandLine() {
+  const script = [
+    "Get-CimInstance Win32_Process",
+    "| Where-Object { $_.Name -eq 'nginx.exe' -and $_.CommandLine -like '*nas-web-nginx-config*' }",
+    '| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
+  ].join(' ');
+  spawnSync('powershell', ['-NoProfile', '-Command', script], {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+}
+
+// --- Frontend: nas-web on 9527 (nginx) -------------------------------------
+console.log(`[nas-web :${NGINX_PORT}] stopping nginx ...`);
+
+if (findListeningPids(NGINX_PORT).length === 0) {
+  console.log('    not running');
+  // Drop a pid file left behind by a crash or a forced stop.
+  try {
+    fs.unlinkSync(PID_FILE);
+  } catch {}
+} else {
+  if (fs.existsSync(NGINX_EXE) && fs.existsSync(PID_FILE)) {
+    // Graceful stop; nginx reads the pid path from nginx.conf.
+    spawnSync(NGINX_EXE, ['-p', NGINX_DIR, '-c', 'nginx.conf', '-s', 'stop'], {
+      cwd: NGINX_DIR,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+  }
+
+  // nginx shuts down asynchronously: wait up to ~5s for the port to clear.
+  let listening = findListeningPids(NGINX_PORT);
+  for (let i = 0; i < 5 && listening.length > 0; i++) {
+    sleep(1000);
+    listening = findListeningPids(NGINX_PORT);
+  }
+
+  if (listening.length > 0) {
+    console.log(`    port ${NGINX_PORT} still held by PID ${listening[0]}, forcing stop`);
+    const master = readPidFile();
+    if (master) {
+      killTree(master);
+    } else {
+      killNginxByCommandLine();
+    }
+    sleep(1000);
+  }
+
+  listening = findListeningPids(NGINX_PORT);
+  if (listening.length > 0) {
+    console.log(`    WARNING: port ${NGINX_PORT} is still in use by PID ${listening[0]}`);
+  } else {
+    console.log('    stopped');
+  }
+}
+
+// --- Backend: nas-php on 8000 (php think run) ------------------------------
+console.log(`[nas-php :${PHP_PORT}] stopping php ...`);
+
+const phpPids = findListeningPids(PHP_PORT);
+if (phpPids.length === 0) {
+  console.log('    not running');
+} else {
+  for (const pid of phpPids) {
+    if (!isPhpProcess(pid)) {
+      console.log(`    PID ${pid} is not php.exe, skipping`);
+    } else if (killTree(pid)) {
+      console.log(`    stopped PID ${pid}`);
+    } else {
+      console.log(`    failed to stop PID ${pid}`);
+    }
+  }
+  console.log('    close the "nas-php :8000" window if it is still open');
+}
+
+console.log('Done.');
