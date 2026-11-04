@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// 打包产物直接输出到 PHP 站点的静态目录，访问 /app/note-vue/ 即可
+// 打包产物直接输出到前端站点的静态目录，访问 /app/note/ 即可
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: '../nas-php/public/app/note-vue',
+      outDir: '../nas-web/app/note',
       emptyOutDir: true,
     },
   }
