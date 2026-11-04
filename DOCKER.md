@@ -15,6 +15,56 @@ MySQL、SMTP、短信都还是外部的，配置继续放在 `nas-php/.env`，�
 2. `nas-php/.env` 必须存在（含数据库、SMTP、短信密钥，已被 `.gitignore` 忽略）。
    这个文件由 compose 的 `configs` 挂进容器；缺失时 `docker compose up` 会直接报错。
 
+## 首次部署到服务器
+
+下面以 Linux 服务器、部署目录 `/opt/codename-thin-glass` 为例；Windows 服务器把命令换成
+PowerShell 里的等价写法即可，docker 命令本身一样。
+
+### 1. 把代码放到服务器
+
+服务器能访问 Git 就直接 clone：
+
+```bash
+sudo mkdir -p /opt/codename-thin-glass
+sudo chown "$USER" /opt/codename-thin-glass
+git clone <仓库地址> /opt/codename-thin-glass
+```
+
+不能 clone 就从本机推过去（`vendor/` 不用传，镜像构建时会 `composer install`）：
+
+```bash
+rsync -av --exclude '.git' --exclude 'nas-php/vendor' \
+  ./ user@服务器:/opt/codename-thin-glass/
+```
+
+如果线上要沿用现有的 `data/repos.json`、头像等数据，把 `nas-php/data/`、
+`nas-php/public/avatar/` 一起传。`runtime/` 不用传。
+
+### 2. 放好 .env
+
+它被 `.gitignore` 忽略，必须单独传，并且不要进版本库：
+
+```bash
+scp nas-php/.env user@服务器:/opt/codename-thin-glass/nas-php/.env
+ssh user@服务器 'chmod 600 /opt/codename-thin-glass/nas-php/.env'
+```
+
+### 3. 构建并启动
+
+```bash
+cd /opt/codename-thin-glass
+docker compose up -d --build
+docker compose ps
+```
+
+### 4. 在服务器本机验证
+
+```bash
+curl -I http://127.0.0.1:9527/
+curl -s http://127.0.0.1:9527/api/think      # 应输出 hello,ThinkPHP6!
+docker compose logs --tail=50 nas-php
+```
+
 ## 启动
 
 ```bash
@@ -50,8 +100,30 @@ ports:
   - "127.0.0.1:9527:9527"
 ```
 
-公网映射（frp、云负载均衡、防火墙转发、宿主机上另起的 Nginx 等）指向
-`127.0.0.1:9527` 即可，容器本身不用改。
+公网映射指向 `127.0.0.1:9527` 即可，容器本身不用改。宿主机已有 Nginx 时：
+
+```nginx
+server {
+    listen 80;
+    server_name nas.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:9527;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        client_max_body_size 4m;
+    }
+}
+```
+
+frp / 云负载均衡 / 防火墙端口转发同理，目标填 `127.0.0.1:9527`。
+
+> 如果做映射的是**另一个容器**，`127.0.0.1` 在那个容器里指的是它自己。要么让映射容器
+> 使用 `network_mode: host`，要么把 compose 的绑定改成 `0.0.0.0:9527:9527`（会直接暴露
+> 到所有网卡，确认安全组/防火墙后再改）。
 
 > 本机同时用 `node start` 跑着开发环境时，9527 会被那边的 Nginx 占用。
 > 先 `node stop`，再启动 Docker。
@@ -79,6 +151,37 @@ docker compose up -d --build
 ```
 
 只改挂载目录里的数据（头像、repos.json）不用重建。
+
+## 服务器拉不到镜像 / 不能构建
+
+在能联网、架构一致的机器上构建后导出镜像，再传到服务器：
+
+```bash
+# 本机
+docker compose build
+docker save codename-thin-glass/nas-php:latest codename-thin-glass/nas-web:latest \
+  -o nas-images.tar
+
+# 服务器
+docker load -i nas-images.tar
+cd /opt/codename-thin-glass
+docker compose up -d --no-build
+```
+
+两边 CPU 架构必须一致。服务器是 `linux/amd64` 而本机是 ARM（或反过来）时，构建要加
+`docker build --platform linux/amd64 ...`，或者直接在服务器上构建。
+
+## 常见问题
+
+- `port is already allocated`：宿主机 9527 被占用。开发环境的 `node start` 会占它，
+  先 `node stop`；其他进程用 `ss -lptn ':9527'` 查。
+- `failed to create config ... nas-php/.env`：`.env` 没传上去，按「首次部署」第 2 步补。
+- 页面能开但接口 502：`docker compose logs nas-php`。多半是 php-fpm 没起来，或
+  `.env` 里的数据库/端口写错。
+- CentOS/RHEL 上挂载目录 `Permission denied`：SELinux 拦了 bind mount，给挂载加
+  `:z`，例如 `./nas-php/data:/var/www/nas-php/data:z`。
+- 连不上 MySQL / SMTP / 短信：检查服务器出站安全组，需要放行
+  `24584`（云数据库）、`465`（SMTP）、`443`（阿里云短信）。
 
 ## Workspace 的 git 仓库
 
