@@ -15,6 +15,11 @@ const props = defineProps({
   historyOpen: Boolean,
   // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
   closable: Boolean,
+  // 右侧编辑区不提供「新建」：新建只从左边发起，免得两块的入口各造一条
+  creatable: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 const emit = defineEmits([
@@ -50,7 +55,12 @@ function run(action) {
     <span class="detail-first-line"><span v-if="starred" class="detail-star">★</span>{{ title }}</span>
 
     <div class="right-bar-right">
-      <button type="button" class="btn btn-danger" @click="emit('create')">新建</button>
+      <button
+        type="button"
+        class="btn"
+        :class="{ 'btn-disabled': !saveAble }"
+        @click="emit('save')"
+      >{{ saveAble ? '保存' : '已保存' }}</button>
 
       <span class="menu-wrap">
         <button
@@ -87,12 +97,7 @@ function run(action) {
         </div>
       </span>
 
-      <button
-        type="button"
-        class="btn"
-        :class="{ 'btn-disabled': !saveAble }"
-        @click="emit('save')"
-      >{{ saveAble ? '保存' : '已保存' }}</button>
+      <button v-if="creatable" type="button" class="btn btn-danger" @click="emit('create')">新建</button>
 
       <!-- 右侧编辑区才有：收起这一块，左边常驻编辑区保持不变 -->
       <button v-if="closable" type="button" class="btn btn-normal" @click="emit('close')">关闭</button>

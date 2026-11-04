@@ -79,7 +79,6 @@ const {
   historyPreview: rightHistoryPreview,
   copied: rightCopied,
   setContent: setRightContent,
-  create: createRight,
   changeCurrent: changeRightCurrent,
   save: saveRight,
   saveAsNew: saveRightAsNew,
@@ -259,8 +258,8 @@ onBeforeUnmount(() => {
       :history-loading="rightHistoryLoading"
       :conflict-ids="rightConflictIds"
       closable
+      :creatable="false"
       @update:model-value="setRightContent"
-      @create="createRight"
       @save="saveRight"
       @pin="pinRight"
       @unpin="unpinRight"

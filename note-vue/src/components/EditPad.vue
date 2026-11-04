@@ -46,6 +46,11 @@ defineProps({
   },
   // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
   closable: Boolean,
+  // 右侧编辑区不提供「新建」：新建只从左边发起，免得两块的入口各造一条
+  creatable: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 const emit = defineEmits([
@@ -76,6 +81,7 @@ const emit = defineEmits([
       :save-able="saveAble"
       :history-open="historyOpen"
       :closable="closable"
+      :creatable="creatable"
       @create="emit('create')"
       @save="emit('save')"
       @pin="emit('pin')"
