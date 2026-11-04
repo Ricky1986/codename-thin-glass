@@ -1,0 +1,7 @@
+node_modules
+.DS_Store
+*.local
+
+# 本地开发用的后端地址
+.env.local
+.env.*.local

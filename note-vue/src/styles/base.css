@@ -1,0 +1,478 @@
+/* 设计变量与全局基础样式。组件自己的外观放在各自的 <style scoped> 里。 */
+:root {
+  --bg: #0d1017;
+  --panel: #12161f;
+  --panel-2: #171c27;
+  --panel-hover: #1c2230;
+  --border: rgba(255, 255, 255, .07);
+  --border-strong: rgba(255, 255, 255, .13);
+  --text: #e8eaf0;
+  --muted: #98a1b3;
+  --faint: #646e82;
+  --accent: #5b8def;
+  --danger: #ff8a80;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Menlo", "Courier New", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(1100px 600px at 90% -15%, rgba(91, 141, 239, .13), transparent 60%),
+    radial-gradient(900px 520px at -10% 115%, rgba(123, 108, 246, .10), transparent 55%),
+    var(--bg);
+}
+
+#app {
+  height: 100%;
+}
+
+::selection {
+  background: rgba(91, 141, 239, .35);
+}
+
+/* ---- 整体布局 ---- */
+.pad {
+  display: flex;
+  gap: 14px;
+  height: 100vh;
+  padding: 14px;
+}
+
+/* 左列：搜索框 + 列表面板，整体固定宽度 */
+.list-col {
+  flex: 0 0 320px;
+  /* flex 项的自动最小宽度是 min-content，条目里 nowrap 的长行会把它撑开，
+     搜索框跟着变宽、.note-line-one 也就永远走不到省略号。钉成 0 才守得住 320px */
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 右侧面板（编辑列 / 分屏预览）：占满剩余宽度，多开一块时均分 */
+.note-pad {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 编辑区一行：textarea 占满，历史版本面板展开时挤在它右侧 */
+.edit-row {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  min-height: 0;
+  margin-top: 12px;
+}
+
+/* ---- 滚动条（列表 / 历史 / 弹窗 / 编辑区同一套） ---- */
+.list-scroll::-webkit-scrollbar,
+.history::-webkit-scrollbar,
+.modal-body::-webkit-scrollbar,
+.editor-textarea::-webkit-scrollbar {
+  width: 8px;
+}
+
+.list-scroll::-webkit-scrollbar-thumb,
+.history::-webkit-scrollbar-thumb,
+.modal-body::-webkit-scrollbar-thumb,
+.editor-textarea::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .14);
+  border-radius: 8px;
+}
+
+.list-scroll::-webkit-scrollbar-thumb:hover,
+.history::-webkit-scrollbar-thumb:hover,
+.modal-body::-webkit-scrollbar-thumb:hover,
+.editor-textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .24);
+}
+
+.list-scroll::-webkit-scrollbar-track,
+.history::-webkit-scrollbar-track,
+.modal-body::-webkit-scrollbar-track,
+.editor-textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- 右侧工具栏（编辑列与分屏共用） ---- */
+.right-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 2px 12px;
+}
+
+.detail-first-line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* 当前笔记加星时，编辑区上方那颗黄星；和标题同一个行盒，跟着一起省略号 */
+.detail-star {
+  margin-right: 6px;
+  color: #ffc978;
+}
+
+.right-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ---- 按钮（替代原先的 layui 按钮类） ---- */
+.btn {
+  display: inline-block;
+  height: 34px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 32px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(135deg, #5b8def, #7b6cf6);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.btn:not(.btn-disabled):hover {
+  box-shadow: 0 4px 14px rgba(91, 141, 239, .35);
+  filter: brightness(1.07);
+}
+
+/* 操作：描边幽灵按钮 */
+.btn-normal {
+  color: #93b3ff;
+  background: transparent;
+  border-color: rgba(147, 179, 255, .4);
+}
+
+.btn-normal:hover {
+  color: #b6ccff;
+  background: rgba(147, 179, 255, .12);
+  border-color: rgba(147, 179, 255, .6);
+}
+
+/* 新建：暖色描边幽灵按钮 */
+.btn-danger {
+  color: var(--danger);
+  background: transparent;
+  border-color: rgba(255, 138, 128, .4);
+}
+
+.btn-danger:hover {
+  color: #ffb3ac;
+  background: rgba(255, 138, 128, .12);
+  border-color: rgba(255, 138, 128, .6);
+}
+
+/* 禁用态（保存按钮未改动时） */
+.btn-disabled {
+  color: #5c6579 !important;
+  background: #262c3a !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  cursor: not-allowed;
+}
+
+/* ---- 「操作」下拉 ---- */
+/* 包一层做定位锚点：菜单挂在按钮下方 */
+.menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 铺满屏幕的透明层，只负责接住「点了别处」这一下，菜单本身 z-index 更高 */
+.menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 51;
+  min-width: 120px;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 11px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease;
+}
+
+.menu-item:hover {
+  color: #b6ccff;
+  background: rgba(147, 179, 255, .12);
+}
+
+/* 菜单项禁用态。规则得写在 :hover 后面：两者特异性都是 (0,2,0)，靠源码顺序分胜负 */
+.menu-item-disabled {
+  color: #5c6579;
+  cursor: not-allowed;
+}
+
+.menu-item-disabled:hover {
+  color: #5c6579;
+  background: transparent;
+}
+
+/* ---- 列表条目右键菜单 ---- */
+/* 定位在鼠标处（left/top 由内联样式给），层级要压过「操作」下拉 */
+.ctx-menu {
+  position: fixed;
+  z-index: 52;
+  min-width: 150px;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+}
+
+/* ---- 弹窗 ---- */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, .55);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.modal-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #93b3ff;
+  background: transparent;
+  border: 1px solid rgba(147, 179, 255, .4);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+
+.modal-btn:hover {
+  color: #b6ccff;
+  background: rgba(147, 179, 255, .12);
+  border-color: rgba(147, 179, 255, .6);
+}
+
+.modal-close {
+  width: 26px;
+  height: 26px;
+  line-height: 24px;
+  text-align: center;
+  font-size: 20px;
+  color: var(--faint);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease;
+}
+
+.modal-close:hover {
+  color: var(--text);
+  background: var(--panel-hover);
+}
+
+/* 版本正文：只读展示，长内容在框内滚动 */
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+/* 快捷键弹窗：内容短，用窄框；正文回到正文字体 */
+.modal-narrow {
+  max-width: 420px;
+}
+
+.shortcuts {
+  white-space: normal;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shortcut-keys kbd {
+  min-width: 26px;
+  padding: 3px 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+}
+
+/* 「+」这类连接符，别跟按键块抢注意力 */
+.shortcut-sep {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.shortcut-desc {
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ---- 调试模式标记 ---- */
+.debug-badge {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 90;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(91, 141, 239, .35);
+  pointer-events: none;
+}
+
+/* ---- 轻提示（替代原先坏掉的 layer.msg） ---- */
+.toast-host {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  padding: 9px 16px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  animation: toast-in .18s ease;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
