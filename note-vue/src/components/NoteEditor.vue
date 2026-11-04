@@ -58,6 +58,10 @@ function onInput(event) {
 }
 
 function applySelection(value, start, end) {
+  // 程序改 value 时浏览器会把视口带到末尾，先记下当前位置，回复选区后拨回来
+  const top = textareaEl.value?.scrollTop ?? 0
+  const left = textareaEl.value?.scrollLeft ?? 0
+
   emit('update:modelValue', value)
 
   nextTick(() => {
@@ -65,6 +69,8 @@ function applySelection(value, start, end) {
     if (!el) return
     el.selectionStart = start
     el.selectionEnd = end
+    el.scrollTop = top
+    el.scrollLeft = left
   })
 }
 
@@ -161,14 +167,21 @@ function handleCut(event) {
   // 空文档，没有可剪的东西（也避免把剪贴板清成空串）
   if (!cutText && next === value) return
 
+  // 回车后 value 被重写，浏览器会把光标带到末尾、视口滚到底；先记住剪切前的滚动位置
+  const top = el.scrollTop
+  const left = el.scrollLeft
+
   writeClipboard(cutText)
   emit('update:modelValue', next)
 
   nextTick(() => {
     const element = textareaEl.value
     if (!element) return
-    element.focus()
+    element.focus({ preventScroll: true })
     element.selectionStart = element.selectionEnd = caret
+    // 选区恢复不会自己把视口带回来，这里显式拨回剪切前的滚动位置
+    element.scrollTop = top
+    element.scrollLeft = left
   })
 }
 </script>
