@@ -1,0 +1,100 @@
+0. 服务器准备
+
+# 检查
+docker --version
+docker compose version
+没有 Docker 的话先安装：
+
+
+curl -fsSL https://get.docker.com | sh -s -- --mirror Aliyun
+1. 建项目目录
+
+sudo mkdir -p /opt/codename-thin-glass/nas-php/{data,runtime,public/avatar,public/public-drive}
+sudo chown -R "$USER" /opt/codename-thin-glass
+2. 把部署文件传上去
+在本机（项目根目录）执行：
+
+
+SERVER=user@你的服务器
+
+scp docker-compose.yml docker-compose.prod.yml $SERVER:/opt/codename-thin-glass/
+scp nas-php/.env $SERVER:/opt/codename-thin-glass/nas-php/.env
+scp nas-php/public/avatar/0.jpg nas-php/public/avatar/1.jpg \
+  $SERVER:/opt/codename-thin-glass/nas-php/public/avatar/
+三个东西缺一不可：
+
+docker-compose.yml：服务、端口、挂载、健康检查
+docker-compose.prod.yml：把镜像换成 TCR
+nas-php/.env：数据库、SMTP、短信密钥（不在镜像、也不在 git 里）
+0.jpg / 1.jpg：默认头像。空服务器的 bind mount 会遮住镜像里的同名文件，前端多处直接引用 /avatar/0.jpg
+3. 登录镜像仓库
+
+ssh $SERVER
+cd /opt/codename-thin-glass
+chmod 600 nas-php/.env
+docker login ccr.ccs.tencentyun.com --username=<腾讯云账号ID>
+如果仓库是私有的，这一步必须做；公开仓库可以跳过。
+
+4. 拉取并启动
+
+cd /opt/codename-thin-glass
+export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+
+docker compose pull
+docker compose up -d --no-build
+docker compose ps
+--no-build 不能省：base compose 里还留着 build:，不加的话镜像缺失时可能转去本地构建。
+
+预期两个容器都是 Up，nas-php 显示 (healthy)。
+
+5. 验证
+
+curl -I http://127.0.0.1:9527/
+curl -s http://127.0.0.1:9527/api/think          # hello,ThinkPHP6!
+docker compose exec nas-php php -v               # PHP 8.3.36
+docker compose logs --tail=50 nas-php
+6. 对外访问
+默认只绑回环地址：
+
+
+ports:
+  - "127.0.0.1:9527:9527"
+
+  -----
+
+  方案 A（推荐）：让 ubuntu 用户直接用 docker，不再用 sudo
+
+sudo usermod -aG docker ubuntu
+newgrp docker          # 当前 shell 立即生效；或者退出重登
+
+docker info | head -5  # 确认不需要 sudo 也能连上
+
+cd /opt/codename-thin-glass
+docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+你刚才那次 docker login（ubuntu 用户）的凭据可以直接复用，不用再登录。
+
+-----
+因找到了：.env 是 600、属主 ubuntu，而容器里的 PHP 以 www-data（Alpine 的 uid 是 82）运行，读不到这个文件。chmod 600 那条建议是我给的，在容器场景下不合适。
+
+在服务器上修正文件权限：
+
+
+cd /opt/codename-thin-glass
+
+# 让容器里的 www-data 能读，同时不对外暴露
+sudo chown 82:82 nas-php/.env
+sudo chmod 600 nas-php/.env
+然后重建 nas-php 容器让配置重新挂载：
+
+
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate nas-php
+等它变 healthy 后，再拉起 nas-web：
+
+
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+验证：
+
+
+docker compose exec nas-php sh -c 'php /usr/local/bin/healthcheck.php; echo "exit=$?"'
