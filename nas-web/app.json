@@ -4,7 +4,7 @@
   { "name": "文件库", "icon": "🗄️", "url": "/app/file.html" },
   { "name": "文档", "icon": "📄", "url": "/app/documents.html" },
   { "name": "工作空间", "icon": "🗂️", "url": "/app/workspace.html" },
-  { "name": "笔记", "icon": "📓", "url": "/app/note/" },
+  { "name": "笔记", "icon": "📒", "url": "/app/note/" },
   { "name": "笔记开发版", "icon": "🧪", "url": "http://localhost:5274" },
   { "name": "题库", "icon": "📚", "url": "/app/tiku.html", "width": "min(1080px, 72%)", "height": "92%" },
   { "name": "题库-试卷模式", "icon": "📝", "url": "/app/tiku-paper.html", "width": "min(1080px, 72%)", "height": "92%" },

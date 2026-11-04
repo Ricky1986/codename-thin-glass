@@ -71,7 +71,7 @@ docker compose logs --tail=50 nas-php
 docker compose up -d --build
 ```
 
-第一次会拉取 `php:8.3-fpm`、`composer:2`、`nginx:1.27-alpine` 并在镜像里执行
+第一次会拉取 `php:8.3-fpm-alpine`、`composer:2`、`nginx:1.27-alpine` 并在镜像里执行
 `composer install`，需要能访问 Docker Hub 和 Packagist。
 
 检查：
