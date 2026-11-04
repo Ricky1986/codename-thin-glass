@@ -10,3 +10,4 @@
 2026/11/04 11:41:14 [error] 3232#34580: *42 CreateFile() "D:\_project\codename-thin-glass\nas-web/./.well-known/appspecific/com.chrome.devtools.json" failed (3: The system cannot find the path specified), client: 127.0.0.1, server: localhost, request: "GET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1", host: "localhost:9527"
 2026/11/04 11:42:13 [notice] 12028#13476: signal process started
 2026/11/04 11:42:53 [notice] 26172#28792: signal process started
+2026/11/04 11:45:43 [error] 8484#17980: *1 CreateFile() "D:\_project\codename-thin-glass\nas-web/./.well-known/appspecific/com.chrome.devtools.json" failed (3: The system cannot find the path specified), client: 127.0.0.1, server: localhost, request: "GET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1", host: "localhost:9527"
