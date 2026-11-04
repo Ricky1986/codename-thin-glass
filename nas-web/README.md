@@ -9,10 +9,24 @@ nas-web/
 ├── index.html          桌面页
 ├── login.html          登录页
 ├── config.js           接口地址配置
+├── app.json            桌面应用清单（名称 / 图标 / 地址 / 窗口尺寸）
 ├── favicon.png
 ├── static/             登录页样式与背景图
 └── app/                桌面子应用（settings、note、tiku、videos、wiki ...）
 ```
+
+## 桌面应用清单
+
+桌面上的应用和图标统一写在 `app.json`，`index.html` 启动时读取：
+
+```json
+{ "name": "视频", "icon": "📽️", "url": "/app/videos/index.html" }
+```
+
+`name` / `icon` / `url` 必填，`icon` 是 emoji 文本，不引用图片文件；`width` / `height` /
+`noMax` / `noResize` 可选，控制窗口尺寸和行为。加应用 = 页面放进 `app/` + 在 `app.json`
+加一行，不用改 `index.html`。每个用户桌面实际显示哪几个，仍由数据库
+`vb_user_app_option.desktop_web` 里的清单决定。
 
 Nginx 配置与运行时的日志、临时文件都在仓库根目录的 `nas-web-nginx-config/`，本目录只放静态文件。
 

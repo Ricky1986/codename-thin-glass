@@ -1198,61 +1198,33 @@
   </div>
 
   <script>
-    // ===== 链接清单(与后台控制台左侧导航一致) =====
-    var APPS = [
-      // width / height 都可省,省了就用默认的 72% / 74%。
-      // height 用整数百分比(别用 calc):layer 的窗口 resize 只在 area 能匹配
-      // /^\d+%$/ 时才重算 iframe 高度,写成 calc 的话浏览器一变尺寸窗口就会脱节。
-      // 设置页是"左标签 + 右面板"的表单,
-      // 用不上默认那点宽度,按 72% 撑开整屏反而散,这里单独收窄。
-      // 取 min() 而不是写死 760px:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '系统设置', icon: '⚙️', url: '/app/settings.html', width: 'min(760px, 72%)' },
-      { name: '视频', icon: '📽️', url: '/app/videos/index.html' },
-      { name: '文件库', icon: '🗄️', url: '/app/file.html' },
-      { name: '文档', icon: '📄', url: '/app/documents.html' },
-      { name: '工作空间', icon: '🗂️', url: '/app/workspace.html' },
-      // note-vue 的构建产物,目录里已经带 index.html,URL 末尾的斜杠不能省。
-      { name: '笔记', icon: '📓', url: '/app/note/' },
-      // 本地跑 note-vue 的开发服务器(vite, 端口 5274)。必须带 http:// —— 不带的话
-      // iframe 会把它当站内相对路径;跨源是全的。openApp 挂的 ?_t= 时间戳对它同样有效。
-      // 它是跨源的绝对 URL,saveIcons 的后端也收 http(s) 地址,所以能像站内图标一样
-      // 存进个人桌面清单 —— 清单只决定 APPS 里哪几个显示,不会据此生成新图标。
-      // 跨源也意味着它读不到桌面的 localStorage:窗口里点「从父窗口登录」时,
-      // 由下面的 message 监听把 token 递过去。
-      { name: '笔记开发版', icon: '🧪', url: 'http://localhost:5274' },
-      // 题库是"260px 侧栏 + 内容区"的框架,默认那点高度把四块压得太扁,
-      // 宽度又白送出去一圈。这里拉高、收窄,四块才有正经的版面。
-      // 宽度取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '题库', icon: '📚', url: '/app/tiku.html', width: 'min(1080px, 72%)', height: '92%' },
-      // 试卷模式跟题库同一副四格骨架(顶栏两块 + 侧栏 + 内容区)，尺寸照抄上面那条
-      { name: '题库-试卷模式', icon: '📝', url: '/app/tiku-paper.html', width: 'min(1080px, 72%)', height: '92%' },
-      { name: 'Wiki', icon: '📖', url: '/app/wiki/' },
-      { name: '可类云SE', icon: '🆑', url: '/app/se.html' },
-      { name: '贪吃蛇', icon: '🐍', url: '/app/snake.html' },
-      // 二维码页只有一行标题、一个输入框和一张二维码,默认 72% 撑得太宽,
-      // 内容全挤在中间一条竖线上,这里收窄到跟二维码本身差不多宽。
-      // 下限取 420px:标题是 30px 的字,再窄就换行了;窄屏仍按 72% 走。
-      // noMax / noResize:页面内容跟窗口一样宽是固定死的,放大和拉伸都只是把
-      // 二维码周围的留白拉长,所以既不给最大化按钮,也不给右下角的拉伸点。
-      { name: '二维码', icon: '📱', url: '/app/qrcode.html', width: 'min(420px, 72%)', noMax: true, noResize: true },
-      { name: '我的主页', icon: '👤', url: '/app/homepage.html' },
-      // 手机版页面,默认那 72% 在宽屏上会把内容摊成中间一条竖线,窗口按手机宽度收窄。
-      // 取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '我的主页_移动版', icon: '📇', url: '/app/profile.html', width: 'min(420px, 72%)' },
-      { name: '全员', icon: '👥', url: '/app/members.html' },
-      { name: '广场', icon: '🎪', url: '/app/expo.html' },
-      { name: '房间规划', icon: '📐', url: '/app/plan_your_room.html' },
-      // 复活节页只有一个年份输入和几行日期,默认 72% 撑开卡片会拉得很长。
-      // 这里收窄到 560px,窄于内容自己的 760px 上限,卡片不至于被摊平。
-      // 取 min() 而不是写死:窄屏上仍按 72% 走,不然窗口会顶出屏幕。
-      { name: '复活节的日期', icon: '🥚', url: '/app/easter.html', width: 'min(560px, 72%)' },
-      // 不是后台那套 /app/ 页面,是独立的静态 H5 页(public/app/h5_audio/)。
-      // 手机版布局(正文 max-width 560px),窗口按手机比例收窄拉高 —— 默认的
-      // 72% × 74% 在宽屏上会把内容摊成中间一条竖线。
-      // 高度上限取 90%:窗口 top 固定在任务栏下 68px,再高在矮屏上会顶出屏幕底。
-      // noMax / noResize:同二维码,内容是手机版固定布局,放大和拉伸只把留白拉长。
-      { name: '音频', icon: '🎵', url: '/app/h5_audio/index.html', width: 'min(480px, 72%)', height: '90%', noMax: true, noResize: true }
-    ];
+  // 整段脚本包在 async IIFE 里：应用清单改成从 app.json 异步读取，
+  // 下面的初始化（建图标、开始菜单、窗口行为）都在清单就绪后再跑。
+  (async function() {
+    // ===== 应用清单 =====
+    // 桌面应用、图标和窗口尺寸统一维护在同目录的 app.json 里，加应用不用改这个文件。
+    // 每项字段：
+    //   name / icon / url   必填。icon 就是桌面图标本身（emoji 文本，不引用图片）
+    //   width / height      可选，省了用默认的 72% / 74%。
+    //                       height 必须是整数百分比（别写 calc）：layer 的窗口
+    //                       resize 只在 area 能匹配 /^\d+%$/ 时才重算 iframe 高度，
+    //                       写成 calc 的话浏览器一变尺寸窗口就会脱节
+    //   noMax / noResize    可选，关掉最大化按钮 / 右下角拉伸点
+    // url 可以写站内绝对路径（/app/...），也可以写 http(s) 跨源地址；跨源那条
+    // 读不到桌面的 localStorage，token 由下面的 message 监听递过去。
+    //
+    // app.json 读不到或格式不对时 APPS 留空：桌面照常放行（下面四处 fetch 各自
+    // 都会调 bootReady），只是没有图标，错误留在控制台里。
+    var APPS = [];
+    try {
+      var appRes = await fetch('app.json', { cache: 'no-cache' });
+      if (!appRes.ok) throw new Error('HTTP ' + appRes.status);
+      var appList = await appRes.json();
+      if (!Array.isArray(appList)) throw new Error('顶层必须是数组');
+      APPS = appList;
+    } catch (e) {
+      console.error('app.json 加载失败：', e);
+    }
 
     var WALLPAPERS = [
       'radial-gradient(1200px 800px at 85% 20%, rgba(124,77,255,.55), transparent 60%),' +
@@ -2618,6 +2590,7 @@
       });
     }
     // layui 没加载出来时桌面(图标、开始菜单、壁纸)照常可用,只是窗口点不开
+  })();
   </script>
 </body>
 
