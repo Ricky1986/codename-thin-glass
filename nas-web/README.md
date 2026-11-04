@@ -1,61 +1,82 @@
-# nas-web
+# nas-space
 
-`nas-php` 的前端工程，前后端分离后的桌面站点：
+`nas-web` 的纯静态版本：没有 npm、没有构建、没有 `dist`，目录里是什么，部署的就是什么。
 
-- `index.html` —— 桌面页，来自 `nas-php/view/index/desktop.html`
-- `login.html` —— 登录页，来自 `nas-php/public/login.html`
+## 目录
 
-## 子应用
+```
+nas-space/
+├── index.html          桌面页
+├── login.html          登录页
+├── config.js           接口地址配置
+├── favicon.png
+├── nginx.conf          本地预览 / 同源部署的 Nginx 配置
+├── logs/               nginx 日志目录（运行时写入）
+├── temp/               nginx 临时目录（运行时写入）
+├── static/             登录页样式与背景图
+└── app/                桌面子应用（settings、note、tiku、videos、wiki ...）
+```
 
-`app/` 目录是从 `nas-php/public/app` 整体搬过来的桌面子应用，访问路径保持不变
-（`/app/settings.html`、`/app/videos/` 等）。迁移时只做了两类路径改写：
+所有接口由 `config.js` 里的 `nasApi()` 统一拼成 `/api/...`。
 
-- 后端接口统一加 `/api` 前缀：`/note/list` → `/api/note/list`；
-- 未登录跳转改到前端的登录页：`/login` → `/login.html`。
+## 本地预览
 
-页面之间的 `/app/...` 内部链接、`/avatar/...` 头像（已改为 `/api/avatar/...`）都按原有
-相对关系处理。
-
-## 开发
+用仓库里的 `nginx.conf` 起静态站（端口 9527），由它把 `/api/` 反代到 nas-php。
+先跑后端，再在 `nas-space` 目录下执行：
 
 ```bash
-npm install
-cp .env.example .env.local   # 改成自己的 PHP 服务地址
-npm run dev                  # http://localhost:5175
+nginx -p . -c nginx.conf
 ```
 
-开发服务器把 `/api/*` 代理到 `nas-php`，页面与 `static/` 留在前端自己这里，
-避免跨域。打开的入口是 <http://localhost:5175/login.html>。
+然后访问 <http://127.0.0.1:9527/login.html>。
 
-## 接口前缀
-
-页面里的接口地址统一由 `public/config.js` 的 `nasApi()` 拼出来，默认 `apiPrefix` 是
-`/api`，所以：
-
-```
-nasApi('/users/info')  ->  /api/users/info
-```
-
-开发时 Vite 把 `/api` 转发到 `nas-php` 并把这一层去掉，实际请求后端的是
-`/users/info`。
-
-`apiBase` 留空表示同源（构建时 `config.js` 会原样复制到站点根目录）。
-前后端分域名部署时，把 `apiBase` 改成后端地址（例如 `https://nas.example.com`），
-这时后端需要允许跨域，包括 `Authorization` 请求头。
-
-## 构建 / 部署
+停止 / 重载：
 
 ```bash
-npm run build
+nginx -p . -c nginx.conf -s stop
+nginx -p . -c nginx.conf -s reload
 ```
 
-产物在 `dist/`，`base` 是相对路径，可以挂在任意目录下。构建后会由
-`scripts/copy-static.js` 把 `app/` 和 `favicon.png` 原样拷进 `dist/`。
-把 `dist/` 交给静态服务器，再把 `/api/` 反代到 `nas-php`（转发时去掉 `/api` 前缀）即可，例如 Nginx：
+Windows 下 nginx 一般不在 PATH，用完整路径调用，`-p` 也给绝对路径：
+
+```powershell
+C:\nginx\nginx.exe -p D:/_project/codename-thin-glass/nas-space -c nginx.conf
+```
+
+`nginx.conf` 默认把 `/api/` 转发到 `http://127.0.0.1:8000/`（nas-php），后端在别的
+地址就改里面的 `proxy_pass`。日志写在 `logs/`、临时文件写在 `temp/`，这两个目录靠
+`.gitkeep` 随仓库保留，里面的运行时文件已加进 `.gitignore`。
+
+如果不想走反向代理，也可以让页面直接跨域连后端：改 `config.js` 为
+
+```js
+window.NAS_WEB_CONFIG = {
+  apiBase: 'http://127.0.0.1:8000',   // nas-php 的地址
+  apiPrefix: ''
+};
+```
+
+后端已允许跨域，浏览器可以直接访问。`apiPrefix` 置空是因为 nas-php 的路由本身
+就在根路径（`/users/info`），没有 `/api` 这一层。
+
+## 生产部署
+
+推荐同源部署：静态文件交给 Nginx，再把 `/api/` 反代到 nas-php（转发时去掉 `/api`）。
+`config.js` 保持默认即可。仓库里的 `nginx.conf` 可以直接作为模板，把 `listen`
+和 `root` 换成线上地址：
 
 ```nginx
-location /api/ {
-    proxy_pass http://127.0.0.1:8000/;   # 结尾的 / 负责去掉 /api
-    proxy_set_header Host $host;
+server {
+    listen 80;
+    root /path/to/nas-space;
+    index index.html;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000/;   # 结尾的 / 负责去掉 /api
+        proxy_set_header Host $host;
+    }
 }
 ```
+
+页面和子应用里用的是 `/app/...` 绝对路径，所以站点要挂在**根路径**下
+（例如 `https://nas.example.com/`），不能挂在 `/nas-space/` 之类的子目录。
