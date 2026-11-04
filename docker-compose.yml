@@ -1,0 +1,57 @@
+# 生产环境：只起 nas-php 与 nas-web 两个容器。
+# nas-php 只在内部网络（nas-php:80），不映射宿主机端口；
+# nas-web 绑定 127.0.0.1:9527，公网映射由宿主机另行完成。
+#
+# 启动前确认 nas-php/.env 存在（含数据库、SMTP、短信密钥，已被 .gitignore 忽略）。
+
+services:
+  nas-php:
+    build:
+      context: .
+      dockerfile: docker/nas-php/Dockerfile
+    image: codename-thin-glass/nas-php:latest
+    restart: unless-stopped
+    configs:
+      - source: nas_php_env
+        target: /var/www/nas-php/.env
+    volumes:
+      # 需要在容器外编辑/备份、或由应用写入的目录
+      - ./nas-php/data:/var/www/nas-php/data
+      - ./nas-php/runtime:/var/www/nas-php/runtime
+      - ./nas-php/public/avatar:/var/www/nas-php/public/avatar
+      - ./nas-php/public/public-drive:/var/www/nas-php/public/public-drive
+      # Workspace 要扫描的 git 仓库（按需打开，并用容器内路径写进 data/repos.json）
+      # - /srv/git:/srv/git:ro
+    healthcheck:
+      test: ["CMD", "php", "/usr/local/bin/healthcheck.php"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - nas
+
+  nas-web:
+    build:
+      context: .
+      dockerfile: docker/nas-web/Dockerfile
+    image: codename-thin-glass/nas-web:latest
+    restart: unless-stopped
+    depends_on:
+      nas-php:
+        condition: service_healthy
+    ports:
+      # 只绑回环地址，公网访问由宿主机自己映射
+      - "127.0.0.1:9527:9527"
+    networks:
+      - nas
+
+configs:
+  # 用 config 而不是 bind mount 文件：宿主机缺 .env 时 compose 直接报错，
+  # 不会悄悄建一个同名目录。
+  nas_php_env:
+    file: ./nas-php/.env
+
+networks:
+  nas:
+    driver: bridge

@@ -1,0 +1,25 @@
+# 只给 Docker 构建用的上下文过滤：两个镜像分别只需要 nas-php/、nas-web/。
+
+.git
+.gitignore
+.claude
+.workbuddy
+.DS_Store
+Thumbs.db
+
+# 与线上无关的子项目
+nas-electron
+note-vue
+pan-uniapp
+search-vue
+nas-web-nginx-config
+start
+stop
+workspace.txt
+
+# 依赖与运行时数据由镜像内 composer install / volume 负责
+**/node_modules
+nas-php/vendor
+nas-php/runtime
+nas-php/data
+nas-php/.env

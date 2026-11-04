@@ -1,0 +1,2 @@
+# shell 脚本进容器后必须保持 LF，否则 shebang 会带 ^M
+*.sh text eol=lf
