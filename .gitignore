@@ -8,3 +8,10 @@ nas-php/public/public-drive/*
 !nas-php/public/public-drive/.gitkeep
 
 .workbuddy/
+
+# nas-space：Nginx 本地预览产生的运行时文件
+nas-space/nginx.pid
+nas-space/logs/*
+!nas-space/logs/.gitkeep
+nas-space/temp/*
+!nas-space/temp/.gitkeep
