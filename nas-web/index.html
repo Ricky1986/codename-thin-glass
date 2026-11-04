@@ -1214,8 +1214,8 @@
       { name: '笔记', icon: '📒', url: '/app/note.html' },
       // 本地跑 note-vue 的开发服务器(vite, 端口 5274)。必须带 http:// —— 不带的话
       // iframe 会把它当站内相对路径;跨源是全的。openApp 挂的 ?_t= 时间戳对它同样有效。
-      // 注意它不是站内 / 开头的 url:saveIcons 的后端只收站内路径,这个图标也就存不进
-      // 个人的桌面清单,每次进桌面都按默认全量在这里。
+      // 它是跨源的绝对 URL,saveIcons 的后端也收 http(s) 地址,所以能像站内图标一样
+      // 存进个人桌面清单 —— 清单只决定 APPS 里哪几个显示,不会据此生成新图标。
       // 跨源也意味着它读不到桌面的 localStorage:窗口里点「从父窗口登录」时,
       // 由下面的 message 监听把 token 递过去。
       { name: '笔记开发版', icon: '🧪', url: 'http://localhost:5274' },
@@ -1590,8 +1590,9 @@
 
     // 桌面清单里的外部应用（当前只有本地跑的 note-vue 开发版）和桌面不同源，
     // 读不到桌面这个 origin 的 localStorage；它在窗口里点「从父窗口登录」时，
-    // 由桌面把 token 递过去。url 是代码里写死的，saveIcons 又不收外链，
-    // 所以"出现在 APPS 里的外部 origin"就是开发者明确放上去、可以信任的窗口。
+    // 由桌面把 token 递过去。url 是代码里写死的 —— 存进来的清单只决定 APPS 里
+    // 哪几个显示，不会反过来生成新图标 —— 所以"出现在 APPS 里的外部 origin"
+    // 就是开发者明确放上去、可以信任的窗口。
     var TOKEN_ORIGINS = {};
     APPS.forEach(function(app) {
       var url = typeof app.url === 'string' ? app.url : '';

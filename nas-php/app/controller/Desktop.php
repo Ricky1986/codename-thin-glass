@@ -248,13 +248,16 @@ class Desktop extends BaseController
       return die_json(code: 400, msg: '参数 icons 格式不正确');
     }
 
-    // 只收站内绝对路径，顺手去重：这个值最终要跟前端的 APPS 对 url，
-    // 不该让外链、空串这类东西混进去
+    // 收站内绝对路径和绝对 http(s) 地址，顺手去重：站内页面都写成 / 开头的路径，
+    // 而本地跑的 note-vue 开发版是跨源的 http://localhost:5274 —— 它也得能存进
+    // 个人桌面清单，否则保存一次之后，下次进桌面就会被 loadIcons 的名单摘掉。
+    // 存进来的值只用来和前端的 APPS 对 url，不会据此生成图标，外链混进来也开不了。
     $clean = [];
     foreach ($icons as $url) {
       if (!is_string($url)) continue;
       $url = trim($url);
-      if ($url === '' || $url[0] !== '/') continue;
+      if ($url === '') continue;
+      if ($url[0] !== '/' && !preg_match('#^https?://#i', $url)) continue;
       $clean[] = $url;
     }
     $clean = array_values(array_unique($clean));
