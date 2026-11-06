@@ -1,0 +1,7 @@
+# HBuilderX 编译产物（dist / cache / sourcemap），每次运行都会重建
+unpackage/
+
+# HBuilderX 本机的运行配置
+.hbuilderx/
+
+.DS_Store
