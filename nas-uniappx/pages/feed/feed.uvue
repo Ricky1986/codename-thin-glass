@@ -1,6 +1,14 @@
 <template>
 	<view class="page">
-		<swiper class="swiper" :current="current" :circular="index != 0" :vertical="true" @change="onSwiperChange">
+		<swiper
+			class="swiper"
+			:current="current"
+			:circular="index != 0"
+			:vertical="true"
+			:duration="300"
+			easing-function="easeOutCubic"
+			@change="onSwiperChange"
+		>
 			<swiper-item class="swiper-item" v-for="(item, i) in visibleList" :key="i">
 				<video
 					class="video-box"
