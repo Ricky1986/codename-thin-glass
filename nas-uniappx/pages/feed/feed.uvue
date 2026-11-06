@@ -75,7 +75,9 @@
 	 */
 	type FeedItem = {
 		_id: string
-		content: string
+		author: string
+		title: string
+		timeText: string
 		src: string
 		poster_src: string
 	}
@@ -179,21 +181,43 @@
 		return value == null ? '' : String(value)
 	}
 
+	function pad2(value: number): string {
+		return value < 10 ? '0' + value : '' + value
+	}
+
+	function formatDate(unixSeconds: number, withClock: boolean): string {
+		const t = new Date(unixSeconds * 1000)
+		let text = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate())
+		if (withClock) {
+			text += ' ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + ':' + pad2(t.getSeconds())
+		}
+		return text
+	}
+
+	// 时间口径跟 nas-web 的播放页一致：有 event_time 就显示事件时间，否则显示上传时间
+	function buildTimeText(metadata: any): string {
+		if (metadata == null) return ''
+		const eventTime = pickText(metadata, 'event_time')
+		if (eventTime.length > 0) {
+			return '事件时间: ' + formatDate(parseInt(eventTime), false)
+		}
+		const createAt = pickText(metadata, 'create_at')
+		if (createAt.length > 0) {
+			return '上传: ' + formatDate(parseInt(createAt), true)
+		}
+		return ''
+	}
+
 	// /api/videos/list 的一条 → 页面用的 FeedItem
 	function toFeedItem(video: any): FeedItem {
 		const uri = pickText(video, 'uri')
-		const title = pickText(video, 'title')
 		const metadata = video == null ? null : video.metadata
-		const author = pickText(metadata, 'author')
-
-		let content = title
-		if (content.length == 0 && author.length > 0) {
-			content = '@' + author
-		}
 
 		return {
 			_id: pickText(video, 'id'),
-			content: content,
+			author: pickText(metadata, 'author'),
+			title: pickText(video, 'title'),
+			timeText: buildTimeText(metadata),
 			src: uri,
 			poster_src: snapshot(uri)
 		}
@@ -385,11 +409,30 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		bottom: 0;
+		/* 跟右侧评论按钮的底边对齐，别贴着屏幕最下面 */
+		bottom: 80px;
 		padding: 15px;
 	}
 
-	.video-info-text {
+	.video-info-meta {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.video-topic {
+		font-size: 15px;
+		font-weight: bold;
+		color: #ffffff;
+	}
+
+	.video-date {
+		margin-left: 5px;
+		font-size: 11px;
+		color: rgba(255, 255, 255, 0.55);
+	}
+
+	.video-title {
+		margin-top: 3px;
 		font-size: 14px;
 		color: #ffffff;
 	}
