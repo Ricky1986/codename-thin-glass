@@ -465,7 +465,7 @@
 	}
 
 	.video-title {
-		margin-top: 3px;
+		margin-top: 10px;
 		font-size: 15px;
 		/* 固定行高，评论按钮的数字按这个位置对齐 */
 		line-height: 18px;
