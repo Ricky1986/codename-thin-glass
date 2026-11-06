@@ -56,6 +56,11 @@
 			</view>
 		</view>
 
+		<!-- 拖动进度条时显示时间：当前位置 / 总时长 -->
+		<view v-if="seeking" class="seek-time">
+			<text class="seek-time-text">{{ seekTimeText }}</text>
+		</view>
+
 		<!-- 返回按钮 -->
 		<view v-if="!seeking" class="back" :style="backStyle" @click="goBack">
 			<text class="back-icon">‹</text>
@@ -149,6 +154,12 @@
 
 	const progressFillStyle = computed(() => {
 		return 'width: ' + (progressRatio.value * 100) + '%;'
+	})
+
+	// 拖动时页面中间显示「01:10 / 04:53」
+	const seekTimeText = computed(() => {
+		if (!seeking.value || duration.value <= 0) return ''
+		return formatClock(seekValue.value) + ' / ' + formatClock(duration.value)
 	})
 
 	// 视频整体上移的幅度，按屏幕高度的比例算；想再高一点就调大这个值
@@ -284,6 +295,18 @@
 
 	function pad2(value: number): string {
 		return value < 10 ? '0' + value : '' + value
+	}
+
+	// 秒数 → 播放器风格的 mm:ss，超过一小时才带小时
+	function formatClock(totalSeconds: number): string {
+		const s = Math.max(0, Math.floor(totalSeconds))
+		const h = Math.floor(s / 3600)
+		const m = Math.floor((s % 3600) / 60)
+		const sec = s % 60
+		if (h > 0) {
+			return h + ':' + pad2(m) + ':' + pad2(sec)
+		}
+		return pad2(m) + ':' + pad2(sec)
 	}
 
 	function formatDate(unixSeconds: number, withClock: boolean): string {
@@ -545,6 +568,24 @@
 	.progress-fill {
 		height: 100%;
 		background-color: #fe2c55;
+	}
+
+	.seek-time {
+		position: absolute;
+		left: 0;
+		right: 0;
+		/* 进度条顶边在 115px（85 + 30），文字再往上放一些 */
+		bottom: 145px;
+		align-items: center;
+		/* 别挡住进度条的拖动 */
+		pointer-events: none;
+		z-index: 15;
+	}
+
+	.seek-time-text {
+		font-size: 16px;
+		font-weight: bold;
+		color: #ffffff;
 	}
 
 	.video-info {
