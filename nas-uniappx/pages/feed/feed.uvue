@@ -496,8 +496,8 @@
 	}
 
 	.like-btn {
-		/* 跟着 icon 一起抬高，保持和评论按钮的间距 */
-		bottom: 248px;
+		/* 和评论按钮之间只留一小段空隙 */
+		bottom: 232px;
 	}
 
 	.comment-btn {
