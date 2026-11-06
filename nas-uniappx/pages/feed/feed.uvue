@@ -30,10 +30,10 @@
 				></video>
 				<view class="video-cover" @click="changeState(i)">
 					<view class="play-icon-wrap" :style="playStyle">
-						<text v-if="stateList[i] === 'pause'" class="play-icon">▶</text>
+						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
 					</view>
 				</view>
-				<view class="video-info">
+				<view v-if="!seeking" class="video-info">
 					<view class="video-info-meta">
 						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
 						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
@@ -57,12 +57,12 @@
 		</view>
 
 		<!-- 返回按钮 -->
-		<view class="back" :style="backStyle" @click="goBack">
+		<view v-if="!seeking" class="back" :style="backStyle" @click="goBack">
 			<text class="back-icon">‹</text>
 		</view>
 
 		<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-		<view class="like-btn" @click="toggleLike">
+		<view v-if="!seeking" class="like-btn" @click="toggleLike">
 			<view class="like-icon">
 				<text class="like-icon-text" :class="{ 'like-icon-text-liked': liked }">♥</text>
 			</view>
@@ -70,7 +70,7 @@
 		</view>
 
 		<!-- 评论入口 -->
-		<view class="comment-btn" @click="openCommentPanel">
+		<view v-if="!seeking" class="comment-btn" @click="openCommentPanel">
 			<view class="comment-icon">
 				<text class="comment-icon-text">💬</text>
 			</view>
