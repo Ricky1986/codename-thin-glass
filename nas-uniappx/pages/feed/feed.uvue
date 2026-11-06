@@ -489,25 +489,26 @@
 	.like-btn,
 	.comment-btn {
 		position: absolute;
-		right: 15px;
+		right: 2px;
 		flex-direction: column;
 		align-items: center;
 		z-index: 10;
 	}
 
 	.like-btn {
-		bottom: 200px;
+		/* 跟着 icon 一起抬高，保持和评论按钮的间距 */
+		bottom: 248px;
 	}
 
 	.comment-btn {
-		bottom: 120px;
+		bottom: 160px;
 	}
 
 	.like-icon,
 	.comment-icon {
-		width: 40px;
-		height: 40px;
-		border-radius: 20px;
+		width: 56px;
+		height: 56px;
+		border-radius: 28px;
 		background-color: rgba(0, 0, 0, 0.3);
 		justify-content: center;
 		align-items: center;
@@ -515,7 +516,7 @@
 
 	.like-icon-text,
 	.comment-icon-text {
-		font-size: 20px;
+		font-size: 30px;
 		color: #ffffff;
 	}
 
@@ -525,7 +526,10 @@
 
 	.like-count,
 	.comment-count {
+		/* 文字框本身带行高，往上拉一点，让数字贴紧 icon */
+		margin-top: -7px;
 		font-size: 12px;
+		line-height: 14px;
 		color: #ffffff;
 		text-align: center;
 	}
