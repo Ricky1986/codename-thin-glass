@@ -1,0 +1,5 @@
+const __uniConfig = {"pages":[],"globalStyle":{"navigationBarTextStyle":"black","navigationBarTitleText":"uni-app x","navigationBarBackgroundColor":"#F8F8F8","backgroundColor":"#F8F8F8"},"appname":"uniapp-x-demo","compilerVersion":"5.34","entryPagePath":"pages/index/index","entryPageQuery":"","realEntryPagePath":"","themeConfig":{},"pageSelectorBackgroundColor":{"pages":{"pages/feed/feed":{"light":"#000000","dark":"#000000"}}}};
+__uniConfig.getTabBarConfig = () =>  {return undefined};
+__uniConfig.tabBar = __uniConfig.getTabBarConfig();
+const __uniRoutes = [{"path":"pages/index/index","meta":{"isQuit":true,"isEntry":true,"navigationBarTitleText":"浏览器"}},{"path":"pages/webview/webview","meta":{"navigationStyle":"custom","navigationBarTitleText":"网页"}},{"path":"pages/feed/feed","meta":{"navigationStyle":"custom","disableScroll":true,"navigationBarTitleText":"短视频"}}].map(uniRoute=>(uniRoute.meta.route=uniRoute.path,__uniConfig.pages.push(uniRoute.path),uniRoute.path='/'+uniRoute.path,uniRoute)).concat(typeof __uniSystemRoutes !== 'undefined' ? __uniSystemRoutes : []);
+

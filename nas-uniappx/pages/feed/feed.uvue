@@ -1,0 +1,448 @@
+<template>
+	<view class="page">
+		<swiper class="swiper" :current="current" :circular="index != 0" :vertical="true" @change="onSwiperChange">
+			<swiper-item class="swiper-item" v-for="(item, i) in visibleList" :key="i">
+				<video
+					class="video-box"
+					:id="'video-' + i"
+					:src="item.src"
+					:poster="item.poster_src"
+					:autoplay="false"
+					:loop="true"
+					:show-progress="false"
+					:show-fullscreen-btn="false"
+					:show-play-btn="false"
+					:show-center-play-btn="false"
+					:http-cache="true"
+					@click="changeState(i)"
+					@play="onPlay(i)"
+					@pause="onPause(i)"
+				></video>
+				<view class="video-cover" @click="changeState(i)">
+					<text v-if="stateList[i] === 'pause'" class="play-icon">▶</text>
+				</view>
+				<view class="video-info">
+					<text class="video-info-text">{{ item.content }}</text>
+				</view>
+			</swiper-item>
+		</swiper>
+
+		<!-- 返回按钮 -->
+		<view class="back" :style="backStyle" @click="goBack">
+			<text class="back-icon">‹</text>
+		</view>
+
+		<!-- 评论入口 -->
+		<view class="comment-btn" @click="openCommentPanel">
+			<view class="comment-icon">
+				<text class="comment-icon-text">💬</text>
+			</view>
+			<text class="comment-count">{{ commentCount }}</text>
+		</view>
+
+		<comment-panel :show="showCommentPanel" @close="closeCommentPanel" @countChange="onCommentCountChange"></comment-panel>
+
+		<!-- 加载中 / 加载失败 -->
+		<view v-if="loading || loadError.length > 0" class="boot">
+			<text class="boot-text">{{ loadError.length > 0 ? loadError : '加载中…' }}</text>
+			<view v-if="loadError.length > 0" class="boot-retry" @click="loadData">
+				<text class="boot-retry-text">重试</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import CommentPanel from './comment-panel.uvue'
+
+	/**
+	 * 竖滑视频流：一屏一个视频，上下滑动切换，像抖音。
+	 * 性能关键：只保留 3 个 swiper-item，滑到边界时整窗换数据，
+	 * 避免同时创建大量 video 实例。
+	 */
+	type FeedItem = {
+		_id: string
+		content: string
+		src: string
+		poster_src: string
+	}
+
+	const $videoContextMap = new Map<string, VideoContext>()
+	const list = ref([] as FeedItem[])
+	const visibleList = ref([] as FeedItem[])
+	const current = ref(0)
+	const index = ref(0)
+	const stateList = ref(['pause', 'unPlay', 'unPlay'] as string[])
+	const showCommentPanel = ref(false)
+	const commentCount = ref(0)
+	const statusBarHeight = ref(0)
+	const loading = ref(true)
+	const loadError = ref('')
+
+	// 后端地址：H5 页用的是同源 /api，App 里必须写完整地址。
+	// 线上目前是旧版本，接口在根路径下：https://www.class4ever.com/videos/list
+	// （新版本部署后应改回 https://www.class4ever.com/api/videos/list）
+	// 本地开发（仓库里的 nginx.conf）用 http://localhost:9527/api/videos/list。
+	const API_BASE = 'https://www.class4ever.com'
+	const API_VIDEOS = API_BASE + '/videos/list'
+
+	const backStyle = computed(() => {
+		return {
+			top: (statusBarHeight.value + 8) + 'px',
+			left: '12px'
+		}
+	})
+
+	function goBack() {
+		uni.navigateBack()
+	}
+
+	function getVideoContext(idx: number): VideoContext {
+		let context: VideoContext | null = $videoContextMap.get('video-' + idx)
+		if (context == null) {
+			context = uni.createVideoContext('video-' + idx) as VideoContext
+			$videoContextMap.set('video-' + idx, context)
+		}
+		return context as VideoContext
+	}
+
+	function doPlay(idx: number) {
+		getVideoContext(idx).play()
+	}
+
+	function doStop(idx: number) {
+		getVideoContext(idx).stop()
+		// stop() 也会触发 pause 回调，这里延时把状态改回未播放
+		setTimeout(() => {
+			stateList.value[idx] = 'unPlay'
+		}, 1000)
+	}
+
+	function doPause(idx: number) {
+		getVideoContext(idx).pause()
+	}
+
+	function changeState(idx: number) {
+		if (stateList.value[idx] === 'play') {
+			doPause(idx)
+		} else {
+			doPlay(current.value)
+		}
+	}
+
+	function onPause(idx: number) {
+		stateList.value[idx] = 'pause'
+	}
+
+	function onPlay(idx: number) {
+		if (current.value != idx || !pageIsShow) {
+			doPause(idx)
+			return
+		}
+		stateList.value[idx] = 'play'
+	}
+
+	let pageIsShow = true
+
+	// OSS 截帧：取第 1 秒那一帧当封面，和 h5_video 页一个口径
+	function snapshot(uri: string): string {
+		if (uri.length == 0) return ''
+		return uri + (uri.indexOf('?') < 0 ? '?' : '&') + 'x-oss-process=video/snapshot,t_1000,m_fast'
+	}
+
+	function pickText(obj: any, key: string): string {
+		if (obj == null) return ''
+		const value = obj[key]
+		return value == null ? '' : String(value)
+	}
+
+	// /api/videos/list 的一条 → 页面用的 FeedItem
+	function toFeedItem(video: any): FeedItem {
+		const uri = pickText(video, 'uri')
+		const title = pickText(video, 'title')
+		const metadata = video == null ? null : video.metadata
+		const author = pickText(metadata, 'author')
+
+		let content = title
+		if (content.length == 0 && author.length > 0) {
+			content = '@' + author
+		}
+
+		return {
+			_id: pickText(video, 'id'),
+			content: content,
+			src: uri,
+			poster_src: snapshot(uri)
+		}
+	}
+
+	// 3 个 swiper-item 的窗口；滑到列表末尾后从头接上，保持原来的无限流手感
+	function buildWindow(absIndex: number): FeedItem[] {
+		const n = list.value.length
+		if (n == 0) return [] as FeedItem[]
+		if (n <= 3) return list.value.slice(0, n)
+
+		let start = absIndex - (absIndex % 3)
+		start = ((start % n) + n) % n
+
+		const result = [] as FeedItem[]
+		for (let k = 0; k < 3; k++) {
+			result.push(list.value[(start + k) % n])
+		}
+		return result
+	}
+
+	let dataResetting = false
+
+	function applyData(items: FeedItem[]) {
+		dataResetting = true
+		list.value = items
+		index.value = 0
+		current.value = 0
+		stateList.value = ['pause', 'unPlay', 'unPlay']
+		visibleList.value = buildWindow(0)
+		loading.value = false
+		loadError.value = ''
+
+		nextTick(() => {
+			// current 归零可能触发过滑动 watcher，等它跑完再把窗口和绝对位置对齐
+			dataResetting = false
+			index.value = 0
+			visibleList.value = buildWindow(0)
+			setTimeout(() => doPlay(0), 30)
+		})
+	}
+
+	function loadData() {
+		loading.value = true
+		loadError.value = ''
+
+		uni.request({
+			url: API_VIDEOS,
+			method: 'GET',
+			timeout: 15000,
+			success: (res) => {
+				const body: any = res.data
+				if (body == null || body.code != 200 || !Array.isArray(body.data)) {
+					const msg = pickText(body, 'msg')
+					loading.value = false
+					loadError.value = msg.length > 0 ? msg : '接口返回异常'
+					return
+				}
+
+				const arr = body.data as any[]
+				if (arr.length == 0) {
+					loading.value = false
+					loadError.value = '没有视频'
+					return
+				}
+
+				const mapped = [] as FeedItem[]
+				for (let i = 0; i < arr.length; i++) {
+					mapped.push(toFeedItem(arr[i]))
+				}
+				applyData(mapped)
+			},
+			fail: (err) => {
+				loading.value = false
+				loadError.value = '加载失败：' + err.errMsg
+			}
+		})
+	}
+
+	function onSwiperChange(e: SwiperChangeEvent) {
+		current.value = e.detail.current
+	}
+
+	// 滑动换页时：更新可见的 3 条数据，播放当前，停止其他
+	watch(current, (curr: number, oldCurrent: number) => {
+		if (dataResetting) return
+
+		const changeNumber = curr - oldCurrent
+		if (changeNumber == 1 || changeNumber == -2) {
+			index.value++
+		} else {
+			index.value--
+		}
+
+		// 3 个 item 为一页，跨页时整窗换数据
+		if (Math.abs(changeNumber) == 2) {
+			visibleList.value = buildWindow(index.value)
+		}
+
+		stateList.value.forEach((_: string, idx: number) => {
+			if (idx === curr) {
+				doPlay(curr)
+			} else {
+				doStop(idx)
+			}
+		})
+	})
+
+	function openCommentPanel() {
+		showCommentPanel.value = true
+	}
+
+	function closeCommentPanel() {
+		showCommentPanel.value = false
+	}
+
+	function onCommentCountChange(count: number) {
+		commentCount.value = count
+	}
+
+	onLoad(() => {
+		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
+	})
+
+	loadData()
+
+	onReady(() => {
+		// 数据可能比页面先到，这里补一次；正常由 applyData 负责起播
+		if (!loading.value && loadError.value.length == 0 && list.value.length > 0) {
+			nextTick(() => {
+				setTimeout(() => doPlay(0), 30)
+			})
+		}
+	})
+
+	onPageShow(() => {
+		pageIsShow = true
+	})
+
+	onPageHide(() => {
+		pageIsShow = false
+		doPause(current.value)
+	})
+
+	onBackPress((): boolean => {
+		if (showCommentPanel.value) {
+			closeCommentPanel()
+			return true
+		}
+		return false
+	})
+
+	onUnload(() => {
+		doPause(current.value)
+	})
+</script>
+
+<style>
+	page {
+		background-color: #000000;
+	}
+
+	.page {
+		flex: 1;
+	}
+
+	.swiper,
+	.swiper-item,
+	.video-box,
+	.video-cover {
+		width: 100%;
+		height: 100%;
+	}
+
+	.video-cover {
+		position: absolute;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.play-icon {
+		font-size: 48px;
+		color: rgba(255, 255, 255, 0.85);
+	}
+
+	.video-info {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding: 15px;
+	}
+
+	.video-info-text {
+		font-size: 14px;
+		color: #ffffff;
+	}
+
+	.back {
+		position: absolute;
+		width: 36px;
+		height: 36px;
+		border-radius: 18px;
+		background-color: rgba(0, 0, 0, 0.35);
+		align-items: center;
+		justify-content: center;
+		z-index: 20;
+	}
+
+	.back-icon {
+		font-size: 28px;
+		color: #ffffff;
+	}
+
+	.comment-btn {
+		position: absolute;
+		right: 15px;
+		bottom: 80px;
+		flex-direction: column;
+		align-items: center;
+		z-index: 10;
+	}
+
+	.comment-icon {
+		width: 40px;
+		height: 40px;
+		border-radius: 20px;
+		background-color: rgba(0, 0, 0, 0.3);
+		justify-content: center;
+		align-items: center;
+	}
+
+	.comment-icon-text {
+		font-size: 20px;
+	}
+
+	.comment-count {
+		font-size: 12px;
+		color: #ffffff;
+		text-align: center;
+	}
+
+	.boot {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 30;
+		background-color: #000000;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.boot-text {
+		font-size: 13px;
+		color: rgba(255, 255, 255, 0.55);
+	}
+
+	.boot-retry {
+		margin-top: 16px;
+		padding-left: 22px;
+		padding-right: 22px;
+		height: 34px;
+		border-radius: 17px;
+		background-color: #fe2c55;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.boot-retry-text {
+		font-size: 14px;
+		color: #ffffff;
+	}
+</style>

@@ -1,0 +1,66 @@
+# uniapp-x-demo
+
+最小的 uni-app x **蒸汽模式（vapor）** 空项目骨架，用 HBuilderX 5.34 打开即可运行。
+
+> **平台范围：本项目仅用于 Android 和 iOS**，不面向 Web、微信小程序等其他平台。
+
+## 目录结构
+
+```
+uniapp-x-demo/
+├── App.uvue              # 应用入口，全局生命周期与公共样式
+├── main.ts               # 创建 Vue 应用实例（蒸汽模式下为 JS 入口）
+├── manifest.json         # 应用配置，uni-app-x.vapor 开启蒸汽模式
+├── pages.json            # 页面路由与窗口样式
+├── uni.scss              # 全局 scss 变量
+├── index.html            # 仅编译到 web 平台时使用
+└── pages/
+    ├── index/
+    │   └── index.uvue    # 首页：地址栏 + 演示入口
+    ├── webview/
+    │   └── webview.uvue  # 网页容器
+    └── feed/
+        ├── feed.uvue           # 竖滑视频流
+        └── comment-panel.uvue  # 评论面板
+```
+
+## 运行
+
+1. 打开 HBuilderX → 文件 → 打开目录，选择本目录
+2. 菜单「运行」→ 运行到手机或模拟器（Android / iOS）
+3. 运行到 App 前，可在 manifest.json 的可视化首页确认「蒸汽模式」已勾选
+
+uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run dev` 不适用（本项目也没有 package.json）。
+
+## 蒸汽模式说明
+
+- 开启字段：`manifest.json` 中的 `uni-app-x.vapor: true`，并配套 `styleIsolationVersion: "2"`
+- 页面逻辑由 JS 引擎驱动，`.uvue` 的 script 使用 `lang="ts"`，入口为 `main.ts`
+- 视图层（template / style）直接编译为字节码，去掉虚拟 DOM
+- 仅支持组合式 API，不支持选项式，也不支持 mixin
+- CSS 运行时只支持简单 class 选择器和分组选择器（`.parent .child` 要改成 `.parent__child`）
+- 样式隔离策略为 2.0，组件默认 `isolated`
+
+## 与普通 uni-app 的区别
+
+- 页面后缀是 `.uvue`，没有 `App.vue` / `main.js`，对应文件是 `App.uvue` / `main.ts`
+- 不支持 `rpx`，尺寸统一用 `px`
+- CSS 是子集：以 flex 布局为主，不支持 `float`、通配符选择器等
+
+## 功能
+
+- 首页地址栏输入网址，回车或点「打开」进入网页
+- 未写协议时自动补 `https://`
+- 网页由 `web-view` 组件承载，导航栏标题显示去掉协议后的网址
+- 网页页右上角「...」按钮弹出悬浮菜单，包含菜单项1 / 菜单项2 / 菜单项3（暂未实现具体功能），点击菜单外区域关闭
+- 首页「短视频流演示」进入竖滑视频流：`swiper vertical` 上下翻页，一屏一个视频，自动播放/暂停切换，带评论面板
+- 视频列表与 `nas-web/app/videos`、`nas-web/app/h5_video` 同源，来自后端视频列表接口；服务地址在 `pages/feed/feed.uvue` 顶部的 `API_BASE` 常量里配置（线上旧版本用 `https://www.class4ever.com/videos/list`，新版本部署后改为 `/api/videos/list`；本地开发用 `http://localhost:9527/api/videos/list`）
+
+## 平台范围
+
+本项目仅面向 **Android 和 iOS**：
+
+- 最低系统版本：Android 6.0 / iOS 15
+- 地址栏与网页分两页：`web-view` 在部分平台是全屏的，App 端为保持一致也采用新页面打开
+- App 端 `web-view` 使用系统 WebView，需要网络权限（manifest 已配置 INTERNET）
+- Web、微信小程序等其他平台不在支持范围内，未做适配

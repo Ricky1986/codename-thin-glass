@@ -1,0 +1,162 @@
+<template>
+	<view class="page">
+		<view class="header">
+			<text class="title">浏览器</text>
+			<text class="subtitle">输入网址，回车打开</text>
+		</view>
+
+		<view class="bar">
+			<input
+				class="input"
+				v-model="url"
+				type="text"
+				confirm-type="go"
+				placeholder="https://www.dcloud.io"
+				@confirm="open"
+			/>
+			<button class="btn" @click="open">打开</button>
+		</view>
+
+		<view class="tips">
+			<text class="tip" @click="fill('https://www.dcloud.io')">DCloud 官网</text>
+			<text class="tip" @click="fill('https://uniapp.dcloud.net.cn')">uni-app 文档</text>
+		</view>
+
+		<view class="entry" @click="openFeed">
+			<view class="entry-main">
+				<text class="entry-title">短视频流演示</text>
+				<text class="entry-sub">上下滑动切换，像抖音一样</text>
+			</view>
+			<text class="entry-arrow">›</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const url = ref('')
+
+	function fill(target: string) {
+		url.value = target
+	}
+
+	function open() {
+		let target = url.value.trim()
+		if (target.length === 0) {
+			uni.showToast({
+				title: '请输入网址',
+				icon: 'none'
+			})
+			return
+		}
+
+		// 没写协议时默认补 https
+		if (!target.startsWith('http://') && !target.startsWith('https://')) {
+			target = 'https://' + target
+		}
+
+		uni.navigateTo({
+			url: '/pages/webview/webview?url=' + encodeURIComponent(target)
+		})
+	}
+
+	function openFeed() {
+		uni.navigateTo({
+			url: '/pages/feed/feed'
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		padding: 16px;
+		background-color: #f5f6f8;
+	}
+
+	.header {
+		margin-top: 40px;
+	}
+
+	.title {
+		font-size: 28px;
+		font-weight: bold;
+		color: #1f2329;
+	}
+
+	.subtitle {
+		margin-top: 6px;
+		font-size: 14px;
+		color: #8a919f;
+	}
+
+	.bar {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 20px;
+	}
+
+	.input {
+		flex: 1;
+		height: 44px;
+		padding-left: 12px;
+		padding-right: 12px;
+		background-color: #ffffff;
+		border: 1px solid #e5e6eb;
+		border-radius: 10px;
+		font-size: 14px;
+		color: #1f2329;
+	}
+
+	.btn {
+		margin-left: 8px;
+		width: 64px;
+		height: 44px;
+		font-size: 14px;
+		background-color: #2f6bff;
+		color: #ffffff;
+		border-radius: 10px;
+	}
+
+	.tips {
+		flex-direction: row;
+		margin-top: 16px;
+	}
+
+	.tip {
+		margin-right: 16px;
+		font-size: 13px;
+		color: #2f6bff;
+	}
+
+	.entry {
+		flex-direction: row;
+		align-items: center;
+		margin-top: 24px;
+		padding: 16px;
+		background-color: #ffffff;
+		border-radius: 10px;
+		border: 1px solid #e5e6eb;
+	}
+
+	.entry-main {
+		flex: 1;
+		flex-direction: column;
+	}
+
+	.entry-title {
+		font-size: 15px;
+		font-weight: bold;
+		color: #1f2329;
+	}
+
+	.entry-sub {
+		margin-top: 4px;
+		font-size: 13px;
+		color: #8a919f;
+	}
+
+	.entry-arrow {
+		font-size: 24px;
+		color: #c0c4cc;
+	}
+</style>

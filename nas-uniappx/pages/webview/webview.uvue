@@ -1,0 +1,167 @@
+<template>
+	<view class="page">
+		<view class="nav" :style="navStyle">
+			<view class="nav-bar">
+				<view class="nav-btn" @click="goBack">
+					<text class="back-icon">‹</text>
+				</view>
+				<text class="nav-title">{{ pageTitle }}</text>
+				<view class="nav-btn" @click="toggleMenu">
+					<text class="menu-dots">...</text>
+				</view>
+			</view>
+		</view>
+
+		<web-view class="webview" :src="pageUrl"></web-view>
+
+		<!-- 点空白处关闭菜单 -->
+		<view v-if="menuVisible" class="mask" @click="closeMenu"></view>
+
+		<!-- 用 position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
+		<view v-if="menuVisible" class="menu" :style="menuStyle">
+			<view class="menu-item" @click="closeMenu">
+				<text class="menu-item-text">菜单项1</text>
+			</view>
+			<view class="menu-item" @click="closeMenu">
+				<text class="menu-item-text">菜单项2</text>
+			</view>
+			<view class="menu-item" @click="closeMenu">
+				<text class="menu-item-text">菜单项3</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const pageUrl = ref('')
+	const pageTitle = ref('网页')
+	const statusBarHeight = ref(0)
+	const menuVisible = ref(false)
+
+	const navStyle = computed(() => {
+		return {
+			paddingTop: statusBarHeight.value + 'px'
+		}
+	})
+
+	// 菜单紧贴导航栏右下角
+	const menuStyle = computed(() => {
+		return {
+			top: (statusBarHeight.value + 44 + 4) + 'px',
+			right: '8px'
+		}
+	})
+
+	function toggleMenu() {
+		menuVisible.value = !menuVisible.value
+	}
+
+	function closeMenu() {
+		menuVisible.value = false
+	}
+
+	function goBack() {
+		uni.navigateBack()
+	}
+
+	onLoad((options: OnLoadOptions) => {
+		// 自定义导航栏需要自己让出状态栏高度
+		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
+
+		const raw = options['url'] as string | null
+		if (raw == null || raw.length === 0) {
+			return
+		}
+
+		let target = raw
+		try {
+			target = decodeURIComponent(raw)
+		} catch (e) {
+			target = raw
+		}
+
+		pageUrl.value = target
+		pageTitle.value = target.replace('https://', '').replace('http://', '')
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		background-color: #ffffff;
+	}
+
+	.nav {
+		background-color: #ffffff;
+		border-bottom: 1px solid #e5e6eb;
+	}
+
+	.nav-bar {
+		height: 44px;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 4px;
+		padding-right: 4px;
+	}
+
+	.nav-btn {
+		width: 40px;
+		height: 40px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.back-icon {
+		font-size: 28px;
+		color: #1f2329;
+	}
+
+	.nav-title {
+		flex: 1;
+		font-size: 15px;
+		color: #1f2329;
+		text-align: center;
+	}
+
+	.menu-dots {
+		font-size: 20px;
+		font-weight: bold;
+		color: #1f2329;
+	}
+
+	.webview {
+		flex: 1;
+	}
+
+	.mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 998;
+	}
+
+	.menu {
+		position: fixed;
+		width: 140px;
+		background-color: #ffffff;
+		border: 1px solid #e5e6eb;
+		border-radius: 8px;
+		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+		z-index: 999;
+	}
+
+	.menu-item {
+		height: 44px;
+		justify-content: center;
+		padding-left: 16px;
+		padding-right: 16px;
+		border-bottom: 1px solid #f0f0f0;
+	}
+
+	.menu-item-text {
+		font-size: 14px;
+		color: #1f2329;
+	}
+</style>
