@@ -45,6 +45,14 @@
 			<text class="back-icon">‹</text>
 		</view>
 
+		<!-- 点赞入口（暂未对接后端，只在本地切换） -->
+		<view class="like-btn" @click="toggleLike">
+			<view class="like-icon">
+				<text class="like-icon-text" :class="{ 'like-icon-text-liked': liked }">♥</text>
+			</view>
+			<text class="like-count">{{ likeCount }}</text>
+		</view>
+
 		<!-- 评论入口 -->
 		<view class="comment-btn" @click="openCommentPanel">
 			<view class="comment-icon">
@@ -93,6 +101,19 @@
 	const statusBarHeight = ref(0)
 	const loading = ref(true)
 	const loadError = ref('')
+
+	// 点赞暂时只存在本地，按视频 id 记，滑走再滑回来还亮着；以后接后端时换掉
+	const likedIds = ref([] as string[])
+	const currentVideoId = computed(() => {
+		const items = visibleList.value
+		if (items.length == 0 || current.value >= items.length) return ''
+		return items[current.value]._id
+	})
+	const liked = computed(() => {
+		const id = currentVideoId.value
+		return id.length > 0 && likedIds.value.indexOf(id) >= 0
+	})
+	const likeCount = computed(() => liked.value ? 1 : 0)
 
 	// 视频整体上移的幅度，按屏幕高度的比例算；想再高一点就调大这个值
 	const VIDEO_SHIFT_RATIO = 0.03
@@ -326,6 +347,18 @@
 		})
 	})
 
+	function toggleLike() {
+		const id = currentVideoId.value
+		if (id.length == 0) return
+
+		const idx = likedIds.value.indexOf(id)
+		if (idx >= 0) {
+			likedIds.value.splice(idx, 1)
+		} else {
+			likedIds.value.push(id)
+		}
+	}
+
 	function openCommentPanel() {
 		showCommentPanel.value = true
 	}
@@ -410,7 +443,7 @@
 		left: 0;
 		right: 0;
 		/* 跟右侧评论按钮的底边对齐，别贴着屏幕最下面 */
-		bottom: 80px;
+		bottom: 110px;
 		padding: 15px;
 	}
 
@@ -420,7 +453,7 @@
 	}
 
 	.video-topic {
-		font-size: 15px;
+		font-size: 16px;
 		font-weight: bold;
 		color: #ffffff;
 	}
@@ -433,7 +466,7 @@
 
 	.video-title {
 		margin-top: 3px;
-		font-size: 14px;
+		font-size: 15px;
 		color: #ffffff;
 	}
 
@@ -453,15 +486,24 @@
 		color: #ffffff;
 	}
 
+	.like-btn,
 	.comment-btn {
 		position: absolute;
 		right: 15px;
-		bottom: 80px;
 		flex-direction: column;
 		align-items: center;
 		z-index: 10;
 	}
 
+	.like-btn {
+		bottom: 200px;
+	}
+
+	.comment-btn {
+		bottom: 120px;
+	}
+
+	.like-icon,
 	.comment-icon {
 		width: 40px;
 		height: 40px;
@@ -471,10 +513,17 @@
 		align-items: center;
 	}
 
+	.like-icon-text,
 	.comment-icon-text {
 		font-size: 20px;
+		color: #ffffff;
 	}
 
+	.like-icon-text-liked {
+		color: #fe2c55;
+	}
+
+	.like-count,
 	.comment-count {
 		font-size: 12px;
 		color: #ffffff;
