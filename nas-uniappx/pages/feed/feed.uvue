@@ -13,6 +13,7 @@
 				<video
 					class="video-box"
 					:id="'video-' + i"
+					:style="videoStyle"
 					:src="item.src"
 					:poster="item.poster_src"
 					:autoplay="false"
@@ -30,7 +31,11 @@
 					<text v-if="stateList[i] === 'pause'" class="play-icon">▶</text>
 				</view>
 				<view class="video-info">
-					<text class="video-info-text">{{ item.content }}</text>
+					<view class="video-info-meta">
+						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
+						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
+					</view>
+					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
 			</swiper-item>
 		</swiper>
@@ -86,6 +91,16 @@
 	const statusBarHeight = ref(0)
 	const loading = ref(true)
 	const loadError = ref('')
+
+	// 视频整体上移的幅度，按屏幕高度的比例算；想再高一点就调大这个值
+	const VIDEO_SHIFT_RATIO = 0.03
+	const videoShift = ref(0)
+
+	// 用布局偏移（top）而不是 transform：video 是原生组件，Android 上
+	// 播放画面不一定跟着 transform 走，位置偏移则一定生效
+	const videoStyle = computed(() => {
+		return 'position: absolute; top: -' + videoShift.value + 'px; left: 0; width: 100%; height: 100%;'
+	})
 
 	// 后端地址：H5 页用的是同源 /api，App 里必须写完整地址。
 	// 线上目前是旧版本，接口在根路径下：https://www.class4ever.com/videos/list
@@ -300,7 +315,9 @@
 	}
 
 	onLoad(() => {
-		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
+		const info = uni.getWindowInfo()
+		statusBarHeight.value = info.statusBarHeight
+		videoShift.value = Math.round(info.windowHeight * VIDEO_SHIFT_RATIO)
 	})
 
 	loadData()
