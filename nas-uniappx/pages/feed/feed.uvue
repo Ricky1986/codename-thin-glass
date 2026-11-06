@@ -26,6 +26,7 @@
 					@click="changeState(i)"
 					@play="onPlay(i)"
 					@pause="onPause(i)"
+					@timeupdate="onTimeUpdate(i, $event as VideoTimeUpdateEvent)"
 				></video>
 				<view class="video-cover" @click="changeState(i)">
 					<view class="play-icon-wrap" :style="playStyle">
@@ -41,6 +42,19 @@
 				</view>
 			</swiper-item>
 		</swiper>
+
+		<!-- 进度条：点按或拖动跳转 -->
+		<view
+			class="progress"
+			@touchstart="onProgressTouchStart"
+			@touchmove="onProgressTouchMove"
+			@touchend="onProgressTouchEnd"
+			@touchcancel="onProgressTouchEnd"
+		>
+			<view class="progress-track">
+				<view class="progress-fill" :style="progressFillStyle"></view>
+			</view>
+		</view>
 
 		<!-- 返回按钮 -->
 		<view class="back" :style="backStyle" @click="goBack">
@@ -117,6 +131,26 @@
 	})
 	const likeCount = computed(() => liked.value ? 1 : 0)
 
+	// 进度条：跟着当前视频的 timeupdate 走，拖动时用自己的临时值
+	const windowWidth = ref(0)
+	const duration = ref(0)
+	const position = ref(0)
+	const seeking = ref(false)
+	const seekValue = ref(0)
+
+	const progressRatio = computed(() => {
+		if (duration.value <= 0) return 0
+		const seconds = seeking.value ? seekValue.value : position.value
+		const ratio = seconds / duration.value
+		if (ratio < 0) return 0
+		if (ratio > 1) return 1
+		return ratio
+	})
+
+	const progressFillStyle = computed(() => {
+		return 'width: ' + (progressRatio.value * 100) + '%;'
+	})
+
 	// 视频整体上移的幅度，按屏幕高度的比例算；想再高一点就调大这个值
 	const VIDEO_SHIFT_RATIO = 0.03
 	const videoShift = ref(0)
@@ -185,6 +219,45 @@
 
 	function onPause(idx: number) {
 		stateList.value[idx] = 'pause'
+	}
+
+	function onTimeUpdate(idx: number, e: VideoTimeUpdateEvent) {
+		// 3 个 swiper-item 里只有当前这个的进度有意义
+		if (idx != current.value) return
+
+		const d = e.detail.duration
+		const t = e.detail.currentTime
+		if (d > 0) duration.value = d
+		if (!seeking.value && t >= 0) position.value = t
+	}
+
+	function seekToX(x: number) {
+		if (duration.value <= 0 || windowWidth.value <= 0) return
+
+		let ratio = x / windowWidth.value
+		if (ratio < 0) ratio = 0
+		if (ratio > 1) ratio = 1
+
+		seekValue.value = ratio * duration.value
+		seeking.value = true
+	}
+
+	function onProgressTouchStart(e: TouchEvent) {
+		if (e.touches.length == 0) return
+		seekToX(e.touches[0].pageX)
+	}
+
+	function onProgressTouchMove(e: TouchEvent) {
+		if (!seeking.value || e.touches.length == 0) return
+		seekToX(e.touches[0].pageX)
+	}
+
+	function onProgressTouchEnd() {
+		if (!seeking.value) return
+
+		seeking.value = false
+		position.value = seekValue.value
+		getVideoContext(current.value).seek(seekValue.value)
 	}
 
 	function onPlay(idx: number) {
@@ -333,6 +406,12 @@
 	watch(current, (curr: number, oldCurrent: number) => {
 		if (dataResetting) return
 
+		// 换到下一条，进度条先归零，等新视频的 timeupdate 再填
+		duration.value = 0
+		position.value = 0
+		seekValue.value = 0
+		seeking.value = false
+
 		const changeNumber = curr - oldCurrent
 		if (changeNumber == 1 || changeNumber == -2) {
 			index.value++
@@ -382,6 +461,7 @@
 		const info = uni.getWindowInfo()
 		statusBarHeight.value = info.statusBarHeight
 		videoShift.value = Math.round(info.windowHeight * VIDEO_SHIFT_RATIO)
+		windowWidth.value = info.windowWidth
 	})
 
 	loadData()
@@ -443,6 +523,28 @@
 	.play-icon {
 		font-size: 48px;
 		color: rgba(255, 255, 255, 0.5);
+	}
+
+	.progress {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 85px;
+		/* 条本身很细，外面这层撑出可触摸的高度 */
+		height: 30px;
+		justify-content: center;
+		z-index: 10;
+	}
+
+	.progress-track {
+		width: 100%;
+		height: 3px;
+		background-color: rgba(255, 255, 255, 0.25);
+	}
+
+	.progress-fill {
+		height: 100%;
+		background-color: #fe2c55;
 	}
 
 	.video-info {
