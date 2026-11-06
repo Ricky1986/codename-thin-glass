@@ -28,7 +28,9 @@
 					@pause="onPause(i)"
 				></video>
 				<view class="video-cover" @click="changeState(i)">
-					<text v-if="stateList[i] === 'pause'" class="play-icon">▶</text>
+					<view class="play-icon-wrap" :style="playStyle">
+						<text v-if="stateList[i] === 'pause'" class="play-icon">▶</text>
+					</view>
 				</view>
 				<view class="video-info">
 					<view class="video-info-meta">
@@ -123,6 +125,11 @@
 	// 播放画面不一定跟着 transform 走，位置偏移则一定生效
 	const videoStyle = computed(() => {
 		return 'position: absolute; top: -' + videoShift.value + 'px; left: 0; width: 100%; height: 100%;'
+	})
+
+	// 视频整体上移了，播放键也按同样幅度上移，才落在视频画面的正中
+	const playStyle = computed(() => {
+		return 'transform: translateY(-' + videoShift.value + 'px);'
 	})
 
 	// 后端地址：H5 页用的是同源 /api，App 里必须写完整地址。
