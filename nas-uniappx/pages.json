@@ -14,6 +14,20 @@
 			}
 		},
 		{
+			"path": "pages/home/home",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "新标签页"
+			}
+		},
+		{
+			"path": "pages/settings/settings",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "设置"
+			}
+		},
+		{
 			"path": "pages/feed/feed",
 			"style": {
 				"navigationStyle": "custom",

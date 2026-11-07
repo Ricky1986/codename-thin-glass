@@ -81,7 +81,22 @@
 		}
 
 		pageUrl.value = target
-		pageTitle.value = target.replace('https://', '').replace('http://', '')
+
+		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
+		const rawTitle = options['title'] as string | null
+		if (rawTitle != null && rawTitle.length > 0) {
+			let title = rawTitle
+			try {
+				title = decodeURIComponent(rawTitle)
+			} catch (e) {
+				title = rawTitle
+			}
+			pageTitle.value = title
+		} else if (target.startsWith('/hybrid/')) {
+			pageTitle.value = '内置页面'
+		} else {
+			pageTitle.value = target.replace('https://', '').replace('http://', '')
+		}
 	})
 </script>
 

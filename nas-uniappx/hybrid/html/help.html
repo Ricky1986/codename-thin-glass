@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>浏览器帮助</title>
+    <style type="text/css">
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background-color: #f5f6f8;
+        color: #1f2329;
+        padding: 20px 16px 32px;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      .head {
+        display: flex;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+
+      .logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background-color: #2f6bff;
+        color: #ffffff;
+        font-size: 20px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 10px;
+      }
+
+      .title {
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      .subtitle {
+        font-size: 13px;
+        color: #8a919f;
+        line-height: 20px;
+        margin-bottom: 6px;
+      }
+
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        color: #2f6bff;
+        background-color: #e8efff;
+        border-radius: 999px;
+        padding: 2px 10px;
+        margin-bottom: 18px;
+      }
+
+      .section-title {
+        font-size: 13px;
+        color: #8a919f;
+        margin: 0 0 8px 2px;
+      }
+
+      .card {
+        background-color: #ffffff;
+        border: 1px solid #e5e6eb;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .row {
+        padding: 14px 16px;
+        border-bottom: 1px solid #f0f0f0;
+      }
+
+      .row:last-child {
+        border-bottom: 0;
+      }
+
+      .row-title {
+        font-size: 15px;
+        color: #1f2329;
+      }
+
+      .row-sub {
+        font-size: 12px;
+        color: #8a919f;
+        margin-top: 3px;
+        line-height: 18px;
+      }
+
+      .code {
+        font-family: Menlo, Consolas, monospace;
+        font-size: 12px;
+        color: #2f6bff;
+        background-color: #f5f6f8;
+        border-radius: 6px;
+        padding: 1px 6px;
+      }
+
+      .footer {
+        font-size: 11px;
+        color: #a9afba;
+        text-align: center;
+        margin-top: 24px;
+        line-height: 18px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="head">
+      <div class="logo">N</div>
+      <div class="title">浏览器帮助</div>
+    </div>
+    <p class="subtitle">这是打包进 App 的本地 HTML 页面，由 web-view 组件加载，不依赖网络。</p>
+    <span class="badge">hybrid/html/help.html</span>
+
+    <p class="section-title">内置地址</p>
+    <div class="card">
+      <div class="row">
+        <div class="row-title">新标签页</div>
+        <div class="row-sub"><span class="code">chrome://newtab</span> · 常用网站与地址栏</div>
+      </div>
+      <div class="row">
+        <div class="row-title">浏览器设置</div>
+        <div class="row-sub"><span class="code">chrome://settings</span> · 查看当前版本与内核</div>
+      </div>
+      <div class="row">
+        <div class="row-title">帮助（当前页）</div>
+        <div class="row-sub"><span class="code">chrome://help</span> · 本地 HTML 示例</div>
+      </div>
+    </div>
+
+    <p class="section-title" style="margin-top:20px;">使用方法</p>
+    <div class="card">
+      <div class="row">
+        <div class="row-title">打开网页</div>
+        <div class="row-sub">在地址栏输入网址并回车，未写协议会自动补全 <span class="code">https://</span></div>
+      </div>
+      <div class="row">
+        <div class="row-title">打开内置页面</div>
+        <div class="row-sub">输入上面的内置地址即可，无需联网</div>
+      </div>
+      <div class="row">
+        <div class="row-title">返回</div>
+        <div class="row-sub">点击页面左上角的返回箭头，或使用系统返回手势</div>
+      </div>
+    </div>
+
+    <p class="footer">NAS 浏览器 · 内置页面无需联网</p>
+  </body>
+
+</html>

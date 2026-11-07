@@ -14,11 +14,18 @@ uniapp-x-demo/
 ├── pages.json            # 页面路由与窗口样式
 ├── uni.scss              # 全局 scss 变量
 ├── index.html            # 仅编译到 web 平台时使用
+├── hybrid/
+│   └── html/
+│       └── help.html     # 打包进 App 的内置 HTML 页（chrome://help）
 └── pages/
     ├── index/
     │   └── index.uvue    # 首页：地址栏 + 演示入口
     ├── webview/
     │   └── webview.uvue  # 网页容器
+    ├── home/
+    │   └── home.uvue     # 内置新标签页（chrome://newtab）
+    ├── settings/
+    │   └── settings.uvue # 内置设置页（chrome://settings）
     └── feed/
         ├── feed.uvue           # 竖滑视频流
         └── comment-panel.uvue  # 评论面板
@@ -51,6 +58,10 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 
 - 首页地址栏输入网址，回车或点「打开」进入网页
 - 未写协议时自动补 `https://`
+- 内置页面：地址栏输入 `chrome://newtab`（或 `chrome://home`）打开新标签页，输入 `chrome://settings` 打开设置页；也兼容 `nas://home`、`nas://settings` 别名
+- 内置页面由原生 `.uvue` 页面实现（`pages/home`、`pages/settings`），不联网也能打开，也不依赖 `/hybrid/html` 本地 HTML
+- 内置 HTML 页：地址栏输入 `chrome://help`（或 `nas://help`）打开打包进 App 的本地网页 `hybrid/html/help.html`，由 `web-view` 承载，同样不联网；首页、内置首页和设置页都提供了入口
+- 首页提供「内置首页」「浏览器设置」入口；内置首页里同样带地址栏和常用网站快捷方式
 - 网页由 `web-view` 组件承载，导航栏标题显示去掉协议后的网址
 - 网页页右上角「...」按钮弹出悬浮菜单，包含菜单项1 / 菜单项2 / 菜单项3（暂未实现具体功能），点击菜单外区域关闭
 - 首页「短视频流演示」进入竖滑视频流：`swiper vertical` 上下翻页，一屏一个视频，自动播放/暂停切换，带评论面板

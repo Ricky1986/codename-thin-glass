@@ -2,7 +2,7 @@
 	<view class="page">
 		<view class="header">
 			<text class="title">浏览器</text>
-			<text class="subtitle">输入网址，回车打开</text>
+			<text class="subtitle">输入网址或 chrome:// 内置地址，回车打开</text>
 		</view>
 
 		<view class="bar">
@@ -29,6 +29,30 @@
 			</view>
 			<text class="entry-arrow">›</text>
 		</view>
+
+		<view class="entry" @click="openHome">
+			<view class="entry-main">
+				<text class="entry-title">内置首页</text>
+				<text class="entry-sub">chrome://newtab · 像 Chrome 的新标签页</text>
+			</view>
+			<text class="entry-arrow">›</text>
+		</view>
+
+		<view class="entry" @click="openSettings">
+			<view class="entry-main">
+				<text class="entry-title">浏览器设置</text>
+				<text class="entry-sub">chrome://settings · 无需联网的内置页面</text>
+			</view>
+			<text class="entry-arrow">›</text>
+		</view>
+
+		<view class="entry" @click="openHelp">
+			<view class="entry-main">
+				<text class="entry-title">浏览器帮助</text>
+				<text class="entry-sub">chrome://help · 打包进 App 的本地 HTML 页</text>
+			</view>
+			<text class="entry-arrow">›</text>
+		</view>
 	</view>
 </template>
 
@@ -37,6 +61,35 @@
 
 	function fill(target: string) {
 		url.value = target
+	}
+
+	// 内置页面地址 -> 原生页面路由
+	function resolveInternal(input: string): string {
+		let target = input.trim().toLowerCase()
+		if (target.endsWith('/')) {
+			target = target.substring(0, target.length - 1)
+		}
+
+		if (target === 'chrome://newtab' || target === 'chrome://home' || target === 'nas://home') {
+			return '/pages/home/home'
+		}
+		if (target === 'chrome://settings' || target === 'nas://settings') {
+			return '/pages/settings/settings'
+		}
+		return ''
+	}
+
+	// 内置页面地址 -> 打包进 App 的本地 HTML（hybrid 目录）
+	function resolveHybrid(input: string): string {
+		let target = input.trim().toLowerCase()
+		if (target.endsWith('/')) {
+			target = target.substring(0, target.length - 1)
+		}
+
+		if (target === 'chrome://help' || target === 'nas://help') {
+			return '/hybrid/html/help.html'
+		}
+		return ''
 	}
 
 	function open() {
@@ -49,6 +102,20 @@
 			return
 		}
 
+		const internal = resolveInternal(target)
+		if (internal.length > 0) {
+			uni.navigateTo({
+				url: internal
+			})
+			return
+		}
+
+		const hybrid = resolveHybrid(target)
+		if (hybrid.length > 0) {
+			openHybrid(hybrid)
+			return
+		}
+
 		// 没写协议时默认补 https
 		if (!target.startsWith('http://') && !target.startsWith('https://')) {
 			target = 'https://' + target
@@ -56,6 +123,28 @@
 
 		uni.navigateTo({
 			url: '/pages/webview/webview?url=' + encodeURIComponent(target)
+		})
+	}
+
+	function openHybrid(src: string) {
+		uni.navigateTo({
+			url: '/pages/webview/webview?url=' + encodeURIComponent(src) + '&title=' + encodeURIComponent('浏览器帮助')
+		})
+	}
+
+	function openHelp() {
+		openHybrid('/hybrid/html/help.html')
+	}
+
+	function openHome() {
+		uni.navigateTo({
+			url: '/pages/home/home'
+		})
+	}
+
+	function openSettings() {
+		uni.navigateTo({
+			url: '/pages/settings/settings'
 		})
 	}
 
