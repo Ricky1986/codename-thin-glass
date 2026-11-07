@@ -14,6 +14,11 @@
 
 		<web-view class="webview" :src="pageUrl"></web-view>
 
+		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
+		<view v-if="isRemote" class="float-btn" :style="floatBtnStyle" @click="onFloatTap">
+			<text class="float-btn-text">☆</text>
+		</view>
+
 		<!-- 点空白处关闭菜单 -->
 		<view v-if="menuVisible" class="mask" @click="closeMenu"></view>
 
@@ -37,10 +42,20 @@
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	const menuVisible = ref(false)
+	// 仅远程网页（http/https）显示右上角悬浮按钮
+	const isRemote = ref(false)
 
 	const navStyle = computed(() => {
 		return {
 			paddingTop: statusBarHeight.value + 'px'
+		}
+	})
+
+	// 悬浮按钮贴在导航栏右下角、网页内容的右上方
+	const floatBtnStyle = computed(() => {
+		return {
+			top: (statusBarHeight.value + 44 + 8) + 'px',
+			right: '10px'
 		}
 	})
 
@@ -64,6 +79,10 @@
 		uni.navigateBack()
 	}
 
+	// 悬浮按钮：按需求点击不触发任何操作
+	function onFloatTap() {
+	}
+
 	onLoad((options: OnLoadOptions) => {
 		// 自定义导航栏需要自己让出状态栏高度
 		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
@@ -81,6 +100,7 @@
 		}
 
 		pageUrl.value = target
+		isRemote.value = target.startsWith('http://') || target.startsWith('https://')
 
 		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
 		const rawTitle = options['title'] as string | null
@@ -146,6 +166,22 @@
 
 	.webview {
 		flex: 1;
+	}
+
+	.float-btn {
+		position: fixed;
+		width: 40px;
+		height: 40px;
+		border-radius: 20px;
+		background-color: rgba(0, 0, 0, 0.35);
+		align-items: center;
+		justify-content: center;
+		z-index: 990;
+	}
+
+	.float-btn-text {
+		font-size: 20px;
+		color: #ffffff;
 	}
 
 	.mask {
