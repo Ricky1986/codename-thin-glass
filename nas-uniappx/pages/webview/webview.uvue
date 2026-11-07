@@ -12,6 +12,8 @@
 			</view>
 		</view>
 
+		<view v-if="webTopGap > 0" class="web-top-gap" :style="webTopGapStyle"></view>
+
 		<web-view class="webview" :src="pageUrl"></web-view>
 
 		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
@@ -25,10 +27,10 @@
 		<!-- 用 position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
 			<view class="menu-item" @click="hideTitleBar">
-				<text class="menu-item-text">隐藏标题栏</text>
+				<text class="menu-item-text">全屏模式1</text>
 			</view>
-			<view class="menu-item" @click="closeMenu">
-				<text class="menu-item-text">菜单项2</text>
+			<view class="menu-item" @click="enterFullscreenGap">
+				<text class="menu-item-text">全屏模式2</text>
 			</view>
 			<view class="menu-item" @click="closeMenu">
 				<text class="menu-item-text">菜单项3</text>
@@ -49,6 +51,8 @@
 	const menuVisible = ref(false)
 	// 标题栏是否显示；每次打开页面重新初始化为 true
 	const navVisible = ref(true)
+	// 全屏模式下网页内容顶部留白（px）；0 表示不留白
+	const webTopGap = ref(0)
 	// 仅远程网页（http/https）显示右上角悬浮按钮
 	const isRemote = ref(false)
 	// 内建帮助抽屉
@@ -76,6 +80,13 @@
 		}
 	})
 
+	// 全屏模式下网页内容顶部的留白高度
+	const webTopGapStyle = computed(() => {
+		return {
+			height: webTopGap.value + 'px'
+		}
+	})
+
 	function toggleMenu() {
 		menuVisible.value = !menuVisible.value
 	}
@@ -84,10 +95,19 @@
 		menuVisible.value = false
 	}
 
-	// 隐藏标题栏；不持久化，重新打开页面时恢复显示
+	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显示
 	function hideTitleBar() {
 		menuVisible.value = false
 		navVisible.value = false
+		webTopGap.value = 0
+	}
+
+	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距
+	function enterFullscreenGap() {
+		menuVisible.value = false
+		navVisible.value = false
+		// 让出状态栏高度，再额外留一点间距
+		webTopGap.value = statusBarHeight.value + 12
 	}
 
 	function goBack() {
@@ -182,6 +202,10 @@
 		font-size: 20px;
 		font-weight: bold;
 		color: #1f2329;
+	}
+
+	.web-top-gap {
+		background-color: #ffffff;
 	}
 
 	.webview {
