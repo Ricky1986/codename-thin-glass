@@ -32,8 +32,8 @@
 			<view class="menu-item" @click="enterFullscreenGap">
 				<text class="menu-item-text">全屏模式2</text>
 			</view>
-			<view class="menu-item" @click="closeMenu">
-				<text class="menu-item-text">菜单项3</text>
+			<view class="menu-item" @click="enterFullscreenBlackGap">
+				<text class="menu-item-text">全屏模式3</text>
 			</view>
 		</view>
 
@@ -53,6 +53,8 @@
 	const navVisible = ref(true)
 	// 全屏模式下网页内容顶部留白（px）；0 表示不留白
 	const webTopGap = ref(0)
+	// 全屏模式下网页内容顶部留白的背景色
+	const webTopGapColor = ref('#f5f6fa')
 	// 仅远程网页（http/https）显示右上角悬浮按钮
 	const isRemote = ref(false)
 	// 内建帮助抽屉
@@ -80,10 +82,11 @@
 		}
 	})
 
-	// 全屏模式下网页内容顶部的留白高度
+	// 全屏模式下网页内容顶部的留白高度与背景色
 	const webTopGapStyle = computed(() => {
 		return {
-			height: webTopGap.value + 'px'
+			height: webTopGap.value + 'px',
+			backgroundColor: webTopGapColor.value
 		}
 	})
 
@@ -100,6 +103,7 @@
 		menuVisible.value = false
 		navVisible.value = false
 		webTopGap.value = 0
+		webTopGapColor.value = '#f5f6fa'
 	}
 
 	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距
@@ -108,6 +112,15 @@
 		navVisible.value = false
 		// 让出状态栏高度，再额外留一点间距
 		webTopGap.value = statusBarHeight.value + 12
+		webTopGapColor.value = '#f5f6fa'
+	}
+
+	// 全屏模式3：与模式2 相同，但顶部留白背景为黑色
+	function enterFullscreenBlackGap() {
+		menuVisible.value = false
+		navVisible.value = false
+		webTopGap.value = statusBarHeight.value + 12
+		webTopGapColor.value = '#000000'
 	}
 
 	function goBack() {

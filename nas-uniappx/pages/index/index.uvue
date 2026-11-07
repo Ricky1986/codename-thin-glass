@@ -18,6 +18,7 @@
 		</view>
 
 		<view class="tips">
+			<text class="tip" @click="fill('http://josephbee.cn')">JosephBee</text>
 			<text class="tip" @click="fill('https://www.dcloud.io')">DCloud 官网</text>
 			<text class="tip" @click="fill('https://uniapp.dcloud.net.cn')">uni-app 文档</text>
 		</view>

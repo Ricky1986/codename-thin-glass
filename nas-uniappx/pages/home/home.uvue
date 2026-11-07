@@ -35,6 +35,15 @@
 		<view class="section">
 			<text class="section-title">常用网站</text>
 			<view class="grid-row">
+				<view class="tile" @click="openUrl('http://josephbee.cn')">
+					<view class="tile-badge">
+						<text class="tile-badge-text">J</text>
+					</view>
+					<text class="tile-title">JosephBee</text>
+					<text class="tile-sub">josephbee.cn</text>
+				</view>
+			</view>
+			<view class="grid-row grid-row-next">
 				<view class="tile tile-left" @click="openUrl('https://www.dcloud.io')">
 					<view class="tile-badge">
 						<text class="tile-badge-text">D</text>
