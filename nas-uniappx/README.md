@@ -66,7 +66,7 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 - 首页提供「内置首页」「浏览器设置」入口；内置首页里同样带地址栏和常用网站快捷方式
 - 网页由 `web-view` 组件承载，导航栏标题显示去掉协议后的网址
 - 网页页右上角「...」按钮弹出悬浮菜单，包含菜单项1 / 菜单项2 / 菜单项3（暂未实现具体功能），点击菜单外区域关闭
-- 打开远程网页（http/https）时，网页内容右上角悬浮一个 `☆` 按钮，按需求点击不触发任何操作（内置本地页面不显示）
+- 打开远程网页（http/https）时，网页内容右上角悬浮一个 `☆` 按钮，点击会从底部弹出内建帮助抽屉（抽屉与首页「打开内置浏览器」共用 `components/help-drawer` 组件；内置本地页面不显示该按钮）
 - 首页「短视频流演示」进入竖滑视频流：`swiper vertical` 上下翻页，一屏一个视频，自动播放/暂停切换，带评论面板
 - 视频列表与 `nas-web/app/videos`、`nas-web/app/h5_video` 同源，来自后端视频列表接口；服务地址在 `pages/feed/feed.uvue` 顶部的 `API_BASE` 常量里配置（线上旧版本用 `https://www.class4ever.com/videos/list`，新版本部署后改为 `/api/videos/list`；本地开发用 `http://localhost:9527/api/videos/list`）
 

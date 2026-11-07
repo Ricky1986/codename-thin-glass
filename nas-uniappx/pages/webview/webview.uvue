@@ -34,16 +34,23 @@
 				<text class="menu-item-text">菜单项3</text>
 			</view>
 		</view>
+
+		<!-- 底部抽屉：内建帮助页 -->
+		<help-drawer :show="helpVisible" @close="closeHelp"></help-drawer>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
+
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	const menuVisible = ref(false)
 	// 仅远程网页（http/https）显示右上角悬浮按钮
 	const isRemote = ref(false)
+	// 内建帮助抽屉
+	const helpVisible = ref(false)
 
 	const navStyle = computed(() => {
 		return {
@@ -79,8 +86,13 @@
 		uni.navigateBack()
 	}
 
-	// 悬浮按钮：按需求点击不触发任何操作
+	// 悬浮按钮：点击弹出内建帮助抽屉
 	function onFloatTap() {
+		helpVisible.value = true
+	}
+
+	function closeHelp() {
+		helpVisible.value = false
 	}
 
 	onLoad((options: OnLoadOptions) => {
