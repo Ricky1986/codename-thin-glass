@@ -16,6 +16,8 @@
 
 		<web-view class="webview" :src="pageUrl"></web-view>
 
+		<view class="web-bottom-gap" :style="webBottomGapStyle"></view>
+
 		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
 		<view v-if="isRemote" class="float-btn" :style="floatBtnStyle" @click="onFloatTap">
 			<text class="float-btn-text">☆</text>
@@ -38,11 +40,12 @@
 		</view>
 
 		<!-- 底部抽屉：内建帮助页 -->
-		<help-drawer :show="helpVisible" @close="closeHelp"></help-drawer>
+		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 
 	const pageUrl = ref('')
@@ -59,6 +62,10 @@
 	const isRemote = ref(false)
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
+	// 抽屉正在收起动画中（等 afterleave 收尾）
+	const helpClosing = ref(false)
+	// 收起动画期间又请求打开，待 afterleave 后重新打开
+	const helpReopen = ref(false)
 
 	const navStyle = computed(() => {
 		return {
@@ -90,6 +97,16 @@
 		}
 	})
 
+	// 全屏模式下网页内容底部的留白高度与背景色
+	// 与模式对应：模式2（顶部留白为浅色）时底部留出间距；模式1/模式3 不留白
+	const webBottomGapStyle = computed(() => {
+		const gap = (webTopGap.value > 0 && webTopGapColor.value === '#f5f6fa') ? 12 : 0
+		return {
+			height: gap + 'px',
+			backgroundColor: webTopGapColor.value
+		}
+	})
+
 	function toggleMenu() {
 		menuVisible.value = !menuVisible.value
 	}
@@ -106,7 +123,7 @@
 		webTopGapColor.value = '#f5f6fa'
 	}
 
-	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距
+	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距，底部也留一点间距
 	function enterFullscreenGap() {
 		menuVisible.value = false
 		navVisible.value = false
@@ -128,12 +145,36 @@
 	}
 
 	// 悬浮按钮：点击弹出内建帮助抽屉
+	// 抽屉真正打开时按钮会被 page-container 遮罩挡住，能点到就说明抽屉未显示，
+	// 此时 helpVisible/helpClosing 仍可能为 true（收起动画未结束），直接赋 true 不会触发变化，
+	// 故统一登记为“关闭后重新打开”，在 afterleave 里收尾后重开，避免点击无效
 	function onFloatTap() {
+		if (helpVisible.value || helpClosing.value) {
+			helpReopen.value = true
+			return
+		}
 		helpVisible.value = true
 	}
 
+	// 主动关闭（点击抽屉内 ✕）
 	function closeHelp() {
+		if (!helpVisible.value || helpClosing.value) {
+			return
+		}
+		helpClosing.value = true
 		helpVisible.value = false
+	}
+
+	// page-container 离场动画结束（下滑/遮罩/主动关闭都会走到这里）后统一收尾
+	function onDrawerAfterLeave() {
+		helpClosing.value = false
+		helpVisible.value = false
+		if (helpReopen.value) {
+			helpReopen.value = false
+			nextTick(() => {
+				helpVisible.value = true
+			})
+		}
 	}
 
 	onLoad((options: OnLoadOptions) => {
@@ -218,6 +259,10 @@
 	}
 
 	.web-top-gap {
+		background-color: #f5f6fa;
+	}
+
+	.web-bottom-gap {
 		background-color: #f5f6fa;
 	}
 

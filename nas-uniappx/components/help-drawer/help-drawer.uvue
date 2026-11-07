@@ -34,6 +34,7 @@
 
 	const emit = defineEmits<{
 		close: []
+		afterleave: []
 	}>()
 
 	// 打开过一次后再创建 web-view，避免常驻占用
@@ -64,9 +65,9 @@
 		emit('close')
 	}
 
-	// 下滑关闭或关闭动画结束后同步关闭状态
+	// 关闭动画结束后通知父组件（下滑/遮罩/主动关闭都会触发）
 	function onAfterLeave() {
-		emit('close')
+		emit('afterleave')
 	}
 </script>
 
