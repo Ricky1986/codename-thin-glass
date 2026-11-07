@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<view class="nav" :style="navStyle">
+		<view v-if="navVisible" class="nav" :style="navStyle">
 			<view class="nav-bar">
 				<view class="nav-btn" @click="goBack">
 					<text class="back-icon">‹</text>
@@ -24,8 +24,8 @@
 
 		<!-- 用 position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
-			<view class="menu-item" @click="closeMenu">
-				<text class="menu-item-text">菜单项1</text>
+			<view class="menu-item" @click="hideTitleBar">
+				<text class="menu-item-text">隐藏标题栏</text>
 			</view>
 			<view class="menu-item" @click="closeMenu">
 				<text class="menu-item-text">菜单项2</text>
@@ -47,6 +47,8 @@
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	const menuVisible = ref(false)
+	// 标题栏是否显示；每次打开页面重新初始化为 true
+	const navVisible = ref(true)
 	// 仅远程网页（http/https）显示右上角悬浮按钮
 	const isRemote = ref(false)
 	// 内建帮助抽屉
@@ -58,10 +60,10 @@
 		}
 	})
 
-	// 悬浮按钮贴在导航栏右下角、网页内容的右上方
+	// 悬浮按钮贴在导航栏右下角、网页内容的右上方（标题栏隐藏时上移）
 	const floatBtnStyle = computed(() => {
 		return {
-			top: (statusBarHeight.value + 44 + 8) + 'px',
+			top: (statusBarHeight.value + (navVisible.value ? 44 : 0) + 8) + 'px',
 			right: '10px'
 		}
 	})
@@ -80,6 +82,12 @@
 
 	function closeMenu() {
 		menuVisible.value = false
+	}
+
+	// 隐藏标题栏；不持久化，重新打开页面时恢复显示
+	function hideTitleBar() {
+		menuVisible.value = false
+		navVisible.value = false
 	}
 
 	function goBack() {
