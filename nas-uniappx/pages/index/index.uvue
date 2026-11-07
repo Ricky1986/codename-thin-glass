@@ -22,6 +22,8 @@
 			<text class="tip" @click="fill('https://uniapp.dcloud.net.cn')">uni-app 文档</text>
 		</view>
 
+		<button class="drawer-btn" @click="openHelpDrawer">打开内置浏览器</button>
+
 		<view class="entry" @click="openFeed">
 			<view class="entry-main">
 				<text class="entry-title">短视频流演示</text>
@@ -53,11 +55,67 @@
 			</view>
 			<text class="entry-arrow">›</text>
 		</view>
+
+		<!-- 底部抽屉：里面是一个 web-view 浏览器，打开内置帮助页 -->
+		<page-container
+			:show="drawerVisible"
+			position="bottom"
+			:round="true"
+			:overlay="true"
+			:close-on-slide-down="true"
+			@afterleave="onDrawerAfterLeave"
+		>
+			<view v-if="drawerMounted" class="drawer" :style="drawerStyle">
+				<view class="drawer-bar">
+					<view class="drawer-dots">
+						<view class="drawer-dot drawer-dot-red"></view>
+						<view class="drawer-dot drawer-dot-yellow"></view>
+						<view class="drawer-dot drawer-dot-green"></view>
+					</view>
+					<view class="drawer-url">
+						<text class="drawer-url-text">chrome://help</text>
+					</view>
+					<view class="drawer-close" @click="closeHelpDrawer">
+						<text class="drawer-close-text">✕</text>
+					</view>
+				</view>
+				<web-view class="drawer-webview" src="/hybrid/html/help.html"></web-view>
+			</view>
+		</page-container>
 	</view>
 </template>
 
 <script setup lang="ts">
 	const url = ref('')
+
+	const drawerVisible = ref(false)
+	const drawerMounted = ref(false)
+	const drawerHeight = ref(360)
+
+	// 抽屉高度取屏幕高度的 72%，留出上方可见区域
+	const drawerStyle = computed(() => {
+		return {
+			height: drawerHeight.value + 'px'
+		}
+	})
+
+	onLoad(() => {
+		drawerHeight.value = Math.round(uni.getWindowInfo().windowHeight * 0.72)
+	})
+
+	function openHelpDrawer() {
+		drawerMounted.value = true
+		drawerVisible.value = true
+	}
+
+	function closeHelpDrawer() {
+		drawerVisible.value = false
+	}
+
+	// 下滑关闭或关闭动画结束后，把 show 状态同步回来
+	function onDrawerAfterLeave() {
+		drawerVisible.value = false
+	}
 
 	function fill(target: string) {
 		url.value = target
@@ -247,5 +305,87 @@
 	.entry-arrow {
 		font-size: 24px;
 		color: #c0c4cc;
+	}
+
+	.drawer-btn {
+		margin-top: 24px;
+		height: 48px;
+		font-size: 15px;
+		background-color: #2f6bff;
+		color: #ffffff;
+		border-radius: 10px;
+	}
+
+	.drawer {
+		width: 100%;
+		flex-direction: column;
+		background-color: #ffffff;
+	}
+
+	.drawer-bar {
+		height: 44px;
+		flex-direction: row;
+		align-items: center;
+		padding-left: 14px;
+		padding-right: 10px;
+		border-bottom: 1px solid #e5e6eb;
+	}
+
+	.drawer-dots {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.drawer-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 5px;
+		margin-right: 6px;
+	}
+
+	.drawer-dot-red {
+		background-color: #ff5f57;
+	}
+
+	.drawer-dot-yellow {
+		background-color: #febc2e;
+	}
+
+	.drawer-dot-green {
+		background-color: #28c840;
+	}
+
+	.drawer-url {
+		flex: 1;
+		height: 28px;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+		margin-right: 8px;
+		padding-left: 12px;
+		padding-right: 12px;
+		background-color: #f5f6f8;
+		border-radius: 14px;
+	}
+
+	.drawer-url-text {
+		font-size: 12px;
+		color: #8a919f;
+	}
+
+	.drawer-close {
+		width: 30px;
+		height: 30px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.drawer-close-text {
+		font-size: 16px;
+		color: #8a919f;
+	}
+
+	.drawer-webview {
+		flex: 1;
 	}
 </style>
