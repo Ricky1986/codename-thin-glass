@@ -205,7 +205,7 @@
 	}
 
 	.web-top-gap {
-		background-color: #ffffff;
+		background-color: #f5f6fa;
 	}
 
 	.webview {
