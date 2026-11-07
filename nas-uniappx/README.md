@@ -61,6 +61,7 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 - 内置页面：地址栏输入 `chrome://newtab`（或 `chrome://home`）打开新标签页，输入 `chrome://settings` 打开设置页；也兼容 `nas://home`、`nas://settings` 别名
 - 内置页面由原生 `.uvue` 页面实现（`pages/home`、`pages/settings`），不联网也能打开，也不依赖 `/hybrid/html` 本地 HTML
 - 内置 HTML 页：地址栏输入 `chrome://help`（或 `nas://help`）打开打包进 App 的本地网页 `hybrid/html/help.html`，由 `web-view` 承载，同样不联网；首页、内置首页和设置页都提供了入口
+- 帮助页底部有「打开浏览器设置」按钮，点击后通过 `hybrid/html/uni.webview.1.5.5.js` 提供的 JS 桥调用 `uni.webView.navigateTo` 跳转到 `chrome://settings` 设置页
 - 首页「打开内置浏览器」按钮：点击后从底部弹出一个抽屉（`page-container`，`position="bottom"`，支持下滑关闭），抽屉里是一个带 mini 地址栏的 `web-view` 浏览器，加载的就是内置帮助页 `hybrid/html/help.html`
 - 首页提供「内置首页」「浏览器设置」入口；内置首页里同样带地址栏和常用网站快捷方式
 - 网页由 `web-view` 组件承载，导航栏标题显示去掉协议后的网址
