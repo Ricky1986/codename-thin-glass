@@ -11,6 +11,8 @@
 
 		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
+		<view v-if="webBottomGap > 0" class="web-bottom-gap" :style="webBottomGapStyle"></view>
+
 		<!-- 全屏模式1/2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
 		<nav-actions
 			v-if="navFloatVisible"
@@ -77,13 +79,15 @@
 	// 是否显示底部地址栏；读取本地存储 show_bottom_bar
 	const showBottomBar = ref(getShowBottomBar())
 	const menuVisible = ref(false)
-	// 标题栏是否显示；默认进入全屏模式1（隐藏标题栏，网页铺满整屏）
+	// 标题栏是否显示；默认进入全屏模式3（隐藏标题栏，顶部留白背景黑色）
 	const navVisible = ref(false)
-	// 全屏模式下网页内容顶部留白（px）；0 表示不留�?
+	// 全屏模式下网页内容顶部留白（px）；默认让出状态栏高度并额外留一点间距
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
-	const webTopGapColor = ref('#f5f6fa')
-	// 全屏模式下操作按钮悬浮在右上角；默认与全屏模式1 一致
+	const webTopGapColor = ref('#000000')
+	// 全屏模式下网页内容底部留白（px）；0 表示不留白，背景色与顶部留白一致
+	const webBottomGap = ref(0)
+	// 全屏模式下操作按钮悬浮在右上角；默认与全屏模式3 一致
 	const navFloatVisible = ref(true)
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
@@ -110,6 +114,14 @@
 	const webTopGapStyle = computed(() => {
 		return {
 			height: webTopGap.value + 'px',
+			backgroundColor: webTopGapColor.value
+		}
+	})
+
+	// 全屏模式下网页内容底部的留白高度与背景色（与顶部留白保持一致）
+	const webBottomGapStyle = computed(() => {
+		return {
+			height: webBottomGap.value + 'px',
 			backgroundColor: webTopGapColor.value
 		}
 	})
@@ -204,6 +216,7 @@
 		navFloatVisible.value = false
 		webTopGap.value = 0
 		webTopGapColor.value = '#f5f6fa'
+		webBottomGap.value = 0
 	}
 
 	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显�?
@@ -214,6 +227,7 @@
 		navFloatVisible.value = true
 		webTopGap.value = 0
 		webTopGapColor.value = '#f5f6fa'
+		webBottomGap.value = 0
 	}
 
 	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距，底部也留一点间�?
@@ -225,6 +239,7 @@
 		// 让出状态栏高度，再额外留一点间�?
 		webTopGap.value = statusBarHeight.value + 12
 		webTopGapColor.value = '#f5f6fa'
+		webBottomGap.value = 0
 	}
 
 	// 全屏模式3：与模式2 相同，但顶部留白背景为黑�?
@@ -233,8 +248,10 @@
 		navVisible.value = false
 		// 标题栏隐藏，但操作按钮悬浮在右上角
 		navFloatVisible.value = true
-		webTopGap.value = statusBarHeight.value + 12
+		webTopGap.value = statusBarHeight.value
 		webTopGapColor.value = '#000000'
+		// 底部补充一点距离，让出手势条高度
+		webBottomGap.value = safeAreaBottom.value
 	}
 
 	// 打开内建帮助抽屉
@@ -275,6 +292,9 @@
 		const info = uni.getWindowInfo()
 		statusBarHeight.value = info.statusBarHeight
 		safeAreaBottom.value = info.safeAreaInsets.bottom
+
+		// 默认进入全屏模式3（依赖状态栏高度，故在拿到高度后应用）
+		enterFullscreenBlackGap()
 
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
@@ -347,6 +367,10 @@
 
 	.web-top-gap {
 		background-color: #f5f6fa;
+	}
+
+	.web-bottom-gap {
+		background-color: #000000;
 	}
 
 	.address-bar {
