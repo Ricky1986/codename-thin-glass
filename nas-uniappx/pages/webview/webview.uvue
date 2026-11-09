@@ -67,7 +67,7 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar } from '@/utils/storage'
+	import { getShowBottomBar, getHomeUrl } from '@/utils/storage'
 
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
@@ -175,6 +175,31 @@
 		pageUrl.value = target
 		pageTitle.value = title
 		addressInput.value = target
+	}
+
+	// 加载设置页配置的主页地址；支持内置页面与普通网址
+	function loadHomeUrl() {
+		const home = getHomeUrl()
+
+		const internal = resolveInternal(home)
+		if (internal.length > 0) {
+			uni.reLaunch({
+				url: internal
+			})
+			return
+		}
+
+		const hybrid = resolveHybrid(home)
+		if (hybrid.length > 0) {
+			loadUrl(hybrid, '内置页面')
+			return
+		}
+
+		let target = home
+		if (!target.startsWith('http://') && !target.startsWith('https://')) {
+			target = 'https://' + target
+		}
+		loadUrl(target, target.replace('https://', '').replace('http://', ''))
 	}
 
 	function submitAddress() {
@@ -298,8 +323,8 @@
 
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
-			// 作为 App 默认首页启动时没�?url，加载默认首�?
-			loadUrl('http://josephbee.cn', 'josephbee.cn')
+			// 作为 App 默认首页启动时没有 url，加载设置页配置的主页地址
+			loadHomeUrl()
 			return
 		}
 

@@ -56,7 +56,7 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 
 ## 功能
 
-- App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时默认加载 `http://josephbee.cn`
+- App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时加载「设置 → 浏览器 → 主页地址」配置的网址（未配置时默认 `http://josephbee.cn`）
 - `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://index`、`nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面，输入 `nas://help` 则在当前页加载内置帮助页
 - 浏览器页（`pages/index`）地址栏输入网址，回车或点「打开」进入网页
 - 未写协议时自动补 `https://`

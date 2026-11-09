@@ -21,16 +21,39 @@
 					<switch :checked="showBottomBar" @change="onBottomBarChange"></switch>
 				</view>
 			</view>
+
+			<text class="group-title">浏览器</text>
+			<view class="card">
+				<view class="row-col">
+					<view class="row-main">
+						<text class="row-title">主页地址</text>
+						<text class="row-sub">打开浏览器页时默认加载的网址</text>
+					</view>
+					<input
+						class="row-input"
+						v-model="homeUrlInput"
+						type="text"
+						confirm-type="done"
+						placeholder="例如 josephbee.cn"
+						@confirm="onHomeUrlBlur"
+						@blur="onHomeUrlBlur"
+					/>
+				</view>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { getShowBottomBar, setShowBottomBar } from '@/utils/storage'
+	import { getShowBottomBar, setShowBottomBar, getHomeUrl, setHomeUrl } from '@/utils/storage'
 
 	const statusBarHeight = ref(0)
 	// 是否显示浏览器页底部地址栏
 	const showBottomBar = ref(getShowBottomBar())
+	// 主页地址输入框内容
+	const homeUrlInput = ref(getHomeUrl())
+	// 已保存的主页地址，用于判断是否需要写存储
+	const savedHomeUrl = ref(getHomeUrl())
 
 	const navStyle = computed(() => {
 		return {
@@ -41,6 +64,9 @@
 	onLoad(() => {
 		// 自定义导航栏需要自己让出状态栏高度
 		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
+		// 重新读取存储，确保展示最新值
+		homeUrlInput.value = getHomeUrl()
+		savedHomeUrl.value = homeUrlInput.value
 	})
 
 	function goBack() {
@@ -52,6 +78,37 @@
 		const value = event.detail.value
 		showBottomBar.value = value
 		setShowBottomBar(value)
+	}
+
+	// 规范化主页地址：内置地址原样保留，普通网址没写协议时补 https
+	function normalizeHomeUrl(input: string): string {
+		const url = input.trim()
+		if (url.length === 0) {
+			return ''
+		}
+		if (url.startsWith('nas://') || url.startsWith('/hybrid/')) {
+			return url
+		}
+		if (!url.startsWith('http://') && !url.startsWith('https://')) {
+			return 'https://' + url
+		}
+		return url
+	}
+
+	// 失焦或确认时保存主页地址；输入空串则恢复默认
+	function onHomeUrlBlur() {
+		const value = normalizeHomeUrl(homeUrlInput.value)
+		homeUrlInput.value = value
+		if (value === savedHomeUrl.value) {
+			return
+		}
+		setHomeUrl(value)
+		savedHomeUrl.value = getHomeUrl()
+		homeUrlInput.value = savedHomeUrl.value
+		uni.showToast({
+			title: '主页地址已保存',
+			icon: 'none'
+		})
 	}
 </script>
 
@@ -125,6 +182,23 @@
 	.row-main {
 		flex: 1;
 		flex-direction: column;
+	}
+
+	.row-col {
+		flex-direction: column;
+		padding-top: 14px;
+		padding-bottom: 14px;
+	}
+
+	.row-input {
+		margin-top: 10px;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+		font-size: 14px;
+		color: #1f2329;
+		background-color: #f5f6f8;
+		border-radius: 8px;
 	}
 
 	.row-title {
