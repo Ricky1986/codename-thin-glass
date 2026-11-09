@@ -4,10 +4,8 @@
 		<view :class="actionClass" @click="onHelp">
 			<text class="nav-more-text">···</text>
 		</view>
-		<view :class="actionClass">
-			<view class="nav-close-ring">
-				<view class="nav-close-dot"></view>
-			</view>
+		<view :class="actionClass" @click="onHome">
+			<text class="nav-home-text">主页</text>
 		</view>
 	</view>
 </template>
@@ -22,6 +20,7 @@
 
 	const emit = defineEmits<{
 		help: []
+		home: []
 	}>()
 
 	const isFloat = computed((): boolean => {
@@ -49,6 +48,10 @@
 
 	function onHelp() {
 		emit('help')
+	}
+
+	function onHome() {
+		emit('home')
 	}
 </script>
 
@@ -114,19 +117,8 @@
 		color: #1f2329;
 	}
 
-	.nav-close-ring {
-		width: 18px;
-		height: 18px;
-		border: 1px solid #1f2329;
-		border-radius: 9px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.nav-close-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 3px;
-		background-color: #1f2329;
+	.nav-home-text {
+		font-size: 12px;
+		color: #1f2329;
 	}
 </style>

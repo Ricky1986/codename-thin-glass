@@ -3,13 +3,20 @@
 		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
 				<text class="nav-title">{{ pageTitle }}</text>
-				<nav-actions mode="bar" @help="openHelp"></nav-actions>
+				<nav-actions mode="bar" @help="openHelp" @home="goHome"></nav-actions>
 			</view>
 		</view>
 
 		<view v-if="webTopGap > 0" class="web-top-gap" :style="webTopGapStyle"></view>
 
-		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
+		<web-view
+			id="main-webview"
+			v-if="pageUrl.length > 0"
+			class="webview"
+			:src="pageUrl"
+			android-nested-scroll="none"
+			@load="onWebviewLoad"
+		></web-view>
 
 		<view v-if="webBottomGap > 0" class="web-bottom-gap" :style="webBottomGapStyle"></view>
 
@@ -20,6 +27,7 @@
 			:top="statusBarHeight + 8"
 			:right="10"
 			@help="openHelp"
+			@home="goHome"
 		></nav-actions>
 
 		<!-- 底部地址�?-->
@@ -70,6 +78,8 @@
 	import { getShowBottomBar, getHomeUrl } from '@/utils/storage'
 
 	const pageUrl = ref('')
+	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
+	const currentUrl = ref('')
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	// 底部地址栏输入内�?
@@ -172,13 +182,35 @@
 
 	// 在当前页内切换网页地址
 	function loadUrl(target: string, title: string) {
+		if (target === pageUrl.value && target.length > 0) {
+			// src 未变化时 web-view 不会重新加载，先销毁再重建以强制加载
+			pageUrl.value = ''
+			nextTick(() => {
+				loadUrl(target, title)
+			})
+			return
+		}
 		pageUrl.value = target
+		currentUrl.value = target
 		pageTitle.value = title
 		addressInput.value = target
 	}
 
-	// 加载设置页配置的主页地址；支持内置页面与普通网址
-	function loadHomeUrl() {
+	// 网页加载完成后同步实际地址（站内跳转不改动 src，需按真实 URL 识别当前页面）
+	function onWebviewLoad(event: UniWebViewLoadEvent) {
+		const url = event.detail.src
+		if (url == null || url.length === 0) {
+			return
+		}
+		currentUrl.value = url
+		addressInput.value = url
+		if (url.startsWith('http://') || url.startsWith('https://')) {
+			pageTitle.value = url.replace('https://', '').replace('http://', '')
+		}
+	}
+
+	// 加载设置页配置的主页地址；forceReload 为 true 时即使地址相同也重新加载
+	function loadHomeUrl(forceReload: boolean = false) {
 		const home = getHomeUrl()
 
 		const internal = resolveInternal(home)
@@ -190,16 +222,39 @@
 		}
 
 		const hybrid = resolveHybrid(home)
-		if (hybrid.length > 0) {
-			loadUrl(hybrid, '内置页面')
+		let target = hybrid
+		if (target.length === 0) {
+			target = home
+			if (!target.startsWith('http://') && !target.startsWith('https://')) {
+				target = 'https://' + target
+			}
+		}
+		const title = hybrid.length > 0 ? '内置页面' : target.replace('https://', '').replace('http://', '')
+
+		if (target === currentUrl.value) {
+			// 当前就在主页：强制刷新，保证点击主页按钮一定有加载动作
+			addressInput.value = target
+			if (forceReload) {
+				reloadWebview()
+			}
 			return
 		}
 
-		let target = home
-		if (!target.startsWith('http://') && !target.startsWith('https://')) {
-			target = 'https://' + target
+		loadUrl(target, title)
+	}
+
+	// 重新加载当前 web-view
+	function reloadWebview() {
+		const context = uni.createWebViewContext('main-webview')
+		if (context != null) {
+			context.reload()
 		}
-		loadUrl(target, target.replace('https://', '').replace('http://', ''))
+	}
+
+	// 点击主页按钮：回到设置页配置的主页地址并刷新
+	function goHome() {
+		menuVisible.value = false
+		loadHomeUrl(true)
 	}
 
 	function submitAddress() {
@@ -336,6 +391,7 @@
 		}
 
 		pageUrl.value = target
+		currentUrl.value = target
 		addressInput.value = target
 
 		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
