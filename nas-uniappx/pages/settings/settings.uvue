@@ -24,6 +24,14 @@
 					</view>
 					<text class="row-value">打开 ›</text>
 				</view>
+				<view class="divider"></view>
+				<view class="row">
+					<view class="row-main">
+						<text class="row-title">显示底部地址栏</text>
+						<text class="row-sub">浏览器页底部地址栏的显示开关</text>
+					</view>
+					<switch :checked="showBottomBar" @change="onBottomBarChange"></switch>
+				</view>
 			</view>
 
 			<text class="group-title">内置页面</text>
@@ -69,7 +77,11 @@
 </template>
 
 <script setup lang="ts">
+	import { getShowBottomBar, setShowBottomBar } from '@/utils/storage'
+
 	const statusBarHeight = ref(0)
+	// 是否显示浏览器页底部地址栏
+	const showBottomBar = ref(getShowBottomBar())
 
 	const navStyle = computed(() => {
 		return {
@@ -84,6 +96,13 @@
 
 	function goBack() {
 		uni.navigateBack()
+	}
+
+	// 切换浏览器页底部地址栏显示
+	function onBottomBarChange(event: UniSwitchChangeEvent) {
+		const value = event.detail.value
+		showBottomBar.value = value
+		setShowBottomBar(value)
 	}
 
 	function openFeed() {

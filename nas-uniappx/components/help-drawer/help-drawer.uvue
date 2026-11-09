@@ -22,14 +22,12 @@
 					<text class="drawer-close-text">✕</text>
 				</view>
 			</view>
-			<web-view class="drawer-webview" :src="webSrc" @message="onWebViewMessage"></web-view>
+			<web-view class="drawer-webview" src="/hybrid/html/help.html"></web-view>
 		</view>
 	</page-container>
 </template>
 
 <script setup lang="ts">
-	import { getShowBottomBar, setShowBottomBar } from '@/utils/storage'
-
 	const props = defineProps<{
 		show: boolean
 	}>()
@@ -37,14 +35,11 @@
 	const emit = defineEmits<{
 		close: []
 		afterleave: []
-		bottomBarChange: [value: boolean]
 	}>()
 
 	// 打开过一次后再创建 web-view，避免常驻占用
 	const mounted = ref(false)
 	const height = ref(0)
-	// 帮助页地址：带上 show_bottom_bar 当前值，供网页显示开关状态
-	const webSrc = ref('')
 
 	const drawerStyle = computed(() => {
 		return {
@@ -60,9 +55,6 @@
 	}
 
 	watch((): boolean => props.show, (val: boolean) => {
-		if (val && !mounted.value) {
-			webSrc.value = '/hybrid/html/help.html?show_bottom_bar=' + (getShowBottomBar() ? '1' : '0')
-		}
 		if (val) {
 			mounted.value = true
 			ensureHeight()
@@ -76,20 +68,6 @@
 	// 关闭动画结束后通知父组件（下滑/遮罩/主动关闭都会触发）
 	function onAfterLeave() {
 		emit('afterleave')
-	}
-
-	// 帮助页通过 uni.webView.postMessage 发来的消息：修改 show_bottom_bar
-	function onWebViewMessage(event: UniWebViewMessageEvent) {
-		const list = event.detail.data
-		for (let i = 0; i < list.length; i++) {
-			const item = list[i]
-			const key = item['key']
-			if (key == 'show_bottom_bar') {
-				const value = item['value'] as boolean
-				setShowBottomBar(value)
-				emit('bottomBarChange', value)
-			}
-		}
 	}
 </script>
 

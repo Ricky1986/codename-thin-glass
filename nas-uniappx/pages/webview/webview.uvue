@@ -9,7 +9,7 @@
 
 		<view v-if="webTopGap > 0" class="web-top-gap" :style="webTopGapStyle"></view>
 
-		<web-view v-if="webSrc.length > 0" class="webview" :src="webSrc" android-nested-scroll="none" @message="onWebViewMessage"></web-view>
+		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
 		<!-- 全屏模式1/2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
 		<nav-actions
@@ -57,7 +57,7 @@
 		</view>
 
 		<!-- 底部抽屉：内建帮助页 -->
-		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave" @bottomBarChange="onBottomBarChange"></help-drawer>
+		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
 	</view>
 </template>
 
@@ -65,7 +65,7 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar, setShowBottomBar } from '@/utils/storage'
+	import { getShowBottomBar } from '@/utils/storage'
 
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
@@ -98,19 +98,7 @@
 		}
 	})
 
-	// 当前 web-view 的 src；内建帮助页会带上 show_bottom_bar 当前值，供网页显示开关状态
-	const webSrc = ref('')
-
-	// 内建帮助页地址 -> 实际加载地址：附加 show_bottom_bar 参数
-	function buildWebSrc(target: string): string {
-		if (target.startsWith('/hybrid/html/help.html')) {
-			const flag = getShowBottomBar() ? '1' : '0'
-			return '/hybrid/html/help.html?show_bottom_bar=' + flag
-		}
-		return target
-	}
-
-	// 菜单从底部地址栏上方弹�?
+	// 菜单从底部地址栏上方弹出
 	const menuStyle = computed(() => {
 		return {
 			bottom: (safeAreaBottom.value + 8 + 40 + 4) + 'px',
@@ -173,7 +161,6 @@
 	// 在当前页内切换网页地址
 	function loadUrl(target: string, title: string) {
 		pageUrl.value = target
-		webSrc.value = buildWebSrc(target)
 		pageTitle.value = title
 		addressInput.value = target
 	}
@@ -283,25 +270,6 @@
 		}
 	}
 
-	// 内建帮助页通过 uni.webView.postMessage 发来的消息：修改 show_bottom_bar
-	function onWebViewMessage(event: UniWebViewMessageEvent) {
-		const list = event.detail.data
-		for (let i = 0; i < list.length; i++) {
-			const item = list[i]
-			const key = item['key']
-			if (key == 'show_bottom_bar') {
-				const value = item['value'] as boolean
-				showBottomBar.value = value
-				setShowBottomBar(value)
-			}
-		}
-	}
-
-	// 抽屉里的帮助页切换底部地址栏显示
-	function onBottomBarChange(value: boolean) {
-		showBottomBar.value = value
-	}
-
 	onLoad((options: OnLoadOptions) => {
 		// 自定义导航栏需要自己让出状态栏高度
 		const info = uni.getWindowInfo()
@@ -323,7 +291,6 @@
 		}
 
 		pageUrl.value = target
-		webSrc.value = buildWebSrc(target)
 		addressInput.value = target
 
 		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
@@ -341,6 +308,11 @@
 		} else {
 			pageTitle.value = target.replace('https://', '').replace('http://', '')
 		}
+	})
+
+	// 从设置页返回时重新读取，确保底部地址栏显隐与设置一致
+	onPageShow(() => {
+		showBottomBar.value = getShowBottomBar()
 	})
 </script>
 
