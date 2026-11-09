@@ -6,8 +6,17 @@
 					<text class="back-icon">‹</text>
 				</view>
 				<text class="nav-title">{{ pageTitle }}</text>
-				<view class="nav-btn" @click="toggleMenu">
-					<text class="menu-dots">...</text>
+				<view class="nav-actions">
+					<view class="nav-frame"></view>
+					<view class="nav-divider"></view>
+					<view class="nav-action">
+						<text class="nav-more-text">···</text>
+					</view>
+					<view class="nav-action">
+						<view class="nav-close-ring">
+							<view class="nav-close-dot"></view>
+						</view>
+					</view>
 				</view>
 			</view>
 		</view>
@@ -28,8 +37,8 @@
 					@confirm="submitAddress"
 				/>
 			</view>
-			<view class="address-btn" @click="submitAddress">
-				<text class="address-btn-text">打开</text>
+			<view class="address-menu" @click="toggleMenu">
+				<text class="address-menu-text">...</text>
 			</view>
 		</view>
 
@@ -43,6 +52,9 @@
 
 		<!-- 用 position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
+			<view class="menu-item" @click="restoreDefaultMode">
+				<text class="menu-item-text">默认模式</text>
+			</view>
 			<view class="menu-item" @click="hideTitleBar">
 				<text class="menu-item-text">全屏模式1</text>
 			</view>
@@ -100,10 +112,10 @@
 		}
 	})
 
-	// 菜单紧贴导航栏右下角
+	// 菜单从底部地址栏上方弹出
 	const menuStyle = computed(() => {
 		return {
-			top: (statusBarHeight.value + 44 + 4) + 'px',
+			bottom: (safeAreaBottom.value + 8 + 40 + 4) + 'px',
 			right: '8px'
 		}
 	})
@@ -203,6 +215,14 @@
 		loadUrl(target, target.replace('https://', '').replace('http://', ''))
 	}
 
+	// 默认模式：恢复标题栏，网页内容不额外留白
+	function restoreDefaultMode() {
+		menuVisible.value = false
+		navVisible.value = true
+		webTopGap.value = 0
+		webTopGapColor.value = '#f5f6fa'
+	}
+
 	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显示
 	function hideTitleBar() {
 		menuVisible.value = false
@@ -273,7 +293,8 @@
 
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
-			// 作为 App 默认首页启动时没有 url，保持空白页
+			// 作为 App 默认首页启动时没有 url，加载默认首页
+			loadUrl('http://josephbee.cn', 'josephbee.cn')
 			return
 		}
 
@@ -347,10 +368,59 @@
 		text-align: center;
 	}
 
-	.menu-dots {
-		font-size: 20px;
+	.nav-actions {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		height: 44px;
+	}
+
+	.nav-frame {
+		position: absolute;
+		left: -2px;
+		right: -2px;
+		top: 7px;
+		bottom: 7px;
+		border: 1px solid #e5e6eb;
+		border-radius: 15px;
+	}
+
+	.nav-divider {
+		position: absolute;
+		left: 40px;
+		top: 14px;
+		bottom: 14px;
+		width: 1px;
+		background-color: #e5e6eb;
+	}
+
+	.nav-action {
+		width: 40px;
+		height: 44px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav-more-text {
+		font-size: 18px;
 		font-weight: bold;
 		color: #1f2329;
+	}
+
+	.nav-close-ring {
+		width: 14px;
+		height: 14px;
+		border: 1px solid #1f2329;
+		border-radius: 7px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav-close-dot {
+		width: 4px;
+		height: 4px;
+		border-radius: 2px;
+		background-color: #1f2329;
 	}
 
 	.web-top-gap {
@@ -384,20 +454,20 @@
 		color: #1f2329;
 	}
 
-	.address-btn {
+	.address-menu {
 		margin-left: 8px;
+		width: 40px;
 		height: 40px;
-		padding-left: 16px;
-		padding-right: 16px;
 		border-radius: 20px;
-		background-color: #2f6bff;
+		background-color: #f5f6f8;
 		align-items: center;
 		justify-content: center;
 	}
 
-	.address-btn-text {
-		font-size: 14px;
-		color: #ffffff;
+	.address-menu-text {
+		font-size: 18px;
+		font-weight: bold;
+		color: #1f2329;
 	}
 
 	.webview {

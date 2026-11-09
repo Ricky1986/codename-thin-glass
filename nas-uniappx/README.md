@@ -56,7 +56,7 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 
 ## 功能
 
-- App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时显示为空白页
+- App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时默认加载 `http://josephbee.cn`
 - `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面，输入 `nas://help` 则在当前页加载内置帮助页
 - 浏览器页（`pages/index`）地址栏输入网址，回车或点「打开」进入网页
 - 未写协议时自动补 `https://`
@@ -67,7 +67,7 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 - 浏览器页「打开内置浏览器」按钮：点击后从底部弹出一个抽屉（`page-container`，`position="bottom"`，支持下滑关闭），抽屉里是一个带 mini 地址栏的 `web-view` 浏览器，加载的就是内置帮助页 `hybrid/html/help.html`
 - 浏览器页提供「内置首页」「浏览器设置」入口；内置首页里同样带地址栏和常用网站快捷方式
 - 网页由 `web-view` 组件承载，导航栏标题显示去掉协议后的网址
-- 网页页右上角「...」按钮弹出悬浮菜单：菜单项1 为「隐藏标题栏」，点击后隐藏顶部标题栏（不持久化，重新打开页面恢复显示）；菜单项2 / 菜单项3 暂未实现具体功能；点击菜单外区域关闭
+- 底部地址栏右侧「...」按钮向上弹出菜单：菜单项「默认模式」恢复标题栏与正常留白；菜单项「全屏模式1」隐藏标题栏并让网页铺满；「全屏模式2」「全屏模式3」在全屏基础上额外留出状态栏间距（背景分别为浅色/黑色）；点击菜单外区域关闭
 - 打开远程网页（http/https）时，网页内容右上角悬浮一个 `☆` 按钮，点击会从底部弹出内建帮助抽屉（抽屉与浏览器页「打开内置浏览器」共用 `components/help-drawer` 组件；内置本地页面不显示该按钮）
 - 浏览器页「短视频流演示」进入竖滑视频流：`swiper vertical` 上下翻页，一屏一个视频，自动播放/暂停切换，带评论面板
 - 视频列表与 `nas-web/app/videos`、`nas-web/app/h5_video` 同源，来自后端视频列表接口；服务地址在 `pages/videos/videos.uvue` 顶部的 `API_BASE` 常量里配置（线上旧版本用 `https://www.class4ever.com/videos/list`，新版本部署后改为 `/api/videos/list`；本地开发用 `http://localhost:9527/api/videos/list`）
