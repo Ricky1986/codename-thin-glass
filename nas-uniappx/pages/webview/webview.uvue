@@ -24,12 +24,11 @@
 
 		<!-- 全屏模式2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
 		<view v-if="navFloatVisible" class="nav-float-actions" :style="navFloatStyle">
-			<view class="nav-frame"></view>
-			<view class="nav-divider"></view>
-			<view class="nav-action" @click="openHelp">
+			<view class="nav-float-divider"></view>
+			<view class="nav-float-action" @click="openHelp">
 				<text class="nav-more-text">···</text>
 			</view>
-			<view class="nav-action">
+			<view class="nav-float-action">
 				<view class="nav-close-ring">
 					<view class="nav-close-dot"></view>
 				</view>
@@ -59,7 +58,7 @@
 		<!-- �?position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
 			<view class="menu-item" @click="restoreDefaultMode">
-				<text class="menu-item-text">默认模式</text>
+				<text class="menu-item-text">顶栏模式</text>
 			</view>
 			<view class="menu-item" @click="hideTitleBar">
 				<text class="menu-item-text">全屏模式1</text>
@@ -89,14 +88,14 @@
 	// 底部安全区高度，避免地址栏被手势条遮�?
 	const safeAreaBottom = ref(0)
 	const menuVisible = ref(false)
-	// 标题栏是否显示；每次打开页面重新初始化为 true
-	const navVisible = ref(true)
+	// 标题栏是否显示；默认进入全屏模式1（隐藏标题栏，网页铺满整屏）
+	const navVisible = ref(false)
 	// 全屏模式下网页内容顶部留白（px）；0 表示不留�?
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
 	const webTopGapColor = ref('#f5f6fa')
-	// 全屏模式2：标题栏隐藏，仅保留操作按钮悬浮在右上角
-	const navFloatVisible = ref(false)
+	// 全屏模式下操作按钮悬浮在右上角；默认与全屏模式1 一致
+	const navFloatVisible = ref(true)
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
 	// 抽屉正在收起动画中（�?afterleave 收尾�?
@@ -372,16 +371,33 @@
 		height: 44px;
 	}
 
-	/* 全屏模式2 右上角悬浮的操作按钮组 */
+	/* 全屏模式1/2 右上角悬浮的操作按钮组 */
 	.nav-float-actions {
 		position: fixed;
 		width: 80px;
-		height: 44px;
+		height: 36px;
 		flex-direction: row;
 		align-items: center;
 		background-color: rgba(255, 255, 255, 0.7);
-		border-radius: 15px;
+		border: 1px solid rgba(153, 153, 153, 0.5);
+		border-radius: 18px;
 		z-index: 999;
+	}
+
+	.nav-float-divider {
+		position: absolute;
+		left: 40px;
+		top: 12px;
+		bottom: 12px;
+		width: 1px;
+		background-color: rgba(153, 153, 153, 0.5);
+	}
+
+	.nav-float-action {
+		width: 40px;
+		height: 36px;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.nav-frame {
