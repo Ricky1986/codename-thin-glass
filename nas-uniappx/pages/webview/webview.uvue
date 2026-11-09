@@ -133,17 +133,11 @@
 			target = target.substring(0, target.length - 1)
 		}
 
-		if (target === 'nas://newtab' || target === 'nas://home') {
-			return '/pages/home/home'
-		}
 		if (target === 'nas://settings') {
 			return '/pages/settings/settings'
 		}
 		if (target === 'nas://videos') {
 			return '/pages/videos/videos'
-		}
-		if (target === 'nas://index') {
-			return '/pages/index/index'
 		}
 		return ''
 	}

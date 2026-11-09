@@ -17,14 +17,6 @@
 
 			<text class="group-title">常规</text>
 			<view class="card">
-				<view class="row" @click="openHome">
-					<view class="row-main">
-						<text class="row-title">内置首页</text>
-						<text class="row-sub">打开新标签页，像 Chrome 的默认首页</text>
-					</view>
-					<text class="row-value">打开 ›</text>
-				</view>
-				<view class="divider"></view>
 				<view class="row" @click="openFeed">
 					<view class="row-main">
 						<text class="row-title">短视频流</text>
@@ -36,14 +28,6 @@
 
 			<text class="group-title">内置页面</text>
 			<view class="card">
-				<view class="row" @click="openHome">
-					<view class="row-main">
-						<text class="row-title">新标签页</text>
-						<text class="row-sub">浏览器自带的新标签页，不依赖网络</text>
-					</view>
-					<text class="row-value">nas://newtab</text>
-				</view>
-				<view class="divider"></view>
 				<view class="row">
 					<view class="row-main">
 						<text class="row-title">设置</text>
@@ -100,12 +84,6 @@
 
 	function goBack() {
 		uni.navigateBack()
-	}
-
-	function openHome() {
-		uni.navigateTo({
-			url: '/pages/home/home'
-		})
 	}
 
 	function openFeed() {

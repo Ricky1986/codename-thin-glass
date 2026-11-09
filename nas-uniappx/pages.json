@@ -9,19 +9,6 @@
 			}
 		},
 		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationBarTitleText": "浏览器"
-			}
-		},
-		{
-			"path": "pages/home/home",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "新标签页"
-			}
-		},
-		{
 			"path": "pages/settings/settings",
 			"style": {
 				"navigationStyle": "custom",
