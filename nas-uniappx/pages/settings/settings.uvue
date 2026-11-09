@@ -12,7 +12,7 @@
 
 		<view class="content">
 			<view class="address">
-				<text class="address-text">chrome://settings</text>
+				<text class="address-text">nas://settings</text>
 			</view>
 
 			<text class="group-title">常规</text>
@@ -41,7 +41,7 @@
 						<text class="row-title">新标签页</text>
 						<text class="row-sub">浏览器自带的新标签页，不依赖网络</text>
 					</view>
-					<text class="row-value">chrome://newtab</text>
+					<text class="row-value">nas://newtab</text>
 				</view>
 				<view class="divider"></view>
 				<view class="row">
@@ -49,7 +49,7 @@
 						<text class="row-title">设置</text>
 						<text class="row-sub">当前页面，同样不依赖网络</text>
 					</view>
-					<text class="row-value">chrome://settings</text>
+					<text class="row-value">nas://settings</text>
 				</view>
 				<view class="divider"></view>
 				<view class="row" @click="openHelp">
@@ -57,7 +57,7 @@
 						<text class="row-title">帮助</text>
 						<text class="row-sub">打包进 App 的本地 HTML 页，无需联网</text>
 					</view>
-					<text class="row-value">chrome://help</text>
+					<text class="row-value">nas://help</text>
 				</view>
 			</view>
 

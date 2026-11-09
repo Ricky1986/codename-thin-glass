@@ -16,7 +16,7 @@
 					<view class="drawer-dot drawer-dot-green"></view>
 				</view>
 				<view class="drawer-url">
-					<text class="drawer-url-text">chrome://help</text>
+					<text class="drawer-url-text">nas://help</text>
 				</view>
 				<view class="drawer-close" @click="close">
 					<text class="drawer-close-text">✕</text>

@@ -72,7 +72,7 @@
 						<text class="tile-badge-text">⚙</text>
 					</view>
 					<text class="tile-title">浏览器设置</text>
-					<text class="tile-sub">chrome://settings</text>
+					<text class="tile-sub">nas://settings</text>
 				</view>
 			</view>
 			<view class="grid-row grid-row-next">
@@ -81,14 +81,14 @@
 						<text class="tile-badge-text">?</text>
 					</view>
 					<text class="tile-title">浏览器帮助</text>
-					<text class="tile-sub">chrome://help · 本地 HTML 页</text>
+					<text class="tile-sub">nas://help · 本地 HTML 页</text>
 				</view>
 			</view>
 		</view>
 
 		<view class="footer">
 			<text class="footer-text">这是浏览器内置的新标签页，不依赖网络</text>
-			<text class="footer-text">内置地址：chrome://newtab · chrome://settings · chrome://help</text>
+			<text class="footer-text">内置地址：nas://newtab · nas://settings · nas://help</text>
 		</view>
 	</view>
 </template>
@@ -115,10 +115,10 @@
 			target = target.substring(0, target.length - 1)
 		}
 
-		if (target === 'chrome://newtab' || target === 'chrome://home' || target === 'nas://home') {
+		if (target === 'nas://newtab' || target === 'nas://home') {
 			return '/pages/home/home'
 		}
-		if (target === 'chrome://settings' || target === 'nas://settings') {
+		if (target === 'nas://settings') {
 			return '/pages/settings/settings'
 		}
 		return ''
@@ -131,7 +131,7 @@
 			target = target.substring(0, target.length - 1)
 		}
 
-		if (target === 'chrome://help' || target === 'nas://help') {
+		if (target === 'nas://help') {
 			return '/hybrid/html/help.html'
 		}
 		return ''
