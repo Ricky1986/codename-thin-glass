@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<view v-if="navVisible" class="nav" :style="navStyle">
+		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
 				<view class="nav-btn" @click="goBack">
 					<text class="back-icon">‹</text>
@@ -14,9 +14,26 @@
 
 		<view v-if="webTopGap > 0" class="web-top-gap" :style="webTopGapStyle"></view>
 
-		<web-view class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
+		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
 		<view class="web-bottom-gap" :style="webBottomGapStyle"></view>
+
+		<!-- 底部地址栏 -->
+		<view class="address-bar" :style="addressBarStyle">
+			<view class="address-box">
+				<input
+					class="address-input"
+					v-model="addressInput"
+					type="text"
+					confirm-type="go"
+					placeholder="输入网址或 nas:// 地址"
+					@confirm="submitAddress"
+				/>
+			</view>
+			<view class="address-btn" @click="submitAddress">
+				<text class="address-btn-text">打开</text>
+			</view>
+		</view>
 
 		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
 		<view v-if="isRemote" class="float-btn" :style="floatBtnStyle" @click="onFloatTap">
@@ -51,6 +68,10 @@
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
+	// 底部地址栏输入内容
+	const addressInput = ref('')
+	// 底部安全区高度，避免地址栏被手势条遮挡
+	const safeAreaBottom = ref(0)
 	const menuVisible = ref(false)
 	// 标题栏是否显示；每次打开页面重新初始化为 true
 	const navVisible = ref(true)
@@ -107,12 +128,91 @@
 		}
 	})
 
+	// 底部地址栏让出系统手势条高度，并保留一点内边距
+	const addressBarStyle = computed(() => {
+		return {
+			paddingBottom: (safeAreaBottom.value + 8) + 'px'
+		}
+	})
+
 	function toggleMenu() {
 		menuVisible.value = !menuVisible.value
 	}
 
 	function closeMenu() {
 		menuVisible.value = false
+	}
+
+	// 内置页面地址 -> 原生页面路由
+	function resolveInternal(input: string): string {
+		let target = input.trim().toLowerCase()
+		if (target.endsWith('/')) {
+			target = target.substring(0, target.length - 1)
+		}
+
+		if (target === 'nas://newtab' || target === 'nas://home') {
+			return '/pages/home/home'
+		}
+		if (target === 'nas://settings') {
+			return '/pages/settings/settings'
+		}
+		if (target === 'nas://videos') {
+			return '/pages/videos/videos'
+		}
+		return ''
+	}
+
+	// 内置页面地址 -> 打包进 App 的本地 HTML（hybrid 目录）
+	function resolveHybrid(input: string): string {
+		let target = input.trim().toLowerCase()
+		if (target.endsWith('/')) {
+			target = target.substring(0, target.length - 1)
+		}
+
+		if (target === 'nas://help') {
+			return '/hybrid/html/help.html'
+		}
+		return ''
+	}
+
+	// 在当前页内切换网页地址
+	function loadUrl(target: string, title: string) {
+		pageUrl.value = target
+		pageTitle.value = title
+		isRemote.value = target.startsWith('http://') || target.startsWith('https://')
+		addressInput.value = target
+	}
+
+	function submitAddress() {
+		const raw = addressInput.value.trim()
+		if (raw.length === 0) {
+			uni.showToast({
+				title: '请输入网址',
+				icon: 'none'
+			})
+			return
+		}
+
+		const internal = resolveInternal(raw)
+		if (internal.length > 0) {
+			uni.navigateTo({
+				url: internal
+			})
+			return
+		}
+
+		const hybrid = resolveHybrid(raw)
+		if (hybrid.length > 0) {
+			loadUrl(hybrid, '内置页面')
+			return
+		}
+
+		let target = raw
+		// 没写协议时默认补 https
+		if (!target.startsWith('http://') && !target.startsWith('https://')) {
+			target = 'https://' + target
+		}
+		loadUrl(target, target.replace('https://', '').replace('http://', ''))
 	}
 
 	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显示
@@ -179,10 +279,13 @@
 
 	onLoad((options: OnLoadOptions) => {
 		// 自定义导航栏需要自己让出状态栏高度
-		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
+		const info = uni.getWindowInfo()
+		statusBarHeight.value = info.statusBarHeight
+		safeAreaBottom.value = info.safeAreaInsets.bottom
 
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
+			// 作为 App 默认首页启动时没有 url，保持空白页
 			return
 		}
 
@@ -194,6 +297,7 @@
 		}
 
 		pageUrl.value = target
+		addressInput.value = target
 		isRemote.value = target.startsWith('http://') || target.startsWith('https://')
 
 		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
@@ -217,6 +321,9 @@
 <style>
 	.page {
 		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
 		background-color: #ffffff;
 	}
 
@@ -264,6 +371,50 @@
 
 	.web-bottom-gap {
 		background-color: #f5f6fa;
+	}
+
+	.address-bar {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 8px;
+		padding-left: 10px;
+		padding-right: 10px;
+		background-color: #ffffff;
+		border-top: 1px solid #e5e6eb;
+	}
+
+	.address-box {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+		background-color: #f5f6f8;
+		border-radius: 20px;
+	}
+
+	.address-input {
+		flex: 1;
+		height: 40px;
+		font-size: 14px;
+		color: #1f2329;
+	}
+
+	.address-btn {
+		margin-left: 8px;
+		height: 40px;
+		padding-left: 16px;
+		padding-right: 16px;
+		border-radius: 20px;
+		background-color: #2f6bff;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.address-btn-text {
+		font-size: 14px;
+		color: #ffffff;
 	}
 
 	.webview {

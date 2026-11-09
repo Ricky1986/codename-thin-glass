@@ -1,17 +1,17 @@
 {
 	"pages": [
 		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationBarTitleText": "浏览器"
-			}
-		},
-		{
 			"path": "pages/webview/webview",
 			"style": {
 				"navigationStyle": "custom",
 				"disableScroll": true,
 				"navigationBarTitleText": "网页"
+			}
+		},
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "浏览器"
 			}
 		},
 		{

@@ -1,0 +1,7 @@
+{
+  "permission": {
+    "external_directory": {
+      "C:\\Users\\ricky\\AppData\\Local\\Temp\\uni-agent\\*": "allow"
+    }
+  }
+}
