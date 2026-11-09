@@ -100,6 +100,37 @@
         line-height: 17px;
       }
 
+      .row {
+        display: flex;
+        align-items: center;
+        padding: 14px 16px;
+        cursor: pointer;
+      }
+
+      .row:active {
+        opacity: 0.6;
+      }
+
+      .row-main {
+        flex: 1;
+      }
+
+      .row-title {
+        font-size: 14px;
+        color: #1f2329;
+      }
+
+      .row-sub {
+        font-size: 12px;
+        color: #8a919f;
+        margin-top: 3px;
+      }
+
+      .row-value {
+        font-size: 14px;
+        color: #8a919f;
+      }
+
       .footer {
         font-size: 11px;
         color: #a9afba;
@@ -129,6 +160,17 @@
       </div>
     </div>
 
+    <p class="section-title">显示设置</p>
+    <div class="card">
+      <div class="row" id="toggle-bottom-bar">
+        <div class="row-main">
+          <div class="row-title" id="toggle-bottom-bar-title">隐藏地址栏</div>
+          <div class="row-sub">底部地址栏显示开关</div>
+        </div>
+        <div class="row-value">切换 ›</div>
+      </div>
+    </div>
+
     <p class="footer">NAS 浏览器 · 内置页面无需联网</p>
 
     <!-- uni-app x 的 JS 桥，让本地网页可以调用 uni 的 API -->
@@ -150,6 +192,42 @@
             })
           })(items[i])
         }
+
+        // 底部地址栏显示开关。
+        // 网页无法直接读写 uni 的本地存储，由承载页通过 URL 参数 show_bottom_bar 告知当前值，
+        // 点击后通过 postMessage 把新值发回承载页，由承载页写入 storage 键 show_bottom_bar。
+        function parseShowBottomBar() {
+          var match = /[?&]show_bottom_bar=([^&]+)/.exec(location.search || '')
+          if (!match) return true
+          return match[1] !== '0' && match[1] !== 'false'
+        }
+
+        var showBottomBar = parseShowBottomBar()
+        var titleEl = document.getElementById('toggle-bottom-bar-title')
+        var rowEl = document.getElementById('toggle-bottom-bar')
+
+        function renderTitle() {
+          if (titleEl) {
+            titleEl.textContent = showBottomBar ? '隐藏地址栏' : '显示地址栏'
+          }
+        }
+
+        if (rowEl) {
+          rowEl.addEventListener('click', function () {
+            showBottomBar = !showBottomBar
+            renderTitle()
+            if (window.uni && uni.webView && typeof uni.webView.postMessage === 'function') {
+              uni.webView.postMessage({
+                data: {
+                  key: 'show_bottom_bar',
+                  value: showBottomBar
+                }
+              })
+            }
+          })
+        }
+
+        renderTitle()
       })()
     </script>
   </body>
