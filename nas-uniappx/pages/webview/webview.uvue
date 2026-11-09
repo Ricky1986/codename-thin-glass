@@ -6,7 +6,7 @@
 				<view class="nav-actions">
 					<view class="nav-frame"></view>
 					<view class="nav-divider"></view>
-					<view class="nav-action">
+					<view class="nav-action" @click="openHelp">
 						<text class="nav-more-text">···</text>
 					</view>
 					<view class="nav-action">
@@ -22,7 +22,7 @@
 
 		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
-		<!-- 底部地址栏 -->
+		<!-- 底部地址�?-->
 		<view class="address-bar" :style="addressBarStyle">
 			<view class="address-box">
 				<input
@@ -30,7 +30,7 @@
 					v-model="addressInput"
 					type="text"
 					confirm-type="go"
-					placeholder="输入网址或 nas:// 地址"
+					placeholder="输入网址�?nas:// 地址"
 					@confirm="submitAddress"
 				/>
 			</view>
@@ -39,15 +39,10 @@
 			</view>
 		</view>
 
-		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
-		<view v-if="isRemote" class="float-btn" :style="floatBtnStyle" @click="onFloatTap">
-			<image class="float-btn-img" src="https://www.class4ever.com/favicon.png" mode="aspectFill"></image>
-		</view>
-
 		<!-- 点空白处关闭菜单 -->
 		<view v-if="menuVisible" class="mask" @click="closeMenu"></view>
 
-		<!-- 用 position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
+		<!-- �?position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
 			<view class="menu-item" @click="restoreDefaultMode">
 				<text class="menu-item-text">默认模式</text>
@@ -75,22 +70,20 @@
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
-	// 底部地址栏输入内容
+	// 底部地址栏输入内�?
 	const addressInput = ref('')
-	// 底部安全区高度，避免地址栏被手势条遮挡
+	// 底部安全区高度，避免地址栏被手势条遮�?
 	const safeAreaBottom = ref(0)
 	const menuVisible = ref(false)
 	// 标题栏是否显示；每次打开页面重新初始化为 true
 	const navVisible = ref(true)
-	// 全屏模式下网页内容顶部留白（px）；0 表示不留白
+	// 全屏模式下网页内容顶部留白（px）；0 表示不留�?
 	const webTopGap = ref(0)
-	// 全屏模式下网页内容顶部留白的背景色
+	// 全屏模式下网页内容顶部留白的背景�?
 	const webTopGapColor = ref('#f5f6fa')
-	// 仅远程网页（http/https）显示右上角悬浮按钮
-	const isRemote = ref(false)
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
-	// 抽屉正在收起动画中（等 afterleave 收尾）
+	// 抽屉正在收起动画中（�?afterleave 收尾�?
 	const helpClosing = ref(false)
 	// 收起动画期间又请求打开，待 afterleave 后重新打开
 	const helpReopen = ref(false)
@@ -101,15 +94,7 @@
 		}
 	})
 
-	// 悬浮按钮贴在导航栏右下角、网页内容的右上方（标题栏隐藏时上移）
-	const floatBtnStyle = computed(() => {
-		return {
-			top: (statusBarHeight.value + (navVisible.value ? 44 : 0) - 8) + 'px',
-			right: '10px'
-		}
-	})
-
-	// 菜单从底部地址栏上方弹出
+	// 菜单从底部地址栏上方弹�?
 	const menuStyle = computed(() => {
 		return {
 			bottom: (safeAreaBottom.value + 8 + 40 + 4) + 'px',
@@ -162,7 +147,7 @@
 		return ''
 	}
 
-	// 内置页面地址 -> 打包进 App 的本地 HTML（hybrid 目录）
+	// 内置页面地址 -> 打包�?App 的本�?HTML（hybrid 目录�?
 	function resolveHybrid(input: string): string {
 		let target = input.trim().toLowerCase()
 		if (target.endsWith('/')) {
@@ -179,7 +164,6 @@
 	function loadUrl(target: string, title: string) {
 		pageUrl.value = target
 		pageTitle.value = title
-		isRemote.value = target.startsWith('http://') || target.startsWith('https://')
 		addressInput.value = target
 	}
 
@@ -223,7 +207,7 @@
 		webTopGapColor.value = '#f5f6fa'
 	}
 
-	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显示
+	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显�?
 	function hideTitleBar() {
 		menuVisible.value = false
 		navVisible.value = false
@@ -231,16 +215,16 @@
 		webTopGapColor.value = '#f5f6fa'
 	}
 
-	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距，底部也留一点间距
+	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距，底部也留一点间�?
 	function enterFullscreenGap() {
 		menuVisible.value = false
 		navVisible.value = false
-		// 让出状态栏高度，再额外留一点间距
+		// 让出状态栏高度，再额外留一点间�?
 		webTopGap.value = statusBarHeight.value + 12
 		webTopGapColor.value = '#f5f6fa'
 	}
 
-	// 全屏模式3：与模式2 相同，但顶部留白背景为黑色
+	// 全屏模式3：与模式2 相同，但顶部留白背景为黑�?
 	function enterFullscreenBlackGap() {
 		menuVisible.value = false
 		navVisible.value = false
@@ -248,11 +232,11 @@
 		webTopGapColor.value = '#000000'
 	}
 
-	// 悬浮按钮：点击弹出内建帮助抽屉
-	// 抽屉真正打开时按钮会被 page-container 遮罩挡住，能点到就说明抽屉未显示，
-	// 此时 helpVisible/helpClosing 仍可能为 true（收起动画未结束），直接赋 true 不会触发变化，
-	// 故统一登记为“关闭后重新打开”，在 afterleave 里收尾后重开，避免点击无效
-	function onFloatTap() {
+	// 打开内建帮助抽屉
+	// 抽屉真正打开时按钮会�?page-container 遮罩挡住，能点到就说明抽屉未显示�?
+	// 此时 helpVisible/helpClosing 仍可能为 true（收起动画未结束），直接�?true 不会触发变化�?
+	// 故统一登记为“关闭后重新打开”，�?afterleave 里收尾后重开，避免点击无�?
+	function openHelp() {
 		if (helpVisible.value || helpClosing.value) {
 			helpReopen.value = true
 			return
@@ -269,7 +253,7 @@
 		helpVisible.value = false
 	}
 
-	// page-container 离场动画结束（下滑/遮罩/主动关闭都会走到这里）后统一收尾
+	// page-container 离场动画结束（下�?遮罩/主动关闭都会走到这里）后统一收尾
 	function onDrawerAfterLeave() {
 		helpClosing.value = false
 		helpVisible.value = false
@@ -289,7 +273,7 @@
 
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
-			// 作为 App 默认首页启动时没有 url，加载默认首页
+			// 作为 App 默认首页启动时没�?url，加载默认首�?
 			loadUrl('http://josephbee.cn', 'josephbee.cn')
 			return
 		}
@@ -303,7 +287,6 @@
 
 		pageUrl.value = target
 		addressInput.value = target
-		isRemote.value = target.startsWith('http://') || target.startsWith('https://')
 
 		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
 		const rawTitle = options['title'] as string | null
@@ -456,21 +439,6 @@
 
 	.webview {
 		flex: 1;
-	}
-
-	.float-btn {
-		position: fixed;
-		width: 48px;
-		height: 48px;
-		align-items: center;
-		justify-content: center;
-		z-index: 990;
-	}
-
-	.float-btn-img {
-		width: 40px;
-		height: 40px;
-		border-radius: 8px;
 	}
 
 	.mask {
