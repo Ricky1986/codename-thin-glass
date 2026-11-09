@@ -228,7 +228,8 @@
 	function enterFullscreenBlackGap() {
 		menuVisible.value = false
 		navVisible.value = false
-		navFloatVisible.value = false
+		// 标题栏隐藏，但操作按钮悬浮在右上角
+		navFloatVisible.value = true
 		webTopGap.value = statusBarHeight.value + 12
 		webTopGapColor.value = '#000000'
 	}
@@ -322,7 +323,7 @@
 	}
 
 	.nav-bar {
-		height: 44px;
+		height: 36px;
 		flex-direction: row;
 		align-items: center;
 		padding-left: 4px;
