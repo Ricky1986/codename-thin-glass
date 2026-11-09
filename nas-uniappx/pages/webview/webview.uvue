@@ -281,7 +281,7 @@
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
 			// 作为 App 默认首页启动时没�?url，加载默认首�?
-			loadUrl('https://www.starbucks.com.cn/', 'www.starbucks.com.cn')
+			loadUrl('http://josephbee.cn', 'josephbee.cn')
 			return
 		}
 
