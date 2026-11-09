@@ -2,9 +2,6 @@
 	<view class="page">
 		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
-				<view class="nav-btn" @click="goBack">
-					<text class="back-icon">‹</text>
-				</view>
 				<text class="nav-title">{{ pageTitle }}</text>
 				<view class="nav-actions">
 					<view class="nav-frame"></view>
@@ -251,10 +248,6 @@
 		webTopGapColor.value = '#000000'
 	}
 
-	function goBack() {
-		uni.navigateBack()
-	}
-
 	// 悬浮按钮：点击弹出内建帮助抽屉
 	// 抽屉真正打开时按钮会被 page-container 遮罩挡住，能点到就说明抽屉未显示，
 	// 此时 helpVisible/helpClosing 仍可能为 true（收起动画未结束），直接赋 true 不会触发变化，
@@ -350,18 +343,6 @@
 		align-items: center;
 		padding-left: 4px;
 		padding-right: 4px;
-	}
-
-	.nav-btn {
-		width: 40px;
-		height: 40px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.back-icon {
-		font-size: 28px;
-		color: #1f2329;
 	}
 
 	.nav-title {
