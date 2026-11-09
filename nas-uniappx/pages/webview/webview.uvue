@@ -22,6 +22,20 @@
 
 		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
+		<!-- 全屏模式2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
+		<view v-if="navFloatVisible" class="nav-float-actions" :style="navFloatStyle">
+			<view class="nav-frame"></view>
+			<view class="nav-divider"></view>
+			<view class="nav-action" @click="openHelp">
+				<text class="nav-more-text">···</text>
+			</view>
+			<view class="nav-action">
+				<view class="nav-close-ring">
+					<view class="nav-close-dot"></view>
+				</view>
+			</view>
+		</view>
+
 		<!-- 底部地址�?-->
 		<view class="address-bar" :style="addressBarStyle">
 			<view class="address-box">
@@ -81,6 +95,8 @@
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
 	const webTopGapColor = ref('#f5f6fa')
+	// 全屏模式2：标题栏隐藏，仅保留操作按钮悬浮在右上角
+	const navFloatVisible = ref(false)
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
 	// 抽屉正在收起动画中（�?afterleave 收尾�?
@@ -107,6 +123,14 @@
 		return {
 			height: webTopGap.value + 'px',
 			backgroundColor: webTopGapColor.value
+		}
+	})
+
+	// 悬浮操作按钮的定位：右上角，让出状态栏与顶部留白
+	const navFloatStyle = computed(() => {
+		return {
+			top: (statusBarHeight.value + 4) + 'px',
+			right: '4px'
 		}
 	})
 
@@ -203,6 +227,7 @@
 	function restoreDefaultMode() {
 		menuVisible.value = false
 		navVisible.value = true
+		navFloatVisible.value = false
 		webTopGap.value = 0
 		webTopGapColor.value = '#f5f6fa'
 	}
@@ -211,6 +236,7 @@
 	function hideTitleBar() {
 		menuVisible.value = false
 		navVisible.value = false
+		navFloatVisible.value = false
 		webTopGap.value = 0
 		webTopGapColor.value = '#f5f6fa'
 	}
@@ -219,6 +245,8 @@
 	function enterFullscreenGap() {
 		menuVisible.value = false
 		navVisible.value = false
+		// 标题栏隐藏，但操作按钮悬浮在右上角
+		navFloatVisible.value = true
 		// 让出状态栏高度，再额外留一点间�?
 		webTopGap.value = statusBarHeight.value + 12
 		webTopGapColor.value = '#f5f6fa'
@@ -228,6 +256,7 @@
 	function enterFullscreenBlackGap() {
 		menuVisible.value = false
 		navVisible.value = false
+		navFloatVisible.value = false
 		webTopGap.value = statusBarHeight.value + 12
 		webTopGapColor.value = '#000000'
 	}
@@ -274,7 +303,7 @@
 		const raw = options['url'] as string | null
 		if (raw == null || raw.length === 0) {
 			// 作为 App 默认首页启动时没�?url，加载默认首�?
-			loadUrl('http://josephbee.cn', 'josephbee.cn')
+			loadUrl('https://www.starbucks.com.cn/', 'www.starbucks.com.cn')
 			return
 		}
 
@@ -340,6 +369,18 @@
 		flex-direction: row;
 		align-items: center;
 		height: 44px;
+	}
+
+	/* 全屏模式2 右上角悬浮的操作按钮组 */
+	.nav-float-actions {
+		position: fixed;
+		width: 80px;
+		height: 44px;
+		flex-direction: row;
+		align-items: center;
+		background-color: transparent;
+		border-radius: 15px;
+		z-index: 999;
 	}
 
 	.nav-frame {
