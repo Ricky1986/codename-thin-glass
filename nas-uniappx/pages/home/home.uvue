@@ -65,7 +65,7 @@
 						<text class="tile-badge-text">▶</text>
 					</view>
 					<text class="tile-title">短视频流</text>
-					<text class="tile-sub">上下滑动切换</text>
+					<text class="tile-sub">nas://videos · 上下滑动切换</text>
 				</view>
 				<view class="tile tile-right" @click="openSettings">
 					<view class="tile-badge">
@@ -88,7 +88,7 @@
 
 		<view class="footer">
 			<text class="footer-text">这是浏览器内置的新标签页，不依赖网络</text>
-			<text class="footer-text">内置地址：nas://newtab · nas://settings · nas://help</text>
+			<text class="footer-text">内置地址：nas://newtab · nas://settings · nas://videos · nas://help</text>
 		</view>
 	</view>
 </template>
@@ -120,6 +120,9 @@
 		}
 		if (target === 'nas://settings') {
 			return '/pages/settings/settings'
+		}
+		if (target === 'nas://videos') {
+			return '/pages/videos/videos'
 		}
 		return ''
 	}

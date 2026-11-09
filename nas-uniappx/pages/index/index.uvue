@@ -28,7 +28,7 @@
 		<view class="entry" @click="openFeed">
 			<view class="entry-main">
 				<text class="entry-title">短视频流演示</text>
-				<text class="entry-sub">上下滑动切换，像抖音一样</text>
+				<text class="entry-sub">nas://videos · 上下滑动切换，像抖音一样</text>
 			</view>
 			<text class="entry-arrow">›</text>
 		</view>
@@ -93,6 +93,9 @@
 		}
 		if (target === 'nas://settings') {
 			return '/pages/settings/settings'
+		}
+		if (target === 'nas://videos') {
+			return '/pages/videos/videos'
 		}
 		return ''
 	}
