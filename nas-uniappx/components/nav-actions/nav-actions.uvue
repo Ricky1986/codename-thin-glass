@@ -1,0 +1,139 @@
+<template>
+	<view :class="rootClass" :style="rootStyle">
+		<view v-if="mode === 'bar'" class="nav-frame"></view>
+		<view :class="dividerClass"></view>
+		<view :class="actionClass" @click="onHelp">
+			<text class="nav-more-text">···</text>
+		</view>
+		<view :class="actionClass">
+			<view class="nav-close-ring">
+				<view class="nav-close-dot"></view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	// mode: 'bar' 用于标题栏内；'float' 用于全屏模式下右上角悬浮
+	const props = defineProps<{
+		mode: string
+		top?: number
+		right?: number
+	}>()
+
+	const emit = defineEmits<{
+		help: []
+	}>()
+
+	const isFloat = computed((): boolean => {
+		return props.mode === 'float'
+	})
+
+	const rootClass = computed((): string => {
+		return isFloat.value ? 'nav-float-actions' : 'nav-actions'
+	})
+
+	const dividerClass = computed((): string => {
+		return isFloat.value ? 'nav-float-divider' : 'nav-divider'
+	})
+
+	const actionClass = computed((): string => {
+		return isFloat.value ? 'nav-float-action' : 'nav-action'
+	})
+
+	const rootStyle = computed(() => {
+		return {
+			top: (props.top ?? 0) + 'px',
+			right: (props.right ?? 0) + 'px'
+		}
+	})
+
+	function onHelp() {
+		emit('help')
+	}
+</script>
+
+<style>
+	.nav-actions {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		height: 44px;
+	}
+
+	.nav-frame {
+		position: absolute;
+		left: -2px;
+		right: -2px;
+		top: 7px;
+		bottom: 7px;
+		border: 1px solid #e5e6eb;
+		border-radius: 15px;
+	}
+
+	.nav-divider {
+		position: absolute;
+		left: 40px;
+		top: 14px;
+		bottom: 14px;
+		width: 1px;
+		background-color: #e5e6eb;
+	}
+
+	.nav-action {
+		width: 40px;
+		height: 44px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav-float-actions {
+		position: fixed;
+		width: 96px;
+		height: 32px;
+		flex-direction: row;
+		align-items: center;
+		background-color: rgba(255, 255, 255, 0.7);
+		border: 0.1px solid rgba(153, 153, 153, 0.3);
+		border-radius: 18px;
+		z-index: 999;
+	}
+
+	.nav-float-divider {
+		position: absolute;
+		left: 48px;
+		top: 6px;
+		bottom: 6px;
+		width: 0.1px;
+		background-color: rgba(153, 153, 153, 0.3);
+	}
+
+	.nav-float-action {
+		width: 48px;
+		height: 32px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav-more-text {
+		font-size: 18px;
+		font-weight: bold;
+		color: #1f2329;
+	}
+
+	.nav-close-ring {
+		width: 18px;
+		height: 18px;
+		border: 1px solid #1f2329;
+		border-radius: 9px;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav-close-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 3px;
+		background-color: #1f2329;
+	}
+</style>

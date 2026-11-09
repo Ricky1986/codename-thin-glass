@@ -3,18 +3,7 @@
 		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
 				<text class="nav-title">{{ pageTitle }}</text>
-				<view class="nav-actions">
-					<view class="nav-frame"></view>
-					<view class="nav-divider"></view>
-					<view class="nav-action" @click="openHelp">
-						<text class="nav-more-text">···</text>
-					</view>
-					<view class="nav-action">
-						<view class="nav-close-ring">
-							<view class="nav-close-dot"></view>
-						</view>
-					</view>
-				</view>
+				<nav-actions mode="bar" @help="openHelp"></nav-actions>
 			</view>
 		</view>
 
@@ -22,18 +11,14 @@
 
 		<web-view v-if="pageUrl.length > 0" class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
-		<!-- 全屏模式2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
-		<view v-if="navFloatVisible" class="nav-float-actions" :style="navFloatStyle">
-			<view class="nav-float-divider"></view>
-			<view class="nav-float-action" @click="openHelp">
-				<text class="nav-more-text">···</text>
-			</view>
-			<view class="nav-float-action">
-				<view class="nav-close-ring">
-					<view class="nav-close-dot"></view>
-				</view>
-			</view>
-		</view>
+		<!-- 全屏模式1/2：隐藏标题栏，仅把操作按钮悬浮在右上角 -->
+		<nav-actions
+			v-if="navFloatVisible"
+			mode="float"
+			:top="statusBarHeight + 8"
+			:right="10"
+			@help="openHelp"
+		></nav-actions>
 
 		<!-- 底部地址�?-->
 		<view class="address-bar" :style="addressBarStyle">
@@ -79,6 +64,7 @@
 <script setup lang="ts">
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
+	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 
 	const pageUrl = ref('')
 	const pageTitle = ref('网页')
@@ -122,14 +108,6 @@
 		return {
 			height: webTopGap.value + 'px',
 			backgroundColor: webTopGapColor.value
-		}
-	})
-
-	// 悬浮操作按钮的定位：右上角，让出状态栏与顶部留白
-	const navFloatStyle = computed(() => {
-		return {
-			top: (statusBarHeight.value + 8) + 'px',
-			right: '10px'
 		}
 	})
 
@@ -362,90 +340,6 @@
 		font-size: 15px;
 		color: #1f2329;
 		text-align: center;
-	}
-
-	.nav-actions {
-		position: relative;
-		flex-direction: row;
-		align-items: center;
-		height: 44px;
-	}
-
-	/* 全屏模式1/2 右上角悬浮的操作按钮组 */
-	.nav-float-actions {
-		position: fixed;
-		width: 96px;
-		height: 32px;
-		flex-direction: row;
-		align-items: center;
-		background-color: rgba(255, 255, 255, 0.7);
-		border: 0.1px solid rgba(153, 153, 153, 0.3);
-		border-radius: 18px;
-		z-index: 999;
-	}
-
-	.nav-float-divider {
-		position: absolute;
-		left: 48px;
-		top: 6px;
-		bottom: 6px;
-		width: 0.1px;
-		background-color: rgba(153, 153, 153, 0.3);
-	}
-
-	.nav-float-action {
-		width: 48px;
-		height: 32px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.nav-frame {
-		position: absolute;
-		left: -2px;
-		right: -2px;
-		top: 7px;
-		bottom: 7px;
-		border: 1px solid #e5e6eb;
-		border-radius: 15px;
-	}
-
-	.nav-divider {
-		position: absolute;
-		left: 40px;
-		top: 14px;
-		bottom: 14px;
-		width: 1px;
-		background-color: #e5e6eb;
-	}
-
-	.nav-action {
-		width: 40px;
-		height: 44px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.nav-more-text {
-		font-size: 18px;
-		font-weight: bold;
-		color: #1f2329;
-	}
-
-	.nav-close-ring {
-		width: 18px;
-		height: 18px;
-		border: 1px solid #1f2329;
-		border-radius: 9px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.nav-close-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 3px;
-		background-color: #1f2329;
 	}
 
 	.web-top-gap {
