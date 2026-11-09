@@ -28,7 +28,7 @@
 			}
 		},
 		{
-			"path": "pages/feed/feed",
+			"path": "pages/videos/videos",
 			"style": {
 				"navigationStyle": "custom",
 				"disableScroll": true,

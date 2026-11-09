@@ -168,7 +168,7 @@
 
 	function openFeed() {
 		uni.navigateTo({
-			url: '/pages/feed/feed'
+			url: '/pages/videos/videos'
 		})
 	}
 </script>

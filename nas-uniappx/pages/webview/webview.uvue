@@ -20,7 +20,7 @@
 
 		<!-- 远程网页右上角的悬浮按钮：点击不触发任何操作 -->
 		<view v-if="isRemote" class="float-btn" :style="floatBtnStyle" @click="onFloatTap">
-			<text class="float-btn-text">☆</text>
+			<image class="float-btn-img" src="https://www.class4ever.com/favicon.png" mode="aspectFill"></image>
 		</view>
 
 		<!-- 点空白处关闭菜单 -->
@@ -76,7 +76,7 @@
 	// 悬浮按钮贴在导航栏右下角、网页内容的右上方（标题栏隐藏时上移）
 	const floatBtnStyle = computed(() => {
 		return {
-			top: (statusBarHeight.value + (navVisible.value ? 44 : 0) + 8) + 'px',
+			top: (statusBarHeight.value + (navVisible.value ? 44 : 0) - 8) + 'px',
 			right: '10px'
 		}
 	})
@@ -272,18 +272,17 @@
 
 	.float-btn {
 		position: fixed;
-		width: 40px;
-		height: 40px;
-		border-radius: 20px;
-		background-color: rgba(0, 0, 0, 0.35);
+		width: 48px;
+		height: 48px;
 		align-items: center;
 		justify-content: center;
 		z-index: 990;
 	}
 
-	.float-btn-text {
-		font-size: 20px;
-		color: #ffffff;
+	.float-btn-img {
+		width: 40px;
+		height: 40px;
+		border-radius: 8px;
 	}
 
 	.mask {
