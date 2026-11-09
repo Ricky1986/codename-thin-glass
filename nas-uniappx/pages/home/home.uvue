@@ -88,7 +88,7 @@
 
 		<view class="footer">
 			<text class="footer-text">这是浏览器内置的新标签页，不依赖网络</text>
-			<text class="footer-text">内置地址：nas://newtab · nas://settings · nas://videos · nas://help</text>
+			<text class="footer-text">内置地址：nas://index · nas://newtab · nas://settings · nas://videos · nas://help</text>
 		</view>
 	</view>
 </template>
@@ -123,6 +123,9 @@
 		}
 		if (target === 'nas://videos') {
 			return '/pages/videos/videos'
+		}
+		if (target === 'nas://index') {
+			return '/pages/index/index'
 		}
 		return ''
 	}

@@ -57,10 +57,10 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 ## 功能
 
 - App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时默认加载 `http://josephbee.cn`
-- `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面，输入 `nas://help` 则在当前页加载内置帮助页
+- `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://index`、`nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面，输入 `nas://help` 则在当前页加载内置帮助页
 - 浏览器页（`pages/index`）地址栏输入网址，回车或点「打开」进入网页
 - 未写协议时自动补 `https://`
-- 内置页面：地址栏输入 `nas://newtab`（或 `nas://home`）打开新标签页，输入 `nas://settings` 打开设置页，输入 `nas://videos` 打开短视频流
+- 内置页面：地址栏输入 `nas://newtab`（或 `nas://home`）打开新标签页，输入 `nas://settings` 打开设置页，输入 `nas://videos` 打开短视频流，输入 `nas://index` 打开浏览器页
 - 内置页面由原生 `.uvue` 页面实现（`pages/home`、`pages/settings`），不联网也能打开，也不依赖 `/hybrid/html` 本地 HTML
 - 内置 HTML 页：地址栏输入 `nas://help` 打开打包进 App 的本地网页 `hybrid/html/help.html`，由 `web-view` 承载，同样不联网；浏览器页、内置首页和设置页都提供了入口
 - 帮助页底部有「打开浏览器设置」按钮，点击后通过 `hybrid/html/uni.webview.1.5.5.js` 提供的 JS 桥调用 `uni.webView.navigateTo` 跳转到 `nas://settings` 设置页

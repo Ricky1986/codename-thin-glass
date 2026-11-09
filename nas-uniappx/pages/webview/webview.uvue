@@ -159,6 +159,9 @@
 		if (target === 'nas://videos') {
 			return '/pages/videos/videos'
 		}
+		if (target === 'nas://index') {
+			return '/pages/index/index'
+		}
 		return ''
 	}
 
