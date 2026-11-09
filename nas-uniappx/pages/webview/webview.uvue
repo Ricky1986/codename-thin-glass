@@ -433,18 +433,18 @@
 	}
 
 	.nav-close-ring {
-		width: 14px;
-		height: 14px;
+		width: 18px;
+		height: 18px;
 		border: 1px solid #1f2329;
-		border-radius: 7px;
+		border-radius: 9px;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.nav-close-dot {
-		width: 4px;
-		height: 4px;
-		border-radius: 2px;
+		width: 6px;
+		height: 6px;
+		border-radius: 3px;
 		background-color: #1f2329;
 	}
 
