@@ -5,7 +5,7 @@
 		position="bottom"
 		:round="true"
 		:overlay="true"
-		:close-on-slide-down="true"
+		:close-on-slide-down="false"
 		@afterleave="onAfterLeave"
 	>
 		<view v-if="mounted" class="drawer" :style="drawerStyle">
