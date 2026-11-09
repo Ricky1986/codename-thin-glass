@@ -11,20 +11,8 @@
 		</view>
 
 		<view class="content">
-			<view class="address">
-				<text class="address-text">nas://settings</text>
-			</view>
-
 			<text class="group-title">常规</text>
 			<view class="card">
-				<view class="row" @click="openFeed">
-					<view class="row-main">
-						<text class="row-title">短视频流</text>
-						<text class="row-sub">上下滑动切换视频的内置页面</text>
-					</view>
-					<text class="row-value">打开 ›</text>
-				</view>
-				<view class="divider"></view>
 				<view class="row">
 					<view class="row-main">
 						<text class="row-title">显示底部地址栏</text>
@@ -33,45 +21,6 @@
 					<switch :checked="showBottomBar" @change="onBottomBarChange"></switch>
 				</view>
 			</view>
-
-			<text class="group-title">内置页面</text>
-			<view class="card">
-				<view class="row">
-					<view class="row-main">
-						<text class="row-title">设置</text>
-						<text class="row-sub">当前页面，同样不依赖网络</text>
-					</view>
-					<text class="row-value">nas://settings</text>
-				</view>
-				<view class="divider"></view>
-				<view class="row" @click="openHelp">
-					<view class="row-main">
-						<text class="row-title">帮助</text>
-						<text class="row-sub">打包进 App 的本地 HTML 页，无需联网</text>
-					</view>
-					<text class="row-value">nas://help</text>
-				</view>
-			</view>
-
-			<text class="group-title">关于</text>
-			<view class="card">
-				<view class="row">
-					<text class="row-label">版本</text>
-					<text class="row-value">1.0.0</text>
-				</view>
-				<view class="divider"></view>
-				<view class="row">
-					<text class="row-label">网页内核</text>
-					<text class="row-value">系统 WebView</text>
-				</view>
-				<view class="divider"></view>
-				<view class="row">
-					<text class="row-label">开发框架</text>
-					<text class="row-value">uni-app x</text>
-				</view>
-			</view>
-
-			<text class="footer">NAS 浏览器 · 内置页面无需联网</text>
 		</view>
 	</view>
 </template>
@@ -103,18 +52,6 @@
 		const value = event.detail.value
 		showBottomBar.value = value
 		setShowBottomBar(value)
-	}
-
-	function openFeed() {
-		uni.navigateTo({
-			url: '/pages/videos/videos'
-		})
-	}
-
-	function openHelp() {
-		uni.navigateTo({
-			url: '/pages/webview/webview?url=' + encodeURIComponent('/hybrid/html/help.html') + '&title=' + encodeURIComponent('浏览器帮助')
-		})
 	}
 </script>
 
@@ -163,16 +100,6 @@
 		padding-bottom: 24px;
 	}
 
-	.address {
-		margin-top: 14px;
-		align-items: center;
-	}
-
-	.address-text {
-		font-size: 12px;
-		color: #8a919f;
-	}
-
 	.group-title {
 		margin-top: 22px;
 		font-size: 13px;
@@ -209,30 +136,5 @@
 		margin-top: 3px;
 		font-size: 12px;
 		color: #8a919f;
-	}
-
-	.row-label {
-		flex: 1;
-		font-size: 15px;
-		color: #1f2329;
-	}
-
-	.row-value {
-		margin-left: 12px;
-		font-size: 12px;
-		color: #8a919f;
-	}
-
-	.divider {
-		height: 1px;
-		background-color: #f0f0f0;
-	}
-
-	.footer {
-		margin-top: 28px;
-		margin-bottom: 8px;
-		font-size: 11px;
-		color: #a9afba;
-		text-align: center;
 	}
 </style>
