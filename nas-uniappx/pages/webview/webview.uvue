@@ -14,7 +14,7 @@
 
 		<view v-if="webTopGap > 0" class="web-top-gap" :style="webTopGapStyle"></view>
 
-		<web-view class="webview" :src="pageUrl"></web-view>
+		<web-view class="webview" :src="pageUrl" android-nested-scroll="none"></web-view>
 
 		<view class="web-bottom-gap" :style="webBottomGapStyle"></view>
 

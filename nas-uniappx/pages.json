@@ -10,6 +10,7 @@
 			"path": "pages/webview/webview",
 			"style": {
 				"navigationStyle": "custom",
+				"disableScroll": true,
 				"navigationBarTitleText": "网页"
 			}
 		},
