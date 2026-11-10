@@ -16,13 +16,13 @@
 					<view class="drawer-dot drawer-dot-green"></view>
 				</view>
 				<view class="drawer-url">
-					<text class="drawer-url-text">nas://help</text>
+					<text class="drawer-url-text">nas://apps</text>
 				</view>
 				<view class="drawer-close" @click="close">
 					<text class="drawer-close-text">✕</text>
 				</view>
 			</view>
-			<web-view class="drawer-webview" src="/hybrid/html/help.html"></web-view>
+			<web-view class="drawer-webview" src="/hybrid/html/apps.html"></web-view>
 		</view>
 	</page-container>
 </template>

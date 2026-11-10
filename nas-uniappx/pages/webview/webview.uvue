@@ -191,8 +191,8 @@
 			target = target.substring(0, target.length - 1)
 		}
 
-		if (target === 'nas://help') {
-			return '/hybrid/html/help.html'
+		if (target === 'nas://apps') {
+			return '/hybrid/html/apps.html'
 		}
 		return ''
 	}
