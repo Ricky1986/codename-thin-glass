@@ -974,7 +974,8 @@
 
             <!-- 值由 JS 从 /users/count 填，读不到就保持占位符，不写死人数冒充现状 -->
             <div class="kv"><span>用户数</span><b id="user-count">—</b></div>
-            <div class="kv"><span>用户文件数</span><b>22222</b></div>
+            <!-- 值由 JS 从 /file/publicCount 填，读不到就保持占位符 -->
+            <div class="kv"><span>用户文件数</span><b id="file-count">—</b></div>
             <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
           </div>
         </div>
@@ -1965,6 +1966,7 @@
       var panel = document.getElementById('panel-manage')
       var elMode = document.getElementById('account-mode')
       var elCount = document.getElementById('user-count')
+      var elFileCount = document.getElementById('file-count')
       var elForm = document.getElementById('instance-form')
       var elEdit = document.getElementById('account-edit')
       var elCancel = document.getElementById('account-cancel')
@@ -1978,6 +1980,8 @@
       var saving = false
       var countReady = false
       var countLoading = false
+      var fileCountReady = false
+      var fileCountLoading = false
 
       // 统一带登录 token，与上面几块的做法一致（从 localStorage 取）
       function api(url, options) {
@@ -2107,6 +2111,27 @@
         })
       }
 
+      // 用户文件数也是单独读，理由同上
+      function loadFileCount() {
+        if (fileCountReady || fileCountLoading) return
+
+        fileCountLoading = true
+
+        api('/api/file/publicCount').then(readJson).then(function (res) {
+          if (!res) { elFileCount.textContent = '—'; return }
+          if (res.code === 200) {
+            elFileCount.textContent = String((res.data || {}).count)
+            fileCountReady = true
+            return
+          }
+          elFileCount.textContent = '—'
+        }).catch(function () {
+          elFileCount.textContent = '—'
+        }).then(function () {
+          fileCountLoading = false
+        })
+      }
+
       // ===== 事件 =====
       elEdit.addEventListener('click', open)
       elCancel.addEventListener('click', close)
@@ -2128,6 +2153,7 @@
       // 懒加载 + 重试：失败后 ready 仍是 false，切走再切回来自动重试一次
       window.accountTabShown = function () {
         loadCount()
+        loadFileCount()
         if (ready || loading) return
         load()
       }

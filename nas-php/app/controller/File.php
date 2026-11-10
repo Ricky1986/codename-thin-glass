@@ -95,6 +95,17 @@ class File extends BaseController
   }
 
   /**
+   * GET /file/publicCount
+   * 公开文件（is_public = 1）的行数，给设置页「用户信息」那张卡上的「用户文件数」用。
+   *
+   * 只回一个数：页面要的是个数，不用把文件行本身吐出去。
+   */
+  function publicCount()
+  {
+    die_json(200, 'success', ['count' => (int) Db::name('vb_file')->where('is_public', 1)->count()]);
+  }
+
+  /**
    * GET /file/refreshTotal
    * 重新数一遍 vb_file，把总数写进 vb_system_option 的 file_total 一行。
    *
