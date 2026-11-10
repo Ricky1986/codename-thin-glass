@@ -1701,7 +1701,9 @@
     // 点第一个算出来的值会跟第二个打平,平局由 DOM 顺序决胜 —— 表现就是第一次
     // 点击不置顶,要点两下。窗口数量很少,按 winOrder 重新发号既准又便宜。
 
-    function openApp(app) {
+    // contentUrl 可选:省了就用应用自己的 url。搜索框靠它把关键词带进来,
+    // 但窗口身份始终认 app.url —— 「同一个应用只开一个窗口」那条判断不能跟着变
+    function openApp(app, contentUrl) {
       if (!layer) return; // layui 没加载出来,点了不响应就是了
 
       // 放在下面那个「已经开着就只还原」的判断之前：窗口本来就开着时再点一次,
@@ -1712,12 +1714,18 @@
       // 同一个应用只开一个窗口。这个判断必须在 layer.open 之前做:
       // layer 靠 id 去重时会把 id 拼进 jQuery 选择器,url 里带 "/"、"." 的会炸
       var url = app.url;
-      if (wins[url]) { restoreWin(url); return; }
+      if (wins[url]) {
+        // 已经开着:带着新地址进来的(搜索框换了关键词)先导航过去,再还原到前台
+        if (contentUrl) navigateWin(url, contentUrl);
+        restoreWin(url);
+        return;
+      }
 
       var off = (winCount++ % 8) * 28; // 初始位置的级联偏移
 
       // 打开时给地址挂一个时间戳,让这次加载不撞浏览器缓存
-      var content = url + (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+      var target = contentUrl || url;
+      var content = target + (target.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
 
       var index = layer.open({
         type: 2,
@@ -2001,6 +2009,15 @@
       var frame = w && w.layero.find('iframe')[0];
       if (!frame) return;
       frame.src = frame.getAttribute('src'); // 重置 src 重新加载
+    }
+
+    // 把已经开着的窗口换到另一个地址(搜索框每次带新关键词进来时用)。
+    // 和 refreshWin 一样写 iframe 的 src,_t 让这次跳转不吃缓存
+    function navigateWin(url, target) {
+      var w = wins[url];
+      var frame = w && w.layero.find('iframe')[0];
+      if (!frame) return;
+      frame.src = target + (target.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
     }
 
     // layer.close 的收尾回调(end)走到这里,清掉窗口自己那份状态
@@ -2574,6 +2591,29 @@
         .catch(function() {})
         .then(function() { bootReady(); });
     })();
+
+    // ===== 任务栏搜索框 =====
+    // 回车或点「搜索」按钮,把关键词交给桌面上的「搜索」应用(/app/search/):
+    // 窗口已经开着就换到新地址,没开就按 app.json 里那条开一个。
+    // 空着回车就是打开搜索首页。
+    var SEARCH_APP_URL = '/app/search/';
+    var searchInput = searchBox.querySelector('input');
+    var searchBtn = searchBox.querySelector('button');
+
+    function openSearch() {
+      // 认 url 而不是认名字:应用清单里改个显示名不该把这条对接弄断
+      var app = APPS.filter(function(a) { return a.url === SEARCH_APP_URL; })[0];
+      if (!app) return; // 清单里没有搜索应用(或 app.json 没加载出来),不响应就是了
+      var kw = searchInput.value.trim();
+      openApp(app, kw ? SEARCH_APP_URL + 's?q=' + encodeURIComponent(kw) : SEARCH_APP_URL);
+    }
+
+    searchInput.addEventListener('keydown', function(e) {
+      if (e.key !== 'Enter' || e.isComposing) return; // 输入法选词的那个回车不算
+      e.preventDefault();
+      openSearch();
+    });
+    searchBtn.addEventListener('click', openSearch);
 
     // ===== 启动 =====
     // CDN 上这个 layui 是 all-in-one 构建(modules/layer.js 是 404),不能写
