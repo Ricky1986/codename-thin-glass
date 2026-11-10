@@ -223,7 +223,6 @@ onBeforeUnmount(() => {
   font-size: 14px;
   line-height: 1.75;
   color: var(--text-muted);
-  white-space: pre-line;
   word-break: break-word;
 }
 
