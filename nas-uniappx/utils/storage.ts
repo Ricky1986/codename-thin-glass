@@ -21,9 +21,9 @@ export function setShowBottomBar(visible: boolean) {
 	uni.setStorageSync(STORAGE_KEY_SHOW_BOTTOM_BAR, visible)
 }
 
-// 主页地址；默认 josephbee.cn
+// 主页地址；默认内置首页 nas://home
 export const STORAGE_KEY_HOME_URL = 'home_url'
-const HOME_URL_DEFAULT = 'http://josephbee.cn'
+export const HOME_URL_DEFAULT = 'nas://home'
 
 // 读取“主页地址”，未设置时返回默认值
 export function getHomeUrl(): string {
@@ -32,6 +32,15 @@ export function getHomeUrl(): string {
 		return value
 	}
 	return HOME_URL_DEFAULT
+}
+
+// 读取“自定义主页地址”，未设置时返回空串（表示使用默认主页）
+export function getCustomHomeUrl(): string {
+	const value = uni.getStorageSync(STORAGE_KEY_HOME_URL)
+	if (typeof value === 'string' && value.length > 0) {
+		return value
+	}
+	return ''
 }
 
 // 写入“主页地址”；传入空串时清除记录，恢复默认

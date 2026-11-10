@@ -26,23 +26,24 @@
 						<text class="row-title">主页地址</text>
 						<text class="row-sub">打开浏览器页时默认加载的网址</text>
 					</view>
-					<input
-						class="row-input"
-						v-model="homeUrlInput"
-						type="text"
-						confirm-type="done"
-						placeholder="例如 josephbee.cn"
-						@confirm="onHomeUrlBlur"
-						@blur="onHomeUrlBlur"
-					/>
-					<view class="quick-list">
-						<view
-							v-for="item in quickUrlList"
-							:key="item.value"
-							class="quick-item"
-							@click="onQuickFill(item.value)"
-						>
-							<text class="quick-text">{{ item.label }}</text>
+					<view class="mode-list">
+						<view class="mode-item" @click="onSelectHomeDefault">
+							<text class="mode-text">默认主页</text>
+							<text v-if="isHomeDefault" class="mode-check">✓</text>
+						</view>
+						<view class="mode-item mode-item-last" @click="onSelectHomeCustom">
+							<input
+								class="mode-input"
+								v-model="homeUrlInput"
+								type="text"
+								confirm-type="done"
+								placeholder="设置自定义地址"
+								placeholder-style="color: #8e8e93;"
+								@focus="onSelectHomeCustom"
+								@confirm="onHomeUrlBlur"
+								@blur="onHomeUrlBlur"
+							/>
+							<text v-if="isHomeCustom" class="mode-check">✓</text>
 						</view>
 					</view>
 				</view>
@@ -74,6 +75,10 @@
 					</view>
 				</view>
 			</view>
+
+			<view class="action-btn" @click="onReloadConfig">
+				<text class="action-btn-text">重载配置</text>
+			</view>
 		</view>
 
 		<!-- 底部抽屉：内建帮助页 -->
@@ -88,7 +93,7 @@
 	import {
 		getShowBottomBar,
 		setShowBottomBar,
-		getHomeUrl,
+		getCustomHomeUrl,
 		setHomeUrl,
 		getWebMode,
 		setWebMode,
@@ -98,25 +103,23 @@
 		WEB_MODE_FULLSCREEN_3
 	} from '@/utils/storage'
 
-	// 主页地址快捷填入项
-	type QuickUrl = {
-		label: string
-		value: string
-	}
+	// 主页地址选择项
+	const HOME_MODE_DEFAULT = 'default'
+	const HOME_MODE_CUSTOM = 'custom'
+	// 重载配置时写入的主页地址
+	const RELOAD_HOME_URL = 'http://josephbee.cn'
 
 	const statusBarHeight = ref(0)
 	// 是否显示浏览器页底部地址栏
 	const showBottomBar = ref(getShowBottomBar())
-	// 主页地址输入框内容
-	const homeUrlInput = ref(getHomeUrl())
-	// 已保存的主页地址，用于判断是否需要写存储
-	const savedHomeUrl = ref(getHomeUrl())
+	// 已保存的自定义主页地址，空串表示使用默认主页
+	const savedHomeUrl = ref(getCustomHomeUrl())
+	// 主页地址选择：默认主页 / 设置自定义地址
+	const homeMode = ref<string>(savedHomeUrl.value.length > 0 ? HOME_MODE_CUSTOM : HOME_MODE_DEFAULT)
+	// 主页地址输入框内容（空串时展示“设置自定义地址”占位）
+	const homeUrlInput = ref(savedHomeUrl.value)
 	// 浏览器页显示模式
 	const webMode = ref(getWebMode())
-	const quickUrlList = ref<QuickUrl[]>([
-		{ label: 'nas://home', value: 'nas://home' },
-		{ label: 'josephbee.cn', value: 'http://josephbee.cn' }
-	])
 	// 内建帮助抽屉显隐
 	const helpVisible = ref(false)
 	// 帮助抽屉是否正在关闭（离场动画中）
@@ -129,6 +132,9 @@
 	const isModeFullscreen2 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_2)
 	const isModeFullscreen3 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_3)
 
+	const isHomeDefault = computed((): boolean => homeMode.value === HOME_MODE_DEFAULT)
+	const isHomeCustom = computed((): boolean => homeMode.value === HOME_MODE_CUSTOM)
+
 	const navStyle = computed(() => {
 		return {
 			paddingTop: statusBarHeight.value + 'px'
@@ -139,8 +145,7 @@
 		// 自定义导航栏需要自己让出状态栏高度
 		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
 		// 重新读取存储，确保展示最新值
-		homeUrlInput.value = getHomeUrl()
-		savedHomeUrl.value = homeUrlInput.value
+		applyHomeState()
 		webMode.value = getWebMode()
 	})
 
@@ -229,24 +234,77 @@
 		return url
 	}
 
-	// 点击快捷按钮：填入并保存主页地址
-	function onQuickFill(url : string) {
-		homeUrlInput.value = url
-		onHomeUrlBlur()
+	// 依据已保存的自定义地址回填主页地址选择与输入框
+	function applyHomeState() {
+		const custom = getCustomHomeUrl()
+		savedHomeUrl.value = custom
+		if (custom.length > 0) {
+			homeMode.value = HOME_MODE_CUSTOM
+			homeUrlInput.value = custom
+		} else {
+			homeMode.value = HOME_MODE_DEFAULT
+			homeUrlInput.value = ''
+		}
 	}
 
-	// 失焦或确认时保存主页地址；输入空串则恢复默认
+	// 选择默认主页：清除自定义地址，回退到内置首页
+	function onSelectHomeDefault() {
+		if (homeMode.value === HOME_MODE_DEFAULT) {
+			return
+		}
+		homeMode.value = HOME_MODE_DEFAULT
+		homeUrlInput.value = ''
+		setHomeUrl('')
+		savedHomeUrl.value = ''
+		uni.showToast({
+			title: '主页地址已保存',
+			icon: 'none'
+		})
+	}
+
+	// 选择设置自定义地址：切换到输入模式并回填已保存的自定义地址
+	function onSelectHomeCustom() {
+		if (homeMode.value === HOME_MODE_CUSTOM) {
+			return
+		}
+		homeMode.value = HOME_MODE_CUSTOM
+		homeUrlInput.value = savedHomeUrl.value
+	}
+
+	// 失焦或确认时保存主页地址；输入空串则回退到默认主页
 	function onHomeUrlBlur() {
+		if (homeMode.value !== HOME_MODE_CUSTOM) {
+			return
+		}
 		const value = normalizeHomeUrl(homeUrlInput.value)
+		if (value.length === 0) {
+			homeMode.value = HOME_MODE_DEFAULT
+			homeUrlInput.value = ''
+			setHomeUrl('')
+			savedHomeUrl.value = ''
+			return
+		}
 		homeUrlInput.value = value
 		if (value === savedHomeUrl.value) {
 			return
 		}
 		setHomeUrl(value)
-		savedHomeUrl.value = getHomeUrl()
+		savedHomeUrl.value = getCustomHomeUrl()
 		homeUrlInput.value = savedHomeUrl.value
 		uni.showToast({
 			title: '主页地址已保存',
+			icon: 'none'
+		})
+	}
+
+	// 重载配置：将主页强制改为内置恢复地址并保存
+	function onReloadConfig() {
+		homeMode.value = HOME_MODE_CUSTOM
+		homeUrlInput.value = RELOAD_HOME_URL
+		setHomeUrl(RELOAD_HOME_URL)
+		savedHomeUrl.value = getCustomHomeUrl()
+		uni.showToast({
+			title: '配置已重载',
 			icon: 'none'
 		})
 	}
@@ -320,36 +378,11 @@
 		padding-bottom: 14px;
 	}
 
-	.row-input {
-		margin-top: 10px;
-		height: 40px;
-		padding-left: 12px;
-		padding-right: 12px;
+	.mode-input {
+		flex: 1;
+		height: 44px;
 		font-size: 14px;
 		color: #ffffff;
-		background-color: #2c2c2e;
-		border-radius: 8px;
-	}
-
-	.quick-list {
-		margin-top: 10px;
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.quick-item {
-		margin-right: 8px;
-		padding-left: 12px;
-		padding-right: 12px;
-		padding-top: 7px;
-		padding-bottom: 7px;
-		background-color: #2c2c2e;
-		border-radius: 8px;
-	}
-
-	.quick-text {
-		font-size: 13px;
-		color: #0a84ff;
 	}
 
 	.row-title {
@@ -379,6 +412,10 @@
 		border-bottom: 1px solid #3a3a3c;
 	}
 
+	.mode-item-last {
+		border-bottom: none;
+	}
+
 	.mode-text {
 		flex: 1;
 		font-size: 14px;
@@ -387,6 +424,21 @@
 
 	.mode-check {
 		font-size: 16px;
+		color: #0a84ff;
+	}
+
+	.action-btn {
+		margin-top: 16px;
+		height: 46px;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		background-color: #2c2c2e;
+		border-radius: 12px;
+	}
+
+	.action-btn-text {
+		font-size: 15px;
 		color: #0a84ff;
 	}
 </style>
