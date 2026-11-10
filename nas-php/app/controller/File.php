@@ -106,6 +106,19 @@ class File extends BaseController
   }
 
   /**
+   * GET /file/publicSize
+   * 公开文件（is_public = 1）的 length 之和，给设置页「用户信息」那张卡上的「用户文件占用」用。
+   *
+   * length 是字节数，人类可读的格式（GB 之类）交给页面。
+   */
+  function publicSize()
+  {
+    $length = Db::name('vb_file')->where('is_public', 1)->sum('length');
+
+    die_json(200, 'success', ['length' => (int) $length]);
+  }
+
+  /**
    * GET /file/refreshTotal
    * 重新数一遍 vb_file，把总数写进 vb_system_option 的 file_total 一行。
    *

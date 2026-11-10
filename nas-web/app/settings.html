@@ -976,7 +976,8 @@
             <div class="kv"><span>用户数</span><b id="user-count">—</b></div>
             <!-- 值由 JS 从 /file/publicCount 填，读不到就保持占位符 -->
             <div class="kv"><span>用户文件数</span><b id="file-count">—</b></div>
-            <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
+            <!-- 值由 JS 从 /file/publicSize 填，读不到就保持占位符 -->
+            <div class="kv"><span>用户文件占用</span><b id="file-size">—</b></div>
           </div>
         </div>
 
@@ -1967,6 +1968,7 @@
       var elMode = document.getElementById('account-mode')
       var elCount = document.getElementById('user-count')
       var elFileCount = document.getElementById('file-count')
+      var elFileSize = document.getElementById('file-size')
       var elForm = document.getElementById('instance-form')
       var elEdit = document.getElementById('account-edit')
       var elCancel = document.getElementById('account-cancel')
@@ -1982,6 +1984,8 @@
       var countLoading = false
       var fileCountReady = false
       var fileCountLoading = false
+      var fileSizeReady = false
+      var fileSizeLoading = false
 
       // 统一带登录 token，与上面几块的做法一致（从 localStorage 取）
       function api(url, options) {
@@ -2132,6 +2136,39 @@
         })
       }
 
+      function sizeText(bytes) {
+        var units = ['B', 'KB', 'MB', 'GB', 'TB']
+        var i = 0
+        var n = Number(bytes) || 0
+        while (n >= 1024 && i < units.length - 1) {
+          n /= 1024
+          i++
+        }
+        // 整数不拖小数点，小数留一位：0 B / 3.4 MB（同挂载面板的 sizeText）
+        return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i]
+      }
+
+      // 用户文件占用也是单独读，理由同上
+      function loadFileSize() {
+        if (fileSizeReady || fileSizeLoading) return
+
+        fileSizeLoading = true
+
+        api('/api/file/publicSize').then(readJson).then(function (res) {
+          if (!res) { elFileSize.textContent = '—'; return }
+          if (res.code === 200) {
+            elFileSize.textContent = sizeText((res.data || {}).length)
+            fileSizeReady = true
+            return
+          }
+          elFileSize.textContent = '—'
+        }).catch(function () {
+          elFileSize.textContent = '—'
+        }).then(function () {
+          fileSizeLoading = false
+        })
+      }
+
       // ===== 事件 =====
       elEdit.addEventListener('click', open)
       elCancel.addEventListener('click', close)
@@ -2154,6 +2191,7 @@
       window.accountTabShown = function () {
         loadCount()
         loadFileCount()
+        loadFileSize()
         if (ready || loading) return
         load()
       }

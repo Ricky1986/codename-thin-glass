@@ -9,7 +9,7 @@ use think\facade\Db;
  * 音乐接口，给 public/app/h5_audio 那个静态页用。
  *
  * vb_file 里 uri 以 .mp3 结尾的就是一首歌；歌手、专辑、歌词不在 vb_file 上，
- * 在 vb_meta 里按 file_id 存着，name 分别是 author / album / lyric。
+ * 在 vb_file_metadata 里按 file_id 存着，name 分别是 author / album / lyric。
  * lyric 有的是 LRC（每行带 [mm:ss] 时间轴），有的就是纯文本，前端两种都要认。
  */
 class Music extends BaseController
@@ -135,7 +135,7 @@ class Music extends BaseController
   }
 
   /**
-   * 把 vb_file 的一批行拼成页面要的歌曲结构（歌手/专辑/歌词在 vb_meta 里）。
+   * 把 vb_file 的一批行拼成页面要的歌曲结构（歌手/专辑/歌词在 vb_file_metadata 里）。
    * 返回 id => 歌曲 的映射，顺序由调用方自己定：随机列表不在乎，
    * 「我喜欢的」要按点喜欢的时间排。
    */
@@ -144,7 +144,7 @@ class Music extends BaseController
     if (!$files) return [];
 
     // 一次把这批歌的元信息全取回来，别在循环里逐条查
-    $meta = Db::name('vb_meta')
+    $meta = Db::name('vb_file_metadata')
       ->field('file_id, name, value')
       ->where('file_id', 'in', array_column($files, 'id'))
       ->where('name', 'in', ['author', 'album', 'lyric'])

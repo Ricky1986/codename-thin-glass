@@ -65,9 +65,10 @@ Route::post('tiku/updateModule', 'Tiku/updateModule');
 Route::post('tiku/deleteModule', 'Tiku/deleteModule');
 Route::post('tiku/moduleOrder', 'Tiku/moduleOrder');
 
-// 同上，refreshTotal / publicCount 也是驼峰
+// 同上，refreshTotal / publicCount / publicSize 也是驼峰
 Route::get('file/refreshTotal', 'File/refreshTotal');
 Route::get('file/publicCount', 'File/publicCount');
+Route::get('file/publicSize', 'File/publicSize');
 
 // 同上，saveJobs / saveEducation / saveResidence 是驼峰，自动路由认不出来
 Route::post('profile/saveJobs', 'Profile/saveJobs');

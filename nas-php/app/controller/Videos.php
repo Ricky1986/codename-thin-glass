@@ -93,8 +93,8 @@ class Videos extends BaseController
       ->select()
       ->toArray();
 
-    // 作者在 vb_meta 里，一次把这批的取回来，别在循环里逐条查
-    $authors = Db::name('vb_meta')
+    // 作者在 vb_file_metadata 里，一次把这批的取回来，别在循环里逐条查
+    $authors = Db::name('vb_file_metadata')
       ->where('file_id', 'in', $ids)
       ->where('name', 'author')
       ->column('value', 'file_id');
@@ -280,7 +280,7 @@ class Videos extends BaseController
     $ids = array_keys($videosById);
 
     //取得元信息
-    $metadata = Db::name('vb_meta')
+    $metadata = Db::name('vb_file_metadata')
       ->where('file_id', 'in', $ids)
       ->select();
 
