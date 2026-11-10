@@ -102,7 +102,7 @@
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
 	const webTopGapColor = ref('#000000')
-	// 当前模式是否需要底部留白（全屏模式2/3 需要）
+	// 当前模式是否需要底部留白（顶栏模式与全屏模式2/3 需要；全屏模式1 铺满整屏不需要）
 	const bottomGapEnabled = ref(true)
 	// 全屏模式下网页内容底部留白（px）；由当前模式与地址栏显隐共同决定
 	const webBottomGap = computed((): number => {
@@ -457,14 +457,15 @@
 		loadUrl(target, getHostName(target))
 	}
 
-	// 默认模式：恢复标题栏，网页内容不额外留白
+	// 默认模式：恢复标题栏，网页内容不额外留白；隐藏地址栏时底部补充安全区距离
 	function restoreDefaultMode() {
 		menuVisible.value = false
 		navVisible.value = true
 		navFloatVisible.value = false
 		webTopGap.value = 0
 		webTopGapColor.value = '#000000'
-		bottomGapEnabled.value = false
+		// 显示地址栏时由地址栏让出手势条高度，隐藏地址栏时由底部留白补充
+		bottomGapEnabled.value = true
 		webMode.value = WEB_MODE_BAR
 		setWebMode(WEB_MODE_BAR)
 	}
