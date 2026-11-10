@@ -61,11 +61,6 @@
 			<text class="seek-time-text">{{ seekTimeText }}</text>
 		</view>
 
-		<!-- 返回按钮 -->
-		<view v-if="!seeking" class="back" :style="backStyle" @click="goBack">
-			<text class="back-icon">‹</text>
-		</view>
-
 		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
 		<nav-actions
 			mode="float"
@@ -205,13 +200,6 @@
 	// 本地开发（仓库里的 nginx.conf）用 http://localhost:9527/api/videos/list。
 	const API_BASE = 'https://www.class4ever.com'
 	const API_VIDEOS = API_BASE + '/videos/list'
-
-	const backStyle = computed(() => {
-		return {
-			top: (statusBarHeight.value + 8) + 'px',
-			left: '12px'
-		}
-	})
 
 	function goBack() {
 		uni.navigateBack()
@@ -678,22 +666,6 @@
 		font-size: 15px;
 		/* 固定行高，评论按钮的数字按这个位置对齐 */
 		line-height: 18px;
-		color: #ffffff;
-	}
-
-	.back {
-		position: absolute;
-		width: 36px;
-		height: 36px;
-		border-radius: 18px;
-		background-color: rgba(0, 0, 0, 0.35);
-		align-items: center;
-		justify-content: center;
-		z-index: 20;
-	}
-
-	.back-icon {
-		font-size: 28px;
 		color: #ffffff;
 	}
 

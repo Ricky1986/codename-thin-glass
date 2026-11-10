@@ -5,3 +5,7 @@ unpackage/
 .hbuilderx/
 
 .DS_Store
+
+# 截图临时文件
+screenshots/*
+!screenshots/.gitkeep
