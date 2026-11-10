@@ -46,8 +46,8 @@ function ossVideoThumb(uri, w = 480, h = 270) {
   return `${uri}${sep}x-oss-process=video/snapshot,t_1000,f_jpg,w_${w},h_${h},m_fast`
 }
 
-// 音频摘要：从最早出现的关键字往前推 11 个字开始，最多 218 个字
-const EXCERPT_LEAD = 11
+// 音频摘要：从最早出现的关键字往前推 7 个字开始，最多 218 个字
+const EXCERPT_LEAD = 7
 const EXCERPT_LEN = 218
 
 function excerpt(content, keywords) {
@@ -65,9 +65,18 @@ function excerpt(content, keywords) {
 
   // 没定位到就从头截；Array.from 按字切，别把 emoji 之类的代理对切一半
   const pos = at === -1 ? 0 : Array.from(content.slice(0, at)).length
-  const start = Math.max(0, pos - EXCERPT_LEAD)
+  const chars = Array.from(content)
+  let start = Math.max(0, pos - EXCERPT_LEAD)
 
-  return Array.from(content).slice(start, start + EXCERPT_LEN).join('')
+  // 从第 7 个字取到结尾不够 218 个字，就往前多取一些，尽量凑满
+  if (at !== -1 && chars.length - start < EXCERPT_LEN) {
+    start = Math.max(0, chars.length - EXCERPT_LEN)
+  }
+
+  const end = Math.min(start + EXCERPT_LEN, chars.length)
+
+  // 没截到开头 / 结尾就补省略号
+  return (start > 0 ? '...' : '') + chars.slice(start, end).join('') + (end < chars.length ? '...' : '')
 }
 
 // 缩略图加载失败的 uri。不能用 remove() 直接删 DOM —— 那是 Vue 管理的节点，
