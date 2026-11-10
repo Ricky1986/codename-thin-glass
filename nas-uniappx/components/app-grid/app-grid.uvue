@@ -30,9 +30,6 @@
 
 	const ICON_PURPLE = '#a78bfa'
 	const ICON_ORANGE = '#fbbf24'
-	const ICON_BLUE = '#6f9bff'
-	const ICON_GREEN = '#34d399'
-	const ICON_GRAY = '#9aa4b2'
 
 	// 生成内联 SVG 图标（data URI），统一 24 视窗与描边风格
 	function buildIcon(body: string, color: string): string {
@@ -42,17 +39,7 @@
 
 	const items: HelpItem[] = [
 		{ title: '视频', url: '/pages/videos/videos', bg: 'rgba(122,90,248,0.2)', icon: buildIcon("<rect x='3' y='4.5' width='18' height='15' rx='4'/><path d='M10.5 9.5l4.5 2.5-4.5 2.5z'/>", ICON_PURPLE) },
-		{ title: '设置', url: '/pages/settings/settings', bg: 'rgba(247,144,9,0.18)', icon: buildIcon("<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/>", ICON_ORANGE) },
-		{ title: '文件', url: '', bg: 'rgba(47,107,255,0.18)', icon: buildIcon("<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>", ICON_BLUE) },
-		{ title: '相册', url: '', bg: 'rgba(18,183,106,0.18)', icon: buildIcon("<rect x='3' y='4' width='18' height='16' rx='2'/><circle cx='8.5' cy='9.5' r='1.5'/><path d='M21 16l-5-5-4 4-2-2-4 4'/>", ICON_GREEN) },
-		{ title: '音乐', url: '', bg: 'rgba(122,90,248,0.2)', icon: buildIcon("<path d='M9 18V5l10-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='16' cy='16' r='3'/>", ICON_PURPLE) },
-		{ title: '下载', url: '', bg: 'rgba(247,144,9,0.18)', icon: buildIcon("<path d='M12 3v12'/><path d='M7 10l5 5 5-5'/><path d='M4 19h16'/>", ICON_ORANGE) },
-		{ title: '备份', url: '', bg: 'rgba(47,107,255,0.18)', icon: buildIcon("<path d='M6 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 0 1 18 18'/><path d='M12 21v-6'/><path d='M9 18l3-3 3 3'/>", ICON_BLUE) },
-		{ title: '监控', url: '', bg: 'rgba(18,183,106,0.18)', icon: buildIcon("<path d='M3 12h4l2-6 4 12 2-6h6'/>", ICON_GREEN) },
-		{ title: '容器', url: '', bg: '#2c2c2e', icon: buildIcon("<path d='M21 8l-9-5-9 5 9 5 9-5z'/><path d='M3 8v8l9 5 9-5V8'/><path d='M12 13v8'/>", ICON_GRAY) },
-		{ title: '终端', url: '', bg: '#2c2c2e', icon: buildIcon("<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M7 9l3 3-3 3'/><path d='M13 15h4'/>", ICON_GRAY) },
-		{ title: '网盘', url: '', bg: 'rgba(47,107,255,0.18)', icon: buildIcon("<path d='M6 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 0 1 18 18z'/>", ICON_BLUE) },
-		{ title: '日历', url: '', bg: 'rgba(247,144,9,0.18)', icon: buildIcon("<rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M8 3v4'/><path d='M16 3v4'/>", ICON_ORANGE) }
+		{ title: '设置', url: '/pages/settings/settings', bg: 'rgba(247,144,9,0.18)', icon: buildIcon("<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/>", ICON_ORANGE) }
 	]
 
 	// 图标圆底背景色

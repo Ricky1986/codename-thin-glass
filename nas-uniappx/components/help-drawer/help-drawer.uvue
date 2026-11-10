@@ -10,11 +10,6 @@
 	>
 		<view v-if="mounted" class="drawer" :style="drawerStyle">
 			<view class="drawer-bar">
-				<view class="drawer-dots">
-					<view class="drawer-dot drawer-dot-red"></view>
-					<view class="drawer-dot drawer-dot-yellow"></view>
-					<view class="drawer-dot drawer-dot-green"></view>
-				</view>
 				<view class="drawer-close" @click="close">
 					<text class="drawer-close-text">✕</text>
 				</view>
@@ -51,10 +46,10 @@
 		}
 	})
 
-	// 抽屉高度取屏幕高度的 72%，留出上方可见区域
+	// 抽屉高度取屏幕高度的 25%，留出上方可见区域
 	function ensureHeight() {
 		if (height.value === 0) {
-			height.value = Math.round(uni.getWindowInfo().windowHeight * 0.72)
+			height.value = Math.round(uni.getWindowInfo().windowHeight * 0.25)
 		}
 	}
 
@@ -96,34 +91,10 @@
 		height: 44px;
 		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		padding-left: 14px;
 		padding-right: 10px;
-		border-bottom: 1px solid #2c2c2e;
-	}
-
-	.drawer-dots {
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.drawer-dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 5px;
-		margin-right: 6px;
-	}
-
-	.drawer-dot-red {
-		background-color: #ff5f57;
-	}
-
-	.drawer-dot-yellow {
-		background-color: #febc2e;
-	}
-
-	.drawer-dot-green {
-		background-color: #28c840;
+		background-color: #000000;
 	}
 
 	.drawer-close {
