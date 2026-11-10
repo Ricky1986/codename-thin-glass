@@ -81,6 +81,8 @@
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
 	const currentUrl = ref('')
+	// 网页是否还能后退（由注入脚本回传），决定返回键是否被拦截并转发给 web-view
+	const canGoBack = ref(false)
 	// 网页自身标题（document.title），由注入脚本回传
 	const webTitle = ref('')
 	// 是否已收到网页回传的标题（用于区分“还没拿到标题”和“网页本身没有标题”）
@@ -348,13 +350,98 @@
 		}
 	`
 
-	// 网页加载完成后注入地址监听脚本
+	// 注入到网页中的脚本：
+	// 1) 维护“能否后退”状态并回传，供页面在 onBackPress 中判断；
+	// 2) 监听左侧边缘右滑（3 键导航设备），直接在网页内后退。
+	const EDGE_BACK_SCRIPT = `
+		if (!window.__uniEdgeBackInstalled) {
+			window.__uniEdgeBackInstalled = true;
+			var post = function (data) {
+				try {
+					var payload = { data: data };
+					if (typeof window.__uniapp_x_postMessage === 'function') {
+						window.__uniapp_x_postMessage(payload);
+					} else if (window.__uniapp_x_ && typeof window.__uniapp_x_.postMessage === 'function') {
+						window.__uniapp_x_.postMessage(JSON.stringify(payload));
+					}
+				} catch (e) {}
+			};
+			// 维护可后退层级：初始取自 history.length，pushState 时累加，popstate 时递减
+			window.__uniBackCount = (history.length || 1) - 1;
+			if (window.__uniBackCount < 0) {
+				window.__uniBackCount = 0;
+			}
+			var reportCanBack = function () {
+				post({ canBack: window.__uniBackCount > 0 });
+			};
+			var wrapHistory = function (type) {
+				var original = history[type];
+				if (typeof original === 'function') {
+					history[type] = function () {
+						var result = original.apply(this, arguments);
+						if (type === 'pushState') {
+							window.__uniBackCount++;
+						}
+						reportCanBack();
+						return result;
+					};
+				}
+			};
+			wrapHistory('pushState');
+			wrapHistory('replaceState');
+			window.addEventListener('popstate', function () {
+				if (window.__uniBackCount > 0) {
+					window.__uniBackCount--;
+				}
+				reportCanBack();
+			});
+			// 左侧边缘右滑后退（3 键导航设备；手势导航设备的边缘滑动由系统返回键走 onBackPress）
+			var EDGE_WIDTH = 24;
+			var MIN_DX = 60;
+			var MAX_DY = 50;
+			var startX = 0;
+			var startY = 0;
+			var fromEdge = false;
+			window.addEventListener('touchstart', function (e) {
+				if (e.touches.length !== 1) {
+					fromEdge = false;
+					return;
+				}
+				var t = e.touches[0];
+				fromEdge = t.clientX <= EDGE_WIDTH;
+				startX = t.clientX;
+				startY = t.clientY;
+			}, true);
+			window.addEventListener('touchcancel', function () {
+				fromEdge = false;
+			}, true);
+			window.addEventListener('touchend', function (e) {
+				if (!fromEdge) {
+					return;
+				}
+				fromEdge = false;
+				var t = e.changedTouches[0];
+				if (t == null) {
+					return;
+				}
+				var dx = t.clientX - startX;
+				var dy = Math.abs(t.clientY - startY);
+				if (dx >= MIN_DX && dy < MAX_DY) {
+					history.back();
+				}
+			}, true);
+			reportCanBack();
+		}
+	`
+
+	// 网页加载完成后注入地址监听与手势脚本
 	function onWebviewLoad() {
 		const context = uni.createWebViewContext('main-webview')
 		if (context == null) {
 			return
 		}
 		context.evalJS(URL_HOOK_SCRIPT)
+		context.evalJS(EDGE_BACK_SCRIPT)
 	}
 
 	// 接收注入脚本回传的当前真实地址与网页标题，同步地址栏与顶栏
@@ -362,6 +449,11 @@
 		const list = event.detail.data
 		if (list.length === 0) {
 			return
+		}
+		// 网页上报的“能否后退”状态，用于返回键是否拦截
+		const canBack = list[0]['canBack'] as boolean | null
+		if (canBack != null) {
+			canGoBack.value = canBack
 		}
 		const url = list[0]['url'] as string | null
 		if (url == null || url.length === 0) {
@@ -605,6 +697,19 @@
 		if (mode !== webMode.value) {
 			applyWebMode(mode)
 		}
+	})
+
+	// 返回键 / 系统返回手势：网页还能后退时转发给 web-view 并拦截，否则交给系统
+	onBackPress((options: OnBackPressOptions): boolean | null => {
+		if (!canGoBack.value) {
+			return false
+		}
+		const context = uni.createWebViewContext('main-webview')
+		if (context == null) {
+			return false
+		}
+		context.back()
+		return true
 	})
 </script>
 
