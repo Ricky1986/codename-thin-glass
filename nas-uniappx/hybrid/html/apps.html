@@ -185,11 +185,19 @@
           }
         }
 
+        // 通知宿主页面关闭抽屉
+        function closeDrawer() {
+          if (window.uni && uni.webView && typeof uni.webView.postMessage === 'function') {
+            uni.webView.postMessage({ data: { action: 'closeDrawer' } })
+          }
+        }
+
         var items = document.querySelectorAll('.grid-item')
         for (var i = 0; i < items.length; i++) {
           (function (item) {
             item.addEventListener('click', function () {
               var url = item.getAttribute('data-url')
+              closeDrawer()
               if (url) go(url)
             })
           })(items[i])

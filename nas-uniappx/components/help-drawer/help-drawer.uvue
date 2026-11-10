@@ -22,7 +22,7 @@
 					<text class="drawer-close-text">✕</text>
 				</view>
 			</view>
-			<web-view class="drawer-webview" src="/hybrid/html/apps.html"></web-view>
+			<web-view class="drawer-webview" src="/hybrid/html/apps.html" @message="onWebviewMessage"></web-view>
 		</view>
 	</page-container>
 </template>
@@ -63,6 +63,18 @@
 
 	function close() {
 		emit('close')
+	}
+
+	// 网页（apps.html）点击图标后回传消息，通知关闭抽屉
+	function onWebviewMessage(event: UniWebViewMessageEvent) {
+		const list = event.detail.data
+		if (list.length === 0) {
+			return
+		}
+		const action = list[0]['action'] as string | null
+		if (action === 'closeDrawer') {
+			close()
+		}
 	}
 
 	// 关闭动画结束后通知父组件（下滑/遮罩/主动关闭都会触发）
