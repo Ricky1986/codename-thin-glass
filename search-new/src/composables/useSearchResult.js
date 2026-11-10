@@ -13,8 +13,8 @@ export function useSearchResult() {
   const pageSize = ref(config.pageSize)
   const currentPage = ref(1)
   const keyword = ref([])
-  // 类型筛选：audio / doc / video，空串表示全部
-  const type = ref(route.query.type || '')
+  // 类型筛选：audio / doc / video，默认音频
+  const type = ref(route.query.type || 'audio')
   // 首次加载中（页面上还什么都没有）
   const pending = ref(true)
   // 翻页 / 再次搜索中（旧结果还在，盖一层转圈）
@@ -33,7 +33,7 @@ export function useSearchResult() {
     const params = {}
     if (query.q) params.q = query.q
     if (query.page) params.page = query.page
-    if (query.type) params.type = query.type
+    params.type = query.type || 'audio'
 
     try {
       const res = await searchApi.search(params)
@@ -44,7 +44,7 @@ export function useSearchResult() {
         const data = res.data
 
         keyword.value = data.keyword || []
-        type.value = data.type || ''
+        type.value = data.type || 'audio'
         list.value = data.list || []
         currentPage.value = Number(data.current_page) || 1
         total.value = Number(data.total) || 0
@@ -66,8 +66,7 @@ export function useSearchResult() {
   }
 
   function goto(page) {
-    const query = { q: keyword.value.join(' ') }
-    if (type.value) query.type = type.value
+    const query = { q: keyword.value.join(' '), type: type.value }
     if (page !== 1) query.page = page
 
     router.push({ path: '/s', query })
@@ -80,8 +79,7 @@ export function useSearchResult() {
     // 先亮起来，不用等接口回来
     type.value = value
 
-    const query = { q: keyword.value.join(' ') }
-    if (value) query.type = value
+    const query = { q: keyword.value.join(' '), type: value }
 
     router.push({ path: '/s', query })
   }

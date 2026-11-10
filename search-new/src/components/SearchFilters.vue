@@ -2,14 +2,13 @@
 defineProps({
   modelValue: {
     type: String,
-    default: '',
+    default: 'audio',
   },
 })
 
 const emit = defineEmits(['update:modelValue'])
 
 const options = [
-  { value: '', label: '全部' },
   { value: 'audio', label: '音频' },
   { value: 'doc', label: '文档' },
   { value: 'video', label: '视频' },

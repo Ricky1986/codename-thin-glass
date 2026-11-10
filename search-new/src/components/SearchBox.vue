@@ -11,7 +11,7 @@ const props = defineProps({
   },
   typeBackend: {
     type: String,
-    default: '',
+    default: 'audio',
   },
   // 结果页的搜索框塞在顶栏里，放不下筛选，只在首页显示
   showFilters: {
@@ -24,7 +24,8 @@ const router = useRouter()
 const { show: toast } = useToast()
 
 const keyword = ref('')
-const type = ref('')
+// 默认按音频搜
+const type = ref('audio')
 const inputRef = ref(null)
 
 onMounted(() => {
@@ -43,7 +44,7 @@ watch(
 watch(
   () => props.typeBackend,
   (value) => {
-    type.value = value || ''
+    type.value = value || 'audio'
   },
   { immediate: true }
 )
@@ -55,8 +56,7 @@ function search() {
     return toast('请键入关键字')
   }
 
-  const query = { q: value }
-  if (type.value) query.type = type.value
+  const query = { q: value, type: type.value }
 
   // 同一个词、同一个筛选再搜一次：加个时间戳，让请求不被缓存
   if (value === props.keywordBackend && type.value === props.typeBackend) {

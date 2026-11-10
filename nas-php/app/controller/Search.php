@@ -31,10 +31,10 @@ class Search extends BaseController
   {
     $q = trim((string) input('param.q', ''));
 
-    // 类型筛选：只认这三个值，别的（含空）一律当「全部」
-    $type = (string) input('param.type', '');
+    // 类型筛选：只认这三个值，没传或传了别的都按默认的「音频」
+    $type = (string) input('param.type', 'audio');
     if (!in_array($type, ['audio', 'doc', 'video'], true)) {
-      $type = '';
+      $type = 'audio';
     }
 
     $keywords = preg_split('/[\s\x{3000}]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
