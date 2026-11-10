@@ -102,4 +102,5 @@ class Search extends BaseController
       'page_size'    => $perPage,
     ]);
   }
+
 }

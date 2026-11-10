@@ -46,6 +46,30 @@ function ossVideoThumb(uri, w = 480, h = 270) {
   return `${uri}${sep}x-oss-process=video/snapshot,t_1000,f_jpg,w_${w},h_${h},m_fast`
 }
 
+// 音频摘要：从最早出现的关键字往前推 11 个字开始，最多 218 个字
+const EXCERPT_LEAD = 11
+const EXCERPT_LEN = 218
+
+function excerpt(content, keywords) {
+  if (!content) return ''
+
+  const lower = content.toLowerCase()
+  let at = -1
+
+  for (const word of keywords) {
+    if (!word) continue
+
+    const i = lower.indexOf(word.toLowerCase())
+    if (i !== -1 && (at === -1 || i < at)) at = i
+  }
+
+  // 没定位到就从头截；Array.from 按字切，别把 emoji 之类的代理对切一半
+  const pos = at === -1 ? 0 : Array.from(content.slice(0, at)).length
+  const start = Math.max(0, pos - EXCERPT_LEAD)
+
+  return Array.from(content).slice(start, start + EXCERPT_LEN).join('')
+}
+
 // 缩略图加载失败的 uri。不能用 remove() 直接删 DOM —— 那是 Vue 管理的节点，
 // 翻页时再 patch 就会对着已删除的节点 insertBefore 报错。
 const failedThumbs = ref({})
@@ -159,7 +183,7 @@ onBeforeUnmount(() => {
               ></a>
             </div>
 
-            <div class="content" v-html="highlight(v.content, keyword)"></div>
+            <div class="content" v-html="highlight(excerpt(v.content, keyword), keyword)"></div>
           </div>
         </template>
       </template>
