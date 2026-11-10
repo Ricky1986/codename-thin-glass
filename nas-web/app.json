@@ -1,4 +1,5 @@
 [
+  { "name": "搜索", "icon": "🔍", "url": "/app/search/" },
   { "name": "系统设置", "icon": "⚙️", "url": "/app/settings.html", "width": "min(760px, 72%)" },
   { "name": "视频", "icon": "📽️", "url": "/app/videos/index.html" },
   { "name": "文件库", "icon": "🗄️", "url": "/app/file.html" },
