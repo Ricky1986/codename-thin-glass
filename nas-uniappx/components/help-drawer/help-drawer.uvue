@@ -20,8 +20,10 @@
 				</view>
 			</view>
 			<scroll-view class="drawer-body" direction="vertical">
-				<app-grid @select="onSelect"></app-grid>
-				<text class="footer">NAS 浏览器 · 内置页面无需联网</text>
+				<view class="drawer-body-inner">
+					<app-grid @select="onSelect"></app-grid>
+					<text class="footer">行车走路，注意安全</text>
+				</view>
 			</scroll-view>
 		</view>
 	</page-container>
@@ -141,9 +143,15 @@
 		background-color: #000000;
 	}
 
+	.drawer-body-inner {
+		flex: 1;
+		flex-direction: column;
+		justify-content: flex-end;
+	}
+
 	.footer {
 		font-size: 11px;
-		color: #a9afba;
+		color: #5c6472;
 		text-align: center;
 		margin-top: 24px;
 		margin-bottom: 24px;

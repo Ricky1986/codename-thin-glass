@@ -71,7 +71,9 @@
 <style>
 	.grid {
 		flex-direction: row;
-		flex-wrap: wrap;
+		/* 多行从下往上堆叠：首行贴近容器底部 */
+		flex-wrap: wrap-reverse;
+		align-content: flex-start;
 		padding-top: 6px;
 		padding-bottom: 6px;
 	}
