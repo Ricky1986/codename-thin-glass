@@ -51,12 +51,12 @@
 		return isFloat.value ? 'nav-float-more-text' : 'nav-more-text'
 	})
 
-	// 第二个按钮图标：默认主页，action='close' 时显示关闭；
+	// 第二个按钮图标：默认主页，action='close' 时显示关闭（圆环+中心实心点，仿小程序关闭按钮）；
 	// 无字体/图片资源时用内联 SVG（data URI），按模式切换描边色
 	const homeIconSrc = computed((): string => {
 		const strokeColor = isFloat.value ? '#1f2329' : '#ffffff'
 		const paths = isClose.value
-			? "<path d='M6 6l12 12'/><path d='M18 6L6 18'/>"
+			? "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3.2' fill='" + strokeColor + "' stroke='none'/>"
 			: "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
 		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + strokeColor + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'>" + paths + "</svg>"
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
