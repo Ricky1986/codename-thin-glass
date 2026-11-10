@@ -2,11 +2,8 @@
 	<view class="page">
 		<view class="nav" :style="navStyle">
 			<view class="nav-bar">
-				<view class="nav-btn" @click="goBack">
-					<text class="back-icon">‹</text>
-				</view>
-				<text class="nav-title">设置</text>
-				<view class="nav-btn"></view>
+				<text class="nav-title" max-lines="1">设置</text>
+				<nav-actions mode="bar" action="close" @help="openHelp" @close="goBack"></nav-actions>
 			</view>
 		</view>
 
@@ -68,10 +65,16 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 底部抽屉：内建帮助页 -->
+		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { nextTick } from 'vue'
+	import NavActions from '@/components/nav-actions/nav-actions.uvue'
+	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import {
 		getShowBottomBar,
 		setShowBottomBar,
@@ -94,6 +97,12 @@
 	const savedHomeUrl = ref(getHomeUrl())
 	// 浏览器页显示模式
 	const webMode = ref(getWebMode())
+	// 内建帮助抽屉显隐
+	const helpVisible = ref(false)
+	// 帮助抽屉是否正在关闭（离场动画中）
+	const helpClosing = ref(false)
+	// 关闭动画结束后是否需要重新打开（用于快速连点）
+	const helpReopen = ref(false)
 
 	const isModeBar = computed((): boolean => webMode.value === WEB_MODE_BAR)
 	const isModeFullscreen1 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_1)
@@ -117,6 +126,36 @@
 
 	function goBack() {
 		uni.navigateBack()
+	}
+
+	// 打开内建帮助抽屉；收起动画未结束时登记为关闭后重开，避免点击无效
+	function openHelp() {
+		if (helpVisible.value || helpClosing.value) {
+			helpReopen.value = true
+			return
+		}
+		helpVisible.value = true
+	}
+
+	// 主动关闭帮助抽屉
+	function closeHelp() {
+		if (!helpVisible.value || helpClosing.value) {
+			return
+		}
+		helpClosing.value = true
+		helpVisible.value = false
+	}
+
+	// 抽屉离场动画结束后统一收尾，必要时重新打开
+	function onDrawerAfterLeave() {
+		helpClosing.value = false
+		helpVisible.value = false
+		if (helpReopen.value) {
+			helpReopen.value = false
+			nextTick(() => {
+				helpVisible.value = true
+			})
+		}
 	}
 
 	// 切换浏览器页底部地址栏显示
@@ -199,30 +238,20 @@
 	}
 
 	.nav-bar {
-		height: 44px;
+		height: 38px;
 		flex-direction: row;
 		align-items: center;
-		padding-left: 4px;
-		padding-right: 4px;
-	}
-
-	.nav-btn {
-		width: 40px;
-		height: 40px;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.back-icon {
-		font-size: 28px;
-		color: #ffffff;
+		padding-left: 20px;
+		padding-right: 10px;
+		padding-bottom: 6px;
 	}
 
 	.nav-title {
 		flex: 1;
 		font-size: 15px;
 		color: #ffffff;
-		text-align: center;
+		text-align: left;
+		text-overflow: ellipsis;
 	}
 
 	.content {
