@@ -4,7 +4,7 @@
 		<view :class="actionClass" @click="onHelp">
 			<text :class="moreTextClass">···</text>
 		</view>
-		<view :class="actionClass" @click="onHome">
+		<view :class="actionClass" @click="onAction">
 			<image class="nav-home-icon" :src="homeIconSrc" mode="aspectFit"></image>
 		</view>
 	</view>
@@ -16,15 +16,22 @@
 		mode: string
 		top?: number
 		right?: number
+		// 第二个按钮的形态：'home'（默认，主页图标）或 'close'（关闭图标）
+		action?: string
 	}>()
 
 	const emit = defineEmits<{
 		help: []
 		home: []
+		close: []
 	}>()
 
 	const isFloat = computed((): boolean => {
 		return props.mode === 'float'
+	})
+
+	const isClose = computed((): boolean => {
+		return props.action === 'close'
 	})
 
 	const rootClass = computed((): string => {
@@ -44,10 +51,14 @@
 		return isFloat.value ? 'nav-float-more-text' : 'nav-more-text'
 	})
 
-	// 主页图标：无字体/图片资源时用内联 SVG（data URI），按模式切换描边色
+	// 第二个按钮图标：默认主页，action='close' 时显示关闭；
+	// 无字体/图片资源时用内联 SVG（data URI），按模式切换描边色
 	const homeIconSrc = computed((): string => {
 		const strokeColor = isFloat.value ? '#1f2329' : '#ffffff'
-		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + strokeColor + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'><path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/></svg>"
+		const paths = isClose.value
+			? "<path d='M6 6l12 12'/><path d='M18 6L6 18'/>"
+			: "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
+		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + strokeColor + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'>" + paths + "</svg>"
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
 	})
 
@@ -62,7 +73,12 @@
 		emit('help')
 	}
 
-	function onHome() {
+	// 第二个按钮：home 形态触发 home，close 形态触发 close
+	function onAction() {
+		if (isClose.value) {
+			emit('close')
+			return
+		}
 		emit('home')
 	}
 </script>
