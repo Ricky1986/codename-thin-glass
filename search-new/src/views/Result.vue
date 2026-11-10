@@ -66,13 +66,7 @@ function excerpt(content, keywords) {
   // 没定位到就从头截；Array.from 按字切，别把 emoji 之类的代理对切一半
   const pos = at === -1 ? 0 : Array.from(content.slice(0, at)).length
   const chars = Array.from(content)
-  let start = Math.max(0, pos - EXCERPT_LEAD)
-
-  // 从第 7 个字取到结尾不够 218 个字，就往前多取一些，尽量凑满
-  if (at !== -1 && chars.length - start < EXCERPT_LEN) {
-    start = Math.max(0, chars.length - EXCERPT_LEN)
-  }
-
+  const start = Math.max(0, pos - EXCERPT_LEAD)
   const end = Math.min(start + EXCERPT_LEN, chars.length)
 
   // 没截到开头 / 结尾就补省略号
