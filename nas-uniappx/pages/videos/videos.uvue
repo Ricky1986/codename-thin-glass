@@ -66,6 +66,15 @@
 			<text class="back-icon">‹</text>
 		</view>
 
+		<!-- 顶栏操作：右上角悬浮，与 webview 页全屏模式一致 -->
+		<nav-actions
+			mode="float"
+			:top="statusBarHeight + 8"
+			:right="10"
+			@help="openHelp"
+			@home="goHome"
+		></nav-actions>
+
 		<!-- 点赞入口（暂未对接后端，只在本地切换） -->
 		<view v-if="!seeking" class="like-btn" @click="toggleLike">
 			<view class="like-icon">
@@ -84,6 +93,9 @@
 
 		<comment-panel :show="showCommentPanel" @close="closeCommentPanel" @countChange="onCommentCountChange"></comment-panel>
 
+		<!-- 底部抽屉：内建帮助页 -->
+		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
+
 		<!-- 加载中 / 加载失败 -->
 		<view v-if="loading || loadError.length > 0" class="boot">
 			<text class="boot-text">{{ loadError.length > 0 ? loadError : '加载中…' }}</text>
@@ -96,6 +108,8 @@
 
 <script setup lang="ts">
 	import CommentPanel from './comment-panel.uvue'
+	import NavActions from '@/components/nav-actions/nav-actions.uvue'
+	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 
 	/**
 	 * 竖滑视频流：一屏一个视频，上下滑动切换，像抖音。
@@ -119,6 +133,12 @@
 	const stateList = ref(['pause', 'unPlay', 'unPlay'] as string[])
 	const showCommentPanel = ref(false)
 	const commentCount = ref(0)
+	// 内建帮助抽屉
+	const helpVisible = ref(false)
+	// 抽屉正在收起动画中（等 afterleave 收尾）
+	const helpClosing = ref(false)
+	// 收起动画期间又请求打开，待 afterleave 后重新打开
+	const helpReopen = ref(false)
 	const statusBarHeight = ref(0)
 	const loading = ref(true)
 	const loadError = ref('')
@@ -193,6 +213,46 @@
 
 	function goBack() {
 		uni.navigateBack()
+	}
+
+	// 点击主页按钮：回到浏览器页，由它加载「设置 → 浏览器 → 主页地址」配置的网址
+	function goHome() {
+		uni.reLaunch({
+			url: '/pages/webview/webview'
+		})
+	}
+
+	// 打开内建帮助抽屉
+	// 抽屉真正打开时按钮会被 page-container 遮罩挡住，能点到就说明抽屉未显示；
+	// 此时 helpVisible/helpClosing 仍可能为 true（收起动画未结束），直接设 true 不会触发变化，
+	// 故统一登记为“关闭后重新打开”，在 afterleave 里收尾后重开，避免点击无效。
+	function openHelp() {
+		if (helpVisible.value || helpClosing.value) {
+			helpReopen.value = true
+			return
+		}
+		helpVisible.value = true
+	}
+
+	// 主动关闭（点击抽屉内 ✕）
+	function closeHelp() {
+		if (!helpVisible.value || helpClosing.value) {
+			return
+		}
+		helpClosing.value = true
+		helpVisible.value = false
+	}
+
+	// page-container 离场动画结束（下滑/遮罩/主动关闭都会走到这里）后统一收尾
+	function onDrawerAfterLeave() {
+		helpClosing.value = false
+		helpVisible.value = false
+		if (helpReopen.value) {
+			helpReopen.value = false
+			nextTick(() => {
+				helpVisible.value = true
+			})
+		}
 	}
 
 	function getVideoContext(idx: number): VideoContext {
@@ -508,6 +568,10 @@
 	})
 
 	onBackPress((): boolean => {
+		if (helpVisible.value || helpClosing.value) {
+			closeHelp()
+			return true
+		}
 		if (showCommentPanel.value) {
 			closeCommentPanel()
 			return true
