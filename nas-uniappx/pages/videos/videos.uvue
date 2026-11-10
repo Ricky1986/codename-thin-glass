@@ -61,14 +61,15 @@
 			<text class="seek-time-text">{{ seekTimeText }}</text>
 		</view>
 
-		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为主页 -->
+		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
 		<nav-actions
 			mode="float"
 			theme="dark"
+			action="close"
 			:top="statusBarHeight"
 			:right="10"
 			@help="openHelp"
-			@home="goHome"
+			@close="goBack"
 		></nav-actions>
 
 		<!-- 点赞入口（暂未对接后端，只在本地切换） -->
@@ -200,11 +201,8 @@
 	const API_BASE = 'https://www.class4ever.com'
 	const API_VIDEOS = API_BASE + '/videos/list'
 
-	// 回到主页：重启到浏览器页，由浏览器页加载设置里的主页地址
-	function goHome() {
-		uni.reLaunch({
-			url: '/pages/webview/webview'
-		})
+	function goBack() {
+		uni.navigateBack()
 	}
 
 	// 打开内建帮助抽屉
