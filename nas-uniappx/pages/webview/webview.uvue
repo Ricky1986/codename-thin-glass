@@ -2,7 +2,7 @@
 	<view class="page">
 		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
-				<text class="nav-title">{{ pageTitle }}</text>
+				<text class="nav-title" max-lines="1">{{ pageTitle }}</text>
 				<nav-actions mode="bar" @help="openHelp" @home="goHome"></nav-actions>
 			</view>
 		</view>
@@ -81,6 +81,8 @@
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
 	const currentUrl = ref('')
+	// 网页自身标题（document.title），由注入脚本回传
+	const webTitle = ref('')
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	// 底部地址栏输入内�?
@@ -232,6 +234,36 @@
 		return rest.length > 0 ? rest : raw
 	}
 
+	// 该域名下改为显示网页标题（含子域名，忽略端口）
+	function isTitleDomain(url: string): boolean {
+		let host = getHostName(url).toLowerCase()
+		const portIndex = host.lastIndexOf(':')
+		if (portIndex > 0 && host.indexOf(']') < 0) {
+			host = host.substring(0, portIndex)
+		}
+		return host === 'josephbee.cn' || host.endsWith('.josephbee.cn')
+	}
+
+	// 统一计算顶栏标题：指定域名显示网页标题，其余显示域名
+	function refreshTitle() {
+		const url = currentUrl.value
+		if (url.length === 0) {
+			return
+		}
+		// 本地内置页保持调用方传入的标题
+		if (url.startsWith('/hybrid/')) {
+			if (pageTitle.value.length === 0) {
+				pageTitle.value = '内置页面'
+			}
+			return
+		}
+		if (isTitleDomain(url) && webTitle.value.length > 0) {
+			pageTitle.value = webTitle.value
+			return
+		}
+		pageTitle.value = getHostName(url)
+	}
+
 	// 在当前页内切换网页地址
 	function loadUrl(target: string, title: string) {
 		if (target === pageUrl.value && target.length > 0) {
@@ -244,11 +276,14 @@
 		}
 		pageUrl.value = target
 		currentUrl.value = target
+		// 新页面加载时先清空旧标题，等网页回传后再更新
+		webTitle.value = ''
 		pageTitle.value = title
 		addressInput.value = target
+		refreshTitle()
 	}
 
-	// 注入到网页中的脚本：监听 History 路由变化，把当前真实地址回传给应用
+	// 注入到网页中的脚本：监听 History 路由变化与标题变化，把当前真实地址和网页标题回传给应用
 	// 单页应用（Vue 等）站内跳转只改地址不重新加载网页，web-view 的 @load 不会触发；
 	// 且 @load 回传的 src 在单页应用下会滞后一页，故改为由网页主动上报真实地址。
 	const URL_HOOK_SCRIPT = `
@@ -256,13 +291,22 @@
 			window.__uniUrlHookInstalled = true;
 			var reportUrl = function () {
 				try {
-					var payload = { data: { url: location.href } };
+					var payload = { data: { url: location.href, title: document.title } };
 					if (typeof window.__uniapp_x_postMessage === 'function') {
 						window.__uniapp_x_postMessage(payload);
 					} else if (window.__uniapp_x_ && typeof window.__uniapp_x_.postMessage === 'function') {
 						window.__uniapp_x_.postMessage(JSON.stringify(payload));
 					}
 				} catch (e) {}
+			};
+			var scheduleReport = function () {
+				if (window.__uniTitleReportTimer != null) {
+					return;
+				}
+				window.__uniTitleReportTimer = setTimeout(function () {
+					window.__uniTitleReportTimer = null;
+					reportUrl();
+				}, 200);
 			};
 			var wrapHistory = function (type) {
 				var original = history[type];
@@ -278,6 +322,17 @@
 			wrapHistory('replaceState');
 			window.addEventListener('popstate', reportUrl);
 			window.addEventListener('hashchange', reportUrl);
+			// 单页应用常异步更新 <title>，监听 head 变化并节流上报
+			try {
+				if (typeof MutationObserver === 'function' && document.head != null) {
+					var titleObserver = new MutationObserver(scheduleReport);
+					titleObserver.observe(document.head, {
+						childList: true,
+						subtree: true,
+						characterData: true
+					});
+				}
+			} catch (e) {}
 			reportUrl();
 		}
 	`
@@ -291,7 +346,7 @@
 		context.evalJS(URL_HOOK_SCRIPT)
 	}
 
-	// 接收注入脚本回传的当前真实地址，同步地址栏
+	// 接收注入脚本回传的当前真实地址与网页标题，同步地址栏与顶栏
 	function onWebviewMessage(event: UniWebViewMessageEvent) {
 		const list = event.detail.data
 		if (list.length === 0) {
@@ -301,11 +356,13 @@
 		if (url == null || url.length === 0) {
 			return
 		}
-		currentUrl.value = url
-		addressInput.value = url
-		if (url.startsWith('http://') || url.startsWith('https://')) {
-			pageTitle.value = getHostName(url)
+		const title = list[0]['title'] as string | null
+		if (url !== currentUrl.value) {
+			currentUrl.value = url
+			addressInput.value = url
 		}
+		webTitle.value = title != null ? title.trim() : ''
+		refreshTitle()
 	}
 
 	// 加载设置页配置的主页地址；forceReload 为 true 时即使地址相同也重新加载
@@ -525,6 +582,7 @@
 		} else {
 			pageTitle.value = getHostName(target)
 		}
+		refreshTitle()
 	})
 
 	// 从设置页返回时重新读取，确保底部地址栏显隐与显示模式与设置一致
@@ -555,7 +613,7 @@
 		height: 36px;
 		flex-direction: row;
 		align-items: center;
-		padding-left: 12px;
+		padding-left: 20px;
 		padding-right: 10px;
 	}
 
@@ -564,6 +622,7 @@
 		font-size: 15px;
 		color: #ffffff;
 		text-align: left;
+		text-overflow: ellipsis;
 	}
 
 	.web-top-gap {
