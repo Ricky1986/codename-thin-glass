@@ -1,0 +1,85 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/home",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
+    },
+    {
+      "path": "pages/instance-manager/instance-manager",
+      "style": {
+        "navigationBarTitleText": "实例管理器"
+      }
+    },
+    {
+      "path": "pages/settings/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
+      }
+    },
+    {
+      "path": "pages/note/note",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/note-detail/note-detail",
+      "style": {
+        "navigationStyle": "custom",
+		"disableScroll": true,
+        "app-plus": {
+          "softinputMode": "adjustResize",
+          "bounce": "none",
+          "backgroundColor": "#1c1c1e"
+        }
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我"
+      }
+    },
+    {
+      "path": "pages/storage-manager/storage-manager",
+      "style": {
+        "navigationBarTitleText": "Storage 管理"
+      }
+    },
+    {
+      "path": "pages/search/search",
+      "style": {
+        "navigationStyle": "custom",
+        "app-plus": {
+          "titleNView": false
+        }
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "ClayCMS",
+    "navigationBarBackgroundColor": "#000000",
+    "backgroundColor": "#111111",
+    "app-plus": {
+      "titleNView": {
+        "titleAlign": "left"
+      }
+    }
+  },
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^u-(.*)": "@/components/u-$1/u-$1.vue"
+    }
+  }
+}

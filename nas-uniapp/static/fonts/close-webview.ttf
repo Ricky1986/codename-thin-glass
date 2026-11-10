@@ -1,0 +1,12 @@
+push graphic-context
+viewbox 0 0 200 200
+affine 0.195312 0 0 0.195312 0 0
+push graphic-context
+fill '#23272E'
+path 'M512 668.544a156.544 156.544 0 1 0 0-313.088 156.544 156.544 0 0 0 0 313.088z'
+pop graphic-context
+push graphic-context
+fill '#23272E'
+path 'M896 512A384 384 0 1 1 128 512a384 384 0 0 1 768 0z m-76.8 0a307.2 307.2 0 1 0-614.4 0 307.2 307.2 0 0 0 614.4 0z'
+pop graphic-context
+pop graphic-context
