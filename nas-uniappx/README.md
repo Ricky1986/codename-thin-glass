@@ -54,12 +54,12 @@ uni-app x 的 App 端编译依赖 HBuilderX 内置编译器，直接 `npm run de
 ## 功能
 
 - App 启动默认进入 `pages/webview/webview`；该页无 `url` 参数时加载「设置 → 浏览器 → 主页地址」配置的网址（未配置时默认 `http://josephbee.cn`）
-- `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://index`、`nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面，输入 `nas://apps` 则打开独立的内置应用页
+- `pages/webview/webview` 底部带地址栏：输入网址回车或点「打开」可在当前页切换网页；输入 `nas://index`、`nas://newtab`、`nas://settings`、`nas://videos` 会跳转到对应原生页面
 - 浏览器页（`pages/index`）地址栏输入网址，回车或点「打开」进入网页
 - 未写协议时自动补 `https://`
-- 内置页面：地址栏输入 `nas://newtab`（或 `nas://home`）打开新标签页，输入 `nas://settings` 打开设置页，输入 `nas://videos` 打开短视频流，输入 `nas://index` 打开浏览器页，输入 `nas://apps` 打开应用页
-- 内置页面由原生 `.uvue` 页面实现（`pages/home`、`pages/settings`、`pages/apps`），不联网也能打开
-- 内置应用网格：抽为 `components/app-grid` 组件，展示一排应用图标；`pages/apps/apps` 为可独立打开的原生页面，底部帮助抽屉 `components/help-drawer` 也复用同一网格；点击带地址的图标（视频、设置）会跳转到对应原生页面
+- 内置页面：地址栏输入 `nas://newtab`（或 `nas://home`）打开新标签页，输入 `nas://settings` 打开设置页，输入 `nas://videos` 打开短视频流，输入 `nas://index` 打开浏览器页
+- 内置页面由原生 `.uvue` 页面实现（`pages/home`、`pages/settings`），不联网也能打开
+- 内置应用网格：抽为 `components/app-grid` 组件，展示一排应用图标；底部帮助抽屉 `components/help-drawer` 复用同一网格；点击带地址的图标（视频、设置）会跳转到对应原生页面
 - 内置帮助抽屉：由 `components/help-drawer` 用原生组件实现（复用 `components/app-grid`），在浏览器页点击右上角帮助按钮即可从底部弹出；点击网格中的图标会关闭抽屉，带地址的图标会继续跳转；不依赖任何本地 HTML
 - 浏览器页「打开内置浏览器」按钮：点击后从底部弹出一个抽屉（`page-container`，`position="bottom"`，支持下滑关闭），抽屉内为原生渲染的内置帮助网格（`components/help-drawer`）
 - 浏览器页提供「内置首页」「浏览器设置」入口；内置首页里同样带地址栏和常用网站快捷方式

@@ -19,8 +19,5 @@ export function resolveNasRoute(input: string): string {
 	if (target === 'nas://videos') {
 		return '/pages/videos/videos'
 	}
-	if (target === 'nas://apps') {
-		return '/pages/apps/apps'
-	}
 	return ''
 }
