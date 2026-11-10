@@ -97,8 +97,15 @@
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
 	const webTopGapColor = ref('#000000')
-	// 全屏模式下网页内容底部留白（px）；0 表示不留白，背景色与顶部留白一致
-	const webBottomGap = ref(0)
+	// 当前模式是否需要底部留白（全屏模式2/3 需要）
+	const bottomGapEnabled = ref(true)
+	// 全屏模式下网页内容底部留白（px）；由当前模式与地址栏显隐共同决定
+	const webBottomGap = computed((): number => {
+		if (!bottomGapEnabled.value) {
+			return 0
+		}
+		return showBottomBar.value ? 0 : safeAreaBottom.value
+	})
 	// 全屏模式下操作按钮悬浮在右上角；默认与全屏模式3 一致
 	const navFloatVisible = ref(true)
 	// 内建帮助抽屉
@@ -299,7 +306,7 @@
 		navFloatVisible.value = false
 		webTopGap.value = 0
 		webTopGapColor.value = '#000000'
-		webBottomGap.value = 0
+		bottomGapEnabled.value = false
 	}
 
 	// 全屏模式1：隐藏标题栏，网页铺满整屏；不持久化，重新打开页面时恢复显�?
@@ -310,31 +317,29 @@
 		navFloatVisible.value = true
 		webTopGap.value = 0
 		webTopGapColor.value = '#000000'
-		webBottomGap.value = 0
+		bottomGapEnabled.value = false
 	}
 
-	// 全屏模式2：隐藏标题栏，但网页内容上方留出间距，底部也留一点间�?
+	// 全屏模式2：与模式3 相同，仅顶部留白为浅色
 	function enterFullscreenGap() {
-		menuVisible.value = false
-		navVisible.value = false
-		// 标题栏隐藏，但操作按钮悬浮在右上角
-		navFloatVisible.value = true
-		// 让出状态栏高度，再额外留一点间�?
-		webTopGap.value = statusBarHeight.value + 12
-		webTopGapColor.value = '#000000'
-		webBottomGap.value = 0
+		applyFullscreenGap('#f5f6fa')
 	}
 
-	// 全屏模式3：与模式2 相同，但顶部留白背景为黑�?
-	function enterFullscreenBlackGap() {
+	// 全屏模式2/3 共用逻辑：仅留白背景色不同
+	function applyFullscreenGap(gapColor: string) {
 		menuVisible.value = false
 		navVisible.value = false
 		// 标题栏隐藏，但操作按钮悬浮在右上角
 		navFloatVisible.value = true
 		webTopGap.value = 42
-		webTopGapColor.value = '#000000'
+		webTopGapColor.value = gapColor
 		// 显示底部地址栏时由地址栏让出手势条高度，不再重复补充底部距离
-		webBottomGap.value = showBottomBar.value ? 0 : safeAreaBottom.value
+		bottomGapEnabled.value = true
+	}
+
+	// 全屏模式3：顶部留白为黑色
+	function enterFullscreenBlackGap() {
+		applyFullscreenGap('#000000')
 	}
 
 	// 打开内建帮助抽屉
