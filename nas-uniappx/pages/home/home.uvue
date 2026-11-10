@@ -18,16 +18,40 @@
 				/>
 			</view>
 		</view>
+
+		<!-- 右上角操作：帮助 + 回首页 -->
+		<nav-actions
+			mode="float"
+			:top="statusBarHeight"
+			:right="10"
+			@help="openHelp"
+			@home="goHome"
+		></nav-actions>
+
+		<!-- 底部抽屉：内建帮助页 -->
+		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { nextTick } from 'vue'
 	import AppGrid from '@/components/app-grid/app-grid.uvue'
+	import NavActions from '@/components/nav-actions/nav-actions.uvue'
+	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import { resolveNasRoute } from '@/utils/nas-route'
+	import { getHomeUrl } from '@/utils/storage'
 
 	const addressInput = ref('')
 	// 底部安全区高度，避免地址栏被手势条遮挡
 	const safeAreaBottom = ref(0)
+	// 状态栏高度，用于让右上角操作按钮避开状态栏
+	const statusBarHeight = ref(0)
+	// 内建帮助抽屉
+	const helpVisible = ref(false)
+	// 抽屉正在收起动画中
+	const helpClosing = ref(false)
+	// 收起动画期间又请求打开，待 afterleave 后重新打开
+	const helpReopen = ref(false)
 
 	// 地址栏让出系统手势条高度，并保留一点内边距
 	const addressBarStyle = computed(() => {
@@ -38,7 +62,9 @@
 	})
 
 	onLoad(() => {
-		safeAreaBottom.value = uni.getWindowInfo().safeAreaInsets.bottom
+		const info = uni.getWindowInfo()
+		safeAreaBottom.value = info.safeAreaInsets.bottom
+		statusBarHeight.value = info.statusBarHeight
 	})
 
 	// 点击网格项：带地址的项跳转到对应原生页面
@@ -71,6 +97,58 @@
 		uni.navigateTo({
 			url: '/pages/webview/webview?url=' + encodeURIComponent(raw)
 		})
+	}
+
+	// 点击回首页：实时读取设置中配置的首页地址并跳转
+	function goHome() {
+		const home = getHomeUrl()
+		const route = resolveNasRoute(home)
+		if (route.length > 0) {
+			if (route === '/pages/home/home') {
+				return
+			}
+			uni.reLaunch({
+				url: route
+			})
+			return
+		}
+		let target = home
+		if (!target.startsWith('http://') && !target.startsWith('https://')) {
+			target = 'https://' + target
+		}
+		uni.reLaunch({
+			url: '/pages/webview/webview?url=' + encodeURIComponent(target)
+		})
+	}
+
+	// 打开内建帮助抽屉；收起动画未结束时登记为关闭后重开，避免点击无效
+	function openHelp() {
+		if (helpVisible.value || helpClosing.value) {
+			helpReopen.value = true
+			return
+		}
+		helpVisible.value = true
+	}
+
+	// 主动关闭帮助抽屉
+	function closeHelp() {
+		if (!helpVisible.value || helpClosing.value) {
+			return
+		}
+		helpClosing.value = true
+		helpVisible.value = false
+	}
+
+	// 抽屉离场动画结束后统一收尾，必要时重新打开
+	function onDrawerAfterLeave() {
+		helpClosing.value = false
+		helpVisible.value = false
+		if (helpReopen.value) {
+			helpReopen.value = false
+			nextTick(() => {
+				helpVisible.value = true
+			})
+		}
 	}
 </script>
 
