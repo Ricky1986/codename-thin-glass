@@ -66,9 +66,10 @@
 			<text class="back-icon">‹</text>
 		</view>
 
-		<!-- 顶栏操作：右上角悬浮，与 webview 页全屏模式一致；第二个按钮为关闭 -->
+		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
 		<nav-actions
 			mode="float"
+			theme="dark"
 			action="close"
 			:top="statusBarHeight + 8"
 			:right="10"

@@ -2,10 +2,10 @@
 	<view :class="rootClass" :style="rootStyle">
 		<view :class="dividerClass"></view>
 		<view :class="actionClass" @click="onHelp">
-			<text :class="moreTextClass">···</text>
+			<image class="nav-more-icon" :src="moreIconSrc" mode="aspectFit"></image>
 		</view>
 		<view :class="actionClass" @click="onAction">
-			<image class="nav-home-icon" :src="homeIconSrc" mode="aspectFit"></image>
+			<image :class="homeIconClass" :src="homeIconSrc" mode="aspectFit"></image>
 		</view>
 	</view>
 </template>
@@ -18,6 +18,8 @@
 		right?: number
 		// 第二个按钮的形态：'home'（默认，主页图标）或 'close'（关闭图标）
 		action?: string
+		// 配色主题：'dark'（深色）/ 'light'（浅色）；不传时顶栏模式默认深色，悬浮模式默认浅色
+		theme?: string
 	}>()
 
 	const emit = defineEmits<{
@@ -34,32 +36,65 @@
 		return props.action === 'close'
 	})
 
-	const rootClass = computed((): string => {
-		return isFloat.value ? 'nav-float-actions' : 'nav-actions'
+	// 深色主题：显式指定优先，未指定时顶栏模式默认深色、悬浮模式默认浅色
+	const isDark = computed((): boolean => {
+		if (props.theme === 'dark') {
+			return true
+		}
+		if (props.theme === 'light') {
+			return false
+		}
+		return !isFloat.value
 	})
 
+	const rootClass = computed((): string => {
+		if (isFloat.value) {
+			return isDark.value ? 'nav-float-actions-dark' : 'nav-float-actions'
+		}
+		return 'nav-actions'
+	})
+
+	// 深色主题（含顶栏模式与深色悬浮模式）统一使用白色半透明分隔线
 	const dividerClass = computed((): string => {
-		return isFloat.value ? 'nav-float-divider' : 'nav-divider'
+		return (isFloat.value && !isDark.value) ? 'nav-float-divider' : 'nav-divider'
 	})
 
 	const actionClass = computed((): string => {
 		return isFloat.value ? 'nav-float-action' : 'nav-action'
 	})
 
-	// 悬浮（全屏）模式复刻之前的浅色外观，顶栏模式沿用暗色
-	const moreTextClass = computed((): string => {
-		return isFloat.value ? 'nav-float-more-text' : 'nav-more-text'
+	// 描边/填充色：深色胶囊配白色图标，浅色胶囊配深色图标
+	const iconColor = computed((): string => {
+		return isDark.value ? '#ffffff' : '#1f2329'
 	})
 
-	// 第二个按钮图标：默认主页，action='close' 时显示关闭（圆环+中心实心点，仿小程序关闭按钮）；
-	// 无字体/图片资源时用内联 SVG（data URI），按模式切换描边色
-	const homeIconSrc = computed((): string => {
-		const strokeColor = isFloat.value ? '#1f2329' : '#ffffff'
-		const paths = isClose.value
-			? "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3.2' fill='" + strokeColor + "' stroke='none'/>"
-			: "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
-		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + strokeColor + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'>" + paths + "</svg>"
+	// 生成内联 SVG 图标（data URI），统一 24 视窗与描边风格
+	function buildIconSvg(body: string): string {
+		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + iconColor.value + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'>" + body + "</svg>"
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
+	}
+
+	// 更多按钮图标：三个水平实心圆点，仿小程序胶囊的“...”
+	const moreIconSrc = computed((): string => {
+		const c = iconColor.value
+		const dots = "<circle cx='5' cy='12' r='2' fill='" + c + "' stroke='none'/>" +
+			"<circle cx='12' cy='12' r='2' fill='" + c + "' stroke='none'/>" +
+			"<circle cx='19' cy='12' r='2' fill='" + c + "' stroke='none'/>"
+		return buildIconSvg(dots)
+	})
+
+	// 第二个按钮图标：默认主页，action='close' 时显示关闭（圆环+中心实心点，仿小程序关闭按钮）
+	const homeIconSrc = computed((): string => {
+		const c = iconColor.value
+		const body = isClose.value
+			? "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3.2' fill='" + c + "' stroke='none'/>"
+			: "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
+		return buildIconSvg(body)
+	})
+
+	// 关闭图标比主页图标略大，视觉更平衡
+	const homeIconClass = computed((): string => {
+		return isClose.value ? 'nav-close-icon' : 'nav-home-icon'
 	})
 
 	const rootStyle = computed(() => {
@@ -123,6 +158,18 @@
 		z-index: 999;
 	}
 
+	.nav-float-actions-dark {
+		position: fixed;
+		width: 96px;
+		height: 32px;
+		flex-direction: row;
+		align-items: center;
+		background-color: rgba(28, 28, 30, 0.7);
+		border: 0.1px solid rgba(255, 255, 255, 0.15);
+		border-radius: 18px;
+		z-index: 999;
+	}
+
 	.nav-float-divider {
 		position: absolute;
 		left: 48px;
@@ -139,10 +186,9 @@
 		justify-content: center;
 	}
 
-	.nav-more-text {
-		font-size: 18px;
-		font-weight: bold;
-		color: #ffffff;
+	.nav-more-icon {
+		width: 17px;
+		height: 17px;
 	}
 
 	.nav-home-icon {
@@ -150,9 +196,8 @@
 		height: 17px;
 	}
 
-	.nav-float-more-text {
-		font-size: 18px;
-		font-weight: bold;
-		color: #1f2329;
+	.nav-close-icon {
+		width: 24px;
+		height: 24px;
 	}
 </style>
