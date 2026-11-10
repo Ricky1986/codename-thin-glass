@@ -83,6 +83,8 @@
 	const currentUrl = ref('')
 	// 网页自身标题（document.title），由注入脚本回传
 	const webTitle = ref('')
+	// 是否已收到网页回传的标题（用于区分“还没拿到标题”和“网页本身没有标题”）
+	const webTitleKnown = ref(false)
 	const pageTitle = ref('网页')
 	const statusBarHeight = ref(0)
 	// 底部地址栏输入内�?
@@ -257,8 +259,16 @@
 			}
 			return
 		}
-		if (isTitleDomain(url) && webTitle.value.length > 0) {
-			pageTitle.value = webTitle.value
+		if (isTitleDomain(url)) {
+			// 需要显示网页标题的域名：拿到标题前先留空，避免先显示域名再切换
+			if (webTitle.value.length > 0) {
+				pageTitle.value = webTitle.value
+			} else if (webTitleKnown.value) {
+				// 网页本身没有标题时才退回显示域名
+				pageTitle.value = getHostName(url)
+			} else {
+				pageTitle.value = ''
+			}
 			return
 		}
 		pageTitle.value = getHostName(url)
@@ -278,6 +288,7 @@
 		currentUrl.value = target
 		// 新页面加载时先清空旧标题，等网页回传后再更新
 		webTitle.value = ''
+		webTitleKnown.value = false
 		pageTitle.value = title
 		addressInput.value = target
 		refreshTitle()
@@ -362,6 +373,7 @@
 			addressInput.value = url
 		}
 		webTitle.value = title != null ? title.trim() : ''
+		webTitleKnown.value = true
 		refreshTitle()
 	}
 
