@@ -43,3 +43,30 @@ export function setHomeUrl(url: string) {
 	}
 	uni.setStorageSync(STORAGE_KEY_HOME_URL, value)
 }
+
+// 浏览器页显示模式：bar=顶栏模式，fullscreen1/2/3=全屏模式1/2/3
+export const STORAGE_KEY_WEB_MODE = 'web_mode'
+export const WEB_MODE_BAR = 'bar'
+export const WEB_MODE_FULLSCREEN_1 = 'fullscreen1'
+export const WEB_MODE_FULLSCREEN_2 = 'fullscreen2'
+export const WEB_MODE_FULLSCREEN_3 = 'fullscreen3'
+const WEB_MODE_DEFAULT = WEB_MODE_FULLSCREEN_3
+
+// 读取“浏览器页显示模式”，未设置或值非法时返回默认值（全屏模式3）
+export function getWebMode(): string {
+	const value = uni.getStorageSync(STORAGE_KEY_WEB_MODE)
+	if (
+		value === WEB_MODE_BAR ||
+		value === WEB_MODE_FULLSCREEN_1 ||
+		value === WEB_MODE_FULLSCREEN_2 ||
+		value === WEB_MODE_FULLSCREEN_3
+	) {
+		return value as string
+	}
+	return WEB_MODE_DEFAULT
+}
+
+// 写入“浏览器页显示模式”
+export function setWebMode(mode: string) {
+	uni.setStorageSync(STORAGE_KEY_WEB_MODE, mode)
+}

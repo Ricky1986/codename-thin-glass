@@ -40,12 +40,50 @@
 					/>
 				</view>
 			</view>
+
+			<view class="card">
+				<view class="row-col">
+					<view class="row-main">
+						<text class="row-title">显示模式</text>
+						<text class="row-sub">浏览器页标题栏与全屏留白的显示方式</text>
+					</view>
+					<view class="mode-list">
+						<view class="mode-item" @click="onSelectModeBar">
+							<text class="mode-text">顶栏模式</text>
+							<text v-if="isModeBar" class="mode-check">✓</text>
+						</view>
+						<view class="mode-item" @click="onSelectModeFullscreen1">
+							<text class="mode-text">全屏模式1</text>
+							<text v-if="isModeFullscreen1" class="mode-check">✓</text>
+						</view>
+						<view class="mode-item" @click="onSelectModeFullscreen2">
+							<text class="mode-text">全屏模式2</text>
+							<text v-if="isModeFullscreen2" class="mode-check">✓</text>
+						</view>
+						<view class="mode-item" @click="onSelectModeFullscreen3">
+							<text class="mode-text">全屏模式3</text>
+							<text v-if="isModeFullscreen3" class="mode-check">✓</text>
+						</view>
+					</view>
+				</view>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { getShowBottomBar, setShowBottomBar, getHomeUrl, setHomeUrl } from '@/utils/storage'
+	import {
+		getShowBottomBar,
+		setShowBottomBar,
+		getHomeUrl,
+		setHomeUrl,
+		getWebMode,
+		setWebMode,
+		WEB_MODE_BAR,
+		WEB_MODE_FULLSCREEN_1,
+		WEB_MODE_FULLSCREEN_2,
+		WEB_MODE_FULLSCREEN_3
+	} from '@/utils/storage'
 
 	const statusBarHeight = ref(0)
 	// 是否显示浏览器页底部地址栏
@@ -54,6 +92,13 @@
 	const homeUrlInput = ref(getHomeUrl())
 	// 已保存的主页地址，用于判断是否需要写存储
 	const savedHomeUrl = ref(getHomeUrl())
+	// 浏览器页显示模式
+	const webMode = ref(getWebMode())
+
+	const isModeBar = computed((): boolean => webMode.value === WEB_MODE_BAR)
+	const isModeFullscreen1 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_1)
+	const isModeFullscreen2 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_2)
+	const isModeFullscreen3 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_3)
 
 	const navStyle = computed(() => {
 		return {
@@ -67,6 +112,7 @@
 		// 重新读取存储，确保展示最新值
 		homeUrlInput.value = getHomeUrl()
 		savedHomeUrl.value = homeUrlInput.value
+		webMode.value = getWebMode()
 	})
 
 	function goBack() {
@@ -78,6 +124,35 @@
 		const value = event.detail.value
 		showBottomBar.value = value
 		setShowBottomBar(value)
+	}
+
+	// 切换浏览器页显示模式并持久化
+	function onModeSelect(mode: string) {
+		if (webMode.value === mode) {
+			return
+		}
+		webMode.value = mode
+		setWebMode(mode)
+		uni.showToast({
+			title: '显示模式已保存',
+			icon: 'none'
+		})
+	}
+
+	function onSelectModeBar() {
+		onModeSelect(WEB_MODE_BAR)
+	}
+
+	function onSelectModeFullscreen1() {
+		onModeSelect(WEB_MODE_FULLSCREEN_1)
+	}
+
+	function onSelectModeFullscreen2() {
+		onModeSelect(WEB_MODE_FULLSCREEN_2)
+	}
+
+	function onSelectModeFullscreen3() {
+		onModeSelect(WEB_MODE_FULLSCREEN_3)
 	}
 
 	// 规范化主页地址：内置地址原样保留，普通网址没写协议时补 https
@@ -210,5 +285,32 @@
 		margin-top: 3px;
 		font-size: 12px;
 		color: #8e8e93;
+	}
+
+	.mode-list {
+		margin-top: 10px;
+		flex-direction: column;
+		background-color: #2c2c2e;
+		border-radius: 8px;
+	}
+
+	.mode-item {
+		flex-direction: row;
+		align-items: center;
+		height: 44px;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-bottom: 1px solid #3a3a3c;
+	}
+
+	.mode-text {
+		flex: 1;
+		font-size: 14px;
+		color: #ffffff;
+	}
+
+	.mode-check {
+		font-size: 16px;
+		color: #0a84ff;
 	}
 </style>
