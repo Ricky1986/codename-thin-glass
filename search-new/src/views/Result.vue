@@ -26,6 +26,18 @@ const {
 // 滚动超过导航高度后给顶栏加阴影
 const scrolled = ref(false)
 
+// 文档结果里的图片取 OSS 缩略图；pdf 之类没有缩略图，用占位块
+function isDocImage(uri) {
+  return /\.(jpe?g|png|gif|webp|bmp)(?:[?#]|$)/i.test(uri || '')
+}
+
+function ossThumb(uri, w = 360, h = 480) {
+  if (!uri) return ''
+
+  const sep = uri.includes('?') ? '&' : '?'
+  return `${uri}${sep}x-oss-process=image/resize,m_lfit,w_${w},h_${h}/quality,q_80`
+}
+
 function onScroll() {
   scrolled.value = window.scrollY > 110
 }
@@ -74,17 +86,43 @@ onBeforeUnmount(() => {
           为您找到相关结果 {{ total }} 个
         </div>
 
-        <div v-for="(v, k) in list" :key="k" class="res-card">
-          <div class="title">
-            <a
-              v-html="highlight(v.title, keyword)"
-              :href="v.uri"
-              target="_blank"
-            ></a>
-          </div>
+        <!-- 文档：缩略图网格，图片取 OSS 缩略图，pdf 用占位块 -->
+        <div v-if="type === 'doc'" class="doc-grid">
+          <a
+            v-for="(v, k) in list"
+            :key="k"
+            class="doc-card"
+            :href="v.uri"
+            :title="v.title"
+            target="_blank"
+          >
+            <div class="doc-thumb">
+              <img
+                v-if="isDocImage(v.uri)"
+                :src="ossThumb(v.uri)"
+                :alt="v.title"
+                loading="lazy"
+              />
+              <span v-else class="doc-pdf">PDF</span>
+            </div>
 
-          <div class="content" v-html="highlight(v.content, keyword)"></div>
+            <div class="doc-title" v-html="highlight(v.title, keyword)"></div>
+          </a>
         </div>
+
+        <template v-else>
+          <div v-for="(v, k) in list" :key="k" class="res-card">
+            <div class="title">
+              <a
+                v-html="highlight(v.title, keyword)"
+                :href="v.uri"
+                target="_blank"
+              ></a>
+            </div>
+
+            <div class="content" v-html="highlight(v.content, keyword)"></div>
+          </div>
+        </template>
       </template>
 
       <template v-else>
@@ -224,6 +262,75 @@ onBeforeUnmount(() => {
   background: var(--bg-soft);
 }
 
+/* ---------- 文档缩略图 ---------- */
+.doc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 14px;
+  padding-top: 8px;
+}
+
+.doc-card {
+  display: block;
+  min-width: 0;
+}
+
+.doc-thumb {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.doc-card:hover .doc-thumb {
+  border-color: var(--accent-ring);
+  box-shadow: var(--shadow-2);
+}
+
+.doc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  transition: transform 0.25s var(--ease);
+}
+
+.doc-card:hover .doc-thumb img {
+  transform: scale(1.03);
+}
+
+/* pdf 没有缩略图，放一个占位块 */
+.doc-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  background: linear-gradient(160deg, var(--bg-sunken), var(--bg-soft));
+}
+
+.doc-title {
+  display: -webkit-box;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  word-break: break-word;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.doc-card:hover .doc-title {
+  color: var(--accent);
+}
+
 .title a {
   display: inline-block;
   font-size: 19px;
@@ -284,6 +391,11 @@ onBeforeUnmount(() => {
 
   .content {
     font-size: 13px;
+  }
+
+  .doc-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 14px 10px;
   }
 }
 </style>

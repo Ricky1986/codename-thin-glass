@@ -17,8 +17,9 @@ use think\facade\Db;
  */
 class Search extends BaseController
 {
-  /** 每页条数，和 search-new 的 config.pageSize 对齐 */
+  /** 每页条数。文档是缩略图网格，一页多放两个 */
   const PER_PAGE = 10;
+  const PER_PAGE_DOC = 12;
 
   /**
    * GET /search/index?q=关键词&page=1&type=audio|doc|video
@@ -37,6 +38,8 @@ class Search extends BaseController
       $type = 'audio';
     }
 
+    $perPage = $type === 'doc' ? self::PER_PAGE_DOC : self::PER_PAGE;
+
     $keywords = preg_split('/[\s\x{3000}]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
     if (!$keywords) {
       return die_json(200, 'success', [
@@ -45,6 +48,7 @@ class Search extends BaseController
         'current_page' => 1,
         'total'        => 0,
         'type'         => $type,
+        'page_size'    => $perPage,
       ]);
     }
 
@@ -73,7 +77,7 @@ class Search extends BaseController
     $data = $query
       ->field('i.file_id, i.content, f.title, f.uri')
       ->order('i.id', 'desc')
-      ->paginate(self::PER_PAGE)
+      ->paginate($perPage)
       ->toArray();
 
     $list = [];
