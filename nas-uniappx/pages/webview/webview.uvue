@@ -88,6 +88,8 @@
 	const safeAreaBottom = ref(0)
 	// 是否显示底部地址栏；读取本地存储 show_bottom_bar
 	const showBottomBar = ref(getShowBottomBar())
+	// 底部地址栏上方的间距（px）
+	const addressBarTopGap = ref(8)
 	const menuVisible = ref(false)
 	// 标题栏是否显示；默认进入全屏模式3（隐藏标题栏，顶部留白背景黑色）
 	const navVisible = ref(false)
@@ -115,7 +117,7 @@
 	// 菜单从底部地址栏上方弹出
 	const menuStyle = computed(() => {
 		return {
-			bottom: (safeAreaBottom.value + 8 + 40 + 4) + 'px',
+			bottom: (safeAreaBottom.value + 8 + addressBarTopGap.value + 40 + 4) + 'px',
 			right: '8px'
 		}
 	})
@@ -139,6 +141,7 @@
 	// 底部地址栏让出系统手势条高度，并保留一点内边距
 	const addressBarStyle = computed(() => {
 		return {
+			paddingTop: addressBarTopGap.value + 'px',
 			paddingBottom: (safeAreaBottom.value + 8) + 'px'
 		}
 	})
@@ -330,8 +333,8 @@
 		navFloatVisible.value = true
 		webTopGap.value = 42
 		webTopGapColor.value = '#000000'
-		// 底部补充一点距离，让出手势条高度
-		webBottomGap.value = safeAreaBottom.value
+		// 显示底部地址栏时由地址栏让出手势条高度，不再重复补充底部距离
+		webBottomGap.value = showBottomBar.value ? 0 : safeAreaBottom.value
 	}
 
 	// 打开内建帮助抽屉
