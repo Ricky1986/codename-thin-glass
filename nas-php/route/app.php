@@ -44,8 +44,11 @@ Route::post('manage/save', 'Manage/save');
 Route::get('mount/load', 'Mount/load');
 Route::post('mount/save', 'Mount/save');
 
-// 公开搜索，搜 vb_file_index.content；给 search-new 用
+// 公开搜索，搜 vb_file_index.content；给 search-new 用。
+// song/search 是旧路径，留一份别名，免得已经写死的地址 404。
 Route::get('search/index', 'Search/index');
+Route::get('song/search', 'Search/index');
+Route::get('song/search/index', 'Search/index');
 
 // 账号系统的注册方式
 Route::get('account/load', 'Account/load');

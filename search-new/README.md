@@ -17,10 +17,11 @@ npm install
 npm run dev      # http://localhost:5275
 ```
 
-接口默认直连 `https://api.class4ever.com/v3`，可用 `.env.local` 覆盖：
+接口走同源 `/api`，开发时由 vite 代理到本机 nas-php（去掉 `/api` 前缀）；线上由 nginx 反代。
+先启动后端 `php think run`，代理目标可用 `.env.local` 覆盖：
 
 ```
-VITE_API_BASE=https://api.class4ever.com/v3
+VITE_PROXY_TARGET=http://127.0.0.1:8000
 ```
 
 ## 构建
@@ -36,7 +37,7 @@ npm run preview
 src/
 ├── api/
 │   ├── http.js           fetch 封装 + 参数编码
-│   └── search.js         /search/index
+│   └── search.js         /song/search/index
 ├── composables/
 │   ├── useSearchResult.js 路由驱动查询、加载态、分页跳转
 │   └── useToast.js        全局轻提示
