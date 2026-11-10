@@ -16,6 +16,7 @@
 			:src="pageUrl"
 			android-nested-scroll="none"
 			@load="onWebviewLoad"
+			@message="onWebviewMessage"
 		></web-view>
 
 		<view v-if="webBottomGap > 0" class="web-bottom-gap" :style="webBottomGapStyle"></view>
@@ -206,9 +207,56 @@
 		addressInput.value = target
 	}
 
-	// 网页加载完成后同步实际地址（站内跳转不改动 src，需按真实 URL 识别当前页面）
-	function onWebviewLoad(event: UniWebViewLoadEvent) {
-		const url = event.detail.src
+	// 注入到网页中的脚本：监听 History 路由变化，把当前真实地址回传给应用
+	// 单页应用（Vue 等）站内跳转只改地址不重新加载网页，web-view 的 @load 不会触发；
+	// 且 @load 回传的 src 在单页应用下会滞后一页，故改为由网页主动上报真实地址。
+	const URL_HOOK_SCRIPT = `
+		if (!window.__uniUrlHookInstalled) {
+			window.__uniUrlHookInstalled = true;
+			var reportUrl = function () {
+				try {
+					var payload = { data: { url: location.href } };
+					if (typeof window.__uniapp_x_postMessage === 'function') {
+						window.__uniapp_x_postMessage(payload);
+					} else if (window.__uniapp_x_ && typeof window.__uniapp_x_.postMessage === 'function') {
+						window.__uniapp_x_.postMessage(JSON.stringify(payload));
+					}
+				} catch (e) {}
+			};
+			var wrapHistory = function (type) {
+				var original = history[type];
+				if (typeof original === 'function') {
+					history[type] = function () {
+						var result = original.apply(this, arguments);
+						reportUrl();
+						return result;
+					};
+				}
+			};
+			wrapHistory('pushState');
+			wrapHistory('replaceState');
+			window.addEventListener('popstate', reportUrl);
+			window.addEventListener('hashchange', reportUrl);
+			reportUrl();
+		}
+	`
+
+	// 网页加载完成后注入地址监听脚本
+	function onWebviewLoad() {
+		const context = uni.createWebViewContext('main-webview')
+		if (context == null) {
+			return
+		}
+		context.evalJS(URL_HOOK_SCRIPT)
+	}
+
+	// 接收注入脚本回传的当前真实地址，同步地址栏
+	function onWebviewMessage(event: UniWebViewMessageEvent) {
+		const list = event.detail.data
+		if (list.length === 0) {
+			return
+		}
+		const url = list[0]['url'] as string | null
 		if (url == null || url.length === 0) {
 			return
 		}
