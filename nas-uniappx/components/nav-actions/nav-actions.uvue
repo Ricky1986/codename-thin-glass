@@ -74,13 +74,14 @@
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
 	}
 
-	// 更多按钮图标：三个水平实心圆点，仿小程序胶囊的“...”
+	// 更多按钮图标：2x2 四个实心方块
 	const moreIconSrc = computed((): string => {
 		const c = iconColor.value
-		const dots = "<circle cx='5' cy='12' r='2' fill='" + c + "' stroke='none'/>" +
-			"<circle cx='12' cy='12' r='2' fill='" + c + "' stroke='none'/>" +
-			"<circle cx='19' cy='12' r='2' fill='" + c + "' stroke='none'/>"
-		return buildIconSvg(dots)
+		const squares = "<rect x='4' y='4' width='6' height='6' fill='" + c + "' stroke='none'/>" +
+			"<rect x='14' y='4' width='6' height='6' fill='" + c + "' stroke='none'/>" +
+			"<rect x='4' y='14' width='6' height='6' fill='" + c + "' stroke='none'/>" +
+			"<rect x='14' y='14' width='6' height='6' fill='" + c + "' stroke='none'/>"
+		return buildIconSvg(squares)
 	})
 
 	// 第二个按钮图标：默认主页，action='close' 时显示关闭（圆环+中心实心点，仿小程序关闭按钮）
