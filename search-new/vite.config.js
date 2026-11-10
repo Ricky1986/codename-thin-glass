@@ -27,7 +27,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: 'dist',
+      // 打包产物直接输出到前端站点的静态目录
+      outDir: '../nas-web/app/search',
+      emptyOutDir: true,
     },
   }
 })
