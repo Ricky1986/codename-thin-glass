@@ -328,7 +328,7 @@
 		navVisible.value = false
 		// 标题栏隐藏，但操作按钮悬浮在右上角
 		navFloatVisible.value = true
-		webTopGap.value = statusBarHeight.value
+		webTopGap.value = 42
 		webTopGapColor.value = '#000000'
 		// 底部补充一点距离，让出手势条高度
 		webBottomGap.value = safeAreaBottom.value
