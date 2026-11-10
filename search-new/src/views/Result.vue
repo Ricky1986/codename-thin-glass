@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import SearchBox from '../components/SearchBox.vue'
+import SearchFilters from '../components/SearchFilters.vue'
 import Pager from '../components/Pager.vue'
 import Footer from '../components/Footer.vue'
 import Loading from '../components/Loading.vue'
@@ -13,11 +14,13 @@ const {
   pageSize,
   currentPage,
   keyword,
+  type,
   pending,
   loading,
   failed,
   load,
   goto,
+  changeType,
 } = useSearchResult()
 
 // 滚动超过导航高度后给顶栏加阴影
@@ -46,13 +49,25 @@ onBeforeUnmount(() => {
           泥土搜索
         </router-link>
 
-        <SearchBox class="nav-search" :keyword-backend="keyword.join(' ')" />
+        <SearchBox
+          class="nav-search"
+          :keyword-backend="keyword.join(' ')"
+          :type-backend="type"
+          :show-filters="false"
+        />
       </div>
     </nav>
 
     <main class="main" v-if="!pending">
       <!-- 翻页或再次搜索时，在旧结果上盖一层转圈 -->
       <Loading v-if="loading" overlay />
+
+      <!-- 类型筛选：换一项就回到第一页重查 -->
+      <SearchFilters
+        class="result-filters"
+        :model-value="type"
+        @update:model-value="changeType"
+      />
 
       <template v-if="total">
         <div class="tip">
@@ -179,6 +194,10 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: var(--text-faint);
   border-top: 1px solid var(--border);
+}
+
+.result-filters {
+  margin-bottom: 12px;
 }
 
 .no-result {

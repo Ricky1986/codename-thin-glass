@@ -21,14 +21,21 @@ class Search extends BaseController
   const PER_PAGE = 10;
 
   /**
-   * GET /search/index?q=关键词&page=1
+   * GET /search/index?q=关键词&page=1&type=audio|doc|video
    *
    * q 里用空格分隔多个关键词（全角空格也认），取交集：每个词都要命中 content。
+   * type 按 uri 后缀过滤：audio = .mp3，video = .mp4，doc = .pdf/.jpg。
    * 空 q 直接回空列表，不去扫一遍全表。
    */
   function index()
   {
     $q = trim((string) input('param.q', ''));
+
+    // 类型筛选：只认这三个值，别的（含空）一律当「全部」
+    $type = (string) input('param.type', '');
+    if (!in_array($type, ['audio', 'doc', 'video'], true)) {
+      $type = '';
+    }
 
     $keywords = preg_split('/[\s\x{3000}]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
     if (!$keywords) {
@@ -37,6 +44,7 @@ class Search extends BaseController
         'list'         => [],
         'current_page' => 1,
         'total'        => 0,
+        'type'         => $type,
       ]);
     }
 
@@ -44,6 +52,17 @@ class Search extends BaseController
       ->alias('i')
       ->join('vb_file f', 'f.id = i.file_id')
       ->where('f.is_public', 1);
+
+    // 类型按 uri 后缀区分：音频 .mp3、视频 .mp4、文档 .pdf/.jpg
+    if ($type === 'audio') {
+      $query->where('f.uri', 'like', '%.mp3');
+    } elseif ($type === 'video') {
+      $query->where('f.uri', 'like', '%.mp4');
+    } elseif ($type === 'doc') {
+      $query->where(function ($q) {
+        $q->where('f.uri', 'like', '%.pdf')->whereOr('f.uri', 'like', '%.jpg');
+      });
+    }
 
     foreach ($keywords as $word) {
       // 转义 like 的通配符，免得用户输的 % / _ 把整段 content 都匹配上
@@ -75,6 +94,7 @@ class Search extends BaseController
       'list'         => $list,
       'current_page' => (int) $data['current_page'],
       'total'        => (int) $data['total'],
+      'type'         => $type,
     ]);
   }
 }

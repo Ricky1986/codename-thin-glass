@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import SearchFilters from './SearchFilters.vue'
 import { useToast } from '../composables/useToast'
 
 const props = defineProps({
@@ -8,12 +9,22 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  typeBackend: {
+    type: String,
+    default: '',
+  },
+  // 结果页的搜索框塞在顶栏里，放不下筛选，只在首页显示
+  showFilters: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 const router = useRouter()
 const { show: toast } = useToast()
 
 const keyword = ref('')
+const type = ref('')
 const inputRef = ref(null)
 
 onMounted(() => {
@@ -28,6 +39,15 @@ watch(
   }
 )
 
+// 筛选状态同样以后端/路由为准
+watch(
+  () => props.typeBackend,
+  (value) => {
+    type.value = value || ''
+  },
+  { immediate: true }
+)
+
 function search() {
   const value = keyword.value
 
@@ -36,9 +56,10 @@ function search() {
   }
 
   const query = { q: value }
+  if (type.value) query.type = type.value
 
-  // 同一个词再搜一次：加个时间戳，让请求不被缓存
-  if (value === props.keywordBackend) {
+  // 同一个词、同一个筛选再搜一次：加个时间戳，让请求不被缓存
+  if (value === props.keywordBackend && type.value === props.typeBackend) {
     query.t = parseInt((Date.now() + '').slice(4)).toString(36)
   }
 
@@ -47,18 +68,24 @@ function search() {
 </script>
 
 <template>
-  <div class="search-line">
-    <input
-      ref="inputRef"
-      v-model="keyword"
-      @keyup.enter="search"
-      type="text"
-      class="input-search"
-      placeholder="搜索歌名、歌词或文件"
-    />
-    <button @click="search" class="btn-search">
-      搜索
-    </button>
+  <div class="search-box">
+    <div class="search-line">
+      <input
+        ref="inputRef"
+        v-model="keyword"
+        @keyup.enter="search"
+        type="text"
+        class="input-search"
+        placeholder="搜索歌名、歌词或文件"
+      />
+      <button @click="search" class="btn-search">
+        搜索
+      </button>
+    </div>
+
+    <div v-if="showFilters" class="filters">
+      <SearchFilters v-model="type" />
+    </div>
   </div>
 </template>
 
@@ -75,6 +102,13 @@ function search() {
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-1);
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+/* 筛选条：首页放在搜索框正下方，居中对齐 */
+.filters {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
 }
 
 .search-line:hover {
