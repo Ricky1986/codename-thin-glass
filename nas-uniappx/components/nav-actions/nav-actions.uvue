@@ -2,10 +2,10 @@
 	<view :class="rootClass" :style="rootStyle">
 		<view :class="dividerClass"></view>
 		<view :class="actionClass" @click="onHelp">
-			<text class="nav-more-text">···</text>
+			<text :class="moreTextClass">···</text>
 		</view>
 		<view :class="actionClass" @click="onHome">
-			<text class="nav-home-text">主页</text>
+			<text :class="homeTextClass">主页</text>
 		</view>
 	</view>
 </template>
@@ -37,6 +37,15 @@
 
 	const actionClass = computed((): string => {
 		return isFloat.value ? 'nav-float-action' : 'nav-action'
+	})
+
+	// 悬浮（全屏）模式复刻之前的浅色外观，顶栏模式沿用暗色
+	const moreTextClass = computed((): string => {
+		return isFloat.value ? 'nav-float-more-text' : 'nav-more-text'
+	})
+
+	const homeTextClass = computed((): string => {
+		return isFloat.value ? 'nav-float-home-text' : 'nav-home-text'
 	})
 
 	const rootStyle = computed(() => {
@@ -89,8 +98,8 @@
 		height: 32px;
 		flex-direction: row;
 		align-items: center;
-		background-color: rgba(28, 28, 30, 0.7);
-		border: 0.1px solid rgba(255, 255, 255, 0.15);
+		background-color: rgba(255, 255, 255, 0.7);
+		border: 0.1px solid rgba(153, 153, 153, 0.3);
 		border-radius: 18px;
 		z-index: 999;
 	}
@@ -101,7 +110,7 @@
 		top: 6px;
 		bottom: 6px;
 		width: 0.1px;
-		background-color: rgba(255, 255, 255, 0.15);
+		background-color: rgba(153, 153, 153, 0.3);
 	}
 
 	.nav-float-action {
@@ -120,5 +129,16 @@
 	.nav-home-text {
 		font-size: 12px;
 		color: #ffffff;
+	}
+
+	.nav-float-more-text {
+		font-size: 18px;
+		font-weight: bold;
+		color: #1f2329;
+	}
+
+	.nav-float-home-text {
+		font-size: 12px;
+		color: #1f2329;
 	}
 </style>
