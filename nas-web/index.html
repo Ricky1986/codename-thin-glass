@@ -2595,17 +2595,21 @@
     // ===== 任务栏搜索框 =====
     // 回车或点「搜索」按钮,把关键词交给桌面上的「搜索」应用(/app/search/):
     // 窗口已经开着就换到新地址,没开就按 app.json 里那条开一个。
-    // 空着回车就是打开搜索首页。
+    // 关键词为空时只提示一句,不打开搜索应用。
     var SEARCH_APP_URL = '/app/search/';
     var searchInput = searchBox.querySelector('input');
     var searchBtn = searchBox.querySelector('button');
 
     function openSearch() {
+      var kw = searchInput.value.trim();
+      if (!kw) {
+        if (layer) layer.msg('请输入关键字'); // layui 没加载出来就只剩这句提示不了
+        return;
+      }
       // 认 url 而不是认名字:应用清单里改个显示名不该把这条对接弄断
       var app = APPS.filter(function(a) { return a.url === SEARCH_APP_URL; })[0];
       if (!app) return; // 清单里没有搜索应用(或 app.json 没加载出来),不响应就是了
-      var kw = searchInput.value.trim();
-      openApp(app, kw ? SEARCH_APP_URL + 's?q=' + encodeURIComponent(kw) : SEARCH_APP_URL);
+      openApp(app, SEARCH_APP_URL + 's?q=' + encodeURIComponent(kw));
     }
 
     searchInput.addEventListener('keydown', function(e) {
