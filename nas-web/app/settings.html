@@ -972,7 +972,8 @@
 
             <div class="divider"></div>
 
-            <div class="kv"><span>用户数</span><b>22</b></div>
+            <!-- 值由 JS 从 /users/count 填，读不到就保持占位符，不写死人数冒充现状 -->
+            <div class="kv"><span>用户数</span><b id="user-count">—</b></div>
             <div class="kv"><span>用户文件数</span><b>22222</b></div>
             <div class="kv"><span>用户文件占用</span><b>141.3GB</b></div>
           </div>
@@ -1963,6 +1964,7 @@
 
       var panel = document.getElementById('panel-manage')
       var elMode = document.getElementById('account-mode')
+      var elCount = document.getElementById('user-count')
       var elForm = document.getElementById('instance-form')
       var elEdit = document.getElementById('account-edit')
       var elCancel = document.getElementById('account-cancel')
@@ -1974,6 +1976,8 @@
       var ready = false
       var loading = false
       var saving = false
+      var countReady = false
+      var countLoading = false
 
       // 统一带登录 token，与上面几块的做法一致（从 localStorage 取）
       function api(url, options) {
@@ -2082,6 +2086,27 @@
         })
       }
 
+      // 用户数单独读：跟注册方式不是一个接口，一边失败不该把另一边也一起拖成占位符
+      function loadCount() {
+        if (countReady || countLoading) return
+
+        countLoading = true
+
+        api('/api/users/count').then(readJson).then(function (res) {
+          if (!res) { elCount.textContent = '—'; return }
+          if (res.code === 200) {
+            elCount.textContent = String((res.data || {}).count)
+            countReady = true
+            return
+          }
+          elCount.textContent = '—'
+        }).catch(function () {
+          elCount.textContent = '—'
+        }).then(function () {
+          countLoading = false
+        })
+      }
+
       // ===== 事件 =====
       elEdit.addEventListener('click', open)
       elCancel.addEventListener('click', close)
@@ -2102,6 +2127,7 @@
 
       // 懒加载 + 重试：失败后 ready 仍是 false，切走再切回来自动重试一次
       window.accountTabShown = function () {
+        loadCount()
         if (ready || loading) return
         load()
       }

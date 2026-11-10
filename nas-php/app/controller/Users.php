@@ -41,6 +41,19 @@ class Users extends BaseController
   }
 
   /**
+   * GET /users/count
+   * vb_user 的行数，给设置页「用户信息」那张卡上的「用户数」用。
+   *
+   * 只回一个数，不带用户字段：要的是人数，members() 那套白名单取列在这儿没东西可取。
+   */
+  function count()
+  {
+    get_current_user_id();
+
+    die_json(200, 'success', ['count' => (int) Db::name('vb_user')->count()]);
+  }
+
+  /**
    * GET /users/info
    * 单个用户的展示信息，供 public/app/homepage.html 渲染头部。
    *
