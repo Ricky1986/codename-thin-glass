@@ -73,9 +73,20 @@ class Search extends BaseController
       $query->where('i.content', 'like', '%' . addcslashes($word, '%_\\') . '%');
     }
 
-    // 页码由 paginate 自己从 page 参数读，新文件在前
+    // 排序：关键字在 content 里出现得越靠前越优先；多个关键字取最靠前的那个。
+    // LOCATE 区分大小写，跟 LIKE 一致地先转小写；没定位到的给个大数排到最后。
+    // 位置相同再按 id 倒序，保证翻页顺序稳定。
+    $posParts = [];
+    foreach ($keywords as $word) {
+      $posParts[] = 'COALESCE(NULLIF(LOCATE(LOWER(?), LOWER(i.content)), 0), 4294967295)';
+    }
+
+    // LEAST 至少两个参数，只有一个关键字时直接用位置表达式
+    $posExpr = count($posParts) > 1 ? 'LEAST(' . implode(', ', $posParts) . ')' : $posParts[0];
+
     $data = $query
       ->field('i.file_id, i.content, f.title, f.uri')
+      ->orderRaw($posExpr . ' ASC', $keywords)
       ->order('i.id', 'desc')
       ->paginate($perPage)
       ->toArray();
