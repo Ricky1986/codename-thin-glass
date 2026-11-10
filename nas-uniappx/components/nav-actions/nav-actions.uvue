@@ -74,13 +74,13 @@
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
 	}
 
-	// 更多按钮图标：2x2 四个实心方块
+	// 更多按钮图标：2x2 四个空心方块
 	const moreIconSrc = computed((): string => {
 		const c = iconColor.value
-		const squares = "<rect x='4' y='4' width='6' height='6' fill='" + c + "' stroke='none'/>" +
-			"<rect x='14' y='4' width='6' height='6' fill='" + c + "' stroke='none'/>" +
-			"<rect x='4' y='14' width='6' height='6' fill='" + c + "' stroke='none'/>" +
-			"<rect x='14' y='14' width='6' height='6' fill='" + c + "' stroke='none'/>"
+		const squares = "<rect x='4' y='4' width='6' height='6' fill='none' stroke='" + c + "' stroke-width='1.5'/>" +
+			"<rect x='14' y='4' width='6' height='6' fill='none' stroke='" + c + "' stroke-width='1.5'/>" +
+			"<rect x='4' y='14' width='6' height='6' fill='none' stroke='" + c + "' stroke-width='1.5'/>" +
+			"<rect x='14' y='14' width='6' height='6' fill='none' stroke='" + c + "' stroke-width='1.5'/>"
 		return buildIconSvg(squares)
 	})
 
