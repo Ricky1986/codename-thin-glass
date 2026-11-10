@@ -1,0 +1,765 @@
+<title>class4ever API v3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f4f6f4;
+    --surface: #fbfcfa;
+    --surface-2: #eaf0ec;
+    --fg: #17211d;
+    --muted: #5d6a64;
+    --line: #d6dfd9;
+    --accent: #0e6b58;
+    --accent-soft: #dcefe8;
+    --critical: #a9241c;
+    --critical-soft: #f7e2df;
+    --warn: #7d5300;
+    --warn-soft: #f6ebcf;
+    --info: #2a5c8a;
+    --info-soft: #e1ebf5;
+    --code-bg: #e8eeea;
+    --font-sans: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, "Sarasa Mono SC", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1513;
+      --surface: #151d1a;
+      --surface-2: #1c2723;
+      --fg: #e7ede9;
+      --muted: #9aa8a1;
+      --line: #2a3732;
+      --accent: #63c7ae;
+      --accent-soft: #173b33;
+      --critical: #ff8a80;
+      --critical-soft: #3a1b18;
+      --warn: #e6b45b;
+      --warn-soft: #33270f;
+      --info: #8cb8e0;
+      --info-soft: #14283a;
+      --code-bg: #1a2420;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1513;
+    --surface: #151d1a;
+    --surface-2: #1c2723;
+    --fg: #e7ede9;
+    --muted: #9aa8a1;
+    --line: #2a3732;
+    --accent: #63c7ae;
+    --accent-soft: #173b33;
+    --critical: #ff8a80;
+    --critical-soft: #3a1b18;
+    --warn: #e6b45b;
+    --warn-soft: #33270f;
+    --info: #8cb8e0;
+    --info-soft: #14283a;
+    --code-bg: #1a2420;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.7;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+    padding-block: 36px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main { max-width: 1040px; margin: 0 auto; }
+
+  code, .mono { font-family: var(--font-mono); }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .eyebrow::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(32px, 5vw, 46px);
+    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    max-width: 66ch;
+    margin: 14px 0 0;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .lede strong { color: var(--fg); font-weight: 500; }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chips li {
+    padding: 2px 9px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 34px 0 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .stat { padding: 16px 18px; }
+  .stat + .stat { border-left: 1px solid var(--line); }
+  .stat b {
+    display: block;
+    font-size: 26px;
+    line-height: 1.2;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .sec { margin-top: 48px; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .sec-head h2 {
+    flex: none;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+  .sec-head .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .sec-intro {
+    max-width: 72ch;
+    margin: 12px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .sec-intro code {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--code-bg);
+    font-size: 12px;
+    color: var(--fg);
+  }
+
+  /* ---- diagram ---- */
+  figure {
+    margin: 20px 0 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 18px 18px 14px;
+  }
+  .fig-scroll { overflow-x: auto; }
+  svg.dg { display: block; width: 100%; min-width: 760px; height: auto; }
+  figcaption {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .dg text { font-family: var(--font-sans); }
+  .dg .dg-title { font-size: 13px; font-weight: 600; fill: var(--fg); }
+  .dg .dg-mono { font-family: var(--font-mono); font-size: 12px; fill: var(--fg); }
+  .dg .dg-sub { font-size: 10.5px; fill: var(--muted); }
+  .dg .dg-tbl { font-family: var(--font-mono); font-size: 10.5px; fill: var(--muted); }
+  .dg .dg-lbl { font-size: 10px; fill: var(--muted); }
+  .dg .dg-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+  .dg .dg-group { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .dg .dg-chip { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .dg .dg-chip-hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+  .dg .dg-line { stroke: var(--muted); stroke-width: 1.3; fill: none; }
+  .dg .dg-line-hot { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .dg marker path { fill: var(--muted); }
+  .dg marker.hot path { fill: var(--accent); }
+
+  /* ---- modules ---- */
+  .group { margin-top: 30px; }
+  .group:first-of-type { margin-top: 24px; }
+  .group h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .group h3 span {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .module {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 4px 28px;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  .module-name .en {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--fg);
+  }
+  .module-name .cn {
+    display: block;
+    margin-top: 1px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .module-body { min-width: 0; }
+  .module-body p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .module-body p strong { color: var(--fg); font-weight: 500; }
+  .endpoints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .endpoints code {
+    display: inline-block;
+    max-width: 100%;
+    padding: 1px 7px;
+    border-radius: 3px;
+    background: var(--code-bg);
+    font-size: 11.5px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .badge {
+    padding: 1px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+  .badge.ok { background: var(--accent-soft); color: var(--accent); }
+  .badge.auth { background: var(--info-soft); color: var(--info); }
+  .badge.off { background: var(--surface-2); color: var(--muted); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--critical-soft); color: var(--critical); }
+
+  /* ---- tables ---- */
+  .db-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 22px;
+  }
+  .db-card {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 16px 18px 10px;
+  }
+  .db-card header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .db-card header b {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  .db-card header span { font-size: 11px; color: var(--muted); }
+  .tbl-row {
+    display: grid;
+    grid-template-columns: 138px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 12.5px;
+  }
+  .tbl-row:last-child { border-bottom: 0; }
+  .tbl-row code {
+    font-size: 12px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .tbl-row span { color: var(--muted); }
+
+  /* ---- issues ---- */
+  .issues { margin: 22px 0 0; padding: 0; list-style: none; }
+  .issue {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 4px 20px;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  .issue .sev {
+    align-self: start;
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .sev.high { background: var(--critical-soft); color: var(--critical); }
+  .sev.mid { background: var(--warn-soft); color: var(--warn); }
+  .sev.maint { background: var(--info-soft); color: var(--info); }
+  .issue-body { min-width: 0; }
+  .issue-body h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .issue-body p {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .issue-body p code {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--code-bg);
+    font-size: 11.5px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .refs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 8px;
+  }
+  .refs code {
+    font-size: 11px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .fix { margin-top: 8px !important; color: var(--fg) !important; font-size: 13px !important; }
+  .fix b { font-weight: 500; color: var(--accent); }
+
+  footer {
+    margin-top: 52px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    max-width: 72ch;
+  }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n + 3) { border-top: 1px solid var(--line); }
+    .module { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .db-grid { grid-template-columns: minmax(0, 1fr); }
+    .issue { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .issue .sev { justify-self: start; }
+    .tbl-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  }
+</style>
+
+<header class="page-head">
+  <p class="eyebrow">D:\_project\api-v3.local.class4ever.com</p>
+  <h1>class4ever API v3</h1>
+  <p class="lede">一个 <strong>ThinkPHP 6.0</strong> 单体 JSON 服务,把博客、短博文、公众号、赞美诗、歌库和日志收在同一个出口后面。除首页与歌词页外,所有端点返回统一信封 <code>{code, msg, data}</code>。</p>
+  <ul class="chips">
+    <li>ThinkPHP 6.0</li>
+    <li>PHP ≥ 7.1</li>
+    <li>JSON API</li>
+    <li>v3</li>
+  </ul>
+</header>
+
+<main>
+  <div class="stats" role="list">
+    <div class="stat" role="listitem"><b>12</b><span>控制器</span></div>
+    <div class="stat" role="listitem"><b>24</b><span>公开方法</span></div>
+    <div class="stat" role="listitem"><b>13</b><span>数据表</span></div>
+    <div class="stat" role="listitem"><b>2</b><span>数据库连接</span></div>
+  </div>
+
+  <section class="sec">
+    <div class="sec-head"><h2>请求路径</h2><span class="rule"></span></div>
+    <p class="sec-intro">没有自定义路由,路径按 ThinkPHP 默认规则解析成 <code>/控制器/方法/参数</code>。所有请求先进 <code>public/index.php</code>,再落到控制器;数据访问分两条连接,只有 Blog 用第二条。</p>
+    <figure>
+      <div class="fig-scroll">
+        <svg class="dg" viewBox="0 0 1040 420" role="img" aria-label="请求由客户端经 ThinkPHP 入口进入控制器层；多数控制器使用默认 mysql 连接，Blog 使用 class4ever 第二连接">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0 L10 5 L0 10 Z"></path>
+            </marker>
+            <marker id="arr-hot" class="hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0 L10 5 L0 10 Z"></path>
+            </marker>
+          </defs>
+
+          <!-- client -->
+          <rect class="dg-box" x="12" y="144" width="150" height="104" rx="8"></rect>
+          <text class="dg-title" x="87" y="184" text-anchor="middle">客户端</text>
+          <text class="dg-sub" x="87" y="208" text-anchor="middle">浏览器 · 移动端</text>
+          <text class="dg-sub" x="87" y="226" text-anchor="middle">爬虫</text>
+
+          <path class="dg-line" d="M162 196 H206" marker-end="url(#arr)"></path>
+          <text class="dg-lbl" x="184" y="188" text-anchor="middle">HTTP · JSON</text>
+
+          <!-- entry -->
+          <rect class="dg-box" x="214" y="144" width="190" height="104" rx="8"></rect>
+          <text class="dg-title" x="309" y="180" text-anchor="middle">ThinkPHP 6</text>
+          <text class="dg-mono" x="309" y="204" text-anchor="middle">/public/index.php</text>
+          <text class="dg-sub" x="309" y="226" text-anchor="middle">控制器 / 方法 / 参数</text>
+
+          <path class="dg-line" d="M404 196 H444" marker-end="url(#arr)"></path>
+          <text class="dg-lbl" x="424" y="188" text-anchor="middle">路由</text>
+
+          <!-- controllers -->
+          <rect class="dg-group" x="452" y="28" width="340" height="336" rx="10"></rect>
+          <text class="dg-title" x="468" y="54">控制器层 · 12 个</text>
+
+          <rect class="dg-chip" x="468" y="66" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="516" y="97" text-anchor="middle">Index</text>
+          <rect class="dg-chip" x="576" y="66" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="624" y="97" text-anchor="middle">User</text>
+          <rect class="dg-chip" x="684" y="66" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="732" y="97" text-anchor="middle">App</text>
+
+          <rect class="dg-chip" x="468" y="128" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="516" y="159" text-anchor="middle">Song</text>
+          <rect class="dg-chip" x="576" y="128" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="624" y="159" text-anchor="middle">Music</text>
+          <rect class="dg-chip" x="684" y="128" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="732" y="159" text-anchor="middle">Page</text>
+
+          <rect class="dg-chip dg-chip-hot" x="468" y="190" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="516" y="221" text-anchor="middle">Blog</text>
+          <rect class="dg-chip" x="576" y="190" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="624" y="221" text-anchor="middle">Wikilog</text>
+          <rect class="dg-chip" x="684" y="190" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="732" y="221" text-anchor="middle">PageList</text>
+
+          <rect class="dg-chip" x="468" y="252" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="516" y="283" text-anchor="middle">Video</text>
+          <rect class="dg-chip" x="576" y="252" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="624" y="283" text-anchor="middle">Sheet</text>
+          <rect class="dg-chip" x="684" y="252" width="96" height="52" rx="6"></rect>
+          <text class="dg-mono" x="732" y="283" text-anchor="middle">Baidu</text>
+
+          <text class="dg-sub" x="468" y="332">空壳:Video · Sheet</text>
+          <text class="dg-sub" x="468" y="350">停用:Baidu::push · Page 的三个方法</text>
+
+          <!-- db links -->
+          <path class="dg-line" d="M792 130 H852" marker-end="url(#arr)"></path>
+          <text class="dg-lbl" x="822" y="122" text-anchor="middle">多数控制器</text>
+          <path class="dg-line-hot" d="M792 310 H852" marker-end="url(#arr-hot)"></path>
+          <text class="dg-lbl" x="822" y="302" text-anchor="middle">Blog 专用</text>
+
+          <!-- mysql -->
+          <rect class="dg-box" x="860" y="70" width="168" height="120" rx="8"></rect>
+          <text class="dg-mono" x="876" y="100">mysql</text>
+          <text class="dg-sub" x="876" y="120">默认连接</text>
+          <text class="dg-tbl" x="876" y="146">vb_user · vb_app</text>
+          <text class="dg-tbl" x="876" y="164">vb_object · zanmeishi</text>
+          <text class="dg-tbl" x="876" y="182">vb_link · nd_file …</text>
+
+          <!-- class4ever -->
+          <rect class="dg-box" x="860" y="250" width="168" height="120" rx="8"></rect>
+          <text class="dg-mono" x="876" y="280">class4ever</text>
+          <text class="dg-sub" x="876" y="300">第二连接 · 仅 Blog</text>
+          <text class="dg-tbl" x="876" y="326">wp_posts</text>
+          <text class="dg-tbl" x="876" y="344">wikilog · updatelog</text>
+        </svg>
+      </div>
+      <figcaption>“多数控制器”是除 Blog 以外的全部控制器,统一读默认 <code>mysql</code> 连接;Blog 通过 <code>Db::connect('class4ever')</code> 聚合 WordPress 与另外两张旧表。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>模块清单</h2><span class="rule"></span></div>
+    <p class="sec-intro">按职责分四组。路径示例:<code>/blog/index/article/关键词/2</code> 表示控制器 <code>blog</code>、方法 <code>index</code>,参数依次为类型、关键词、页码。</p>
+
+    <div class="group">
+      <h3>入口与鉴权 <span>3 个控制器</span></h3>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Index</span><span class="cn">健康检查</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/index/index</code></li></ul>
+          <p>返回 <code>{code: 200, msg: "Bless you!", data: {version: 3}}</code>。用来确认服务和框架还活着。</p>
+          <div class="badges"><span class="badge ok">公开</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">User</span><span class="cn">登录与令牌</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/user/login</code></li><li><code>/user/checkLogin</code></li><li><code>/user/checkToken</code></li></ul>
+          <p>密码用 phpcms 的老办法校验:<strong>md5(md5(password) + salt)</strong>。登录成功后把 token 与签发时间写回 <code>vb_user</code>,签发 <code>userId.token</code> 形式的 access_token,有效期 <strong>2 小时</strong>。checkToken 只按 token 查记录,不校验用户。</p>
+          <div class="badges"><span class="badge ok">公开</span><span class="badge off">token 明文存库</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">App</span><span class="cn">用户应用清单</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/app/index</code></li></ul>
+          <p>读取请求头 <code>HTTP_ACCESS_TOKEN</code>,校验 token 未过期后返回该用户在 <code>vb_app</code> 里的 <code>id</code> 与 <code>title</code>。</p>
+          <div class="badges"><span class="badge auth">需要 token</span></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="group">
+      <h3>内容检索 <span>3 个控制器</span></h3>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Song</span><span class="cn">赞美诗搜索</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/song/index</code></li><li><code>/song/search</code></li><li><code>/song/makePageRank</code></li></ul>
+          <p>把标题与歌词拼成一列,逐个关键词做 LIKE,再按关键词在文本中的出现位置排序;返回时把歌词截成关键词附近约 250 字。每页 10 条。<code>makePageRank</code> 会写 <code>vb_pagerank</code>,但代码里没有任何地方调用它。</p>
+          <div class="badges"><span class="badge ok">公开</span><span class="badge off">权重表闲置</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Blog</span><span class="cn">跨站内容检索</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/blog/index</code></li><li><code>/blog/get/:id</code></li><li><code>/blog/link</code></li><li><code>/blog/option</code></li></ul>
+          <p>把三类内容 UNION ALL 成统一结构 <code>title / content / create_at / type / uri</code>,按时间倒序、每页 15 条:<strong>article</strong> 取 WordPress <code>wp_posts</code>,<strong>toot</strong> 取公开的 <code>wikilog</code>,<strong>mp</strong> 取 <code>site_id=11</code> 的 <code>updatelog</code>。文章详情按 id 取正文;link 与 option 分别读友链和站点配置。</p>
+          <div class="badges"><span class="badge ok">公开</span><span class="badge off">第二连接 class4ever</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Wikilog</span><span class="cn">日志流</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/wikilog/index</code></li><li><code>/wikilog/byRootName</code></li><li><code>/wikilog/byRootId</code></li><li><code>/wikilog/save</code></li></ul>
+          <p>默认读 <code>root_id=3</code>,也可以按根名称(<code>todolist</code> 等)或根 id 分页读。save 直接插入条目,<code>root_id=_new</code> 时会顺手创建新的日志根。</p>
+          <div class="badges"><span class="badge ok">读公开</span><span class="badge hot">写无鉴权</span></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="group">
+      <h3>媒体与页面 <span>3 个控制器</span></h3>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Music</span><span class="cn">歌库列表</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/music/index</code></li></ul>
+          <p>分页返回 <code>nd_file</code> 的 <code>id</code>、<code>title</code>、<code>source</code>、<code>create_at</code>,每页 10 条,按 id 与创建时间倒序。</p>
+          <div class="badges"><span class="badge ok">公开</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Page</span><span class="cn">歌词页</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/page/show/:id</code></li><li><code>/page/read/:id</code></li><li><code>/page/make</code></li><li><code>/page/index</code></li></ul>
+          <p>show 关联 <code>vb_object</code> 与 <code>zanmeishi</code> 取歌词,渲染 <code>view/page.tp.php</code>,音频地址固定拼成 <code>r3.class4ever.com/song/{id}.mp3</code>。另外三个方法首行就 die,只剩壳。</p>
+          <div class="badges"><span class="badge ok">公开</span><span class="badge off">其余方法停用</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">PageList</span><span class="cn">泥土剪贴报</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/pagelist/index</code></li></ul>
+          <p>分页取出 <code>vb_object</code> 后直接 <code>dd()</code>,输出调试结构,不能当接口用。</p>
+          <div class="badges"><span class="badge warn">仅调试</span></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="group">
+      <h3>其他 <span>3 个控制器</span></h3>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Video / Sheet</span><span class="cn">空控制器</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>无可用方法</code></li></ul>
+          <p>两个类只有注释和继承声明,视频与歌谱功能没有实现。</p>
+          <div class="badges"><span class="badge off">空壳</span></div>
+        </div>
+      </article>
+
+      <article class="module">
+        <div class="module-name"><span class="en">Baidu</span><span class="cn">百度推送</span></div>
+        <div class="module-body">
+          <ul class="endpoints"><li><code>/baidu/push</code></li></ul>
+          <p>首行 die,实际停用。恢复后会把 <code>page.claycms.com</code> 的文章链接分批推到百度,每天限额 10 万条;推送 token 直接写在源码里。</p>
+          <div class="badges"><span class="badge off">停用</span><span class="badge warn">硬编码密钥</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>数据表</h2><span class="rule"></span></div>
+    <p class="sec-intro">表名与用途由查询代码推断。默认连接上是这个站自己的业务表;第二连接 <code>class4ever</code> 上是 WordPress 与两份旧内容表。</p>
+    <div class="db-grid">
+      <div class="db-card">
+        <header><b>mysql</b><span>默认连接</span></header>
+        <div class="tbl-row"><code>vb_user</code><span>账号、密码哈希、盐、token 与签发时间</span></div>
+        <div class="tbl-row"><code>vb_app</code><span>用户的应用清单(id、title)</span></div>
+        <div class="tbl-row"><code>vb_object</code><span>内容主体;歌曲用 origin_id 关联歌词</span></div>
+        <div class="tbl-row"><code>zanmeishi</code><span>赞美诗歌词,按 origin_id 关联</span></div>
+        <div class="tbl-row"><code>vb_wikilog</code><span>日志条目(content、root_id、create_at)</span></div>
+        <div class="tbl-row"><code>vb_wikilog_root</code><span>日志根分类(name、user_id)</span></div>
+        <div class="tbl-row"><code>vb_link</code><span>友情链接</span></div>
+        <div class="tbl-row"><code>vb_option</code><span>站点配置键值对</span></div>
+        <div class="tbl-row"><code>vb_pagerank</code><span>关键词权重(keyword、object_id、value)</span></div>
+        <div class="tbl-row"><code>nd_file</code><span>歌库文件(id、title、source)</span></div>
+      </div>
+      <div class="db-card">
+        <header><b>class4ever</b><span>第二连接 · 仅 Blog</span></header>
+        <div class="tbl-row"><code>wp_posts</code><span>WordPress 文章(post_title、post_content、post_date)</span></div>
+        <div class="tbl-row"><code>wikilog</code><span>公开短博文(des_1、is_public、created_at)</span></div>
+        <div class="tbl-row"><code>updatelog</code><span>公众号更新(site_id=11,content、uri)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>风险清单</h2><span class="rule"></span></div>
+    <p class="sec-intro">按静态阅读排序,没有实际发起请求验证。前两条建议优先处理。</p>
+    <ol class="issues">
+      <li class="issue">
+        <span class="sev high">高危</span>
+        <div class="issue-body">
+          <h4>搜索关键词直接拼进 SQL</h4>
+          <p><code>q</code> 参数按空格拆开后原样写进 <code>LIKE '%…%'</code>;Blog 还把字段名、表名和条件拼成整条 SELECT。带引号的关键词可以改变语句结构。</p>
+          <div class="refs"><code>app/controller/Blog.php:116</code><code>app/controller/Blog.php:132</code><code>app/controller/Song.php:98</code></div>
+          <p class="fix"><b>修法</b> 改用查询构造器和绑定参数,同时转义 <code>%</code> 与 <code>_</code>。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev high">高危</span>
+        <div class="issue-body">
+          <h4>写接口没有鉴权</h4>
+          <p><code>Wikilog::save</code> 允许匿名插入,知道 root_id 就能写,<code>_new</code> 还能创建新的日志根。Music、Page、PageList 同样不校验 token;整套鉴权只包住了 App 一个接口。</p>
+          <div class="refs"><code>app/controller/Wikilog.php:100</code><code>app/controller/Music.php:19</code></div>
+          <p class="fix"><b>修法</b> 加统一中间件,写操作必须带 access_token。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev mid">中危</span>
+        <div class="issue-body">
+          <h4>缺请求头时直接报错</h4>
+          <p><code>App::checkUser</code> 第一行读取 <code>$_SERVER['HTTP_ACCESS_TOKEN']</code>,没有判断是否存在。不带这个头的请求会触发未定义索引,返回框架错误页而不是 401。</p>
+          <div class="refs"><code>app/controller/App.php:14</code></div>
+          <p class="fix"><b>修法</b> 先判断存在性,再拆 token。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev mid">中危</span>
+        <div class="issue-body">
+          <h4>按路径动态调用方法</h4>
+          <p><code>User::index($action)</code> 会执行 <code>$this-&gt;$action()</code>。目前公开方法都无害,但以后新增的公开方法会自动暴露成路由。</p>
+          <div class="refs"><code>app/controller/User.php:89</code></div>
+          <p class="fix"><b>修法</b> 换成显式白名单。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev mid">中危</span>
+        <div class="issue-body">
+          <h4>模型类名与文件名不符</h4>
+          <p><code>app/model/Song.php</code> 里定义的是 <code>class User</code>。自动加载 <code>app\model\Song</code> 会拿到 User;目前没有控制器引用它,所以还没触发。</p>
+          <div class="refs"><code>app/model/Song.php:7</code></div>
+          <p class="fix"><b>修法</b> 改正类名,或直接删掉这个文件。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev maint">维护</span>
+        <div class="issue-body">
+          <h4>死代码与调试输出</h4>
+          <p>Page 的 index、read、make 与 Baidu::push 首行就 die;PageList::index 直接 dd;Video 和 Sheet 是空类。读代码时这些会误导调用方。</p>
+          <div class="refs"><code>app/controller/Page.php:21</code><code>app/controller/Baidu.php:16</code><code>app/controller/PageList.php:24</code></div>
+          <p class="fix"><b>修法</b> 删除,或移到命令行任务里。</p>
+        </div>
+      </li>
+      <li class="issue">
+        <span class="sev maint">维护</span>
+        <div class="issue-body">
+          <h4>密钥与配置残留</h4>
+          <p>百度推送 token 硬编码在源码;根目录的 <code>.env</code> 与 <code>.env.swp</code> 也在仓库里,交换文件可能还留着旧配置。</p>
+          <div class="refs"><code>app/controller/Baidu.php:38</code><code>.env.swp</code></div>
+          <p class="fix"><b>修法</b> 移出版本库,轮换推送 token,清掉交换文件。</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <footer>
+    依据 2026-11-10 的源码静态梳理,未启动服务、未连接数据库;表用途由字段与查询推断。控制器方法与路由数量按默认解析规则统计。
+  </footer>
+</main>
