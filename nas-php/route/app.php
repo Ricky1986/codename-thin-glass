@@ -44,6 +44,9 @@ Route::post('manage/save', 'Manage/save');
 Route::get('mount/load', 'Mount/load');
 Route::post('mount/save', 'Mount/save');
 
+// 公开搜索，搜 vb_file_index.content；给 search-new 用
+Route::get('search/index', 'Search/index');
+
 // 账号系统的注册方式
 Route::get('account/load', 'Account/load');
 Route::post('account/save', 'Account/save');

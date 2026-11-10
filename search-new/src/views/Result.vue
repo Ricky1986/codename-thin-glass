@@ -63,12 +63,12 @@ onBeforeUnmount(() => {
           <div class="title">
             <a
               v-html="highlight(v.title, keyword)"
-              :href="'https://page.claycms.com/' + v.id + '.html'"
+              :href="v.uri"
               target="_blank"
             ></a>
           </div>
 
-          <div class="lyric" v-html="highlight(v.lyric, keyword)"></div>
+          <div class="content" v-html="highlight(v.content, keyword)"></div>
         </div>
       </template>
 
@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
           </template>
 
           <template v-else>
-            没有找到与“<span class="kw">{{ keyword.join(' ') }}</span>”相关的歌曲。
+            没有找到与“<span class="kw">{{ keyword.join(' ') }}</span>”相关的内容。
           </template>
         </div>
       </template>
@@ -218,11 +218,12 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
-.lyric {
+.content {
   margin-top: 6px;
   font-size: 14px;
   line-height: 1.75;
   color: var(--text-muted);
+  white-space: pre-line;
   word-break: break-word;
 }
 
@@ -263,7 +264,7 @@ onBeforeUnmount(() => {
     font-size: 17px;
   }
 
-  .lyric {
+  .content {
     font-size: 13px;
   }
 }

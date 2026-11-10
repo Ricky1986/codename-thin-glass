@@ -1,0 +1,80 @@
+<?php
+
+namespace app\controller;
+
+use app\BaseController;
+use think\facade\Db;
+
+/**
+ * 公开搜索：搜 vb_file_index.content。
+ *
+ * vb_file_index 一行对应一个文件，content 是「文件名 + 标签 + 歌词/正文」拼起来的一段纯文本；
+ * 真正展示用的标题和文件地址在 vb_file 里，按 file_id 关联。
+ * 只搜公开文件（is_public = 1），私有的文件名和歌词不该出现在公开搜索里。
+ *
+ * 返回结构和旧的 /song/search 保持一致（keyword / list / current_page / total），
+ * search-new 的 useSearchResult 不用改。
+ */
+class Search extends BaseController
+{
+  /** 每页条数，和 search-new 的 config.pageSize 对齐 */
+  const PER_PAGE = 10;
+
+  /**
+   * GET /search/index?q=关键词&page=1
+   *
+   * q 里用空格分隔多个关键词（全角空格也认），取交集：每个词都要命中 content。
+   * 空 q 直接回空列表，不去扫一遍全表。
+   */
+  function index()
+  {
+    $q = trim((string) input('param.q', ''));
+
+    $keywords = preg_split('/[\s\x{3000}]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
+    if (!$keywords) {
+      return die_json(200, 'success', [
+        'keyword'      => [],
+        'list'         => [],
+        'current_page' => 1,
+        'total'        => 0,
+      ]);
+    }
+
+    $query = Db::name('vb_file_index')
+      ->alias('i')
+      ->join('vb_file f', 'f.id = i.file_id')
+      ->where('f.is_public', 1);
+
+    foreach ($keywords as $word) {
+      // 转义 like 的通配符，免得用户输的 % / _ 把整段 content 都匹配上
+      $query->where('i.content', 'like', '%' . addcslashes($word, '%_\\') . '%');
+    }
+
+    // 页码由 paginate 自己从 page 参数读，新文件在前
+    $data = $query
+      ->field('i.file_id, i.content, f.title, f.uri')
+      ->order('i.id', 'desc')
+      ->paginate(self::PER_PAGE)
+      ->toArray();
+
+    $list = [];
+    foreach ($data['data'] as $row) {
+      $id    = (int) $row['file_id'];
+      $title = trim((string) $row['title']);
+
+      $list[] = [
+        'id'      => $id,
+        'title'   => $title !== '' ? $title : ('未命名 ' . $id),
+        'content' => trim((string) $row['content']),
+        'uri'     => (string) $row['uri'],
+      ];
+    }
+
+    die_json(200, 'success', [
+      'keyword'      => $keywords,
+      'list'         => $list,
+      'current_page' => (int) $data['current_page'],
+      'total'        => (int) $data['total'],
+    ]);
+  }
+}

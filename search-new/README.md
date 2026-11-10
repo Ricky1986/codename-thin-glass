@@ -36,7 +36,7 @@ npm run preview
 src/
 ├── api/
 │   ├── http.js           fetch 封装 + 参数编码
-│   └── search.js         /song/search
+│   └── search.js         /search/index
 ├── composables/
 │   ├── useSearchResult.js 路由驱动查询、加载态、分页跳转
 │   └── useToast.js        全局轻提示

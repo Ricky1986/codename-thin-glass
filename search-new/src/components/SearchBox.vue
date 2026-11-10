@@ -54,7 +54,7 @@ function search() {
       @keyup.enter="search"
       type="text"
       class="input-search"
-      placeholder="搜索歌名或歌词"
+      placeholder="搜索歌名、歌词或文件"
     />
     <button @click="search" class="btn-search">
       搜索
