@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SearchBox from '../components/SearchBox.vue'
 import SearchFilters from '../components/SearchFilters.vue'
 import Pager from '../components/Pager.vue'
@@ -37,6 +37,29 @@ function ossThumb(uri, w = 360, h = 480) {
   const sep = uri.includes('?') ? '&' : '?'
   return `${uri}${sep}x-oss-process=image/resize,m_lfit,w_${w},h_${h}/quality,q_80`
 }
+
+// 视频缩略图同样由 OSS 截帧
+function ossVideoThumb(uri, w = 480, h = 270) {
+  if (!uri) return ''
+
+  const sep = uri.includes('?') ? '&' : '?'
+  return `${uri}${sep}x-oss-process=video/snapshot,t_1000,f_jpg,w_${w},h_${h},m_fast`
+}
+
+// 缩略图加载失败的 uri。不能用 remove() 直接删 DOM —— 那是 Vue 管理的节点，
+// 翻页时再 patch 就会对着已删除的节点 insertBefore 报错。
+const failedThumbs = ref({})
+
+function markThumbFailed(uri, src, event) {
+  // 旧图的失败回调可能在节点被复用之后才回来，只认当前 src 的那次失败
+  if (event.target.getAttribute('src') !== src) return
+  if (uri) failedThumbs.value = { ...failedThumbs.value, [uri]: true }
+}
+
+// 切换类型后旧类型的失败记录就没用了，清掉，免得影响新结果
+watch(type, () => {
+  failedThumbs.value = {}
+})
 
 function onScroll() {
   scrolled.value = window.scrollY > 110
@@ -86,27 +109,43 @@ onBeforeUnmount(() => {
           为您找到相关结果 {{ total }} 个
         </div>
 
-        <!-- 文档：缩略图网格，图片取 OSS 缩略图，pdf 用占位块 -->
-        <div v-if="type === 'doc'" class="doc-grid">
+        <!-- 文档 / 视频：缩略图网格 -->
+        <div v-if="type === 'doc' || type === 'video'" class="thumb-grid" :class="type">
           <a
             v-for="(v, k) in list"
-            :key="k"
-            class="doc-card"
+            :key="v.id || k"
+            class="thumb-card"
             :href="v.uri"
             :title="v.title"
             target="_blank"
           >
-            <div class="doc-thumb">
+            <div class="thumb-frame" :class="type">
+              <span
+                v-if="type === 'video' || !isDocImage(v.uri) || failedThumbs[v.uri]"
+                class="thumb-placeholder"
+              >
+                {{ type === 'video' ? '视频' : (isDocImage(v.uri) ? '图片' : 'PDF') }}
+              </span>
+
               <img
-                v-if="isDocImage(v.uri)"
+                v-if="type === 'video' && !failedThumbs[v.uri]"
+                :src="ossVideoThumb(v.uri)"
+                :alt="v.title"
+                loading="lazy"
+                @error="markThumbFailed(v.uri, ossVideoThumb(v.uri), $event)"
+              />
+              <img
+                v-else-if="type === 'doc' && isDocImage(v.uri) && !failedThumbs[v.uri]"
                 :src="ossThumb(v.uri)"
                 :alt="v.title"
                 loading="lazy"
+                @error="markThumbFailed(v.uri, ossThumb(v.uri), $event)"
               />
-              <span v-else class="doc-pdf">PDF</span>
+
+              <span v-if="type === 'video'" class="play-badge"></span>
             </div>
 
-            <div class="doc-title" v-html="highlight(v.title, keyword)"></div>
+            <div class="thumb-title" v-html="highlight(v.title, keyword)"></div>
           </a>
         </div>
 
@@ -262,20 +301,26 @@ onBeforeUnmount(() => {
   background: var(--bg-soft);
 }
 
-/* ---------- 文档缩略图 ---------- */
-.doc-grid {
+/* ---------- 文档 / 视频缩略图 ---------- */
+.thumb-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 18px 14px;
   padding-top: 8px;
 }
 
-.doc-card {
+/* 视频是横图，列宽和比例都放宽一点 */
+.thumb-grid.video {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.thumb-card {
   display: block;
   min-width: 0;
 }
 
-.doc-thumb {
+.thumb-frame {
+  position: relative;
   aspect-ratio: 3 / 4;
   overflow: hidden;
   background: var(--bg-soft);
@@ -284,12 +329,18 @@ onBeforeUnmount(() => {
   transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
 
-.doc-card:hover .doc-thumb {
+.thumb-frame.video {
+  aspect-ratio: 16 / 9;
+}
+
+.thumb-card:hover .thumb-frame {
   border-color: var(--accent-ring);
   box-shadow: var(--shadow-2);
 }
 
-.doc-thumb img {
+.thumb-frame img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -297,17 +348,22 @@ onBeforeUnmount(() => {
   transition: transform 0.25s var(--ease);
 }
 
-.doc-card:hover .doc-thumb img {
+.thumb-frame.video img {
+  object-position: center;
+}
+
+.thumb-card:hover .thumb-frame img {
   transform: scale(1.03);
 }
 
-/* pdf 没有缩略图，放一个占位块 */
-.doc-pdf {
+/* pdf / 截帧失败时的占位块 */
+.thumb-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -315,7 +371,37 @@ onBeforeUnmount(() => {
   background: linear-gradient(160deg, var(--bg-sunken), var(--bg-soft));
 }
 
-.doc-title {
+/* 视频缩略图中间的播放按钮 */
+.play-badge {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
+  transition: background 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.play-badge::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -9px 0 0 -6px;
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent #fff;
+}
+
+.thumb-card:hover .play-badge {
+  background: rgba(0, 0, 0, 0.62);
+  transform: scale(1.06);
+}
+
+.thumb-title {
   display: -webkit-box;
   margin-top: 8px;
   overflow: hidden;
@@ -327,7 +413,7 @@ onBeforeUnmount(() => {
   -webkit-box-orient: vertical;
 }
 
-.doc-card:hover .doc-title {
+.thumb-card:hover .thumb-title {
   color: var(--accent);
 }
 
@@ -393,9 +479,13 @@ onBeforeUnmount(() => {
     font-size: 13px;
   }
 
-  .doc-grid {
+  .thumb-grid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: 14px 10px;
+  }
+
+  .thumb-grid.video {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 }
 </style>
