@@ -183,18 +183,8 @@
 		if (target === 'nas://videos') {
 			return '/pages/videos/videos'
 		}
-		return ''
-	}
-
-	// 内置页面地址 -> 打包�?App 的本�?HTML（hybrid 目录�?
-	function resolveHybrid(input: string): string {
-		let target = input.trim().toLowerCase()
-		if (target.endsWith('/')) {
-			target = target.substring(0, target.length - 1)
-		}
-
 		if (target === 'nas://apps') {
-			return '/hybrid/html/apps.html'
+			return '/pages/apps/apps'
 		}
 		return ''
 	}
@@ -252,13 +242,6 @@
 	function refreshTitle() {
 		const url = currentUrl.value
 		if (url.length === 0) {
-			return
-		}
-		// 本地内置页保持调用方传入的标题
-		if (url.startsWith('/hybrid/')) {
-			if (pageTitle.value.length === 0) {
-				pageTitle.value = '内置页面'
-			}
 			return
 		}
 		if (isTitleDomain(url)) {
@@ -481,15 +464,11 @@
 			return
 		}
 
-		const hybrid = resolveHybrid(home)
-		let target = hybrid
-		if (target.length === 0) {
-			target = home
-			if (!target.startsWith('http://') && !target.startsWith('https://')) {
-				target = 'https://' + target
-			}
+		let target = home
+		if (!target.startsWith('http://') && !target.startsWith('https://')) {
+			target = 'https://' + target
 		}
-		const title = hybrid.length > 0 ? '内置页面' : getHostName(target)
+		const title = getHostName(target)
 
 		if (target === currentUrl.value) {
 			// 当前就在主页：强制刷新，保证点击主页按钮一定有加载动作
@@ -532,12 +511,6 @@
 			uni.navigateTo({
 				url: internal
 			})
-			return
-		}
-
-		const hybrid = resolveHybrid(raw)
-		if (hybrid.length > 0) {
-			loadUrl(hybrid, '内置页面')
 			return
 		}
 
@@ -672,7 +645,7 @@
 		currentUrl.value = target
 		addressInput.value = target
 
-		// 内置本地 HTML 页（/hybrid/...）由调用方通过 title 传入标题
+		// 调用方可通过 title 参数指定标题
 		const rawTitle = options['title'] as string | null
 		if (rawTitle != null && rawTitle.length > 0) {
 			let title = rawTitle
@@ -682,8 +655,6 @@
 				title = rawTitle
 			}
 			pageTitle.value = title
-		} else if (target.startsWith('/hybrid/')) {
-			pageTitle.value = '内置页面'
 		} else {
 			pageTitle.value = getHostName(target)
 		}
