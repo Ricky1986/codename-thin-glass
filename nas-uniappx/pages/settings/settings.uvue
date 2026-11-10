@@ -3,7 +3,7 @@
 		<view class="nav" :style="navStyle">
 			<view class="nav-bar">
 				<text class="nav-title" max-lines="1">设置</text>
-				<nav-actions mode="bar" action="close" @help="openHelp" @close="goBack"></nav-actions>
+				<nav-actions mode="bar" @help="openHelp" @home="goHome"></nav-actions>
 			</view>
 		</view>
 
@@ -124,8 +124,11 @@
 		webMode.value = getWebMode()
 	})
 
-	function goBack() {
-		uni.navigateBack()
+	// 回到主页：重启到浏览器页，由浏览器页加载设置里的主页地址
+	function goHome() {
+		uni.reLaunch({
+			url: '/pages/webview/webview'
+		})
 	}
 
 	// 打开内建帮助抽屉；收起动画未结束时登记为关闭后重开，避免点击无效

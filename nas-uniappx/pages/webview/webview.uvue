@@ -25,7 +25,7 @@
 		<nav-actions
 			v-if="navFloatVisible"
 			mode="float"
-			:top="statusBarHeight + 8"
+			:top="statusBarHeight"
 			:right="10"
 			@help="openHelp"
 			@home="goHome"
