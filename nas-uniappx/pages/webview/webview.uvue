@@ -295,7 +295,7 @@
 		navVisible.value = true
 		navFloatVisible.value = false
 		webTopGap.value = 0
-		webTopGapColor.value = '#f5f6fa'
+		webTopGapColor.value = '#000000'
 		webBottomGap.value = 0
 	}
 
@@ -306,7 +306,7 @@
 		// 标题栏隐藏，但操作按钮悬浮在右上角
 		navFloatVisible.value = true
 		webTopGap.value = 0
-		webTopGapColor.value = '#f5f6fa'
+		webTopGapColor.value = '#000000'
 		webBottomGap.value = 0
 	}
 
@@ -318,7 +318,7 @@
 		navFloatVisible.value = true
 		// 让出状态栏高度，再额外留一点间�?
 		webTopGap.value = statusBarHeight.value + 12
-		webTopGapColor.value = '#f5f6fa'
+		webTopGapColor.value = '#000000'
 		webBottomGap.value = 0
 	}
 
@@ -423,12 +423,12 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-end;
-		background-color: #ffffff;
+		background-color: #000000;
 	}
 
 	.nav {
-		background-color: #ffffff;
-		border-bottom: 1px solid #e5e6eb;
+		background-color: #000000;
+		border-bottom: 1px solid #2c2c2e;
 	}
 
 	.nav-bar {
@@ -442,12 +442,12 @@
 	.nav-title {
 		flex: 1;
 		font-size: 15px;
-		color: #1f2329;
+		color: #ffffff;
 		text-align: center;
 	}
 
 	.web-top-gap {
-		background-color: #f5f6fa;
+		background-color: #000000;
 	}
 
 	.web-bottom-gap {
@@ -459,8 +459,8 @@
 		align-items: center;
 		padding-left: 10px;
 		padding-right: 10px;
-		background-color: #ffffff;
-		border-top: 1px solid #e5e6eb;
+		background-color: #000000;
+		border-top: 1px solid #2c2c2e;
 	}
 
 	.address-box {
@@ -470,7 +470,7 @@
 		height: 40px;
 		padding-left: 12px;
 		padding-right: 12px;
-		background-color: #f5f6f8;
+		background-color: #2c2c2e;
 		border-radius: 20px;
 	}
 
@@ -478,7 +478,7 @@
 		flex: 1;
 		height: 40px;
 		font-size: 14px;
-		color: #1f2329;
+		color: #ffffff;
 	}
 
 	.address-menu {
@@ -486,7 +486,7 @@
 		width: 40px;
 		height: 40px;
 		border-radius: 20px;
-		background-color: #f5f6f8;
+		background-color: #2c2c2e;
 		align-items: center;
 		justify-content: center;
 	}
@@ -494,7 +494,7 @@
 	.address-menu-text {
 		font-size: 18px;
 		font-weight: bold;
-		color: #1f2329;
+		color: #ffffff;
 	}
 
 	.webview {
@@ -513,8 +513,8 @@
 	.menu {
 		position: fixed;
 		width: 140px;
-		background-color: #ffffff;
-		border: 1px solid #e5e6eb;
+		background-color: #1c1c1e;
+		border: 1px solid #2c2c2e;
 		border-radius: 8px;
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 		z-index: 999;
@@ -525,11 +525,11 @@
 		justify-content: center;
 		padding-left: 16px;
 		padding-right: 16px;
-		border-bottom: 1px solid #f0f0f0;
+		border-bottom: 1px solid #2c2c2e;
 	}
 
 	.menu-item-text {
 		font-size: 14px;
-		color: #1f2329;
+		color: #ffffff;
 	}
 </style>

@@ -115,12 +115,12 @@
 <style>
 	.page {
 		flex: 1;
-		background-color: #f5f6f8;
+		background-color: #000000;
 	}
 
 	.nav {
-		background-color: #ffffff;
-		border-bottom: 1px solid #e5e6eb;
+		background-color: #000000;
+		border-bottom: 1px solid #2c2c2e;
 	}
 
 	.nav-bar {
@@ -140,13 +140,13 @@
 
 	.back-icon {
 		font-size: 28px;
-		color: #1f2329;
+		color: #ffffff;
 	}
 
 	.nav-title {
 		flex: 1;
 		font-size: 15px;
-		color: #1f2329;
+		color: #ffffff;
 		text-align: center;
 	}
 
@@ -160,15 +160,15 @@
 	.group-title {
 		margin-top: 22px;
 		font-size: 13px;
-		color: #8a919f;
+		color: #8e8e93;
 	}
 
 	.card {
 		margin-top: 8px;
 		padding-left: 16px;
 		padding-right: 16px;
-		background-color: #ffffff;
-		border: 1px solid #e5e6eb;
+		background-color: #1c1c1e;
+		border: 1px solid #2c2c2e;
 		border-radius: 12px;
 	}
 
@@ -196,19 +196,19 @@
 		padding-left: 12px;
 		padding-right: 12px;
 		font-size: 14px;
-		color: #1f2329;
-		background-color: #f5f6f8;
+		color: #ffffff;
+		background-color: #2c2c2e;
 		border-radius: 8px;
 	}
 
 	.row-title {
 		font-size: 15px;
-		color: #1f2329;
+		color: #ffffff;
 	}
 
 	.row-sub {
 		margin-top: 3px;
 		font-size: 12px;
-		color: #8a919f;
+		color: #8e8e93;
 	}
 </style>

@@ -13,6 +13,7 @@
 		"enable": false
 	},
 	"app": {
+		"defaultAppTheme": "dark",
 		"distribute": {
 			"android": {
 				"permissions": [
