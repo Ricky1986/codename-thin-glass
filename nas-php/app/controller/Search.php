@@ -99,6 +99,7 @@ class Search extends BaseController
       'current_page' => (int) $data['current_page'],
       'total'        => (int) $data['total'],
       'type'         => $type,
+      'page_size'    => $perPage,
     ]);
   }
 }

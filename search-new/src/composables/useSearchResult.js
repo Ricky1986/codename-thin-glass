@@ -45,6 +45,7 @@ export function useSearchResult() {
 
         keyword.value = data.keyword || []
         type.value = data.type || 'audio'
+        pageSize.value = Number(data.page_size) || config.pageSize
         list.value = data.list || []
         currentPage.value = Number(data.current_page) || 1
         total.value = Number(data.total) || 0
