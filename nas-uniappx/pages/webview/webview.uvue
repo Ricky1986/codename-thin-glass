@@ -77,6 +77,7 @@
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import { getShowBottomBar, getHomeUrl, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
+	import { resolveNasRoute } from '@/utils/nas-route'
 
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
@@ -168,25 +169,6 @@
 
 	function closeMenu() {
 		menuVisible.value = false
-	}
-
-	// 内置页面地址 -> 原生页面路由
-	function resolveInternal(input: string): string {
-		let target = input.trim().toLowerCase()
-		if (target.endsWith('/')) {
-			target = target.substring(0, target.length - 1)
-		}
-
-		if (target === 'nas://settings') {
-			return '/pages/settings/settings'
-		}
-		if (target === 'nas://videos') {
-			return '/pages/videos/videos'
-		}
-		if (target === 'nas://apps') {
-			return '/pages/apps/apps'
-		}
-		return ''
 	}
 
 	// 从完整地址中提取域名（含端口），用于顶栏只显示域名而不显示完整网址
@@ -456,7 +438,7 @@
 	function loadHomeUrl(forceReload: boolean = false) {
 		const home = getHomeUrl()
 
-		const internal = resolveInternal(home)
+		const internal = resolveNasRoute(home)
 		if (internal.length > 0) {
 			uni.reLaunch({
 				url: internal
@@ -506,7 +488,7 @@
 			return
 		}
 
-		const internal = resolveInternal(raw)
+		const internal = resolveNasRoute(raw)
 		if (internal.length > 0) {
 			uni.navigateTo({
 				url: internal

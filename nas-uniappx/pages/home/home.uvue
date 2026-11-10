@@ -1,0 +1,121 @@
+<template>
+	<view class="page">
+		<view class="content">
+			<app-grid @select="onSelect"></app-grid>
+		</view>
+
+		<!-- 底部地址栏 -->
+		<view class="address-bar" :style="addressBarStyle">
+			<view class="address-box">
+				<input
+					class="address-input"
+					v-model="addressInput"
+					type="text"
+					confirm-type="go"
+					placeholder="输入网址或 nas:// 地址"
+					placeholder-class="address-placeholder"
+					@confirm="submitAddress"
+				/>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import AppGrid from '@/components/app-grid/app-grid.uvue'
+	import { resolveNasRoute } from '@/utils/nas-route'
+
+	const addressInput = ref('')
+	// 底部安全区高度，避免地址栏被手势条遮挡
+	const safeAreaBottom = ref(0)
+
+	// 地址栏让出系统手势条高度，并保留一点内边距
+	const addressBarStyle = computed(() => {
+		return {
+			paddingTop: '8px',
+			paddingBottom: (safeAreaBottom.value + 8) + 'px'
+		}
+	})
+
+	onLoad(() => {
+		safeAreaBottom.value = uni.getWindowInfo().safeAreaInsets.bottom
+	})
+
+	// 点击网格项：带地址的项跳转到对应原生页面
+	function onSelect(url: string) {
+		if (url.length === 0) {
+			return
+		}
+		uni.navigateTo({
+			url: url
+		})
+	}
+
+	// 提交地址：内置地址（nas://）跳转对应原生页面，其余跳转到 webview 页面加载
+	function submitAddress() {
+		const raw = addressInput.value.trim()
+		if (raw.length === 0) {
+			uni.showToast({
+				title: '请输入网址',
+				icon: 'none'
+			})
+			return
+		}
+		const internal = resolveNasRoute(raw)
+		if (internal.length > 0 && internal !== '/pages/home/home') {
+			uni.navigateTo({
+				url: internal
+			})
+			return
+		}
+		uni.navigateTo({
+			url: '/pages/webview/webview?url=' + encodeURIComponent(raw)
+		})
+	}
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		background-color: #000000;
+	}
+
+	.content {
+		flex: 1;
+		flex-direction: column;
+		justify-content: flex-end;
+	}
+
+	.address-bar {
+		flex-direction: row;
+		align-items: center;
+		padding-left: 10px;
+		padding-right: 10px;
+		background-color: #000000;
+		border-top: 1px solid #2c2c2e;
+	}
+
+	.address-box {
+		flex: 1;
+		flex-direction: row;
+		align-items: center;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+		background-color: #2c2c2e;
+		border-radius: 20px;
+	}
+
+	.address-input {
+		flex: 1;
+		height: 40px;
+		font-size: 14px;
+		color: #ffffff;
+	}
+
+	.address-placeholder {
+		color: #8e8e93;
+	}
+</style>
