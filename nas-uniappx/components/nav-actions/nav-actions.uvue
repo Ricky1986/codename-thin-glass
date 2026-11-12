@@ -51,12 +51,12 @@
 		if (isFloat.value) {
 			return isDark.value ? 'nav-float-actions-dark' : 'nav-float-actions'
 		}
-		return 'nav-actions'
+		return isDark.value ? 'nav-actions' : 'nav-actions-light'
 	})
 
-	// 深色主题（含顶栏模式与深色悬浮模式）统一使用白色半透明分隔线
+	// 深色主题（含顶栏模式与深色悬浮模式）统一使用白色半透明分隔线，浅色主题使用灰色分隔线
 	const dividerClass = computed((): string => {
-		return (isFloat.value && !isDark.value) ? 'nav-float-divider' : 'nav-divider'
+		return isDark.value ? 'nav-divider' : 'nav-float-divider'
 	})
 
 	const actionClass = computed((): string => {
@@ -128,6 +128,17 @@
 		align-items: center;
 		background-color: rgba(28, 28, 30, 0.7);
 		border: 0.1px solid rgba(255, 255, 255, 0.15);
+		border-radius: 18px;
+	}
+
+	.nav-actions-light {
+		position: relative;
+		width: 96px;
+		height: 32px;
+		flex-direction: row;
+		align-items: center;
+		background-color: rgba(255, 255, 255, 0.7);
+		border: 0.1px solid rgba(153, 153, 153, 0.3);
 		border-radius: 18px;
 	}
 

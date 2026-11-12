@@ -57,8 +57,12 @@
 					</view>
 					<view class="mode-list">
 						<view class="mode-item" @click="onSelectModeBar">
-							<text class="mode-text">顶栏模式</text>
+							<text class="mode-text">顶栏模式1</text>
 							<text v-if="isModeBar" class="mode-check">✓</text>
+						</view>
+						<view class="mode-item" @click="onSelectModeBar2">
+							<text class="mode-text">顶栏模式2</text>
+							<text v-if="isModeBar2" class="mode-check">✓</text>
 						</view>
 						<view class="mode-item" @click="onSelectModeFullscreen1">
 							<text class="mode-text">全屏模式1</text>
@@ -98,6 +102,7 @@
 		getWebMode,
 		setWebMode,
 		WEB_MODE_BAR,
+		WEB_MODE_BAR_2,
 		WEB_MODE_FULLSCREEN_1,
 		WEB_MODE_FULLSCREEN_2,
 		WEB_MODE_FULLSCREEN_3
@@ -128,6 +133,7 @@
 	const helpReopen = ref(false)
 
 	const isModeBar = computed((): boolean => webMode.value === WEB_MODE_BAR)
+	const isModeBar2 = computed((): boolean => webMode.value === WEB_MODE_BAR_2)
 	const isModeFullscreen1 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_1)
 	const isModeFullscreen2 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_2)
 	const isModeFullscreen3 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_3)
@@ -205,6 +211,10 @@
 
 	function onSelectModeBar() {
 		onModeSelect(WEB_MODE_BAR)
+	}
+
+	function onSelectModeBar2() {
+		onModeSelect(WEB_MODE_BAR_2)
 	}
 
 	function onSelectModeFullscreen1() {

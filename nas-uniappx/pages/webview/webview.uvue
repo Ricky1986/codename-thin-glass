@@ -1,10 +1,10 @@
 <template>
 	<view class="page">
-		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
+		<view v-if="navVisible && pageUrl.length > 0" :class="navClass" :style="navStyle">
 			<view class="nav-bar">
 				<view class="nav-left-spacer"></view>
-				<text class="nav-title" max-lines="1">{{ pageTitle }}</text>
-				<nav-actions mode="bar" style="margin-top: 6px;" @help="openHelp" @home="goHome"></nav-actions>
+				<text :class="navTitleClass" max-lines="1">{{ pageTitle }}</text>
+				<nav-actions mode="bar" :theme="barLight ? 'light' : 'dark'" style="margin-top: 6px;" @help="openHelp" @home="goHome"></nav-actions>
 			</view>
 		</view>
 
@@ -55,7 +55,10 @@
 		<!-- �?position: fixed 挂到页面根节点，才能盖在 web-view 上面 -->
 		<view v-if="menuVisible" class="menu" :style="menuStyle">
 			<view class="menu-item" @click="restoreDefaultMode">
-				<text class="menu-item-text">顶栏模式</text>
+				<text class="menu-item-text">顶栏模式1</text>
+			</view>
+			<view class="menu-item" @click="restoreDefaultModeLight">
+				<text class="menu-item-text">顶栏模式2</text>
 			</view>
 			<view class="menu-item" @click="hideTitleBar">
 				<text class="menu-item-text">全屏模式1</text>
@@ -77,7 +80,7 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar, getHomeUrl, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
+	import { getShowBottomBar, getHomeUrl, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
 
 	const pageUrl = ref('')
@@ -102,6 +105,8 @@
 	const menuVisible = ref(false)
 	// 标题栏是否显示；默认进入全屏模式3（隐藏标题栏，顶部留白背景黑色）
 	const navVisible = ref(false)
+	// 顶栏模式是否为浅色：深色为黑底白字（顶栏模式1），浅色为浅底深字（顶栏模式2）
+	const barLight = ref(false)
 	// 全屏模式下网页内容顶部留白（px）；默认让出状态栏高度并额外留一点间距
 	const webTopGap = ref(0)
 	// 全屏模式下网页内容顶部留白的背景�?
@@ -131,6 +136,15 @@
 		return {
 			paddingTop: statusBarHeight.value + 'px'
 		}
+	})
+
+	// 顶栏模式1 深色（黑底白字）与顶栏模式2 浅色（浅底深字）的样式切换
+	const navClass = computed((): string => {
+		return barLight.value ? 'nav nav-light' : 'nav'
+	})
+
+	const navTitleClass = computed((): string => {
+		return barLight.value ? 'nav-title nav-title-light' : 'nav-title'
 	})
 
 	// 菜单从底部地址栏上方弹出
@@ -506,17 +520,29 @@
 		loadUrl(target, getHostName(target))
 	}
 
-	// 默认模式：恢复标题栏，网页内容不额外留白；隐藏地址栏时底部补充安全区距离
+	// 顶栏模式1：深色标题栏，网页内容不额外留白；隐藏地址栏时底部补充安全区距离
 	function restoreDefaultMode() {
+		applyBarMode(false, WEB_MODE_BAR)
+	}
+
+	// 顶栏模式2：与顶栏模式1 完全相同，仅标题栏与底部补充留白改为浅色
+	function restoreDefaultModeLight() {
+		applyBarMode(true, WEB_MODE_BAR_2)
+	}
+
+	// 顶栏模式1/2 共用逻辑：仅标题栏与底部补充留白的配色不同
+	function applyBarMode(light: boolean, mode: string) {
 		menuVisible.value = false
 		navVisible.value = true
 		navFloatVisible.value = false
+		barLight.value = light
 		webTopGap.value = 0
-		webTopGapColor.value = '#000000'
+		// 底部补充留白复用 webTopGapColor 作为背景色
+		webTopGapColor.value = light ? '#f5f6fa' : '#000000'
 		// 显示地址栏时由地址栏让出手势条高度，隐藏地址栏时由底部留白补充
 		bottomGapEnabled.value = true
-		webMode.value = WEB_MODE_BAR
-		setWebMode(WEB_MODE_BAR)
+		webMode.value = mode
+		setWebMode(mode)
 	}
 
 	// 全屏模式1：隐藏标题栏，网页铺满整屏
@@ -560,6 +586,8 @@
 	function applyWebMode(mode: string) {
 		if (mode === WEB_MODE_BAR) {
 			restoreDefaultMode()
+		} else if (mode === WEB_MODE_BAR_2) {
+			restoreDefaultModeLight()
 		} else if (mode === 'fullscreen1') {
 			hideTitleBar()
 		} else if (mode === WEB_MODE_FULLSCREEN_2) {
@@ -682,6 +710,12 @@
 		border-bottom: 1px solid #2c2c2e;
 	}
 
+	/* 顶栏模式2：浅色标题栏 */
+	.nav-light {
+		background-color: #f5f6fa;
+		border-bottom: 1px solid #e5e6eb;
+	}
+
 	.nav-bar {
 		height: 46px;
 		flex-direction: row;
@@ -703,6 +737,11 @@
 		color: #ffffff;
 		text-align: center;
 		text-overflow: ellipsis;
+	}
+
+	/* 顶栏模式2：浅色标题栏下的深色标题文字 */
+	.nav-title-light {
+		color: #1f2329;
 	}
 
 	.web-top-gap {
