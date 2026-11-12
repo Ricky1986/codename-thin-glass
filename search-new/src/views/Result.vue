@@ -43,7 +43,7 @@ function ossVideoThumb(uri, w = 480, h = 270) {
   if (!uri) return ''
 
   const sep = uri.includes('?') ? '&' : '?'
-  return `${uri}${sep}x-oss-process=video/snapshot,t_1000,f_jpg,w_${w},h_${h},m_fast`
+  return `${uri}${sep}x-oss-process=video/snapshot,t_40000,f_jpg,w_${w},h_${h},m_fast`
 }
 
 // 音频摘要：从最早出现的关键字往前推 7 个字开始，最多 218 个字

@@ -98,3 +98,22 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 
 
 docker compose exec nas-php sh -c 'php /usr/local/bin/healthcheck.php; echo "exit=$?"'
+
+-----
+最终docker更新方式:
+
+开发环境:
+打开docker desktop
+docker compose build
+docker tag codename-thin-glass/nas-php:latest ccr.ccs.tencentyun.com/keleiyun/nas-php:latest
+docker tag codename-thin-glass/nas-web:latest ccr.ccs.tencentyun.com/keleiyun/nas-web:latest
+docker login ccr.ccs.tencentyun.com --username=<腾讯云账号ID>
+docker push ccr.ccs.tencentyun.com/keleiyun/nas-php:latest
+docker push ccr.ccs.tencentyun.com/keleiyun/nas-web:latest
+
+
+服务器：
+cd /opt/codename-thin-glass
+sudo docker login ccr.ccs.tencentyun.com --username=<腾讯云账号ID>
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
