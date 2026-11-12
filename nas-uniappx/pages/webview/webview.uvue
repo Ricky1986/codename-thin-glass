@@ -2,8 +2,9 @@
 	<view class="page">
 		<view v-if="navVisible && pageUrl.length > 0" class="nav" :style="navStyle">
 			<view class="nav-bar">
+				<view class="nav-left-spacer"></view>
 				<text class="nav-title" max-lines="1">{{ pageTitle }}</text>
-				<nav-actions mode="bar" @help="openHelp" @home="goHome"></nav-actions>
+				<nav-actions mode="bar" style="margin-top: 6px;" @help="openHelp" @home="goHome"></nav-actions>
 			</view>
 		</view>
 
@@ -681,19 +682,25 @@
 	}
 
 	.nav-bar {
-		height: 48px;
+		height: 46px;
 		flex-direction: row;
 		align-items: center;
-		padding-left: 20px;
+		padding-left: 10px;
 		padding-right: 10px;
 		padding-bottom: 6px;
 	}
 
+	/* 与右侧操作按钮等宽，保证标题在整行内视觉居中 */
+	.nav-left-spacer {
+		width: 96px;
+	}
+
 	.nav-title {
 		flex: 1;
-		font-size: 15px;
+		font-size: 17px;
+		padding-top: 6px;
 		color: #ffffff;
-		text-align: left;
+		text-align: center;
 		text-overflow: ellipsis;
 	}
 
