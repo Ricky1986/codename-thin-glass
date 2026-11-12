@@ -113,7 +113,8 @@
 		if (!bottomGapEnabled.value) {
 			return 0
 		}
-		return showBottomBar.value ? 0 : safeAreaBottom.value
+		// 隐藏地址栏时补充底部安全区，并额外留一点间距，避免内容贴着系统手势条
+		return showBottomBar.value ? 0 : safeAreaBottom.value + 6
 	})
 	// 全屏模式下操作按钮悬浮在右上角；默认与全屏模式3 一致
 	const navFloatVisible = ref(true)
