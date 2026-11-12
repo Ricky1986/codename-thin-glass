@@ -114,6 +114,6 @@ docker push ccr.ccs.tencentyun.com/keleiyun/nas-web:latest
 
 服务器：
 cd /opt/codename-thin-glass
-sudo docker login ccr.ccs.tencentyun.com --username=<腾讯云账号ID>
+sudo docker login ccr.ccs.tencentyun.com --username=100006360765
 sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build

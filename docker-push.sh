@@ -3,12 +3,12 @@
 # 构建 nas-php / nas-web 镜像并推送到腾讯云容器镜像服务（TCR）。
 #
 # 用法（Git Bash）：
-#   ./deploy-images.sh
+#   ./docker-push.sh
 #
 # 可选环境变量：
 #   TCR_REGISTRY   镜像仓库地址，默认 ccr.ccs.tencentyun.com
 #   TCR_NAMESPACE  命名空间，默认 keleiyun
-#   TCR_USERNAME   腾讯云账号 ID；不设置时脚本会询问
+#   TCR_USERNAME   腾讯云账号 ID，默认 100006360765（可用环境变量覆盖）
 #   DOCKER_DESKTOP Docker Desktop 可执行文件路径；不设置时按常见位置查找
 #
 # 登录密码一律交互输入（不显示），不落盘、不进环境变量和命令历史。
@@ -18,6 +18,7 @@ set -euo pipefail
 
 REGISTRY="${TCR_REGISTRY:-ccr.ccs.tencentyun.com}"
 NAMESPACE="${TCR_NAMESPACE:-keleiyun}"
+TCR_USER="${TCR_USERNAME:-100006360765}"
 LOCAL_PREFIX="codename-thin-glass"
 IMAGES=(nas-php nas-web)
 WAIT_SECONDS=180
@@ -77,12 +78,7 @@ ensure_docker() {
 }
 
 login() {
-  local username="${TCR_USERNAME:-}"
-  if [[ -z "$username" ]]; then
-    read -r -p "腾讯云账号ID（TCR 用户名）: " username
-    [[ -n "$username" ]] || die "用户名不能为空。"
-  fi
-
+  local username="$TCR_USER"
   local password
   read -r -s -p "镜像仓库密码（留空跳过登录，沿用已有凭据）: " password
   echo
