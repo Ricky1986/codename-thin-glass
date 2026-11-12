@@ -681,7 +681,7 @@
 	}
 
 	.nav-bar {
-		height: 38px;
+		height: 48px;
 		flex-direction: row;
 		align-items: center;
 		padding-left: 20px;

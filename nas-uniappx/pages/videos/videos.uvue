@@ -198,7 +198,7 @@
 	// 线上目前是旧版本，接口在根路径下：https://www.class4ever.com/videos/list
 	// （新版本部署后应改回 https://www.class4ever.com/api/videos/list）
 	// 本地开发（仓库里的 nginx.conf）用 http://localhost:9527/api/videos/list。
-	const API_BASE = 'https://www.class4ever.com'
+	const API_BASE = 'https://www.class4ever.com/api'
 	const API_VIDEOS = API_BASE + '/videos/list'
 
 	function goBack() {
