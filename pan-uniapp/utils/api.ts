@@ -36,6 +36,24 @@ export function getCurrentInstanceId(): number {
   return getInstanceConfig().id
 }
 
+/** 请求未送达（断网、服务不可达、超时）时给用户看的话 */
+export const NETWORK_ERROR_MSG = '无法连接服务器'
+
+/**
+ * 响应拿到了但不算成功：HTTP 非 2xx、业务 code 不是 200，或 code=200 但数据形状不对。
+ * 返回一句给用户看的话，把「服务端报错」和「响应格式不对」区分开
+ */
+export function describeResponseError(res: any): string {
+  const status = res ? res.statusCode : 0
+  const body = res ? res.data : null
+  if (status && (status < 200 || status >= 300)) return `服务器返回异常（HTTP ${status}）`
+  if (body && typeof body === 'object') {
+    if (body.code != null && body.code !== 200) return `服务器返回异常（code ${body.code}）`
+    if (body.code === 200) return '响应格式异常'
+  }
+  return '服务器返回异常'
+}
+
 // --- 请求日志 ---
 // 真机运行看不到 console，把每次请求的结果留在内存里给调试面板读
 const REQ_LOG_MAX = 20

@@ -2,7 +2,7 @@
 import { ref, reactive, computed, watch, nextTick } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import { siteStore, colorForSite } from "@/stores/siteStore";
-import { request, reqLog, DEFAULT_INSTANCE_URL } from "@/utils/api";
+import { request, reqLog, DEFAULT_INSTANCE_URL, NETWORK_ERROR_MSG, describeResponseError } from "@/utils/api";
 import { useBrowser } from "@/composables/useBrowser";
 import { openInputText, openMatchedUrl } from "@/utils/openInput";
 
@@ -243,7 +243,11 @@ function loadGridOrder(): number[] | null {
   return null
 }
 
-async function loadGridRemote(): Promise<number[] | null> {
+/**
+ * 拉取桌面排列。失败时把原因一并回给调用方：
+ * ids 为 null 时桌面会按空处理，界面上得说明是「没记录」还是「接口挂了」
+ */
+async function loadGridRemote(): Promise<{ ok: boolean; ids: number[] | null; error?: string }> {
   return new Promise((resolve) => {
     request({
       url: '/desktop/loadGrid',
@@ -251,15 +255,16 @@ async function loadGridRemote(): Promise<number[] | null> {
       success: (res) => {
         const data = res.data as any;
         if (data && data.code === 200 && Array.isArray(data.data)) {
-          resolve(data.data);
+          resolve({ ok: true, ids: data.data });
         } else {
-          resolve(null);
+          console.error('[home] loadGrid 返回异常:', data);
+          resolve({ ok: false, ids: null, error: describeResponseError(res) });
         }
       },
       fail: (err) => {
-        // 静默失败是空桌面的两大成因之一，必须留痕
+        // 静默失败是空桌面的两大成因之一，必须留痕；同时交给桌面上的提示条
         console.error('[home] loadGrid 请求未送达:', err);
-        resolve(null);
+        resolve({ ok: false, ids: null, error: NETWORK_ERROR_MSG });
       },
     });
   });
@@ -306,30 +311,38 @@ const gridLoadNote = ref('');
 // 首屏（下面那次 reloadDesktop）也要算在内，所以初值是 true
 const loading = ref(true);
 
+// 接口失败提示。空串 = 没有失败；非空时桌面上常驻一条提示条（点击重试）。
+// 首次装载失败也得提示：那时屏幕就是一张空桌面，不给原因等于让人以为「本来就没图标」
+const loadError = ref('');
+
 // 从当前实例的来源重新装载桌面：远程实例走 API（读 desktop_mobile_grid / desktop_mobile），
 // 本机实例走本地存储（读 desktop_grid_local / siteStore_sites_local）
 // force=true 强制重新拉取；false 时站点沿用「已属于该实例就跳过」的判断
-// 返回站点列表这次是否装载成功：桌面刷新和站点刷新是两条独立路径，失败要分开报
-async function reloadDesktop(force = false): Promise<boolean> {
+// 返回 { ok, error }：桌面和站点列表是两条独立路径，任何一条失败都要说清楚是哪一条
+async function reloadDesktop(force = false): Promise<{ ok: boolean; error: string }> {
   loading.value = true;
   // 中途抛错也得把「加载中」摘掉：留着的就不是「正在加载」而是「永远加载不完」了，
   // 用户除了重启没别的出路（刷新按钮也在这一屏底下）
   try {
-    if (!hasDefaultLogin()) return false;
+    if (!hasDefaultLogin()) return { ok: false, error: '' };
     grid.length = 0;
     const total = COLS * ROWS;
     let ids: number[] | null = null;
-    let sitesOk = true;
+    let gridError = '';
+    let sitesError = '';
 
     if (!isLocalInstance.value) {
-      ids = await loadGridRemote();
+      const gridResult = await loadGridRemote();
+      ids = gridResult.ids;
+      if (!gridResult.ok) gridError = gridResult.error || '桌面加载失败';
       gridLoadNote.value = ids === null
-        ? '远端失败/非200 → 桌面按空处理'
+        ? `远端失败 → 桌面按空处理${gridError ? `（${gridError}）` : ''}`
         : `远端 array(${ids.length})${ids.length ? '' : ' → 服务端无记录，桌面按空处理'}`;
       // 站点列表按当前实例装载。useRemote 内部按实例 id 幂等，这里不需要再挡一道：
       // 原先用 _remoteReady 判断，而那个标志只置位不复位，
       // 远程A → 远程B 时会被跳过，内存里一直留着 A 的站点列表
-      sitesOk = await siteStore.useRemote(force);
+      const sitesResult = await siteStore.useRemote(force);
+      if (!sitesResult.ok) sitesError = sitesResult.error || '站点列表加载失败';
     } else {
       // 站点列表以本地存储为准重读一次：_remote 是只置位不清零的模块级标志，
       // 进过远程实例后切回本机，它会一直是 true，remove()/add() 就只推远程、不写本地了
@@ -347,7 +360,20 @@ async function reloadDesktop(force = false): Promise<boolean> {
     }
     while (grid.length < total) grid.push({ siteId: 0 });
 
-    return sitesOk;
+    // 哪条路径失败就说哪条；两条都失败时只说一次「连不上/服务端异常」，
+    // 别把两句报错拼成一长串。本机分支读的是本地存储，没有失败路径
+    const failedParts: string[] = [];
+    if (gridError) failedParts.push('桌面');
+    if (sitesError) failedParts.push('站点列表');
+    if (failedParts.length) {
+      const reason = gridError === NETWORK_ERROR_MSG || sitesError === NETWORK_ERROR_MSG
+        ? NETWORK_ERROR_MSG
+        : (gridError || sitesError);
+      loadError.value = `${reason}，${failedParts.join('和')}未能加载`;
+    } else {
+      loadError.value = '';
+    }
+    return { ok: !failedParts.length, error: loadError.value };
   } finally {
     // 站点图标要等站点列表回来才画得出来，所以这个标志必须压到两趟都走完
     loading.value = false;
@@ -361,17 +387,9 @@ async function onRefreshTap() {
   if (refreshing.value) return; // 连点会跑出两次装载，grid 被交替清空后可能拼出错误结果
   refreshing.value = true;
   try {
-    // 只在失败时提示：成功是预期内的，屏幕上的变化本身就是反馈，
-    // 再加一句 toast 反而盖住桌面。本机分支的 sitesOk 恒为 true（同步读盘，没有拉取失败这一说）
-    const sitesOk = await reloadDesktop(true);
-    if (!sitesOk) {
-      // useRemote 失败时内存里留的还是旧列表（甚至是别的实例的），
-      // 这时候不吭声会让人以为屏幕上的站点就是远端的
-      uni.showToast({
-        title: '桌面已刷新，站点列表拉取失败',
-        icon: 'none',
-      });
-    }
+    // 失败提示由 reloadDesktop 写进 loadError、显示为桌面上的提示条（带重试），
+    // 这里不再另弹 toast：两句提示同时说同一件事，还会互相盖住
+    await reloadDesktop(true);
   } finally {
     refreshing.value = false;
   }
@@ -624,6 +642,19 @@ function onTouchEnd() {
           <text class="debug-badge-text">@xiaoming</text>
         </view>
       </view>
+    </view>
+
+    <!-- 接口不通/报错时的桌面提示：常驻到下一次刷新成功，点整条即可重试。
+         放在 fixed 层而不是网格里：失败时网格本来就是空的，提示不该再挤占布局 -->
+    <view
+      v-if="loadError"
+      class="load-error"
+      :style="{ bottom: debugMode ? '300rpx' : '140rpx' }"
+      @tap="onRefreshTap"
+    >
+      <text class="load-error-icon">⚠️</text>
+      <text class="load-error-text">{{ loadError }}</text>
+      <text class="load-error-action">{{ refreshing ? '重试中…' : '重试' }}</text>
     </view>
 
     <!-- + 按钮 -->
@@ -1076,6 +1107,38 @@ function onTouchEnd() {
 .loading-label {
   font-size: 26rpx;
   color: #8e8e93;
+}
+
+/* ---- 接口失败提示 ---- */
+/* z-index 高于底部栏（100）、低于抽屉/弹窗：它是页内提示，不该盖住菜单和弹窗 */
+.load-error {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 28rpx;
+  background-color: rgba(255, 59, 48, 0.16);
+  border: 1rpx solid rgba(255, 59, 48, 0.5);
+  border-radius: 18rpx;
+}
+
+.load-error-icon {
+  font-size: 30rpx;
+}
+
+.load-error-text {
+  flex: 1;
+  color: #ff6b61;
+  font-size: 24rpx;
+}
+
+.load-error-action {
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 500;
 }
 
 /* ---- 底部栏 ---- */

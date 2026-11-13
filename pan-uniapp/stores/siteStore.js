@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { request, getCurrentInstanceId } from '@/utils/api'
+import { request, getCurrentInstanceId, NETWORK_ERROR_MSG, describeResponseError } from '@/utils/api'
 
 const STORAGE_KEY_SITES = 'siteStore_sites_local'
 const STORAGE_KEY_NEXT = 'siteStore_nextId'
@@ -46,6 +46,11 @@ let nextId = (() => {
 // --- remote mode helpers ---
 let _remote = false
 
+/**
+ * 拉取当前实例的站点列表。
+ * 返回 { ok: true, sites } 或 { ok: false, error }：失败原因要交给首页显示，
+ * 只返回 null 的话界面分不清「没有站点」和「接口挂了」
+ */
 async function fetchSitesFromRemote() {
   return new Promise((resolve) => {
     request({
@@ -54,16 +59,16 @@ async function fetchSitesFromRemote() {
       success: (res) => {
         const data = res.data
         if (data && data.code === 200 && Array.isArray(data.data)) {
-          resolve(data.data)
+          resolve({ ok: true, sites: data.data })
         } else {
           console.error('[siteStore] loadSites 返回异常:', data)
-          resolve(null)
+          resolve({ ok: false, error: describeResponseError(res) })
         }
       },
       fail: (err) => {
-        // 只打日志不弹窗：首页每次创建都会拉一次，弹窗会刷屏
+        // 不在 store 里弹窗：首页会依据 error 在桌面上挂提示条，避免每次进页面刷一次 toast
         console.error('[siteStore] loadSites 请求未送达:', err)
-        resolve(null)
+        resolve({ ok: false, error: NETWORK_ERROR_MSG })
       },
     })
   })
@@ -106,24 +111,26 @@ export const siteStore = reactive({
    * 装载当前实例的站点列表（远程 API）。
    * 按实例 id 幂等：内存这份已经属于当前实例时直接返回，不重复请求
    * @param {boolean} force 强制重新拉取（刷新桌面用）
+   * @returns {Promise<{ok: boolean, error?: string}>} error 是给用户看的失败原因
    */
   async useRemote(force = false) {
     const instId = getCurrentInstanceId()
     // 必须同时满足「已属于该实例」和「确实处于远程模式」：
     // reload() 认领的是本机实例的 id，若同一 id 后来变成远程实例（改了 url），
     // 只看 id 会误判成已装载，跳过拉取且 _remote 还留在 false
-    if (!force && this._sitesInstanceId === instId && _remote) return true
+    if (!force && this._sitesInstanceId === instId && _remote) return { ok: true }
 
     _remote = true
-    const remoteSites = await fetchSitesFromRemote()
-    if (remoteSites === null) {
+    const result = await fetchSitesFromRemote()
+    if (!result.ok) {
       // 拉取失败：保留现有列表，也不认领归属，下次进首页会再试。
       // 认领了就等于把上一个实例（或本机）的站点当成当前实例的，写回时会覆盖远程
-      return false
+      return result
     }
 
     // 空数组是合法结果（该实例确实没有站点），必须照样替换内存列表；
     // 只有「失败」才保留旧值 —— 否则空列表的实例会一直显示上一个实例的站点
+    const remoteSites = result.sites
     this.sites.length = 0
     this.sites.push(...remoteSites)
     // 同步 nextId
@@ -132,7 +139,7 @@ export const siteStore = reactive({
       nextId = maxId + 1
     }
     this._sitesInstanceId = instId
-    return true
+    return { ok: true }
   },
 
   /**
