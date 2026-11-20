@@ -16,7 +16,7 @@ npm run dev                  # http://localhost:5274
 
 ## 登录
 
-开发版通常是被 `nas-web/index.html` 的桌面用 iframe 打开的（「笔记开发版」图标），
+开发版通常是被 `nas-web/index.html` 的桌面用 iframe 打开的（「笔记[开发版]」图标），
 而 `localhost:5274` 和桌面不同源，localStorage 不共享，所以这里拿不到桌面那边的
 `access_token`。未登录（没有 token，或接口返回 401）时页面会显示登录浮层：
 

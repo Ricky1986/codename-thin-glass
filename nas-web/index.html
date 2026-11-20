@@ -1561,7 +1561,7 @@
         .then(function() { bootReady(); });
     })();
 
-    // 桌面清单里的外部应用（当前只有本地跑的 note-vue 开发版）和桌面不同源，
+    // 桌面清单里的外部应用（当前是本地跑的 note-vue / search-vue 开发版）和桌面不同源，
     // 读不到桌面这个 origin 的 localStorage；它在窗口里点「从父窗口登录」时，
     // 由桌面把 token 递过去。url 是代码里写死的 —— 存进来的清单只决定 APPS 里
     // 哪几个显示，不会反过来生成新图标 —— 所以"出现在 APPS 里的外部 origin"
