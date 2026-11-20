@@ -20,6 +20,9 @@ const props = defineProps({
   },
 })
 
+// 首页热门搜索词的链接要跟着当前筛选走，所以把类型变化抛出去
+const emit = defineEmits(['update:type'])
+
 const router = useRouter()
 const { show: toast } = useToast()
 
@@ -48,6 +51,12 @@ watch(
   },
   { immediate: true }
 )
+
+// 筛选条被点击：更新本地状态，同时通知外层（首页热门词链接要跟着变）
+function changeType(value) {
+  type.value = value
+  emit('update:type', value)
+}
 
 function search() {
   const value = keyword.value
@@ -84,7 +93,7 @@ function search() {
     </div>
 
     <div v-if="showFilters" class="filters">
-      <SearchFilters v-model="type" />
+      <SearchFilters :model-value="type" @update:model-value="changeType" />
     </div>
   </div>
 </template>

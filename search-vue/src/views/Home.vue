@@ -1,8 +1,11 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import SearchBox from '../components/SearchBox.vue'
 import Footer from '../components/Footer.vue'
 import config from '../config'
+
+// 当前筛选类型，跟着搜索框里的筛选条走；热门词链接带上它
+const type = ref('audio')
 
 // 热门搜索词，点一下直接搜
 const hotWords = [
@@ -30,11 +33,11 @@ onMounted(() => {
       <h1 class="logo">泥土搜索</h1>
       <p class="slogan">赞美诗搜索引擎</p>
 
-      <SearchBox class="home-search" />
+      <SearchBox class="home-search" @update:type="type = $event" />
 
       <ul class="hot-list">
         <li v-for="(word, k) in hotWords" :key="k">
-          <router-link class="hot-item" :to="{ path: '/s', query: { q: word } }">
+          <router-link class="hot-item" :to="{ path: '/s', query: { q: word, type } }">
             {{ word }}
           </router-link>
         </li>

@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+/**
+ * One-shot build of both Vue frontends: note-vue and search-vue.
+ * Each app bundles straight into nas-web/app/ (see its vite.config.js).
+ * Counterpart of start/stop. Usage: node build
+ */
+'use strict';
+
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = __dirname;
+
+// Apps built by this script, in order. Add a new Vue app here and it is
+// picked up automatically.
+const VUE_APPS = ['note-vue', 'search-vue'];
+
+/** Build output directory, read from the app's vite.config.js. */
+function outDir(appDir) {
+  try {
+    const src = fs.readFileSync(path.join(appDir, 'vite.config.js'), 'utf8');
+    const match = src.match(/outDir:\s*['"]([^'"]+)['"]/);
+    return match ? path.resolve(appDir, match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+const failed = [];
+
+for (const app of VUE_APPS) {
+  const appDir = path.join(ROOT, app);
+
+  console.log(`\n[${app}] building ...`);
+
+  if (!fs.existsSync(path.join(appDir, 'node_modules'))) {
+    console.error(`[${app}] FAILED: node_modules missing (run "npm install" in ${app}/)`);
+    failed.push(app);
+    continue;
+  }
+
+  // shell: true so npm resolves to npm.cmd on Windows.
+  const result = spawnSync('npm run build', {
+    cwd: appDir,
+    stdio: 'inherit',
+    shell: true,
+  });
+
+  if (result.status !== 0) {
+    console.error(`[${app}] FAILED (exit code ${result.status ?? 'none'})`);
+    failed.push(app);
+    continue;
+  }
+
+  const dir = outDir(appDir);
+  console.log(`[${app}] done -> ${dir ? path.relative(ROOT, dir) : 'dist'}`);
+}
+
+console.log('');
+
+if (failed.length > 0) {
+  console.error(`Build failed: ${failed.join(', ')}`);
+  process.exitCode = 1;
+} else {
+  console.log(`Build succeeded: ${VUE_APPS.join(', ')}`);
+}
