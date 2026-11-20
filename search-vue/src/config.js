@@ -1,19 +1,7 @@
-//用于保存全局变量
+// 站点配置。接口默认走同源 /api：开发时由 vite 代理到后端，线上由 nginx 反代。
+// 需要直连时用 .env.local 里的 VITE_API_BASE 覆盖。
 export default {
-  //网站名称
-  site_name: '灵通资源网',
-
-  //api配置
-  api_base: (function () {
-    let table = {
-      //开发和生成都直接访问远程后端
-      development: 'https://api.class4ever.com/v3',
-      production: 'https://api.class4ever.com/v3',
-    }
-
-    return table[process.env.NODE_ENV]
-  })(),
-
-
-  use_dev_user: true
+  siteName: '泥土搜索',
+  apiBase: (import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, ''),
+  pageSize: 10,
 }

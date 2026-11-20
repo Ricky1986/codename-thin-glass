@@ -1,27 +1,24 @@
+<script setup>
+defineProps({
+  // 是否以蒙层方式覆盖在已有内容之上
+  overlay: {
+    type: Boolean,
+    default: false,
+  },
+  // 提示文字，留空则只显示转圈
+  text: {
+    type: String,
+    default: '搜索中…',
+  },
+})
+</script>
+
 <template>
-  <!-- 加载中：overlay 为 true 时铺满屏幕盖住旧内容，否则占位显示 -->
   <div :class="overlay ? 'loading-mask' : 'loading-block'">
     <span class="spinner"></span>
     <span v-if="text" class="loading-text">{{ text }}</span>
   </div>
 </template>
-
-<script>
-export default {
-  props: {
-    //是否以蒙层方式覆盖在已有内容之上
-    overlay: {
-      type: Boolean,
-      default: false,
-    },
-    //提示文字，留空则只显示转圈
-    text: {
-      type: String,
-      default: '搜索中…',
-    },
-  },
-}
-</script>
 
 <style scoped>
 /* 转圈图标 */

@@ -1,15 +1,39 @@
+<script setup>
+import { onMounted } from 'vue'
+import SearchBox from '../components/SearchBox.vue'
+import Footer from '../components/Footer.vue'
+import config from '../config'
+
+// 热门搜索词，点一下直接搜
+const hotWords = [
+  '你的爱不离不弃',
+  '如鹰展翅上腾',
+  '一粒麦子',
+  '恩典的记号',
+  '只愿得着你',
+  '活出爱',
+  '抬起我的头',
+  '陪我走过春夏秋冬',
+  '十字架的传达者',
+  '亲眼看见你',
+  '我愿为你去',
+]
+
+onMounted(() => {
+  document.title = config.siteName
+})
+</script>
+
 <template>
   <div class="home">
-
     <main class="home-main">
       <h1 class="logo">泥土搜索</h1>
       <p class="slogan">赞美诗搜索引擎</p>
 
-      <search-box class="home-search" />
+      <SearchBox class="home-search" />
 
-      <!-- 热门搜索词，点一下直接搜 -->
       <ul class="hot-list">
-        <li v-for="(word, k) in hot_words" :key="k">
+        <li v-for="(word, k) in hotWords" :key="k">
           <router-link class="hot-item" :to="{ path: '/s', query: { q: word } }">
             {{ word }}
           </router-link>
@@ -20,41 +44,8 @@
     <footer class="home-footer">
       <Footer />
     </footer>
-
   </div>
 </template>
-
-<script>
-import SearchBox from '../components/SearchBox'
-import Footer from '../components/Footer'
-
-export default {
-  components: { SearchBox, Footer },
-
-  data() {
-    return {
-      //热门搜索词
-      hot_words: [
-        '你的爱不离不弃',
-        '如鹰展翅上腾',
-        '一粒麦子',
-        '恩典的记号',
-        '只愿得着你',
-        '活出爱',
-        '抬起我的头',
-        '陪我走过春夏秋冬',
-        '十字架的传达者',
-        '亲眼看见你',
-        '我愿为你去',
-      ],
-    }
-  },
-
-  mounted() {
-    this.set_title('泥土搜索')
-  },
-}
-</script>
 
 <style scoped>
 /* 整屏铺满，页脚压到底部 */

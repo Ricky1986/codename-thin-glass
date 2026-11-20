@@ -4,20 +4,16 @@ const routes = [
   {
     path: '/',
     name: 'Home',
-    component: () => import( '../views/Home')
-
+    component: () => import('../views/Home.vue'),
   },
   {
     path: '/s',
     name: 'Result',
-    component: () => import( '../views/Result')
-  }
+    component: () => import('../views/Result.vue'),
+  },
 ]
 
-const router = createRouter({
-  // history: createWebHashHistory(),
-  history: createWebHistory(process.env.BASE_URL),
-  routes
+export default createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
 })
-
-export default router

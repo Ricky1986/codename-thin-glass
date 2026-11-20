@@ -1,63 +1,93 @@
-<template>
-  <!-- input -->
-  <div class="search-line">
-    <input v-model="keyword" @keyup.enter="search" id="input-search" type="text" class="input-search"
-      placeholder="搜索歌名或歌词" />
-    <button @click="search" class="btn-search">
-      搜索
-    </button>
-  </div>
+<script setup>
+import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import SearchFilters from './SearchFilters.vue'
+import { useToast } from '../composables/useToast'
 
-</template>
-
-
-<script>
-import $ from 'jquery'
-
-export default {
-  props: ['keywordBackend'],
-
-  data() {
-    return {
-      keyword: '',
-    }
+const props = defineProps({
+  keywordBackend: {
+    type: String,
+    default: '',
   },
-
-  mounted() {
-    $('#input-search').focus()
+  typeBackend: {
+    type: String,
+    default: 'audio',
   },
-
-  methods: {
-    search() {
-      // console.log(this.keyword)
-      let keyword = this.keyword
-
-      if (!keyword) {
-        return this.toast('请键入关键字')
-      }
-
-      let query = {}
-
-      if (keyword === this.keywordBackend) {
-        query.t = parseInt((new Date().getTime() + '').slice(4)).toString(36)
-      }
-
-      query.q = keyword
-
-      this.$router.push({
-        path: '/s',
-        query,
-      })
-    },
+  // 结果页的搜索框塞在顶栏里，放不下筛选，只在首页显示
+  showFilters: {
+    type: Boolean,
+    default: true,
   },
+})
 
-  watch: {
-    keywordBackend() {
-      this.keyword = this.keywordBackend
-    },
+const router = useRouter()
+const { show: toast } = useToast()
+
+const keyword = ref('')
+// 默认按音频搜
+const type = ref('audio')
+const inputRef = ref(null)
+
+onMounted(() => {
+  inputRef.value?.focus()
+})
+
+// 结果页拿到后端归一化后的关键词后，回填到输入框
+watch(
+  () => props.keywordBackend,
+  (value) => {
+    keyword.value = value
+  }
+)
+
+// 筛选状态同样以后端/路由为准
+watch(
+  () => props.typeBackend,
+  (value) => {
+    type.value = value || 'audio'
   },
+  { immediate: true }
+)
+
+function search() {
+  const value = keyword.value
+
+  if (!value) {
+    return toast('请键入关键字')
+  }
+
+  const query = { q: value, type: type.value }
+
+  // 同一个词、同一个筛选再搜一次：加个时间戳，让请求不被缓存
+  if (value === props.keywordBackend && type.value === props.typeBackend) {
+    query.t = parseInt((Date.now() + '').slice(4)).toString(36)
+  }
+
+  router.push({ path: '/s', query })
 }
 </script>
+
+<template>
+  <div class="search-box">
+    <div class="search-line">
+      <input
+        ref="inputRef"
+        v-model="keyword"
+        @keyup.enter="search"
+        type="text"
+        class="input-search"
+        placeholder="搜索歌名、歌词或文件"
+      />
+      <button @click="search" class="btn-search">
+        搜索
+      </button>
+    </div>
+
+    <div v-if="showFilters" class="filters">
+      <SearchFilters v-model="type" />
+    </div>
+  </div>
+</template>
 
 <style scoped>
 /* 搜索线：整条就是一个胶囊，输入框无边框，按钮嵌在胶囊右侧 */
@@ -72,6 +102,13 @@ export default {
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-1);
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+/* 筛选条：首页放在搜索框正下方，居中对齐 */
+.filters {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
 }
 
 .search-line:hover {

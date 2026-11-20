@@ -4,9 +4,7 @@
     <div>
       <a href="mailto:9428658@qq.com">联系站长</a>
     </div>
-
   </div>
-
 </template>
 
 <style scoped>
