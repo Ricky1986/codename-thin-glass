@@ -14,7 +14,7 @@
 
 ```bash
 npm install
-npm run dev      # http://localhost:5275
+npm run dev      # http://localhost:5284
 ```
 
 接口走同源 `/api`，开发时由 vite 代理到本机 nas-php（去掉 `/api` 前缀）；线上由 nginx 反代。

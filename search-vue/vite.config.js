@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: 5275,
+      port: 5284,
       proxy: {
         // 和线上 nginx 一致：/api/search/index -> http://backend/search/index
         '/api': {

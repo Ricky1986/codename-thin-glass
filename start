@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Dev launcher: nas-php (port 8000) + nas-web (nginx, port 9527).
+ * Dev launcher: nas-php (port 8000) + nas-web (nginx, port 9527)
+ * + note-vue and search-vue vite dev servers.
  * Node port of the old run-dev.bat. Usage: node start.js
  */
 'use strict';
@@ -16,6 +17,21 @@ const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-config');
 // Keep in sync with stop.js. Override with the NGINX_EXE environment variable.
 const NGINX_EXE = process.env.NGINX_EXE ||
   'C:\\Users\\ricky\\AppData\\Local\\Microsoft\\WinGet\\Packages\\nginxinc.nginx_Microsoft.Winget.Source_8wekyb3d8bbwe\\nginx-1.31.8\\nginx.exe';
+
+// Vue apps started alongside the backend, each running `npm run dev` in its own
+// console window. The port is read from the app's vite.config.js so the label
+// here never drifts from the actual dev server config.
+const VUE_APPS = ['note-vue', 'search-vue'];
+
+function vitePort(appDir) {
+  try {
+    const src = fs.readFileSync(path.join(appDir, 'vite.config.js'), 'utf8');
+    const match = src.match(/port:\s*(\d+)/);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
 
 if (process.platform !== 'win32') {
   console.error('start.js is Windows-only (it opens the backend in its own console window).');
@@ -58,6 +74,30 @@ nginx.unref();
 
 console.log('[nas-php :8000] php think run started in a separate window (Ctrl+C there to stop)');
 
+// Vue apps: note-vue and search-vue, one console window each.
+for (const app of VUE_APPS) {
+  const appDir = path.join(ROOT, app);
+
+  if (!fs.existsSync(path.join(appDir, 'node_modules'))) {
+    console.warn(`[${app}] skipped: node_modules missing (run "npm install" in ${app}/)`);
+    continue;
+  }
+
+  const port = vitePort(appDir);
+  const label = port ? `${app} :${port}` : app;
+  const vue = spawn(
+    'cmd.exe',
+    ['/c', 'start', label, '/D', appDir, 'cmd', '/k', 'npm', 'run', 'dev'],
+    { stdio: 'ignore', windowsHide: false }
+  );
+
+  vue.on('error', (err) => {
+    console.error(`[${label}] failed to open window: ${err.message}`);
+  });
+
+  console.log(`[${label}] npm run dev started in a separate window (Ctrl+C there to stop)`);
+}
+
 // Give nginx a moment to fail on a bad config or a taken port.
 setTimeout(() => {
   if (nginx.exitCode !== null && nginx.exitCode !== 0) {
@@ -65,5 +105,6 @@ setTimeout(() => {
     process.exit(1);
   }
   console.log('[nas-web :9527] nginx started: http://localhost:9527');
-  console.log('Stop both with: node stop.js');
+  console.log('Stop backend and nginx with: node stop.js');
+  console.log('Stop the vite windows with Ctrl+C in each of them.');
 }, 800);

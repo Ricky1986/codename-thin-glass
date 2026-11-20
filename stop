@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Dev stopper: stops nas-php (port 8000) and nas-web (nginx, port 9527).
+ * Dev stopper: stops nas-php (port 8000), nas-web (nginx, port 9527),
+ * note-vue and search-vue vite dev servers.
  * Node port of stop.bat / counterpart of start.js. Usage: node stop.js
  */
 'use strict';
@@ -15,6 +16,20 @@ const PID_FILE = path.join(NGINX_DIR, 'nginx.pid');
 
 const NGINX_PORT = 9527;
 const PHP_PORT = 8000;
+
+// Vue apps launched by start (`npm run dev`); ports are read from their
+// vite.config.js so this stays in sync automatically.
+const VUE_APPS = ['note-vue', 'search-vue'];
+
+function vitePort(appDir) {
+  try {
+    const src = fs.readFileSync(path.join(appDir, 'vite.config.js'), 'utf8');
+    const match = src.match(/port:\s*(\d+)/);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
 
 // Keep in sync with start.js. Override with the NGINX_EXE environment variable.
 const NGINX_EXE = process.env.NGINX_EXE ||
@@ -48,6 +63,24 @@ function findListeningPids(port) {
   return [...pids];
 }
 
+/** PIDs of processes whose image name and command line match. */
+function findPidsByCommandLine(image, pattern) {
+  const script = [
+    'Get-CimInstance Win32_Process',
+    `| Where-Object { $_.Name -eq '${image}' -and $_.CommandLine -like '*${pattern}*' }`,
+    '| ForEach-Object { $_.ProcessId }',
+  ].join(' ');
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', script], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  return (r.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^\d+$/.test(line))
+    .map(Number);
+}
+
 function readPidFile() {
   try {
     const pid = Number(fs.readFileSync(PID_FILE, 'utf8').trim());
@@ -57,13 +90,13 @@ function readPidFile() {
   }
 }
 
-function isPhpProcess(pid) {
+function isImageProcess(pid, image) {
   const r = spawnSync(
     'tasklist',
-    ['/FI', 'IMAGENAME eq php.exe', '/FI', `PID eq ${pid}`, '/NH'],
+    ['/FI', `IMAGENAME eq ${image}`, '/FI', `PID eq ${pid}`, '/NH'],
     { encoding: 'utf8', windowsHide: true }
   );
-  return /php\.exe/i.test(r.stdout || '');
+  return (r.stdout || '').toLowerCase().includes(image.toLowerCase());
 }
 
 function killTree(pid) {
@@ -141,7 +174,7 @@ if (phpPids.length === 0) {
   console.log('    not running');
 } else {
   for (const pid of phpPids) {
-    if (!isPhpProcess(pid)) {
+    if (!isImageProcess(pid, 'php.exe')) {
       console.log(`    PID ${pid} is not php.exe, skipping`);
     } else if (killTree(pid)) {
       console.log(`    stopped PID ${pid}`);
@@ -150,6 +183,48 @@ if (phpPids.length === 0) {
     }
   }
   console.log('    close the "nas-php :8000" window if it is still open');
+}
+
+// --- Vue dev servers: note-vue / search-vue (vite, npm run dev) -------------
+for (const app of VUE_APPS) {
+  const appDir = path.join(ROOT, app);
+  const port = vitePort(appDir);
+
+  if (!port) {
+    console.log(`[${app}] skipped: no port found in vite.config.js`);
+    continue;
+  }
+
+  const label = `${app} :${port}`;
+  console.log(`[${label}] stopping vite ...`);
+
+  // The configured port covers the normal case. The command-line sweep also
+  // catches a server that vite moved to another port because this one was taken.
+  const pids = new Set();
+  for (const pid of findListeningPids(port)) {
+    if (isImageProcess(pid, 'node.exe')) {
+      pids.add(pid);
+    } else {
+      console.log(`    PID ${pid} on port ${port} is not node.exe, skipping`);
+    }
+  }
+  for (const pid of findPidsByCommandLine('node.exe', appDir)) {
+    pids.add(pid);
+  }
+
+  if (pids.size === 0) {
+    console.log('    not running');
+    continue;
+  }
+
+  for (const pid of pids) {
+    if (killTree(pid)) {
+      console.log(`    stopped PID ${pid}`);
+    } else {
+      console.log(`    failed to stop PID ${pid}`);
+    }
+  }
+  console.log(`    close the "${label}" window if it is still open`);
 }
 
 console.log('Done.');
