@@ -1205,6 +1205,8 @@
     // 桌面应用、图标和窗口尺寸统一维护在同目录的 app.json 里，加应用不用改这个文件。
     // 每项字段：
     //   name / icon / url   必填。icon 就是桌面图标本身（emoji 文本，不引用图片）
+    //                       name 里带 [开发版] 的条目只在 localhost 打开的桌面上
+    //                       显示，见下面读取清单时的过滤
     //   width / height      可选，省了用默认的 72% / 74%。
     //                       height 必须是整数百分比（别写 calc）：layer 的窗口
     //                       resize 只在 area 能匹配 /^\d+%$/ 时才重算 iframe 高度，
@@ -1221,7 +1223,15 @@
       if (!appRes.ok) throw new Error('HTTP ' + appRes.status);
       var appList = await appRes.json();
       if (!Array.isArray(appList)) throw new Error('顶层必须是数组');
-      APPS = appList;
+      // 名字带 [开发版] 的是本机跑着的 note-vue / search-vue 开发服务：只有从
+      // localhost 打开桌面时才显示。生产上是靠域名/IP 访问的，这两条指向的
+      // localhost 是访问者自己的机器，点了也打不开，所以直接不放进 APPS。
+      // 过滤只做在这一处，桌面图标、开始菜单、任务栏都读 APPS，自然一起生效。
+      var devHosts = ['localhost', '127.0.0.1', '[::1]'];
+      var isDev = devHosts.indexOf(location.hostname) !== -1;
+      APPS = isDev ? appList : appList.filter(function(app) {
+        return String(app.name).indexOf('[开发版]') === -1;
+      });
     } catch (e) {
       console.error('app.json 加载失败：', e);
     }
