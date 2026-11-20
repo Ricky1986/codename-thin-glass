@@ -4,7 +4,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 // 一有活动立刻退出空闲，并等这一次保存回来再放开编辑，免得请求回调改内容和输入撞车。
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'input', 'scroll']
 
-export function useIdleGuard(save, { idleLimit = 10 * 60 * 1000, autosaveInterval = 30 * 1000 } = {}) {
+export function useIdleGuard(
+  save,
+  { idleLimit = 10 * 60 * 1000, autosaveInterval = 30 * 1000, onLeaveIdle = null } = {},
+) {
   const isIdle = ref(false)
   // 退出空闲后、保存返回前盖住编辑区的遮罩
   const idleMaskVisible = ref(false)
@@ -30,6 +33,8 @@ export function useIdleGuard(save, { idleLimit = 10 * 60 * 1000, autosaveInterva
     } finally {
       idleMaskVisible.value = false
       exiting = false
+      // 休眠这段时间里别处可能新建/改过笔记，醒来后让调用方补一次刷新
+      if (onLeaveIdle) onLeaveIdle()
     }
   }
 

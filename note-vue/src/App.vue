@@ -106,8 +106,11 @@ function saveAll() {
   return rightOpen.value ? Promise.all([save(), saveRight()]) : save()
 }
 
-// 长时间无操作进入空闲；一有活动先保存再放开编辑
-const { idleMaskVisible, editorLocked } = useIdleGuard(saveAll)
+// 长时间无操作进入空闲；一有活动先保存再放开编辑。
+// 醒来后重拉一次左列：休眠期间别处可能新建或改过笔记
+const { idleMaskVisible, editorLocked } = useIdleGuard(saveAll, {
+  onLeaveIdle: () => list.reload(),
+})
 
 const titleLine = computed(() => previewLineOne(content.value))
 const rightTitle = computed(() => previewLineOne(rightContent.value))

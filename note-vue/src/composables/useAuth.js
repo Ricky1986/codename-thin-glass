@@ -37,7 +37,7 @@ export function markUnauthorized() {
 // 请求本身不带任何凭据，targetOrigin 用 '*' 即可 —— 收到回复时会校验来源。
 export function requestTokenFromParent() {
   if (window.parent === window) {
-    loginError.value = '当前不在桌面窗口中，请从桌面的「笔记[开发版]」打开。'
+    loginError.value = '当前不在桌面窗口中，请从桌面的「笔记 [开发版]」打开。'
     return
   }
 
