@@ -824,7 +824,9 @@
       position: absolute;
       left: 10px;
       top: calc(var(--taskbar-h) + 10px);
-      width: 480px;
+      /* 宽度够放下 5 列 96px 的格子:96×5 + 8×4(gap) = 512,再加下面
+         三层左右内边距(格子 8 + #sm-body 12 + 菜单 12)各两边 */
+      width: 580px;
       max-height: 70vh;
       padding: 12px;
       background: rgba(28, 30, 40, .92);
@@ -871,7 +873,7 @@
        不再随菜单宽度变化 */
     #start-menu .sm-grid {
       display: grid;
-      grid-template-columns: repeat(5, 76px);
+      grid-template-columns: repeat(5, 96px);
       gap: 8px;
       justify-content: center;
     }
@@ -919,9 +921,9 @@
     }
 
     /* 图标在上、文字在下:竖着排,两行都居中。
-       宽度固定,「最近使用」和「全部应用」两栏的格子大小一致(改这 76px 即可) */
+       宽度固定,「最近使用」和「全部应用」两栏的格子大小一致(改这 96px 即可) */
     #start-menu .sm-item {
-      width: 76px;
+      width: 96px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -938,7 +940,7 @@
       background: rgba(255, 255, 255, .1);
     }
 
-    /* 格子不算宽(5 列下来约 88px),长名字让它省略而不是把格子撑开 */
+    /* 格子宽 96px,长名字让它省略而不是把格子撑开 */
     #start-menu .sm-item > span:last-child {
       max-width: 100%;
       overflow: hidden;
