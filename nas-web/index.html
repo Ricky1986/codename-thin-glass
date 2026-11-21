@@ -2209,7 +2209,17 @@
       smAppMenuApp = null;
     }
 
+    // 名字里带 [开发版] 的应用不进「全部应用」:它们还没上生产,列在这里
+    // 只会让普通用户点到一个打不开/半成品的页面。
+    // 只过滤这一处 —— 桌面图标仍然按 app.json 全量出(开发时自己摆到桌面),
+    // 「最近使用」也照旧(自己点开过的应用才出现在那里)
+    function isDevApp(app) {
+      return app.name.indexOf('[开发版]') !== -1;
+    }
+
     APPS.forEach(function(app) {
+      if (isDevApp(app)) return;
+
       var item = makeSmItem(app);
       item.addEventListener('contextmenu', function(e) {
         e.preventDefault();
