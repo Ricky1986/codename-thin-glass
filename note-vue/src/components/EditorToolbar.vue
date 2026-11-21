@@ -128,8 +128,6 @@ function run(action) {
           >{{ historyOpen ? '隐藏历史版本' : '显示历史版本' }}</button>
 
           <button type="button" class="menu-item" @click="run('save-as-new')">转存为新笔记</button>
-
-          <button type="button" class="menu-item" @click="run('debug')">调试模式</button>
         </div>
       </span>
 
