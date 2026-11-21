@@ -153,6 +153,74 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
     }
 
+    /* ===== 桌面「开发版应用」文件夹 =====
+       图标本身就是 .desktop-icon(只多一个类,用来把它和普通应用区分开);
+       打开后的壳子沿用 .app-layer,这里补的是内容区:一片可滚的图标格子。
+       标题栏的 40px 是 .app-layer .layui-layer-title 定的,type 1 的 content
+       不会自动扣掉它,得自己算 —— 不扣的话列表会顶到标题栏底下 */
+    .layui-layer.folder-layer .layui-layer-content {
+      height: calc(100% - 40px);
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .folder-grid {
+      height: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 6px;
+      align-content: start;
+      overflow: auto;
+    }
+
+    .folder-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .folder-grid::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .16);
+      border-radius: 8px;
+    }
+
+    .folder-grid::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, .26);
+    }
+
+    /* 一个格子:图标在上、名字在下,和开始菜单那套排布同理,只是尺寸大一点 */
+    .folder-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .folder-item:hover {
+      background: rgba(255, 255, 255, .10);
+    }
+
+    .folder-item .icon {
+      font-size: 40px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4));
+    }
+
+    .folder-item .name {
+      max-width: 100%;
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     /* ===== 右键菜单(桌面图标 / 开始菜单「全部应用」) =====
        位置由 JS 按鼠标点写到 left/top(fixed 到视口),这里只管长相。
        z 压在任务栏那档之上:菜单跟着鼠标走,贴着屏幕顶边弹出来时不该被任务栏切掉。
@@ -1205,7 +1273,9 @@
     // 桌面应用、图标和窗口尺寸统一维护在同目录的 app.json 里，加应用不用改这个文件。
     // 每项字段：
     //   name / icon / url   必填。icon 就是桌面图标本身（emoji 文本，不引用图片）
-    //                       name 里带 [开发版] 的条目只在 localhost 打开的桌面上
+    //                       name 里带 [开发版] 的条目收进桌面上的「开发版应用」
+    //                       文件夹，也不出现在开始菜单的「全部应用」里；
+    //                       url 指向 localhost 的条目只在 localhost 打开的桌面上
     //                       显示，见下面读取清单时的过滤
     //   width / height      可选，省了用默认的 72% / 74%。
     //                       height 必须是整数百分比（别写 calc）：layer 的窗口
@@ -1223,17 +1293,30 @@
       if (!appRes.ok) throw new Error('HTTP ' + appRes.status);
       var appList = await appRes.json();
       if (!Array.isArray(appList)) throw new Error('顶层必须是数组');
-      // 名字带 [开发版] 的是本机跑着的 note-vue / search-vue 开发服务：只有从
+      // 指向 localhost 的条目是本机跑着的 note-vue / search-vue 开发服务：只有从
       // localhost 打开桌面时才显示。生产上是靠域名/IP 访问的，这两条指向的
       // localhost 是访问者自己的机器，点了也打不开，所以直接不放进 APPS。
+      // 判的是 url 的 host，不是名字 —— name 里带 [开发版] 的站内应用（见
+      // isDevApp）线上也要留着，只是收进桌面上的「开发版应用」文件夹。
       // 过滤只做在这一处，桌面图标、开始菜单、任务栏都读 APPS，自然一起生效。
       var devHosts = ['localhost', '127.0.0.1', '[::1]'];
       var isDev = devHosts.indexOf(location.hostname) !== -1;
       APPS = isDev ? appList : appList.filter(function(app) {
-        return String(app.name).indexOf('[开发版]') === -1;
+        try {
+          // 站内绝对路径按当前页面解析，host 就是访问者正在用的域名，不会被误杀
+          return devHosts.indexOf(new URL(String(app.url), location.href).hostname) === -1;
+        } catch (e) {
+          return true; // url 写得不规范就留着，别替人把应用藏掉
+        }
       });
     } catch (e) {
       console.error('app.json 加载失败：', e);
+    }
+
+    // 名字里带 [开发版] 的应用：桌面图标不一个个平铺，统一收进「开发版应用」
+    // 文件夹；开始菜单的「全部应用」里也不列（见下面各自的渲染）。
+    function isDevApp(app) {
+      return String(app.name).indexOf('[开发版]') !== -1;
     }
 
     var WALLPAPERS = [
@@ -1356,10 +1439,39 @@
     }
 
     APPS.forEach(function(app) {
+      if (isDevApp(app)) return; // 开发版收进「开发版应用」文件夹,见下面
       var div = makeIconEl(app);
       iconEls[app.url] = div;
       iconArea.appendChild(div);
     });
+
+    // 桌面上放一个「开发版应用」文件夹,把名字带 [开发版] 的应用都收进去。
+    // 它不是一个应用,没有 url:右键菜单和 saveIcons 都只认 [data-url] 的图标,
+    // 所以它既不会被「从桌面删除」,也不会被写进后端的图标清单。
+    // 一次都没摆出来过时(APPS 里没有开发版)整块不出现,不留一个空文件夹。
+    var devApps = APPS.filter(isDevApp);
+    if (devApps.length) {
+      var folderEl = document.createElement('div');
+      folderEl.className = 'desktop-icon desktop-folder';
+      folderEl.tabIndex = 0;
+      folderEl.title = '开发版应用 (' + devApps.length + ')';
+      folderEl.innerHTML = '<div class="icon">📁</div><div class="label">开发版应用</div>';
+      folderEl.addEventListener('click', function(e) {
+        e.stopPropagation();
+        selectIcon(folderEl);
+        openDevFolder();
+      });
+      folderEl.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { selectIcon(folderEl); openDevFolder(); }
+      });
+      iconArea.appendChild(folderEl);
+
+      // 「全员」现在住在文件夹里,桌面上没有它的图标了;名字后面那个人数
+      // 还是照旧要算(见下面那段 fetch),所以先在这里把这条认出来
+      devApps.forEach(function(app) {
+        if (app.url === '/app/members.html') membersApp = app;
+      });
+    }
 
     // 「添加到桌面」:把摘掉的图标补回来并落盘。已经在了就不动 ——
     // 菜单项本身就只在不在桌面的时候才显示(见右键那条)
@@ -1416,7 +1528,9 @@
           // members.html 只认 code，这里连 data 一起判：拿不到数组就没得数
           if (!res || res.code !== 200 || !res.data) return;
           membersApp.name += '(' + res.data.length + ')';
-          membersLabel.textContent = membersApp.name;
+          // 桌面上有图标时才要同步文字;「全员」收在文件夹里时没有这个节点,
+          // 文件夹每次打开都是照 app.name 现画的,自然带上新的数
+          if (membersLabel) membersLabel.textContent = membersApp.name;
         })
         .catch(function() {})
         .then(function() { bootReady(); });
@@ -1447,7 +1561,7 @@
       if (!token) return;
 
       var urls = Array.prototype.map.call(
-        iconArea.querySelectorAll('.desktop-icon'),
+        iconArea.querySelectorAll('.desktop-icon[data-url]'),
         function(el) { return el.dataset.url; }
       );
 
@@ -1461,6 +1575,54 @@
       }).catch(function() {});
     }
 
+    // ===== 桌面「开发版应用」文件夹 =====
+    // 打开后是一个 layer 对话框(壳子沿用应用窗口那层),里面平铺所有名字带
+    // [开发版] 的应用。点格子时先关掉文件夹再开应用 ——— 对话框走的是 layer
+    // 默认的 z 档(见 #taskbar 的注释),不关掉会压在新开的窗口上面。
+    var devFolderIndex = null;
+
+    function openDevFolder() {
+      if (!layer) return; // layui 没加载出来,点了不响应(和 openApp 一样)
+
+      // 已经开着就收起(图标再点一次 = 关闭),不然会叠出第二个文件夹
+      if (devFolderIndex !== null) {
+        layer.close(devFolderIndex);
+        return;
+      }
+
+      // 内容一次拼全再交给 layer:layer 是建容器那一趟就按内容量高、算居中的,
+      // 放到 success 里再补格子会把窗口撑出原来的位置(同 openSplitPanel)
+      var html = devApps.map(function(app) {
+        return '<div class="folder-item" data-url="' + escHtml(app.url) + '">' +
+          '<span class="icon">' + escHtml(app.icon) + '</span>' +
+          '<span class="name">' + escHtml(app.name) + '</span></div>';
+      }).join('');
+
+      devFolderIndex = layer.open({
+        type: 1,
+        title: '📁 开发版应用',
+        area: ['560px', '420px'],
+        skin: 'app-layer folder-layer', // 深色壳、40px 标题栏和关闭按钮都沿用应用窗口那套
+        shade: 0, // 和 openApp 一样不盖全屏遮罩
+        maxmin: false,
+        resize: false,
+        content: '<div class="folder-grid">' + html + '</div>',
+        success: function(layero) {
+          // type 1 的内容区不会自己扣掉 40px 标题栏(固定高度时 layer 也量不到
+          // 内容该多高),这里显式给一次,里面的格子才滚得起来
+          layero.find('.layui-layer-content').css('height', layero[0].clientHeight - 40);
+
+          layero.find('.folder-grid').on('click', '.folder-item', function() {
+            var url = this.getAttribute('data-url');
+            var app = devApps.filter(function(a) { return a.url === url; })[0];
+            layer.close(devFolderIndex);
+            if (app) openApp(app);
+          });
+        },
+        end: function() { devFolderIndex = null; }
+      });
+    }
+
     // ===== 桌面图标的右键菜单 =====
     var iconMenu = $('icon-menu');
     var menuIconUrl = null; // 菜单现在对着哪个图标
@@ -1470,6 +1632,9 @@
       if (!icon) return;
       e.preventDefault();
       selectIcon(icon);
+      // 文件夹没有「从桌面删除」这种说法(它是生成出来的,删了下次刷新又回来),
+      // 右键只选中,不弹菜单
+      if (!icon.dataset.url) return;
       menuIconUrl = icon.dataset.url;
 
       // 先放出来再量尺寸:藏着的时候 offsetWidth 是 0,贴边判断全算错
@@ -2209,14 +2374,8 @@
       smAppMenuApp = null;
     }
 
-    // 名字里带 [开发版] 的应用不进「全部应用」:它们还没上生产,列在这里
-    // 只会让普通用户点到一个打不开/半成品的页面。
-    // 只过滤这一处 —— 桌面图标仍然按 app.json 全量出(开发时自己摆到桌面),
-    // 「最近使用」也照旧(自己点开过的应用才出现在那里)
-    function isDevApp(app) {
-      return app.name.indexOf('[开发版]') !== -1;
-    }
-
+    // 名字里带 [开发版] 的应用不进「全部应用」:它们收在桌面的「开发版应用」
+    // 文件夹里(见 isDevApp 的定义处)。桌面图标那一份也不平铺,同样在文件夹里。
     APPS.forEach(function(app) {
       if (isDevApp(app)) return;
 
