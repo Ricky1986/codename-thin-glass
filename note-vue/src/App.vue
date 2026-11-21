@@ -79,6 +79,7 @@ const {
   historyPreview: rightHistoryPreview,
   copied: rightCopied,
   setContent: setRightContent,
+  create: createRight,
   changeCurrent: changeRightCurrent,
   save: saveRight,
   saveAsNew: saveRightAsNew,
@@ -160,7 +161,19 @@ async function closeRight() {
   rightOpen.value = false
 }
 
-// 左侧列表点选：点中的这条如果正在右侧编辑，先把它从右侧收起，
+// 两块面板并排时，左侧的「关闭」不是收起左侧，而是把右侧正在看的笔记交给左侧，
+// 再收起右侧：左侧原来的笔记先存掉，右侧没保存的改动跟着状态一起过来
+async function closeLeft() {
+  if (!rightOpen.value) return
+  if (saveAble.value) await save()
+
+  editor.adopt(rightEditor)
+  // 右侧的缓冲已经交给左侧了，清空它，免得以后打开别的笔记时把旧内容又存一遍
+  rightEditor.resetCurrent()
+  rightOpen.value = false
+}
+
+// 列表点选：点中的这条如果正在右侧编辑，先把它从右侧收起，
 // 否则同一支笔记会在两边各留一份缓冲
 async function selectNote(item) {
   if (rightOpen.value && Number(item.note_id) === Number(rightNoteId.value)) {
@@ -230,6 +243,8 @@ onBeforeUnmount(() => {
       :history="history"
       :history-loading="historyLoading"
       :conflict-ids="conflictWikilogIds"
+      :closable="rightOpen"
+      :creatable="!rightOpen"
       @update:model-value="setContent"
       @create="create"
       @save="save"
@@ -244,6 +259,7 @@ onBeforeUnmount(() => {
       @debug-off="debugMode = false"
       @close-history="closeHistory"
       @preview="previewHistory"
+      @close="closeLeft"
     />
 
     <!-- 右侧编辑区：列表条目右键「打开至右侧」后出现，和左边各自独立编辑 -->
@@ -264,8 +280,8 @@ onBeforeUnmount(() => {
       :history-loading="rightHistoryLoading"
       :conflict-ids="rightConflictIds"
       closable
-      :creatable="false"
       @update:model-value="setRightContent"
+      @create="createRight"
       @save="saveRight"
       @pin="pinRight"
       @unpin="unpinRight"

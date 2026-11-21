@@ -16,9 +16,10 @@ const props = defineProps({
   historyOpen: Boolean,
   // 是否处于调试模式：调试模式下连点「已保存」会退出
   debug: Boolean,
-  // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
+  // 两块编辑区并排时才显示「关闭」：只剩一块时不给关，免得编辑区全被收掉
   closable: Boolean,
-  // 右侧编辑区不提供「新建」：新建只从左边发起，免得两块的入口各造一条
+  // 两块并排时「新建」由右侧提供，左侧让出来，避免出现两个入口；
+  // 只有一块时它自己带「新建」
   creatable: {
     type: Boolean,
     default: true,
@@ -98,13 +99,25 @@ function run(action) {
         @click="onSaveClick"
       >{{ saveAble ? '保存' : '已保存' }}</button>
 
+      <button v-if="creatable" type="button" class="btn btn-danger" @click="emit('create')">新建</button>
+
+      <!-- 收起这一块编辑区 -->
+      <button v-if="closable" type="button" class="btn btn-normal" @click="emit('close')">关闭</button>
+
       <span class="menu-wrap">
         <button
           type="button"
-          class="btn btn-normal"
+          class="btn btn-normal btn-more"
           :class="{ 'btn-disabled': !canOperate }"
+          title="操作"
           @click="toggleActions"
-        >操作</button>
+        >
+          <svg class="more-dots" viewBox="0 0 18 6" aria-hidden="true">
+            <circle cx="3" cy="3" r="1.6" />
+            <circle cx="9" cy="3" r="1.6" />
+            <circle cx="15" cy="3" r="1.6" />
+          </svg>
+        </button>
 
         <!-- 透明遮罩：接住「点了别处」，点哪儿都只是把菜单收起来 -->
         <span v-if="open" class="menu-mask" @click="open = false"></span>
@@ -130,11 +143,23 @@ function run(action) {
           <button type="button" class="menu-item" @click="run('save-as-new')">转存为新笔记</button>
         </div>
       </span>
-
-      <button v-if="creatable" type="button" class="btn btn-danger" @click="emit('create')">新建</button>
-
-      <!-- 右侧编辑区才有：收起这一块，左边常驻编辑区保持不变 -->
-      <button v-if="closable" type="button" class="btn btn-normal" @click="emit('close')">关闭</button>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 「操作」：三个点用 SVG 画，比文字省略号更容易对齐、看起来更圆润 */
+.btn-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  padding: 0;
+}
+
+.more-dots {
+  width: 18px;
+  height: 6px;
+  fill: currentColor;
+}
+</style>

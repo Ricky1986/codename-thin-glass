@@ -66,6 +66,23 @@ export function useNoteEditor({ api, toast, list }) {
     resetCurrent()
   }
 
+  // 把另一块编辑区的状态整体接过来：左侧「关闭」时用它把右侧的笔记留在主编辑区，
+  // 右侧没保存的改动跟着 content / savedContent / saveAble 一起过来
+  function adopt(other) {
+    currentNoteId.value = other.currentNoteId.value
+    currentWikilogId.value = other.currentWikilogId.value
+    content.value = other.content.value
+    savedContent.value = other.savedContent.value
+    saveAble.value = other.saveAble.value
+    currentIsPinned.value = other.currentIsPinned.value
+    currentIsStarred.value = other.currentIsStarred.value
+    history.value = [...other.history.value]
+    historyLoading.value = other.historyLoading.value
+    historyOpen.value = other.historyOpen.value
+    historyPreview.value = other.historyPreview.value
+    conflictWikilogIds.value = [...other.conflictWikilogIds.value]
+  }
+
   function changeCurrent(item) {
     // 换到另一条笔记前，先把当前这条没保存的改动存掉，否则会直接丢掉
     if (Number(item.note_id) !== Number(currentNoteId.value)) {
@@ -333,6 +350,8 @@ export function useNoteEditor({ api, toast, list }) {
     markDirty,
     setContent,
     create,
+    adopt,
+    resetCurrent,
     changeCurrent,
     save,
     saveAsNew,
