@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { useToast } from '../composables/useToast'
 
 const props = defineProps({
   // 正文第一行的预览
@@ -13,6 +14,8 @@ const props = defineProps({
   canOperate: Boolean,
   saveAble: Boolean,
   historyOpen: Boolean,
+  // 是否处于调试模式：调试模式下连点「已保存」会退出
+  debug: Boolean,
   // 右侧那块编辑区可以收起；左边的常驻编辑区没有关闭按钮
   closable: Boolean,
   // 右侧编辑区不提供「新建」：新建只从左边发起，免得两块的入口各造一条
@@ -33,11 +36,44 @@ const emit = defineEmits([
   'toggle-history',
   'save-as-new',
   'debug',
+  'debug-off',
   'close',
 ])
 
 // 「操作」下拉是否展开，纯前端状态，不落库
 const open = ref(false)
+
+const { show: toast } = useToast()
+
+// 彩蛋：连续点 5 次「已保存」进入调试模式；调试模式下再连点 5 次退出。
+// 两次点击隔太久就重新数；按钮变回「保存」时也从零开始
+const SAVED_CLICK_WINDOW = 1500
+let savedClicks = 0
+let lastSavedClickAt = 0
+
+function onSaveClick() {
+  if (props.saveAble) {
+    savedClicks = 0
+  } else {
+    const now = Date.now()
+    savedClicks = now - lastSavedClickAt > SAVED_CLICK_WINDOW ? 1 : savedClicks + 1
+    lastSavedClickAt = now
+
+    if (savedClicks === 5) {
+      savedClicks = 0
+
+      if (props.debug) {
+        toast('已退出调试模式')
+        emit('debug-off')
+      } else {
+        toast('已进入调试模式')
+        emit('debug')
+      }
+    }
+  }
+
+  emit('save')
+}
 
 function toggleActions() {
   if (!props.canOperate) return
@@ -59,7 +95,7 @@ function run(action) {
         type="button"
         class="btn"
         :class="{ 'btn-disabled': !saveAble }"
-        @click="emit('save')"
+        @click="onSaveClick"
       >{{ saveAble ? '保存' : '已保存' }}</button>
 
       <span class="menu-wrap">

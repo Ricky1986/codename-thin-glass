@@ -31,6 +31,8 @@ defineProps({
   canOperate: Boolean,
   saveAble: Boolean,
   historyOpen: Boolean,
+  // 调试模式是否开着：工具栏连点「已保存」时据此决定进入还是退出
+  debug: Boolean,
   // 空闲 / 保存期间锁住编辑
   readonly: Boolean,
   // 退出空闲到保存返回之间盖住编辑区
@@ -65,6 +67,7 @@ const emit = defineEmits([
   'toggle-history',
   'save-as-new',
   'debug',
+  'debug-off',
   'close-history',
   'preview',
   'close',
@@ -80,6 +83,7 @@ const emit = defineEmits([
       :can-operate="canOperate"
       :save-able="saveAble"
       :history-open="historyOpen"
+      :debug="debug"
       :closable="closable"
       :creatable="creatable"
       @create="emit('create')"
@@ -92,6 +96,7 @@ const emit = defineEmits([
       @toggle-history="emit('toggle-history')"
       @save-as-new="emit('save-as-new')"
       @debug="emit('debug')"
+      @debug-off="emit('debug-off')"
       @close="emit('close')"
     />
 
