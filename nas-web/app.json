@@ -15,7 +15,7 @@
   { "name": "贪吃蛇", "icon": "🐍", "url": "/app/snake.html" },
   { "name": "二维码", "icon": "📱", "url": "/app/qrcode.html", "width": "min(420px, 72%)", "noMax": true, "noResize": true },
   { "name": "我的主页", "icon": "👤", "url": "/app/homepage.html" },
-  { "name": "我 [开发版]", "icon": "🧪", "url": "http://localhost:5294/_me" },
+  { "name": "我 [开发版]", "icon": "🧪", "url": "http://localhost:5294/_me", "width": "min(420px, 72%)" },
   { "name": "我的主页_移动版", "icon": "📇", "url": "/app/profile.html", "width": "min(420px, 72%)" },
   { "name": "全员 [开发版]", "icon": "👥", "url": "/app/members.html" },
   { "name": "广场 [开发版]", "icon": "🎪", "url": "/app/expo.html" },
