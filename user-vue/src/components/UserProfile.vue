@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 
 const props = defineProps({
   user: { type: Object, default: null },
+  userName: { type: String, default: '' },
   loading: { type: Boolean, default: false },
   error: { type: String, default: '' },
 })
@@ -32,10 +33,16 @@ const sign = computed(() => ((props.user && props.user.sign) || '').trim())
 // 走 /api/avatar/ 和接口同一条反代，开发时由 vite 代理到 nas-php。
 const avatarSrc = computed(() => `/api/avatar/${(props.user && props.user.avatar) || '0.jpg'}`)
 
-// 「主页」指向这个用户的主页：开发时 /3/profile，打包后在 /user/ 下是 /user/3/profile
-const profileHref = computed(
-  () => (props.user && props.user.id ? `${import.meta.env.BASE_URL}${props.user.id}/profile` : '#')
-)
+// 「主页」指向这个用户的主页，沿用访问时的写法：
+// /ricky -> /ricky/profile，/3 -> /3/profile。打包后在 /user/ 下同理。
+const profileHref = computed(() => {
+  if (props.userName) {
+    return `${import.meta.env.BASE_URL}${props.userName}/profile`
+  }
+  return props.user && props.user.id
+    ? `${import.meta.env.BASE_URL}${props.user.id}/profile`
+    : '#'
+})
 
 watch(displayName, (name) => {
   if (name) document.title = name

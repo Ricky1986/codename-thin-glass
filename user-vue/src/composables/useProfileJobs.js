@@ -1,11 +1,11 @@
 import { ref } from 'vue'
 import { profileApi } from '../api/profile'
 
-export function useProfileJobs({ api = profileApi, userId = 0 } = {}) {
+export function useProfileJobs({ api = profileApi } = {}) {
   const jobs = ref([])
   const loading = ref(false)
 
-  async function load() {
+  async function load(userId = 0) {
     loading.value = true
 
     try {

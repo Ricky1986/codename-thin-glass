@@ -7,15 +7,16 @@
 - `/{id}` 或 `/{username}` — `nas-php/view/user/show.html`（`/user/:user`）的工程化版本：
   头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。路径上是纯数字就按用户 id 查，
   否则按 `vb_user.username` 查。
-- `/{id}/profile` — `nas-web/app/profile.html` 的工程化版本：
-  头图、头像、资料、工作经历、简介、动态和底部 tabbar；从 `/{id}` 的「主页」按钮进入。
+- `/{id}/profile` 或 `/{username}/profile` — `nas-web/app/profile.html` 的工程化版本：
+  头图、头像、资料、工作经历、简介、动态和底部 tabbar；从资料页的「主页」按钮进入，
+  按钮沿用访问时是 id 还是用户名。
 
 开发时是 `http://localhost:5294/3`、`http://localhost:5294/RickyC`、
 `http://localhost:5294/3/profile`，打包后在 `/user/` 下，前面加 `/user`。
 
 数据走 `/api/users/info`（按 id 或 username 读名字、头像、性别、生日）和
-`/api/profile/jobs`（工作经历，带 `user_id`）；都不带 id 时是当前登录用户，
-也可以用 `?user_id=2`。头像走 `/api/avatar/*`，和接口同一条反代。
+`/api/profile/jobs`（工作经历，带 `user_id`）；头像走 `/api/avatar/*`，和接口同一条反代。
+根路径 `/` 什么都不显示，也不发请求；要看某个用户就带上 id 或用户名，或者用 `?user_id=2`。
 
 ## 开发
 

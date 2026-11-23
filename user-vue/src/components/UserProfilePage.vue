@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useProfileJobs } from '../composables/useProfileJobs'
 import { ageTextOf } from '../utils/date'
 import { durationText, spanText } from '../utils/job'
@@ -10,8 +10,14 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 
-const { jobs, load: loadJobs } = useProfileJobs({ userId: props.userId })
-onMounted(loadJobs)
+const { jobs, load: loadJobs } = useProfileJobs()
+
+// 路径上可能只有用户名，工作经历得等 /users/info 回来拿到 id 再读
+const profileUserId = computed(() => (props.user && props.user.id) || props.userId || 0)
+
+watch(profileUserId, (id) => {
+  if (id) loadJobs(id)
+}, { immediate: true })
 
 const displayName = computed(() => ((props.user && props.user.display_name) || '').trim())
 
