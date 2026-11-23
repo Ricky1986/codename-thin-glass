@@ -5,7 +5,7 @@
 头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。
 
 数据走 `/api/users/info`：不带参数是当前登录用户；路径末尾的数字是用户 id
-（开发时 `http://localhost:5294/3`，打包后 `/app/user/3`），也可以用 `?user_id=2`。
+（开发时 `http://localhost:5294/3`，打包后 `/user/3`），也可以用 `?user_id=2`。
 头像走 `/api/avatar/*`，和接口同一条反代。
 
 ## 开发
@@ -25,7 +25,7 @@ npm run dev                  # http://localhost:5294
 npm run build
 ```
 
-产物输出到 `../nas-web/app/user/`，访问 `/app/user/` 即可。
+产物输出到 `../nas-web/user/`，访问 `/user/` 即可。
 
 ## 目录结构
 

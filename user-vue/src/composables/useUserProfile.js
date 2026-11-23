@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { userApi } from '../api/user'
 
 // 用户 id 优先取地址栏 ?user_id=，其次取路径末尾的数字段：
-// 开发时 /3，打包后 /app/user/3。都不带就是当前登录用户
+// 开发时 /3，打包后 /user/3。都不带就是当前登录用户
 // （接口那边不传 user_id 时的默认行为）。
 function userIdFromUrl() {
   const queryId = Number(new URLSearchParams(window.location.search).get('user_id'))
