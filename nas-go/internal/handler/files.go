@@ -1,0 +1,472 @@
+package handler
+
+import (
+	"fmt"
+	"strings"
+	"unicode"
+
+	"nas-go/internal/store"
+	"nas-go/internal/web"
+)
+
+// ===== 文件 =====
+
+const (
+	filePerPage  = 20
+	fileTotalKey = "file_total"
+)
+
+var fileTypes = map[string]struct {
+	Name string
+	Exts []string
+}{
+	"image": {"图片", []string{"jpg", "jpeg", "png", "gif", "webp", "bmp"}},
+	"pdf":   {"PDF", []string{"pdf"}},
+	"audio": {"音频", []string{"mp3", "m4a", "wav", "flac", "aac", "ogg"}},
+	"video": {"视频", []string{"mp4", "mov", "mkv", "avi", "webm"}},
+}
+
+func (a *App) fileList(c *web.Ctx) {
+	typ := c.Str("type")
+	keyword := trim(c.Str("keyword"))
+	sortBy := c.Str("sort")
+
+	var conds []string
+	var args []any
+	if keyword != "" {
+		conds = append(conds, "title LIKE ?")
+		args = append(args, likeArg(keyword))
+	}
+	if t, ok := fileTypes[typ]; ok {
+		parts := make([]string, 0, len(t.Exts))
+		for _, ext := range t.Exts {
+			parts = append(parts, "uri LIKE ?")
+			args = append(args, "%."+ext)
+		}
+		conds = append(conds, "("+strings.Join(parts, " OR ")+")")
+	}
+
+	where := ""
+	if len(conds) > 0 {
+		where = " WHERE " + strings.Join(conds, " AND ")
+	}
+
+	order := " ORDER BY id DESC"
+	switch sortBy {
+	case "size_asc":
+		order = " ORDER BY length ASC, id DESC"
+	case "size_desc":
+		order = " ORDER BY length DESC, id DESC"
+	}
+
+	filtered := keyword != "" || func() bool { _, ok := fileTypes[typ]; return ok }()
+
+	var total int64
+	if !filtered {
+		if raw, err := a.Store.OptionValue(c.R.Context(), fileTotalKey); err == nil && numericString(strings.TrimSpace(raw)) {
+			total = store.ToInt64(raw)
+		} else {
+			n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file"+where, args...)
+			if err != nil {
+				c.ServerError(err)
+				return
+			}
+			total = n
+		}
+	} else {
+		n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file"+where, args...)
+		if err != nil {
+			c.ServerError(err)
+			return
+		}
+		total = n
+	}
+
+	lastPage := int64(0)
+	if total > 0 {
+		lastPage = (total + filePerPage - 1) / filePerPage
+	}
+	// ThinkPHP 的 Paginator 只用夹过的页码做展示，查询仍按请求的页码取。
+	rawPage := c.Int("page", 1)
+	if rawPage < 1 {
+		rawPage = 1
+	}
+	page := clampPage(rawPage, int(lastPage))
+	hasMore := int64(page) < lastPage
+	offset := (rawPage - 1) * filePerPage
+
+	queryArgs := append(append([]any{}, args...), filePerPage, offset)
+	rows, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, length, uri, is_public, create_at FROM vb_file"+where+order+" LIMIT ? OFFSET ?",
+		queryArgs...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	list := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		uri := rowString(row, "uri")
+		ext := uriExtension(uri)
+		list = append(list, map[string]any{
+			"id":        row["id"],
+			"length":    row["length"],
+			"uri":       row["uri"],
+			"is_public": row["is_public"],
+			"create_at": row["create_at"],
+			"filename":  rowString(row, "title") + "." + ext,
+			"type_name": fileTypeName(strings.ToLower(ext)),
+		})
+	}
+
+	c.OK(map[string]any{
+		"total":        total,
+		"per_page":     filePerPage,
+		"current_page": page,
+		"last_page":    lastPage,
+		"has_more":     hasMore,
+		"list":         list,
+	})
+}
+
+func uriExtension(uri string) string {
+	s := uri
+	if i := strings.LastIndexAny(s, "/\\"); i >= 0 {
+		s = s[i+1:]
+	}
+	if i := strings.LastIndexByte(s, '.'); i >= 0 {
+		return s[i+1:]
+	}
+	return ""
+}
+
+func fileTypeName(suffix string) string {
+	for _, t := range fileTypes {
+		for _, ext := range t.Exts {
+			if ext == suffix {
+				return t.Name
+			}
+		}
+	}
+	return "其他"
+}
+
+func (a *App) filePublicCount(c *web.Ctx) {
+	n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file WHERE is_public=1")
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	c.OK(map[string]any{"count": n})
+}
+
+func (a *App) filePublicSize(c *web.Ctx) {
+	n, err := a.Store.IntValue(c.R.Context(), "SELECT COALESCE(SUM(length),0) FROM vb_file WHERE is_public=1")
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	c.OK(map[string]any{"length": n})
+}
+
+func (a *App) fileRefreshTotal(c *web.Ctx) {
+	n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file")
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if err := a.Store.SetOption(c.R.Context(), fileTotalKey, store.ToString(n)); err != nil {
+		c.ServerError(err)
+		return
+	}
+	c.OK(map[string]any{"total": n})
+}
+
+// ===== 音乐 =====
+
+func (a *App) musicList(c *web.Ctx) {
+	limit := 30
+	if f, ok := c.Numeric("limit"); ok {
+		limit = int(f)
+	}
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE uri LIKE '%.mp3' ORDER BY RAND() LIMIT ?", limit)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	songs := a.songsOf(c, files)
+	list := make([]map[string]any, 0, len(files))
+	for _, f := range files {
+		id := int(store.ToInt64(f["id"]))
+		if s, ok := songs[id]; ok {
+			list = append(list, s)
+		}
+	}
+	c.OK(map[string]any{"list": list})
+}
+
+func (a *App) musicLikes(c *web.Ctx) {
+	current, ok := c.Auth()
+	if !ok {
+		return
+	}
+	userID := current
+	if uid := c.Int("user_id", 0); uid > 0 {
+		userID = uid
+	}
+
+	rels, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id FROM vb_file_user_rel WHERE user_id=? AND is_liked=1 ORDER BY liked_updated_time DESC", userID)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if len(rels) == 0 {
+		c.OK(map[string]any{"list": []any{}})
+		return
+	}
+
+	ids := make([]int, 0, len(rels))
+	for _, r := range rels {
+		ids = append(ids, int(store.ToInt64(r["file_id"])))
+	}
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE id IN ("+placeholders(len(ids))+") AND uri LIKE '%.mp3'", anyArgs(ids)...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	songs := a.songsOf(c, files)
+
+	list := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		if s, ok := songs[id]; ok {
+			list = append(list, s)
+		}
+	}
+	c.OK(map[string]any{"list": list})
+}
+
+func (a *App) musicLike(c *web.Ctx) {
+	userID, ok := c.Auth()
+	if !ok {
+		return
+	}
+	f, isNum := c.Numeric("id")
+	if !isNum {
+		c.Fail(400, "缺少 id 参数")
+		return
+	}
+	id := int(f)
+
+	ctx := c.R.Context()
+	rel, err := a.Store.QueryOne(ctx,
+		"SELECT id, is_liked FROM vb_file_user_rel WHERE user_id=? AND file_id=? LIMIT 1", userID, id)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	liked := !(rel != nil && store.ToInt64(rel["is_liked"]) != 0)
+	now := nowUnix()
+
+	if rel != nil {
+		var likedTime any
+		if liked {
+			likedTime = now
+		}
+		_, err = a.Store.UpdateRow(ctx, "vb_file_user_rel", map[string]any{
+			"is_liked":           boolToInt(liked),
+			"liked_updated_time": likedTime,
+		}, "id=?", store.ToInt64(rel["id"]))
+	} else {
+		_, err = a.Store.InsertRow(ctx, "vb_file_user_rel", map[string]any{
+			"user_id":            userID,
+			"file_id":            id,
+			"is_liked":           1,
+			"liked_updated_time": now,
+		})
+	}
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	c.OK(map[string]any{"id": id, "liked": liked})
+}
+
+// songsOf 把一批 vb_file 行拼成页面要的歌曲结构。
+func (a *App) songsOf(c *web.Ctx, files []map[string]any) map[int]map[string]any {
+	out := make(map[int]map[string]any, len(files))
+	if len(files) == 0 {
+		return out
+	}
+
+	ids := make([]int, 0, len(files))
+	for _, f := range files {
+		ids = append(ids, int(store.ToInt64(f["id"])))
+	}
+
+	meta, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id, name, value FROM vb_file_metadata WHERE file_id IN ("+placeholders(len(ids))+
+			") AND name IN ('author','album','lyric')", anyArgs(ids)...)
+	if err != nil {
+		return out
+	}
+
+	byFile := make(map[int]map[string]string, len(ids))
+	for _, m := range meta {
+		fid := int(store.ToInt64(m["file_id"]))
+		name := rowString(m, "name")
+		if byFile[fid] == nil {
+			byFile[fid] = make(map[string]string, 3)
+		}
+		if _, exists := byFile[fid][name]; !exists {
+			byFile[fid][name] = rowString(m, "value")
+		}
+	}
+
+	for _, f := range files {
+		id := int(store.ToInt64(f["id"]))
+		title := trim(rowString(f, "title"))
+		if title == "" {
+			title = fmt.Sprintf("未命名 %d", id)
+		}
+		artist := trim(byFile[id]["author"])
+		if artist == "" {
+			artist = "未知歌手"
+		}
+		out[id] = map[string]any{
+			"id":     id,
+			"title":  title,
+			"artist": artist,
+			"album":  trim(byFile[id]["album"]),
+			"url":    rowString(f, "uri"),
+			"lyric":  trim(byFile[id]["lyric"]),
+		}
+	}
+	return out
+}
+
+// ===== 搜索 =====
+
+const (
+	searchPerPage     = 10
+	searchPerPageGrid = 12
+)
+
+func (a *App) searchIndex(c *web.Ctx) {
+	q := trim(c.Str("q"))
+	typ := c.Str("type")
+	if typ != "audio" && typ != "video" && typ != "doc" {
+		typ = "audio"
+	}
+	perPage := searchPerPage
+	if typ == "doc" || typ == "video" {
+		perPage = searchPerPageGrid
+	}
+
+	keywords := strings.FieldsFunc(q, unicode.IsSpace)
+	if len(keywords) == 0 {
+		c.OK(map[string]any{
+			"keyword":      []string{},
+			"list":         []any{},
+			"current_page": 1,
+			"total":        0,
+			"type":         typ,
+			"page_size":    perPage,
+		})
+		return
+	}
+
+	var conds []string
+	var args []any
+	conds = append(conds, "f.is_public=1")
+	switch typ {
+	case "audio":
+		conds = append(conds, "f.uri LIKE '%.mp3'")
+	case "video":
+		conds = append(conds, "f.uri LIKE '%.mp4'")
+	case "doc":
+		conds = append(conds, "(f.uri LIKE '%.pdf' OR f.uri LIKE '%.jpg')")
+	}
+	for _, kw := range keywords {
+		conds = append(conds, "i.content LIKE ?")
+		args = append(args, likeArg(kw))
+	}
+	where := " WHERE " + strings.Join(conds, " AND ")
+
+	base := " FROM vb_file_index i JOIN vb_file f ON f.id = i.file_id" + where
+
+	total, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*)"+base, args...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	posParts := make([]string, 0, len(keywords))
+	for range keywords {
+		posParts = append(posParts, "COALESCE(NULLIF(LOCATE(LOWER(?), LOWER(i.content)), 0), 4294967295)")
+	}
+	posExpr := posParts[0]
+	if len(posParts) > 1 {
+		posExpr = "LEAST(" + strings.Join(posParts, ", ") + ")"
+	}
+
+	lastPage := int64(0)
+	if total > 0 {
+		lastPage = (total + int64(perPage) - 1) / int64(perPage)
+	}
+	rawPage := c.Int("page", 1)
+	if rawPage < 1 {
+		rawPage = 1
+	}
+	page := clampPage(rawPage, int(lastPage))
+	offset := (rawPage - 1) * perPage
+
+	queryArgs := append([]any{}, args...)
+	queryArgs = append(queryArgs, stringArgs(keywords)...)
+	queryArgs = append(queryArgs, perPage, offset)
+
+	rows, err := a.Store.Query(c.R.Context(),
+		"SELECT i.file_id, i.content, f.title, f.uri"+base+" ORDER BY "+posExpr+" ASC, i.id DESC LIMIT ? OFFSET ?",
+		queryArgs...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	list := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		id := int(store.ToInt64(row["file_id"]))
+		title := trim(rowString(row, "title"))
+		if title == "" {
+			title = fmt.Sprintf("未命名 %d", id)
+		}
+		list = append(list, map[string]any{
+			"id":      id,
+			"title":   title,
+			"content": trim(rowString(row, "content")),
+			"uri":     rowString(row, "uri"),
+		})
+	}
+
+	c.OK(map[string]any{
+		"keyword":      keywords,
+		"list":         list,
+		"current_page": page,
+		"total":        total,
+		"type":         typ,
+		"page_size":    perPage,
+	})
+}

@@ -1,0 +1,17 @@
+# 本机配置（数据库、SMTP、短信密钥）
+.env
+
+# 构建产物
+/nas-go
+/nas-go.exe*
+
+# 运行时数据
+/data/*
+!/data/.gitkeep
+
+# 头像和公开盘：保留默认图，其余是上传/挂载内容
+/public/avatar/*
+!/public/avatar/0.jpg
+!/public/avatar/1.jpg
+/public/public-drive/*
+!/public/public-drive/.gitkeep
