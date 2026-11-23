@@ -10,7 +10,10 @@ import UserProfilePage from './components/UserProfilePage.vue'
 
 const route = parseRoute()
 
-const { user, loading, error, load } = useUserProfile({ userId: route.userId })
+const { user, loading, error, load } = useUserProfile({
+  userId: route.userId,
+  userName: route.userName,
+})
 
 // 有 token（本地已有，或刚从父窗口要回来）才去拉资料；接口回 401 会把 authed 打回 false
 watch(authed, (yes) => {

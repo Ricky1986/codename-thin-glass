@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { userApi } from '../api/user'
 
-export function useUserProfile({ api = userApi, userId = 0 } = {}) {
+export function useUserProfile({ api = userApi, userId = 0, userName = '' } = {}) {
   const user = ref(null)
   const loading = ref(false)
   const error = ref('')
@@ -11,7 +11,7 @@ export function useUserProfile({ api = userApi, userId = 0 } = {}) {
     error.value = ''
 
     try {
-      const res = await api.info(userId || undefined)
+      const res = await api.info({ userId, userName })
       if (!res || Number(res.code) !== 200 || !res.data) {
         user.value = null
         error.value = (res && res.msg) || '用户资料加载失败'
