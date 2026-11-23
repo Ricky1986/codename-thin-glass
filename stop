@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Dev stopper: stops nas-php (port 8000), nas-web (nginx, port 9527),
+ * Dev stopper: stops nas-go (port 8000), nas-web (nginx, port 9527),
  * note-vue, search-vue and user-vue vite dev servers.
- * Node port of stop.bat / counterpart of start.js. Usage: node stop.js
+ * Node port of stop.bat / counterpart of start.js. Usage: node stop
  */
 'use strict';
 
@@ -15,7 +15,7 @@ const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-dev');
 const PID_FILE = path.join(NGINX_DIR, 'nginx.pid');
 
 const NGINX_PORT = 9527;
-const PHP_PORT = 8000;
+const NAS_GO_PORT = 8000;
 
 // Vue apps launched by start (`npm run dev`); ports are read from their
 // vite.config.js so this stays in sync automatically.
@@ -166,23 +166,23 @@ if (findListeningPids(NGINX_PORT).length === 0) {
   }
 }
 
-// --- Backend: nas-php on 8000 (php think run) ------------------------------
-console.log(`[nas-php :${PHP_PORT}] stopping php ...`);
+// --- Backend: nas-go on 8000 (nas-go.exe) ---------------------------------
+console.log(`[nas-go :${NAS_GO_PORT}] stopping ...`);
 
-const phpPids = findListeningPids(PHP_PORT);
-if (phpPids.length === 0) {
+const goPids = findListeningPids(NAS_GO_PORT);
+if (goPids.length === 0) {
   console.log('    not running');
 } else {
-  for (const pid of phpPids) {
-    if (!isImageProcess(pid, 'php.exe')) {
-      console.log(`    PID ${pid} is not php.exe, skipping`);
+  for (const pid of goPids) {
+    if (!isImageProcess(pid, 'nas-go.exe')) {
+      console.log(`    PID ${pid} is not nas-go.exe, skipping`);
     } else if (killTree(pid)) {
       console.log(`    stopped PID ${pid}`);
     } else {
       console.log(`    failed to stop PID ${pid}`);
     }
   }
-  console.log('    close the "nas-php :8000" window if it is still open');
+  console.log('    close the "nas-go :8000" window if it is still open');
 }
 
 // --- Vue dev servers: note-vue / search-vue / user-vue (vite, npm run dev) --

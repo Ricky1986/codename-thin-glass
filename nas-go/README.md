@@ -47,6 +47,15 @@ nas-go/
 
 ## 本地运行
 
+仓库根目录的 dev 启动器现在只起 nas-go：
+
+```bash
+node start        # 先 go build，再在独立窗口里跑 nas-go.exe
+node stop         # 停 8000 端口上的 nas-go.exe
+```
+
+也可以单独跑：
+
 ```bash
 cd nas-go
 go run .
