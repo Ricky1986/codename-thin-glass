@@ -41,9 +41,22 @@ nas-go/
 | `APP_ROOT` | `nas-go` 的上一层 | Workspace 相对路径的基准目录 |
 | `DATA_DIR` | `nas-go/data` | `repos.json` 所在目录 |
 | `PUBLIC_DIR` | `nas-go/public` | 静态文件目录 |
+| `DB_CONNECT_RETRY_SECONDS` | `60` | 启动时等数据库唤醒的最长秒数 |
+| `DB_RETRY_SECONDS` | `20` | 单次数据库操作遇到可重试错误时的最长等待秒数 |
 
 在 `nas-go/` 里跑、或在项目根跑 `go run ./nas-go` 都能找到正确的目录；单独把
 二进制放到别处时用 `APP_ROOT` / `DATA_DIR` / `PUBLIC_DIR` 指定。
+
+### 数据库重连
+
+CynosDB serverless 空闲后会挂起，恢复过程中连接会返回 `9449 CynosDB serverless
+instance is resuming`。nas-go 的处理：
+
+- 启动时 `Ping` 遇到这类可重试错误会按退避一直等到 `DB_CONNECT_RETRY_SECONDS`
+- 运行中每次查询/写入也带重试；可识别 9449、2006、2013、网络断开/EOF 等
+- 连接池的空闲连接 2 分钟就换掉，减少拿到已被服务端掐掉的旧连接
+
+账号密码错、库不存在、语法错这类永久错误不会重试，直接返回。
 
 ## 本地运行
 

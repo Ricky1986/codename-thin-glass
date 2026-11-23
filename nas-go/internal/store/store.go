@@ -4,8 +4,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +23,11 @@ import (
 type Store struct {
 	DB  *sql.DB
 	Loc *time.Location
+
+	// retryWindow 是单次操作遇到可重试错误时最多等多久；
+	// retryBase 是第一次退避的起点（测试里会调小）。
+	retryWindow time.Duration
+	retryBase   time.Duration
 }
 
 // Open 按 .env 里的 DB_* 建连接池。
@@ -49,16 +58,169 @@ func Open(cfg *config.Config) (*Store, error) {
 	}
 	db.SetMaxOpenConns(16)
 	db.SetMaxIdleConns(8)
+	// CynosDB serverless 空闲一段时间会挂起，留太久的空闲连接也会被服务端掐掉。
+	// 短一点的空闲寿命让池子自己换新连接，少遇到一次「server has gone away」。
+	db.SetConnMaxIdleTime(2 * time.Minute)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// CynosDB serverless 从挂起状态恢复时，头几次连接会回 9449
+	// （"instance is resuming, please try connecting again"）。
+	// 启动阶段多等一会儿，别因为一次唤醒失败就整个进程退出。
+	connectWindow := time.Duration(cfg.Int("DB_CONNECT_RETRY_SECONDS", 60)) * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), connectWindow+10*time.Second)
 	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
+	if err := waitForDB(ctx, db, connectWindow); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("连接数据库失败: %w", err)
 	}
 
-	return &Store{DB: db, Loc: cfg.Timezone}, nil
+	return &Store{
+		DB:          db,
+		Loc:         cfg.Timezone,
+		retryWindow: time.Duration(cfg.Int("DB_RETRY_SECONDS", 20)) * time.Second,
+		retryBase:   300 * time.Millisecond,
+	}, nil
+}
+
+// waitForDB 反复 Ping 直到数据库可用或窗口用完。
+// 账号密码错、库不存在这类永久错误立刻返回，不跟着等。
+func waitForDB(ctx context.Context, db *sql.DB, window time.Duration) error {
+	deadline := time.Now().Add(window)
+	delay := 500 * time.Millisecond
+
+	for attempt := 1; ; attempt++ {
+		pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := db.PingContext(pingCtx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+
+		if !isTransientDBError(err) {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("等待数据库恢复超时（%s）: %w", window, err)
+		}
+
+		log.Printf("数据库暂不可用（第 %d 次：%v），%s 后重试", attempt, err, delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		}
+		delay *= 2
+		if delay > 5*time.Second {
+			delay = 5 * time.Second
+		}
+	}
+}
+
+// withRetry 跑一次数据库操作，遇到可重试错误就按退避重来。
+//
+// 写操作也在内：serverless 唤醒的 9449 和空闲断线的 2006/2013 里，
+// 前者一定没执行过；后者大多数是连接闲置被杀、语句根本没发出去。
+// 极端情况下「执行成功但回包丢了」会重试一次，这里选择可用性优先。
+func (s *Store) withRetry(ctx context.Context, fn func() error) error {
+	window := s.retryWindow
+	if window <= 0 {
+		window = 20 * time.Second
+	}
+	base := s.retryBase
+	if base <= 0 {
+		base = 300 * time.Millisecond
+	}
+
+	deadline := time.Now().Add(window)
+	delay := base
+
+	for attempt := 1; ; attempt++ {
+		err := fn()
+		if err == nil {
+			return nil
+		}
+		if !isTransientDBError(err) {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+
+		log.Printf("数据库操作失败（第 %d 次：%v），%s 后重试", attempt, err, delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		}
+
+		delay *= 2
+		if delay > 3*time.Second {
+			delay = 3 * time.Second
+		}
+	}
+}
+
+// isTransientDBError 判断这个错误值不值得重连重试。
+//
+// CynosDB serverless 的 9449 是明确的可重试信号；2006/2013/1053 是连接层的
+// 掉线/重启；driver.ErrBadConn、EOF、net.Error 是网络层问题。
+// 语法错、唯一键冲突、权限错这些重试多少次都一样，直接返回。
+func isTransientDBError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+
+	var me *mysql.MySQLError
+	if errors.As(err, &me) {
+		switch me.Number {
+		case 9449, // CynosDB serverless instance is resuming
+			2006, // server has gone away
+			2013, // lost connection during query
+			1053, // server shutdown in progress
+			1040, // too many connections（连接池短时打满，退避后通常能好）
+			1205, // lock wait timeout
+			1213: // deadlock
+			return true
+		}
+		if strings.Contains(strings.ToLower(me.Message), "resuming") {
+			return true
+		}
+	}
+
+	if errors.Is(err, driver.ErrBadConn) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+
+	var ne net.Error
+	if errors.As(err, &ne) {
+		return true
+	}
+
+	msg := strings.ToLower(err.Error())
+	for _, marker := range []string{
+		"resuming",
+		"try connecting again",
+		"server has gone away",
+		"lost connection",
+		"connection reset",
+		"broken pipe",
+		"bad connection",
+	} {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // Close 关闭连接池。
@@ -66,35 +228,43 @@ func (s *Store) Close() error { return s.DB.Close() }
 
 // Query 执行查询并把每行转成 map。
 func (s *Store) Query(ctx context.Context, query string, args ...any) ([]map[string]any, error) {
-	rows, err := s.DB.QueryContext(ctx, query, args...)
+	var out []map[string]any
+
+	err := s.withRetry(ctx, func() error {
+		rows, err := s.DB.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+
+		cols, err := rows.Columns()
+		if err != nil {
+			return err
+		}
+
+		out = make([]map[string]any, 0)
+		for rows.Next() {
+			vals := make([]any, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				return err
+			}
+			m := make(map[string]any, len(cols))
+			for i, c := range cols {
+				m[c] = normalize(vals[i])
+			}
+			out = append(out, m)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 
-	cols, err := rows.Columns()
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]map[string]any, 0)
-	for rows.Next() {
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		if err := rows.Scan(ptrs...); err != nil {
-			return nil, err
-		}
-		m := make(map[string]any, len(cols))
-		for i, c := range cols {
-			m[c] = normalize(vals[i])
-		}
-		out = append(out, m)
-	}
-
-	return out, rows.Err()
+	return out, nil
 }
 
 // QueryOne 返回第一行；没有行时返回 nil, nil。
@@ -109,10 +279,15 @@ func (s *Store) QueryOne(ctx context.Context, query string, args ...any) (map[st
 // Value 返回第一行第一列；没有行或值为 NULL 时返回 nil。
 func (s *Store) Value(ctx context.Context, query string, args ...any) (any, error) {
 	var v any
-	err := s.DB.QueryRowContext(ctx, query, args...).Scan(&v)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
+
+	err := s.withRetry(ctx, func() error {
+		v = nil
+		err := s.DB.QueryRowContext(ctx, query, args...).Scan(&v)
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +305,17 @@ func (s *Store) IntValue(ctx context.Context, query string, args ...any) (int64,
 
 // Exec 执行写语句。
 func (s *Store) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return s.DB.ExecContext(ctx, query, args...)
+	var res sql.Result
+
+	err := s.withRetry(ctx, func() error {
+		r, err := s.DB.ExecContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		res = r
+		return nil
+	})
+	return res, err
 }
 
 // InsertRow 插入一行，返回自增 id。
@@ -145,7 +330,7 @@ func (s *Store) InsertRow(ctx context.Context, table string, row map[string]any)
 		args[i] = row[c]
 	}
 	q := "INSERT INTO " + quoteIdent(table) + " (" + strings.Join(quoted, ", ") + ") VALUES (" + strings.Join(holders, ", ") + ")"
-	res, err := s.DB.ExecContext(ctx, q, args...)
+	res, err := s.Exec(ctx, q, args...)
 	if err != nil {
 		return 0, err
 	}
@@ -166,7 +351,7 @@ func (s *Store) UpdateRow(ctx context.Context, table string, row map[string]any,
 	}
 	values = append(values, args...)
 	q := "UPDATE " + quoteIdent(table) + " SET " + strings.Join(set, ", ") + " WHERE " + where
-	res, err := s.DB.ExecContext(ctx, q, values...)
+	res, err := s.Exec(ctx, q, values...)
 	if err != nil {
 		return 0, err
 	}
@@ -201,15 +386,14 @@ func (s *Store) SetOption(ctx context.Context, key, value string) error {
 
 // UserIDByToken 用 access_token 查用户 id。
 func (s *Store) UserIDByToken(ctx context.Context, token string) (int, bool, error) {
-	var uid int64
-	err := s.DB.QueryRowContext(ctx, "SELECT user_id FROM vb_user_access_token WHERE access_token=? LIMIT 1", token).Scan(&uid)
-	if err == sql.ErrNoRows {
-		return 0, false, nil
-	}
+	v, err := s.Value(ctx, "SELECT user_id FROM vb_user_access_token WHERE access_token=? LIMIT 1", token)
 	if err != nil {
 		return 0, false, err
 	}
-	return int(uid), true, nil
+	if v == nil {
+		return 0, false, nil
+	}
+	return int(ToInt64(v)), true, nil
 }
 
 // SystemLog 往 vb_system_log 记一条「用户X将“某设置”修改为Y」。
@@ -253,12 +437,11 @@ type DBInfo struct {
 
 // Info 探一下数据库版本。
 func (s *Store) Info(ctx context.Context) DBInfo {
-	var version any
-	err := s.DB.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version)
+	version, err := s.Value(ctx, "SELECT VERSION()")
 	if err != nil {
 		return DBInfo{Driver: "mysql", Type: "MySQL", OK: false, Label: "MySQL（连接异常）"}
 	}
-	v := ToString(normalize(version))
+	v := ToString(version)
 	return DBInfo{
 		Driver:  "mysql",
 		Type:    "MySQL",
