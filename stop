@@ -81,6 +81,28 @@ function findPidsByCommandLine(image, pattern) {
     .map(Number);
 }
 
+/**
+ * Nearest air.exe ancestor of pid, or null when nas-go was not started by air.
+ * Climbing is bounded and only accepts air.exe so an unrelated terminal is
+ * never killed by accident.
+ */
+function findAirAncestor(pid) {
+  const script = [
+    `$p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}"`,
+    'for ($i = 0; $i -lt 6 -and $p; $i++) {',
+    "  if ($p.Name -eq 'air.exe') { $p.ProcessId; break }",
+    '  if (-not $p.ParentProcessId) { break }',
+    '  $p = Get-CimInstance Win32_Process -Filter "ProcessId = $($p.ParentProcessId)"',
+    '}',
+  ].join(' ');
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', script], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  const out = (r.stdout || '').trim();
+  return /^\d+$/.test(out) ? Number(out) : null;
+}
+
 function readPidFile() {
   try {
     const pid = Number(fs.readFileSync(PID_FILE, 'utf8').trim());
@@ -166,7 +188,7 @@ if (findListeningPids(NGINX_PORT).length === 0) {
   }
 }
 
-// --- Backend: nas-go on 8000 (nas-go.exe) ---------------------------------
+// --- Backend: nas-go on 8000 (started by air) -----------------------------
 console.log(`[nas-go :${NAS_GO_PORT}] stopping ...`);
 
 const goPids = findListeningPids(NAS_GO_PORT);
@@ -176,6 +198,18 @@ if (goPids.length === 0) {
   for (const pid of goPids) {
     if (!isImageProcess(pid, 'nas-go.exe')) {
       console.log(`    PID ${pid} is not nas-go.exe, skipping`);
+      continue;
+    }
+    // Under air: kill the air tree, otherwise air would just restart the binary.
+    const airPid = findAirAncestor(pid);
+    if (airPid) {
+      if (killTree(airPid)) {
+        console.log(`    stopped air PID ${airPid} (with nas-go.exe)`);
+      } else if (killTree(pid)) {
+        console.log(`    failed to stop air PID ${airPid}, stopped nas-go.exe PID ${pid}`);
+      } else {
+        console.log(`    failed to stop air PID ${airPid}`);
+      }
     } else if (killTree(pid)) {
       console.log(`    stopped PID ${pid}`);
     } else {

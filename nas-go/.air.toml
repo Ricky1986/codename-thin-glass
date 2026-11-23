@@ -1,0 +1,31 @@
+# air 开发热重载配置：改 .go 文件后自动 go build 并重启 nas-go。
+# 仅本地开发使用；生产走 Dockerfile 的多阶段构建，不依赖 air。
+#
+# 启动（在 nas-go/ 下）：
+#   air -c .air.toml
+# 或直接跑仓库根的 dev 启动器：node start
+
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/nas-go.exe ."
+  entrypoint = ["./tmp/nas-go.exe"]
+  # 文件事件停止后再等一会儿，避免编辑器保存多个文件时连续重建
+  delay = 500
+  # 只监视 Go 源码；public/ 是请求时从磁盘读的，data/ 是运行数据
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "data", "public"]
+  exclude_regex = ["_test\\.go"]
+  stop_on_error = true
+
+[log]
+  time = true
+
+[misc]
+  # 退出时清掉 tmp/ 里的临时二进制
+  clean_on_exit = true
+
+[screen]
+  clear_on_rebuild = false
+  keep_scroll = true

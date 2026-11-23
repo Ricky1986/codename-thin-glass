@@ -23,6 +23,24 @@ const NGINX_EXE = process.env.NGINX_EXE ||
 // here never drifts from the actual dev server config.
 const VUE_APPS = ['note-vue', 'search-vue', 'user-vue'];
 
+// air 热重载；PATH 里找不到就退回 %GOPATH%\bin\air.exe。
+function resolveAir() {
+  try {
+    const out = execFileSync('where', ['air'], { encoding: 'utf8', windowsHide: true });
+    const hit = out.split(/\r?\n/).map((s) => s.trim()).find(Boolean);
+    if (hit) return hit;
+  } catch {}
+  try {
+    const gopath = execFileSync('go', ['env', 'GOPATH'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
+    const candidate = path.join(gopath, 'bin', 'air.exe');
+    if (fs.existsSync(candidate)) return candidate;
+  } catch {}
+  return null;
+}
+
 function vitePort(appDir) {
   try {
     const src = fs.readFileSync(path.join(appDir, 'vite.config.js'), 'utf8');
@@ -44,24 +62,22 @@ if (!fs.existsSync(NGINX_EXE)) {
   process.exit(1);
 }
 
-// Backend: nas-go, in its own window (Ctrl+C there to stop).
-// 先构建再开窗口：编译错误留在当前控制台，窗口里只跑二进制。
-// 产物 nas-go/nas-go.exe 已在 nas-go/.gitignore 里。
-console.log('[nas-go :8000] building ...');
-try {
-  execFileSync('go', ['build', '-o', path.join(NAS_GO_DIR, 'nas-go.exe'), '.'], {
-    cwd: NAS_GO_DIR,
-    stdio: 'inherit',
-    windowsHide: true,
-  });
-} catch {
-  console.error('[nas-go :8000] go build failed, backend not started');
+// Backend: nas-go via air, in its own window (Ctrl+C there to stop).
+// air 监视 .go 文件，自动 go build 并重启（配置见 nas-go/.air.toml）；
+// 编译错误和运行日志都在那个窗口里。构建产物写到 nas-go/tmp/。
+const airPath = resolveAir();
+if (!airPath) {
+  console.error('[nas-go :8000] air not found, install it first:');
+  console.error('    go install github.com/air-verse/air@latest');
+  console.error('  然后重新运行 node start（脚本也会直接找 %GOPATH%\\bin\\air.exe）');
   process.exit(1);
 }
 
+console.log(`[nas-go :8000] using air: ${airPath}`);
+
 const go = spawn(
   'cmd.exe',
-  ['/c', 'start', 'nas-go :8000', '/D', NAS_GO_DIR, 'cmd', '/k', 'nas-go.exe'],
+  ['/c', 'start', 'nas-go :8000', '/D', NAS_GO_DIR, 'cmd', '/k', airPath, '-c', '.air.toml'],
   { stdio: 'ignore', windowsHide: false }
 );
 
@@ -70,7 +86,7 @@ go.on('error', (err) => {
   process.exit(1);
 });
 
-console.log('[nas-go :8000] nas-go.exe started in a separate window (Ctrl+C there to stop)');
+console.log('[nas-go :8000] air started in a separate window (rebuilds on .go changes, Ctrl+C there to stop)');
 
 // Frontend: nginx (config in nas-web-nginx-dev/) serves nas-web on 9527
 // and proxies /api/ to nas-go on 127.0.0.1:8000. nginx stays in the

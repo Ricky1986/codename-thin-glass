@@ -4,6 +4,7 @@
 # 构建产物
 /nas-go
 /nas-go.exe*
+/tmp/
 
 # 运行时数据
 /data/*

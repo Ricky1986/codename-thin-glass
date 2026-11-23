@@ -60,14 +60,26 @@ instance is resuming`。nas-go 的处理：
 
 ## 本地运行
 
-仓库根目录的 dev 启动器现在只起 nas-go：
+仓库根目录的 dev 启动器用 [air](https://github.com/air-verse/air) 起 nas-go：
+改 `.go` 文件后自动 `go build` 并重启，编译错误和运行日志都显示在 nas-go 窗口里。
+
+首次使用先安装 air：
 
 ```bash
-node start        # 先 go build，再在独立窗口里跑 nas-go.exe
-node stop         # 停 8000 端口上的 nas-go.exe
+go install github.com/air-verse/air@latest
 ```
 
-也可以单独跑：
+然后：
+
+```bash
+node start        # air 起 nas-go（:8000），改代码自动重载
+node stop         # 停 air（连同 nas-go.exe），以及 nginx 和各 vite
+```
+
+配置在 [`nas-go/.air.toml`](.air.toml)，构建产物写到 `nas-go/tmp/`（已忽略）。
+`public/` 静态文件不触发重建，改完刷新页面即可；`data/`、`public/` 也不监视。
+
+也可以不用 air 单独跑：
 
 ```bash
 cd nas-go
