@@ -22,11 +22,22 @@ if (route.page !== 'none') {
     if (yes) load()
   }, { immediate: true })
 }
+
+// /_me：拿到当前登录用户后跳到 /{id}；打包后在 /user/ 下就是 /user/{id}
+watch(user, (u) => {
+  if (route.page === 'me' && u && u.id) {
+    window.location.replace(`${import.meta.env.BASE_URL}${u.id}`)
+  }
+}, { immediate: true })
 </script>
 
 <template>
   <template v-if="route.page !== 'none'">
     <LoginGate v-if="!authed" />
+    <div v-else-if="route.page === 'me'" class="me-status">
+      <p v-if="error" class="is-error">{{ error }}</p>
+      <p v-else>正在跳转…</p>
+    </div>
     <UserProfilePage
       v-else-if="route.page === 'profile'"
       :user="user"
@@ -36,3 +47,21 @@ if (route.page !== 'none') {
     <UserProfile v-else :user="user" :user-name="route.userName" :loading="loading" :error="error" />
   </template>
 </template>
+
+<style scoped>
+/* /_me 拿到 id 前的一小段占位 */
+.me-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 24px;
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+}
+
+.me-status .is-error {
+  color: #ff8a80;
+}
+</style>

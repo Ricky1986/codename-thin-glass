@@ -13,6 +13,7 @@
 
 开发时是 `http://localhost:5294/3`、`http://localhost:5294/RickyC`、
 `http://localhost:5294/3/profile`，打包后在 `/user/` 下，前面加 `/user`。
+`/_me` 会先读当前登录用户，再跳到 `/{id}`（打包后是 `/user/{id}`）。
 
 数据走 `/api/users/info`（按 id 或 username 读名字、头像、性别、生日）和
 `/api/profile/jobs`（工作经历，带 `user_id`）；头像走 `/api/avatar/*`，和接口同一条反代。
@@ -64,7 +65,7 @@ src/
 
 ## 登录
 
-开发版通常是被 `nas-web/index.html` 的桌面用 iframe 打开的（「我的主页 [开发版]」图标），
+开发版通常是被 `nas-web/index.html` 的桌面用 iframe 打开的（「我 [开发版]」图标），
 而 `localhost:5294` 和桌面不同源，localStorage 不共享，拿不到桌面的 `access_token`。
 未登录时显示浮层，点「从父窗口登录」后向 `window.parent` 发
 `{ type: 'request-access-token' }`，桌面确认来源后回 `{ type: 'access-token', token }`。

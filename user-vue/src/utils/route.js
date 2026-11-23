@@ -7,8 +7,8 @@ function isUsername(value) {
 
 // 地址栏路径 -> 页面和用户身份。
 //
-// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile；打包后站点挂在 /user/ 下，
-// 变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile。
+// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile、/_me；打包后站点挂在 /user/ 下，
+// 变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile、/user/_me。
 // 路径上没有身份时退回 ?user_id=，再没有就是 none（根路径什么都不显示）。
 export function parseRoute(pathname = window.location.pathname, search = window.location.search) {
   const segments = pathname.split('/').filter(Boolean)
@@ -18,6 +18,11 @@ export function parseRoute(pathname = window.location.pathname, search = window.
 
   const last = segments[segments.length - 1] || ''
   const prev = segments[segments.length - 2] || ''
+
+  // /_me：交给 App 拿到当前登录用户的 id 后再跳到 /{id}
+  if (segments.length === 1 && last === '_me') {
+    return { page: 'me', userId: 0, userName: '' }
+  }
 
   // /{id}/profile 和 /{username}/profile：主页按钮沿用访问时那一种写法
   if (last === 'profile') {
