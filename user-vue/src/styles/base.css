@@ -1,1 +1,43 @@
-/* 全局基础样式 */
+/* 设计变量与全局基础样式。组件自己的外观放在各自的 <style scoped> 里。 */
+:root {
+  color-scheme: dark;
+
+  /* 黑卡片 + 灰底：内容面是纯黑，分区块之间的底是灰的。
+     --bg 是内容面（卡片、顶栏这些面），--page 是它们之间的底，
+     所以 --page 比 --bg 亮一档，面才浮得起来 */
+  --bg: #000;
+  --page: #121214;   /* 分区块之间的底 */
+  --line: #26262b;
+  --line-2: #34343c;
+
+  --ink: #ededf0;
+  --ink-2: #a6a6af;
+  --ink-3: #8a8a93;
+
+  --brand: #2174ff;     /* 那个蓝色按钮和描边的颜色 */
+  --brand-ink: #6aa8ff; /* 黑底上的蓝字，比 --brand 亮一档才看得清 */
+}
+
+html {
+  background: var(--page);
+  /* 横屏时别让浏览器自己放大字号 */
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  /* 点哪都是手指，别留那圈灰底 */
+  -webkit-tap-highlight-color: transparent;
+  /* 第一张卡顶着屏幕顶，最后一张底下留一点空 */
+  padding: 0 0 12px;
+}
