@@ -66,5 +66,5 @@ nas-electron/
 
 ## 配色
 
-沿用 `nas-php/public/desktop.html` 那套：深色底 `#1c1e28`、主题蓝 `#2174ff`。
+沿用旧版桌面页那套：深色底 `#1c1e28`、主题蓝 `#2174ff`。
 色值是 `style.css` 顶部 `:root` 里的 CSS 变量，改一处全局生效。

@@ -35,7 +35,7 @@ Nginx 配置与运行时的日志、临时文件都在仓库根目录的 `nas-we
 ## 本地预览
 
 用仓库根目录 `nas-web-nginx-dev/` 里的 `nginx.conf` 起静态站（端口 9527），由它把静态文件
-指向 `nas-web`、把 `/api/` 反代到 nas-php。先跑后端，再在 `nas-web-nginx-dev` 目录下执行：
+指向 `nas-web`、把 `/api/` 反代到 nas-go。先在项目根 `node start`，再在 `nas-web-nginx-dev` 目录下执行：
 
 ```bash
 nginx -p . -c nginx.conf
@@ -56,7 +56,7 @@ Windows 下 nginx 一般不在 PATH，用完整路径调用，`-p` 也给绝对�
 C:\nginx\nginx.exe -p D:/_project/codename-thin-glass/nas-web-nginx-dev -c nginx.conf
 ```
 
-`nginx.conf` 默认把 `/api/` 转发到 `http://127.0.0.1:8000/`（nas-php），后端在别的
+`nginx.conf` 默认把 `/api/` 转发到 `http://127.0.0.1:8000/`（nas-go），后端在别的
 地址就改里面的 `proxy_pass`。配置里的 `root ../nas-web` 相对前缀目录（`nas-web-nginx-dev/`）
 解析，所以本目录可以直接拷走部署。日志写在 `nas-web-nginx-dev/logs/`、临时文件写在
 `nas-web-nginx-dev/temp/`，这两个目录靠 `.gitkeep` 随仓库保留，里面的运行时文件已加进
@@ -66,17 +66,17 @@ C:\nginx\nginx.exe -p D:/_project/codename-thin-glass/nas-web-nginx-dev -c nginx
 
 ```js
 window.NAS_WEB_CONFIG = {
-  apiBase: 'http://127.0.0.1:8000',   // nas-php 的地址
+  apiBase: 'http://127.0.0.1:8000',   // nas-go 的地址
   apiPrefix: ''
 };
 ```
 
-后端已允许跨域，浏览器可以直接访问。`apiPrefix` 置空是因为 nas-php 的路由本身
+后端已允许跨域，浏览器可以直接访问。`apiPrefix` 置空是因为 nas-go 的路由本身
 就在根路径（`/users/info`），没有 `/api` 这一层。
 
 ## 生产部署
 
-推荐同源部署：静态文件交给 Nginx，再把 `/api/` 反代到 nas-php（转发时去掉 `/api`）。
+推荐同源部署：静态文件交给 Nginx，再把 `/api/` 反代到 nas-go（转发时去掉 `/api`）。
 `config.js` 保持默认即可。仓库里 `nas-web-nginx-dev/nginx.conf` 可以直接作为模板，把 `listen`
 和 `root` 换成线上地址：
 

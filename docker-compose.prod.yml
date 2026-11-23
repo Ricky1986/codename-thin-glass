@@ -8,8 +8,8 @@
 # 私有仓库记得先 docker login ccr.ccs.tencentyun.com。
 
 services:
-  nas-php:
-    image: ccr.ccs.tencentyun.com/keleiyun/nas-php:latest
+  nas-go:
+    image: ccr.ccs.tencentyun.com/keleiyun/nas-go:latest
 
   nas-web:
     image: ccr.ccs.tencentyun.com/keleiyun/nas-web:latest

@@ -1,13 +1,13 @@
 # note-vue
 
-`nas-php/public/app/note.html` 的工程化版本：Vite + Vue 3（`<script setup>`）+ 组合式函数。
+笔记页面的工程化版本：Vite + Vue 3（`<script setup>`）+ 组合式函数。
 界面、接口和交互行为与原来的单文件页面一致，去掉了 jQuery 和 layui 依赖。
 
 ## 开发
 
 ```bash
 npm install
-cp .env.example .env.local   # 改成自己的 PHP 服务地址
+cp .env.example .env.local   # 改成自己的后端服务地址
 npm run dev                  # http://localhost:5274
 ```
 
@@ -35,7 +35,7 @@ npm run dev                  # http://localhost:5274
 npm run build
 ```
 
-产物会直接输出到 `../nas-php/public/app/note-vue/`，访问 `/app/note-vue/` 即可。
+产物会直接输出到 `../nas-web/app/note/`，访问 `/app/note/` 即可。
 `base` 用的是相对路径，站点挂在任意子目录下都能正常加载资源。
 
 ## 目录结构

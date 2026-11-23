@@ -4,7 +4,7 @@
 
 两个页面：
 
-- `/{id}` 或 `/{username}` — `nas-php/view/user/show.html`（`/user/:user`）的工程化版本：
+- `/{id}` 或 `/{username}` — 用户主页（`/user/{id}`）的工程化版本：
   头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。路径上是纯数字就按用户 id 查，
   否则按 `vb_user.username` 查。
 - `/{id}/profile` 或 `/{username}/profile` — `nas-web/app/profile.html` 的工程化版本：

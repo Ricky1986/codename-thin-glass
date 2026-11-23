@@ -1,4 +1,7 @@
-# 只给 Docker 构建用的上下文过滤：两个镜像分别只需要 nas-php/、nas-web/。
+# 只给 Docker 构建用的上下文过滤。
+#
+# nas-go 用自己的 nas-go/ 目录做上下文（nas-go/.dockerignore 生效）；
+# 这里的根上下文只给 nas-web 镜像用，最终真正需要的只有 nas-web/。
 
 .git
 .gitignore
@@ -7,19 +10,17 @@
 .DS_Store
 Thumbs.db
 
-# 与线上无关的子项目
+# 与 nas-web 镜像无关的子项目 / 后端源码
 nas-electron
 note-vue
 pan-uniapp
 search-vue
+user-vue
 nas-web-nginx-dev
+nas-php
+nas-go
 start
 stop
 workspace.txt
 
-# 依赖与运行时数据由镜像内 composer install / volume 负责
 **/node_modules
-nas-php/vendor
-nas-php/runtime
-nas-php/data
-nas-php/.env

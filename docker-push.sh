@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# 构建 nas-php / nas-web 镜像并推送到腾讯云容器镜像服务（TCR）。
+# 构建 nas-go / nas-web 镜像并推送到腾讯云容器镜像服务（TCR）。
 #
 # 用法（Git Bash）：
 #   ./docker-push.sh
@@ -20,7 +20,7 @@ REGISTRY="${TCR_REGISTRY:-ccr.ccs.tencentyun.com}"
 NAMESPACE="${TCR_NAMESPACE:-keleiyun}"
 TCR_USER="${TCR_USERNAME:-100006360765}"
 LOCAL_PREFIX="codename-thin-glass"
-IMAGES=(nas-php nas-web)
+IMAGES=(nas-go nas-web)
 WAIT_SECONDS=180
 
 cd "$(dirname "$0")"
@@ -95,7 +95,7 @@ login() {
 main() {
   ensure_docker
 
-  log "构建镜像（nas-php、nas-web）"
+  log "构建镜像（nas-go、nas-web）"
   docker compose build
 
   local name

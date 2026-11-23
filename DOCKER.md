@@ -4,16 +4,29 @@
 
 | 服务 | 内容 | 端口 |
 | --- | --- | --- |
-| `nas-php` | PHP 8.3-FPM + Nginx，服务 `nas-php/public` | 仅 Compose 内网 `nas-php:80`，不映射到宿主机 |
-| `nas-web` | Nginx，服务 `nas-web/` 静态文件，`/api/` 反代到 `nas-php` | 宿主机 `127.0.0.1:9527` |
+| `nas-go` | Go 单进程：API + `public/` 静态文件 | 仅 Compose 内网 `nas-go:8000`，不映射到宿主机 |
+| `nas-web` | Nginx，服务 `nas-web/` 静态文件，`/api/` 反代到 `nas-go` | 宿主机 `127.0.0.1:9527` |
 
-MySQL、SMTP、短信都还是外部的，配置继续放在 `nas-php/.env`，没有数据库容器。
+MySQL、SMTP、短信都还是外部的，配置放在 `nas-go/.env`，没有数据库容器。
 
 ## 前置
 
 1. Docker Engine / Docker Desktop + Compose v2。
-2. `nas-php/.env` 必须存在（含数据库、SMTP、短信密钥，已被 `.gitignore` 忽略）。
+2. `nas-go/.env` 必须存在（含数据库、SMTP、短信密钥，已被 `.gitignore` 忽略）。
    这个文件由 compose 的 `configs` 挂进容器；缺失时 `docker compose up` 会直接报错。
+
+## 从 nas-php 迁移
+
+旧目录还在的话，先把运行时数据挪到 nas-go 这边（`nas-go/.env` 已经在用同一套键名）：
+
+```bash
+cp nas-php/.env nas-go/.env
+cp -a nas-php/data/. nas-go/data/
+cp -a nas-php/public/avatar/. nas-go/public/avatar/
+cp -a nas-php/public/public-drive/. nas-go/public/public-drive/
+```
+
+确认 nas-go 跑起来之后，`nas-php/` 就可以整个删掉了。
 
 ## 首次部署到服务器
 
@@ -30,23 +43,23 @@ sudo chown "$USER" /opt/codename-thin-glass
 git clone <仓库地址> /opt/codename-thin-glass
 ```
 
-不能 clone 就从本机推过去（`vendor/` 不用传，镜像构建时会 `composer install`）：
+不能 clone 就从本机推过去（Go 二进制由镜像构建时编译，不需要传构建产物）：
 
 ```bash
-rsync -av --exclude '.git' --exclude 'nas-php/vendor' \
+rsync -av --exclude '.git' \
   ./ user@服务器:/opt/codename-thin-glass/
 ```
 
-如果线上要沿用现有的 `data/repos.json`、头像等数据，把 `nas-php/data/`、
-`nas-php/public/avatar/` 一起传。`runtime/` 不用传。
+如果线上要沿用现有的 `data/repos.json`、头像等数据，把 `nas-go/data/`、
+`nas-go/public/avatar/` 一起传。
 
 ### 2. 放好 .env
 
 它被 `.gitignore` 忽略，必须单独传，并且不要进版本库：
 
 ```bash
-scp nas-php/.env user@服务器:/opt/codename-thin-glass/nas-php/.env
-ssh user@服务器 'chmod 600 /opt/codename-thin-glass/nas-php/.env'
+scp nas-go/.env user@服务器:/opt/codename-thin-glass/nas-go/.env
+ssh user@服务器 'chmod 600 /opt/codename-thin-glass/nas-go/.env'
 ```
 
 ### 3. 构建并启动
@@ -62,7 +75,7 @@ docker compose ps
 ```bash
 curl -I http://127.0.0.1:9527/
 curl -s http://127.0.0.1:9527/api/think      # 应输出 hello,ThinkPHP6!
-docker compose logs --tail=50 nas-php
+docker compose logs --tail=50 nas-go
 ```
 
 ## 启动
@@ -71,8 +84,12 @@ docker compose logs --tail=50 nas-php
 docker compose up -d --build
 ```
 
-第一次会拉取 `php:8.3-fpm-alpine`、`composer:2`、`nginx:1.27-alpine` 并在镜像里执行
-`composer install`，需要能访问 Docker Hub 和 Packagist。
+第一次会拉取 `golang:1.23-alpine`、`alpine:3.20` 和 `nginx:1.27-alpine`。
+Go 依赖在镜像里 `go mod download`，默认走 `goproxy.cn`；外网环境可以覆盖：
+
+```bash
+docker compose build --build-arg GOPROXY=https://proxy.golang.org,direct nas-go
+```
 
 检查：
 
@@ -85,7 +102,7 @@ curl -s http://127.0.0.1:9527/api/desktop/loadInstanceName
 日常命令：
 
 ```bash
-docker compose logs -f nas-php     # 看日志（PHP-FPM / 容器内 Nginx 都输出到 stdout/stderr）
+docker compose logs -f nas-go      # 看后端日志（重连、SQL 错误都在这里）
 docker compose restart
 docker compose down                # 停止并删除容器，数据目录仍在宿主机
 docker compose up -d --build       # 改完代码后重建
@@ -132,18 +149,17 @@ frp / 云负载均衡 / 防火墙端口转发同理，目标填 `127.0.0.1:9527`
 
 | 宿主机 | 容器内 | 用途 |
 | --- | --- | --- |
-| `nas-php/.env` | `/var/www/nas-php/.env` | 只读配置（compose `configs`） |
-| `nas-php/data/` | `/var/www/nas-php/data/` | `repos.json` 等应用数据 |
-| `nas-php/runtime/` | `/var/www/nas-php/runtime/` | 日志、缓存、临时文件 |
-| `nas-php/public/avatar/` | `/var/www/nas-php/public/avatar/` | 头像上传 |
-| `nas-php/public/public-drive/` | `/var/www/nas-php/public/public-drive/` | 公共盘文件 |
+| `nas-go/.env` | `/app/nas-go/.env` | 只读配置（compose `configs`） |
+| `nas-go/data/` | `/app/nas-go/data/` | `repos.json` 等应用数据 |
+| `nas-go/public/avatar/` | `/app/nas-go/public/avatar/` | 头像上传 |
+| `nas-go/public/public-drive/` | `/app/nas-go/public/public-drive/` | 公共盘文件 |
 
-前四个目录是 bind mount，容器启动时 entrypoint 会把它们 chown 给 `www-data`，
-保证 PHP 能写。备份时直接拷这几个宿主机目录即可。
+这几个目录是 bind mount，容器以 root 运行，写入的文件在宿主机上也属于 root。
+备份时直接拷这几个宿主机目录即可。
 
 ## 代码更新
 
-镜像里的代码是构建时 COPY 进去的（`opcache.validate_timestamps=0`），所以改代码后必须重建：
+Go 二进制是构建时编译进镜像的，所以改代码后必须重建：
 
 ```bash
 git pull
@@ -159,7 +175,7 @@ docker compose up -d --build
 ```bash
 # 本机
 docker compose build
-docker save codename-thin-glass/nas-php:latest codename-thin-glass/nas-web:latest \
+docker save codename-thin-glass/nas-go:latest codename-thin-glass/nas-web:latest \
   -o nas-images.tar
 
 # 服务器
@@ -175,11 +191,13 @@ docker compose up -d --no-build
 
 - `port is already allocated`：宿主机 9527 被占用。开发环境的 `node start` 会占它，
   先 `node stop`；其他进程用 `ss -lptn ':9527'` 查。
-- `failed to create config ... nas-php/.env`：`.env` 没传上去，按「首次部署」第 2 步补。
-- 页面能开但接口 502：`docker compose logs nas-php`。多半是 php-fpm 没起来，或
-  `.env` 里的数据库/端口写错。
+- `failed to create config ... nas-go/.env`：`.env` 没传上去，按「首次部署」第 2 步补。
+- 页面能开但接口 502：`docker compose logs nas-go`。多半是 `.env` 里的数据库/端口写错，
+  或数据库还在唤醒；启动日志里会看到「数据库暂不可用…后重试」。
+- CynosDB serverless 唤醒慢：可以调大 `DB_CONNECT_RETRY_SECONDS`（默认 60）和
+  `DB_RETRY_SECONDS`（默认 20）。
 - CentOS/RHEL 上挂载目录 `Permission denied`：SELinux 拦了 bind mount，给挂载加
-  `:z`，例如 `./nas-php/data:/var/www/nas-php/data:z`。
+  `:z`，例如 `./nas-go/data:/app/nas-go/data:z`。
 - 连不上 MySQL / SMTP / 短信：检查服务器出站安全组，需要放行
   `24584`（云数据库）、`465`（SMTP）、`443`（阿里云短信）。
 
@@ -187,9 +205,9 @@ docker compose up -d --no-build
 
 容器里的路径和宿主机不同。要让 `/workspace` 读到宿主机仓库：
 
-1. 在 `docker-compose.yml` 的 `nas-php.volumes` 里加挂载，例如
+1. 在 `docker-compose.yml` 的 `nas-go.volumes` 里加挂载，例如
    `- /srv/git:/srv/git:ro`（只读就够，Workspace 只跑 log/show/rev-parse）。
-2. 把仓库写进 `nas-php/data/repos.json` 时用**容器内路径**：
+2. 把仓库写进 `nas-go/data/repos.json` 时用**容器内路径**：
 
 ```json
 [
@@ -197,20 +215,18 @@ docker compose up -d --no-build
 ]
 ```
 
-不写 `path` 的那一项会回退到 `/var/www`，镜像里没有 `.git`，统计会显示为空。
+不写 `path` 的那一项会回退到 `/app`（镜像里没有 `.git`），统计会显示为空。
 
 ## 目录
 
 ```
 docker-compose.yml
 docker/
-├── nas-php/
-│   ├── Dockerfile
-│   ├── nginx.conf       容器内 Nginx（public/ + PHP-FPM）
-│   ├── php.ini
-│   ├── entrypoint.sh    启动 php-fpm 与 nginx
-│   └── healthcheck.php
 └── nas-web/
     ├── Dockerfile
-    └── nginx.conf       9527 静态站 + /api/ 反代
+    └── nginx.conf       9527 静态站 + /api/ 反代到 nas-go:8000
+nas-go/
+├── Dockerfile
+├── public/              avatar/、public-drive/
+└── data/                repos.json
 ```

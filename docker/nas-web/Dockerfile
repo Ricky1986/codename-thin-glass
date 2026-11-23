@@ -1,4 +1,4 @@
-# nas-web：纯静态站，Nginx 直接服务，/api/ 反代到 nas-php 容器。
+# nas-web：纯静态站，Nginx 直接服务，/api/ 反代到 nas-go 容器。
 
 FROM nginx:1.27-alpine
 

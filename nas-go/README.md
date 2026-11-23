@@ -6,7 +6,7 @@
 
 - Go 1.23+
 - 依赖只有 `go-sql-driver/mysql` 和 Windows 磁盘容量用的 `golang.org/x/sys`
-- 数据库、SMTP、短信的配置键和 `nas-php/.env` 完全一样
+- 数据库、SMTP、短信的配置键沿用原 PHP 后端，迁移过来的 `.env` 可直接用
 
 ## 目录
 
@@ -31,7 +31,7 @@ nas-go/
 1. `NAS_GO_ENV` 指定的路径
 2. 当前目录的 `.env`
 3. 可执行文件旁的 `.env`
-4. `../nas-php/.env` 或 `nas-php/.env`（从仓库里的 `nas-go/` 直接跑时沿用现有配置）
+4. `nas-go/` 目录下的 `.env`（在项目根跑 `go run ./nas-go` 时也能找到）
 
 可用的额外配置：
 
@@ -85,8 +85,7 @@ curl -s http://127.0.0.1:8000/think
 curl -s http://127.0.0.1:8000/desktop/loadInstanceName
 ```
 
-> 和 PHP 版同时跑时注意端口冲突，给其中一个加 `NAS_GO_ADDR=:8001` 或
-> `php think run -p 8001`。
+> 端口被别的进程占用时，可以用 `NAS_GO_ADDR=:8001` 换一个端口。
 
 ## 接口
 
@@ -126,7 +125,7 @@ curl -s http://127.0.0.1:8000/desktop/loadInstanceName
   字段名和页面结构不变。
 - **静态文件只服务 `public/` 下真实存在的文件**，不列目录；`public/` 之外的内容
   一律不经过 Go。
-- **`data/repos.json` 在 `nas-go/data/` 下**，和 `nas-php/data/` 相互独立。
+- **`data/repos.json` 在 `nas-go/data/` 下**（从原 PHP 版迁移时把文件拷过来即可）。
   要沿用原来的仓库清单，把文件拷过来即可。
 - 写接口一律要求正确的 HTTP 方法（GET 不会像 PHP 自动路由那样跑 POST action）。
 
@@ -134,34 +133,17 @@ curl -s http://127.0.0.1:8000/desktop/loadInstanceName
 
 ```bash
 cd nas-go
-cp .env.example .env     # 或 cp ../nas-php/.env .env
+cp .env.example .env     # 迁移时直接从原 nas-php/.env 拷过来更省事
 docker compose up -d --build
 ```
 
 `docker-compose.yml` 把 `.env` 以 `configs` 文件的形式挂到容器里（不是 `env_file`）：
-`nas-php/.env` 是 `KEY = VALUE` 写法，等号两边有空格，Docker 的 env_file 解析不了，
+原 PHP 版的 `.env` 是 `KEY = VALUE` 写法，等号两边有空格，Docker 的 env_file 解析不了，
 而 nas-go 自己的解析器两种写法都认。
 
 镜像只绑 `127.0.0.1:8000`，前端 Nginx 的 `/api/` 继续反代到这里即可。镜像内已装
 `git`（Workspace 需要）和 `tzdata`。若不想用 `.env` 文件，也可以用 `environment:`
 直接给容器传环境变量，进程环境变量优先于文件。
 
-如果要在根目录的 `docker-compose.yml` 里替换 `nas-php`，把 `nas-php` 服务换成：
-
-```yaml
-services:
-  nas-go:
-    build:
-      context: nas-go
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    # 同样建议用 configs 挂 ./nas-go/.env，而不是 env_file
-    volumes:
-      - ./nas-go/data:/app/nas-go/data
-      - ./nas-go/public/avatar:/app/nas-go/public/avatar
-      - ./nas-go/public/public-drive:/app/nas-go/public/public-drive
-    networks:
-      - nas
-```
-
-并把 `nas-web` 的 `depends_on` 和上游 Nginx 的 `/api/` 目标改成 `nas-go:8000`。
+根目录的 `docker-compose.yml` 已经改为构建/运行 `nas-go`（服务名 `nas-go`，容器内
+8000），`nas-web` 的 `/api/` 上游也指向 `nas-go:8000`；生产部署直接用根目录那份即可。

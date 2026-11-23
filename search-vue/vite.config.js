@@ -5,7 +5,7 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
-  // 本地开发时后端的地址：默认指向本机 nas-php（php think run 的默认端口）
+  // 本地开发时后端的地址：默认指向本机 nas-go（8000 端口）
   const proxyTarget = env.VITE_PROXY_TARGET || 'http://127.0.0.1:8000'
 
   // 线上挂在 /app/search/ 子目录；路由是 history 模式，base 必须写死这个路径，

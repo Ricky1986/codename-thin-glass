@@ -1,6 +1,6 @@
 // Package config loads the runtime configuration from .env / process env.
 //
-// nas-go 的配置键和 nas-php/.env 完全一样，方便直接复用同一份文件。
+// 配置键沿用原 PHP 版的命名，迁移过来的 .env 可以直接用。
 // 进程环境变量优先，其次才是 .env 文件里的值（容器里用环境变量覆盖更方便）。
 package config
 
@@ -92,7 +92,7 @@ func defaultString(v, def string) string {
 }
 
 // findEnvFile 依次找 NAS_GO_ENV、当前目录的 .env、可执行文件旁的 .env，
-// 最后退回 ../nas-php/.env（从仓库里直接跑时能沿用现有的那份配置）。
+// 最后退回 nas-go 自己目录下的 .env（在项目根跑 go run ./nas-go 时也能找到）。
 func findEnvFile() string {
 	if p := os.Getenv("NAS_GO_ENV"); p != "" {
 		return p
@@ -102,10 +102,7 @@ func findEnvFile() string {
 	if exe, err := os.Executable(); err == nil {
 		candidates = append(candidates, filepath.Join(filepath.Dir(exe), ".env"))
 	}
-	candidates = append(candidates,
-		filepath.Join("..", "nas-php", ".env"),
-		filepath.Join("nas-php", ".env"),
-	)
+	candidates = append(candidates, filepath.Join(appBaseDir(), ".env"))
 
 	for _, p := range candidates {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {

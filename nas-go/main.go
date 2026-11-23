@@ -1,4 +1,4 @@
-// Command nas-go 是 nas-php 的 Go 重写版：同样的接口、同样的 .env，
+// Command nas-go 是原 PHP 后端的 Go 重写版：同样的接口、同样的配置键，
 // 单进程同时提供 API 和 public/ 静态文件。
 package main
 

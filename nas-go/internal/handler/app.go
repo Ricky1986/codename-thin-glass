@@ -1,4 +1,4 @@
-// Package handler 实现 nas-php 的所有接口。
+// Package handler 实现原 PHP 后端的全部接口。
 package handler
 
 import (

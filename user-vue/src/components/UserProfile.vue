@@ -30,7 +30,7 @@ const sexText = computed(() => ({ 1: '♂️', 2: '♀️' }[Number(props.user?.
 const sign = computed(() => ((props.user && props.user.sign) || '').trim())
 
 // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg。
-// 走 /api/avatar/ 和接口同一条反代，开发时由 vite 代理到 nas-php。
+// 走 /api/avatar/ 和接口同一条反代，开发时由 vite 代理到后端。
 const avatarSrc = computed(() => `/api/avatar/${(props.user && props.user.avatar) || '0.jpg'}`)
 
 // 「主页」指向这个用户的主页，沿用访问时的写法：
