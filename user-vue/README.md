@@ -1,11 +1,19 @@
 # user-vue
 
-用户资料页，Vite + Vue 3（`<script setup>`）+ 组合式函数。
-默认页是 `nas-php/view/user/show.html`（`/user/:user`）的工程化版本：
-头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。
+用户资料 + 个人主页，Vite + Vue 3（`<script setup>`）+ 组合式函数。
 
-数据走 `/api/users/info`：不带参数是当前登录用户；路径末尾的数字是用户 id
-（开发时 `http://localhost:5294/3`，打包后 `/user/3`），也可以用 `?user_id=2`。
+两个页面：
+
+- `/{id}` — `nas-php/view/user/show.html`（`/user/:user`）的工程化版本：
+  头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。
+- `/{id}/profile` — `nas-web/app/profile.html` 的工程化版本：
+  头图、头像、资料、工作经历、简介、动态和底部 tabbar；从 `/{id}` 的「主页」按钮进入。
+
+开发时是 `http://localhost:5294/3`、`http://localhost:5294/3/profile`，
+打包后在 `/user/` 下，变成 `/user/3`、`/user/3/profile`。
+
+数据走 `/api/users/info`（名字、头像、性别、生日）和 `/api/profile/jobs`（工作经历），
+都带 `user_id`；不带 id 时是当前登录用户，也可以用 `?user_id=2`。
 头像走 `/api/avatar/*`，和接口同一条反代。
 
 ## 开发
@@ -33,14 +41,20 @@ npm run build
 src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
-│   └── user.js          /api/users/info
+│   ├── user.js          /api/users/info
+│   └── profile.js       /api/profile/jobs
 ├── composables/         状态与业务逻辑
 │   ├── useAuth.js       登录态、向桌面父窗口要 token
-│   └── useUserProfile.js 拉取并整理当前资料
+│   ├── useUserProfile.js 拉取用户资料
+│   └── useProfileJobs.js 拉取工作经历
 ├── components/          展示组件
-│   ├── UserProfile.vue  头像 / 资料 / 简介 / 操作按钮
-│   └── LoginGate.vue    未登录时的浮层
+│   ├── UserProfile.vue      资料卡（/{id}）
+│   ├── UserProfilePage.vue  个人主页（/{id}/profile）
+│   └── LoginGate.vue        未登录时的浮层
 ├── utils/               纯函数
+│   ├── route.js         路径 -> 页面和用户 id
+│   ├── date.js          生日 -> 年龄文字
+│   └── job.js           工作经历的年月、时长
 ├── styles/base.css      设计变量、全局基础样式
 ├── App.vue              组装各模块
 └── main.js

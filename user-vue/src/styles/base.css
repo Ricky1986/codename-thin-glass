@@ -9,6 +9,7 @@
   --page: #121214;   /* 分区块之间的底 */
   --line: #26262b;
   --line-2: #34343c;
+  --divider: #26262b; /* 工作经历里每条之间那根细线 */
 
   --ink: #ededf0;
   --ink-2: #a6a6af;
@@ -16,6 +17,8 @@
 
   --brand: #2174ff;     /* 那个蓝色按钮和描边的颜色 */
   --brand-ink: #6aa8ff; /* 黑底上的蓝字，比 --brand 亮一档才看得清 */
+  --navy: #ededf0;      /* logo 深蓝，黑底上换成浅灰 */
+  --blue: #6aa8ff;      /* logo 亮蓝 */
 }
 
 html {
