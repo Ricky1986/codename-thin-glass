@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const ROOT = __dirname;
 const NAS_PHP_DIR = path.join(ROOT, 'nas-php');
-const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-config');
+const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-dev');
 
 // Keep in sync with stop.js. Override with the NGINX_EXE environment variable.
 const NGINX_EXE = process.env.NGINX_EXE ||
@@ -56,7 +56,7 @@ php.on('error', (err) => {
   process.exit(1);
 });
 
-// Frontend: nginx (config in nas-web-nginx-config/) serves nas-web on 9527
+// Frontend: nginx (config in nas-web-nginx-dev/) serves nas-web on 9527
 // and proxies /api/ to nas-php. nginx stays in the foreground on Windows,
 // so detach it; otherwise this script would never return.
 const nginx = spawn(

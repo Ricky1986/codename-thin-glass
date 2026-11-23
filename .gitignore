@@ -9,9 +9,9 @@ nas-php/public/public-drive/*
 
 .workbuddy/
 
-# nas-web-nginx-config/：Nginx 本地预览产生的运行时文件
-nas-web-nginx-config/nginx.pid
-nas-web-nginx-config/logs/*
-!nas-web-nginx-config/logs/.gitkeep
-nas-web-nginx-config/temp/*
-!nas-web-nginx-config/temp/.gitkeep
+# nas-web-nginx-dev/：Nginx 本地预览产生的运行时文件
+nas-web-nginx-dev/nginx.pid
+nas-web-nginx-dev/logs/*
+!nas-web-nginx-dev/logs/.gitkeep
+nas-web-nginx-dev/temp/*
+!nas-web-nginx-dev/temp/.gitkeep

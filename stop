@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = __dirname;
-const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-config');
+const NGINX_DIR = path.join(ROOT, 'nas-web-nginx-dev');
 const PID_FILE = path.join(NGINX_DIR, 'nginx.pid');
 
 const NGINX_PORT = 9527;
@@ -112,7 +112,7 @@ function killTree(pid) {
 function killNginxByCommandLine() {
   const script = [
     "Get-CimInstance Win32_Process",
-    "| Where-Object { $_.Name -eq 'nginx.exe' -and $_.CommandLine -like '*nas-web-nginx-config*' }",
+    "| Where-Object { $_.Name -eq 'nginx.exe' -and $_.CommandLine -like '*nas-web-nginx-dev*' }",
     '| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
   ].join(' ');
   spawnSync('powershell', ['-NoProfile', '-Command', script], {
