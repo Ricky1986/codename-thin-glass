@@ -1302,8 +1302,8 @@
       if (!appRes.ok) throw new Error('HTTP ' + appRes.status);
       var appList = await appRes.json();
       if (!Array.isArray(appList)) throw new Error('顶层必须是数组');
-      // 指向 localhost 的条目是本机跑着的 note-vue / search-vue 开发服务：只有从
-      // localhost 打开桌面时才显示。生产上是靠域名/IP 访问的，这两条指向的
+      // 指向 localhost 的条目是本机跑着的 note-vue / search-vue / user-vue 开发服务：只有从
+      // localhost 打开桌面时才显示。生产上是靠域名/IP 访问的，这几个指向的
       // localhost 是访问者自己的机器，点了也打不开，所以直接不放进 APPS。
       // 判的是 url 的 host，不是名字 —— name 里带 [开发版] 的站内应用（见
       // isDevApp）线上也要留着，只是本机开发时收进「开发版应用」文件夹。
@@ -1748,7 +1748,7 @@
         .then(function() { bootReady(); });
     })();
 
-    // 桌面清单里的外部应用（当前是本地跑的 note-vue / search-vue 开发版）和桌面不同源，
+    // 桌面清单里的外部应用（当前是本地跑的 note-vue / search-vue / user-vue 开发版）和桌面不同源，
     // 读不到桌面这个 origin 的 localStorage；它在窗口里点「从父窗口登录」时，
     // 由桌面把 token 递过去。url 是代码里写死的 —— 存进来的清单只决定 APPS 里
     // 哪几个显示，不会反过来生成新图标 —— 所以"出现在 APPS 里的外部 origin"
@@ -1786,7 +1786,7 @@
     // 设置页在 iframe 窗口里改完站名后推过来的（见 public/app/settings.html 的 save）。
     // 外层桌面页不会因为 iframe 内部的变化重新渲染，不推这一下就得手动刷新才看得到新名字。
     window.addEventListener('message', function(e) {
-      // 跨源子应用来要登录 token（note-vue 开发版）。这条必须放在同源校验前面：
+      // 跨源子应用来要登录 token（note-vue / user-vue 开发版）。这条必须放在同源校验前面：
       // 它的 origin 和桌面不同，正是要靠这里把桌面的登录状态递进去。
       if (e.data && e.data.type === 'request-access-token') {
         replyAccessToken(e);

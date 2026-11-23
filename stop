@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Dev stopper: stops nas-php (port 8000), nas-web (nginx, port 9527),
- * note-vue and search-vue vite dev servers.
+ * note-vue, search-vue and user-vue vite dev servers.
  * Node port of stop.bat / counterpart of start.js. Usage: node stop.js
  */
 'use strict';
@@ -19,7 +19,7 @@ const PHP_PORT = 8000;
 
 // Vue apps launched by start (`npm run dev`); ports are read from their
 // vite.config.js so this stays in sync automatically.
-const VUE_APPS = ['note-vue', 'search-vue'];
+const VUE_APPS = ['note-vue', 'search-vue', 'user-vue'];
 
 function vitePort(appDir) {
   try {
@@ -185,7 +185,7 @@ if (phpPids.length === 0) {
   console.log('    close the "nas-php :8000" window if it is still open');
 }
 
-// --- Vue dev servers: note-vue / search-vue (vite, npm run dev) -------------
+// --- Vue dev servers: note-vue / search-vue / user-vue (vite, npm run dev) --
 for (const app of VUE_APPS) {
   const appDir = path.join(ROOT, app);
   const port = vitePort(appDir);
