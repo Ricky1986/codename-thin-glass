@@ -22,48 +22,4 @@ use think\facade\Db;
  */
 class User extends BaseController
 {
-  /**
-   * GET /user/:user
-   * 按用户名或 id 查出这个人，交给视图显示。
-   */
-  public function show(string $user)
-  {
-    // ctype_digit 只认纯数字串：'1' 走 id，'RickyC' / 'abc1' 走用户名
-    $query = Db::name('vb_user')->field('id,username,display_name,avatar,sign,sex');
-
-    $row = ctype_digit($user)
-      ? $query->where('id', (int) $user)->find()
-      : $query->where('username', $user)->find();
-
-    // 这个人不存在就让框架回 404，不渲染一个 id 空着、看着像加载失败的页面
-    if (!$row) {
-      abort(404, '用户不存在');
-    }
-
-    $id = (int) $row['id'];
-    $username = trim((string) $row['username']);
-
-    // 展示名按主页那份规矩退回：显示名没设过用 username，都没设过用 #id，
-    // 免得卡片上名字那行空着
-    $name = trim((string) $row['display_name']);
-    if ($name === '') {
-      $name = $username;
-    }
-    if ($name === '') {
-      $name = '#' . $id;
-    }
-
-    return view('show', [
-      'id'           => $id,
-      // 页面上那个「ID」标签：设过用户名的就显示用户名，没设过才退回数字 id
-      'id_text'      => $username !== '' ? $username : (string) $id,
-      'display_name' => $name,
-      // 名字右边的性别符号：0 未填 / 1 男 / 2 女，没填就不显示
-      'sex_text'     => [1 => '♂️', 2 => '♀️'][(int) $row['sex']] ?? '',
-      // 个人简介那一段：签名，没写过就是空串
-      'sign'         => trim((string) $row['sign']),
-      // avatar 存的是 public/avatar/ 下的文件名，空（没传过）就用 0.jpg
-      'avatar'       => $row['avatar'] ?: '0.jpg',
-    ]);
-  }
 }
