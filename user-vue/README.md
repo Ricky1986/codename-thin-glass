@@ -51,8 +51,8 @@ src/
 │   ├── useUserProfile.js 拉取用户资料
 │   └── useProfileJobs.js 拉取工作经历
 ├── components/          展示组件
-│   ├── UserProfile.vue      资料卡（/{id}）
-│   ├── UserProfilePage.vue  个人主页（/{id}/profile）
+│   ├── User.vue             资料卡（/{id}）
+│   ├── Profile.vue          个人主页（/{id}/profile）
 │   └── LoginGate.vue        未登录时的浮层
 ├── utils/               纯函数
 │   ├── route.js         路径 -> 页面和用户 id

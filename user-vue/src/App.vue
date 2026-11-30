@@ -5,8 +5,8 @@ import { useUserProfile } from './composables/useUserProfile'
 import { parseRoute } from './utils/route'
 
 import LoginGate from './components/LoginGate.vue'
-import UserProfile from './components/UserProfile.vue'
-import UserProfilePage from './components/UserProfilePage.vue'
+import User from './components/User.vue'
+import Profile from './components/Profile.vue'
 
 const route = parseRoute()
 
@@ -38,13 +38,13 @@ watch(user, (u) => {
       <p v-if="error" class="is-error">{{ error }}</p>
       <p v-else>正在跳转…</p>
     </div>
-    <UserProfilePage
+    <Profile
       v-else-if="route.page === 'profile'"
       :user="user"
       :user-id="route.userId"
       :error="error"
     />
-    <UserProfile v-else :user="user" :user-name="route.userName" :loading="loading" :error="error" />
+    <User v-else :user="user" :user-name="route.userName" :loading="loading" :error="error" />
   </template>
 </template>
 
