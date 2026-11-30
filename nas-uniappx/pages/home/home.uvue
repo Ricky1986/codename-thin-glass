@@ -40,6 +40,10 @@
 				<image class="home-menu-icon" :src="HOME_ICON_SRC" mode="aspectFit"></image>
 				<text class="menu-item-text">回首页</text>
 			</view>
+			<view class="home-menu-item home-menu-item-divider" @click="selectScan">
+				<image class="home-menu-icon" :src="SCAN_ICON_SRC" mode="aspectFit"></image>
+				<text class="menu-item-text">扫一扫</text>
+			</view>
 		</view>
 
 		<!-- 底部地址�?-->
@@ -71,6 +75,9 @@
 
 	// 「回首页」菜单项图标：白色描边主页图标（SVG data URI）
 	const HOME_ICON_SRC = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'><path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/></svg>")
+
+	// 「扫一扫」菜单项图标：白色描边扫码取景框（SVG data URI）
+	const SCAN_ICON_SRC = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'><path d='M4 8V6a2 2 0 0 1 2-2h2'/><path d='M16 4h2a2 2 0 0 1 2 2v2'/><path d='M20 16v2a2 2 0 0 1-2 2h-2'/><path d='M8 20H6a2 2 0 0 1-2-2v-2'/><path d='M4 12h16'/></svg>")
 
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
@@ -491,6 +498,64 @@
 		goHome()
 	}
 
+	// 下拉菜单项「扫一扫」：调起系统扫码
+	function selectScan() {
+		homeMenuVisible.value = false
+		uni.scanCode({
+			success: (res: ScanCodeSuccess) => {
+				openScanResult(res.result)
+			},
+			fail: (err: ScanCodeFail) => {
+				// 用户取消、权限未授予或平台不支持（如 Web）时静默处理
+				console.log('scanCode fail: ', err)
+			}
+		})
+	}
+
+	// 处理扫码结果：内置 nas:// 地址跳转原生页面，网址在当前 web-view 打开，其余原样展示
+	function openScanResult(raw: string) {
+		const result = raw.trim()
+		if (result.length === 0) {
+			return
+		}
+
+		const internal = resolveNasRoute(result)
+		if (internal.length > 0) {
+			uni.navigateTo({
+				url: internal
+			})
+			return
+		}
+
+		if (isUrlLike(result)) {
+			let target = result
+			// 没写协议时默认补 https，与地址栏输入保持一致
+			if (!target.startsWith('http://') && !target.startsWith('https://')) {
+				target = 'https://' + target
+			}
+			loadUrl(target, getHostName(target))
+			return
+		}
+
+		uni.showModal({
+			title: '扫描结果',
+			content: result,
+			showCancel: false
+		})
+	}
+
+	// 粗略判断扫码内容是否为网址：含 http(s) 协议，或形如 域名.后缀 且不含空白
+	function isUrlLike(text: string): boolean {
+		if (text.startsWith('http://') || text.startsWith('https://')) {
+			return true
+		}
+		if (text.indexOf(' ') >= 0 || text.indexOf('\n') >= 0) {
+			return false
+		}
+		const dotIndex = text.indexOf('.')
+		return dotIndex > 0 && dotIndex < text.length - 1
+	}
+
 	function submitAddress() {
 		const raw = addressInput.value.trim()
 		if (raw.length === 0) {
@@ -800,6 +865,11 @@
 		align-items: center;
 		padding-left: 16px;
 		padding-right: 16px;
+	}
+
+	/* 菜单项之间的分隔线 */
+	.home-menu-item-divider {
+		border-top: 1px solid #2c2c2e;
 	}
 
 	.menu-item-text {
