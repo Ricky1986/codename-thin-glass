@@ -11,7 +11,7 @@ export function resolveNasRoute(input: string): string {
 	}
 
 	if (target === 'nas://home' || target === 'nas://newtab') {
-		return '/pages/home/home'
+		return '/pages/desktop/desktop'
 	}
 	if (target === 'nas://settings') {
 		return '/pages/settings/settings'

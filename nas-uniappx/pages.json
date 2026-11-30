@@ -1,7 +1,7 @@
 {
 	"pages": [
 		{
-			"path": "pages/webview/webview",
+			"path": "pages/home/home",
 			"style": {
 				"navigationStyle": "custom",
 				"disableScroll": true,
@@ -24,7 +24,7 @@
 			}
 		},
 		{
-			"path": "pages/home/home",
+			"path": "pages/desktop/desktop",
 			"style": {
 				"navigationStyle": "custom",
 				"navigationBarTitleText": "首页"
