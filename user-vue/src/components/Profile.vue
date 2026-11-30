@@ -234,23 +234,6 @@ watch(displayName, (name) => {
         </a>
       </div>
 
-      <!-- 动态 -->
-      <div class="card">
-        <div class="feed-head">
-          <div>
-            <h2>动态</h2>
-            <span class="followers">69,396 位关注者</span>
-          </div>
-          <button class="btn-follow-sm" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-              stroke-linecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            关注
-          </button>
-        </div>
-      </div>
-
     </div>
 
     <!-- 底部 tabbar -->
@@ -653,39 +636,6 @@ watch(displayName, (name) => {
 .skill-card-arrow {
   flex: none;
   color: var(--ink);
-}
-
-/* ---------- 动态 ---------- */
-.feed-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.followers {
-  font-size: 13px;
-  color: var(--ink-2);
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--ink);
-  display: inline-block;
-}
-
-.btn-follow-sm {
-  flex: none;
-  height: 34px;
-  padding: 0 18px;
-  border: 1px solid var(--ink-2);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
 }
 
 /* ---------- 底部 tabbar ---------- */
