@@ -2,6 +2,10 @@
 /**
  * Dev launcher: nas-go (port 8000) + nas-web (nginx, port 9527)
  * + note-vue, search-vue, user-vue and audio-vue vite dev servers.
+ *
+ * Dev processes open as tabs in one Windows Terminal window by default;
+ * each tab still has its own console, so Ctrl+C stops only that app.
+ * Set DEV_WINDOW_MODE=windows to fall back to one cmd.exe window per app.
  * Node port of the old run-dev.bat. Usage: node start
  */
 'use strict';
@@ -19,7 +23,7 @@ const NGINX_EXE = process.env.NGINX_EXE ||
   'C:\\Users\\ricky\\AppData\\Local\\Microsoft\\WinGet\\Packages\\nginxinc.nginx_Microsoft.Winget.Source_8wekyb3d8bbwe\\nginx-1.31.8\\nginx.exe';
 
 // Vue apps started alongside the backend, each running `npm run dev` in its own
-// console window. The port is read from the app's vite.config.js so the label
+// tab/window. The port is read from the app's vite.config.js so the label
 // here never drifts from the actual dev server config.
 const VUE_APPS = ['note-vue', 'search-vue', 'user-vue', 'audio-vue'];
 
@@ -51,6 +55,16 @@ function vitePort(appDir) {
   }
 }
 
+// Windows Terminal 的启动器；没装就返回 null，退回原来的多窗口方式。
+function findWindowsTerminal() {
+  try {
+    const out = execFileSync('where', ['wt.exe'], { encoding: 'utf8', windowsHide: true });
+    return out.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || null;
+  } catch {
+    return null;
+  }
+}
+
 if (process.platform !== 'win32') {
   console.error('start.js is Windows-only (it opens the backend in its own console window).');
   process.exit(1);
@@ -62,9 +76,9 @@ if (!fs.existsSync(NGINX_EXE)) {
   process.exit(1);
 }
 
-// Backend: nas-go via air, in its own window (Ctrl+C there to stop).
+// Backend: nas-go via air, in its own console tab/window (Ctrl+C there to stop).
 // air 监视 .go 文件，自动 go build 并重启（配置见 nas-go/.air.toml）；
-// 编译错误和运行日志都在那个窗口里。构建产物写到 nas-go/tmp/。
+// 编译错误和运行日志都在那个 tab/window 里。构建产物写到 nas-go/tmp/。
 const airPath = resolveAir();
 if (!airPath) {
   console.error('[nas-go :8000] air not found, install it first:');
@@ -75,18 +89,27 @@ if (!airPath) {
 
 console.log(`[nas-go :8000] using air: ${airPath}`);
 
-const go = spawn(
-  'cmd.exe',
-  ['/c', 'start', 'nas-go :8000', '/D', NAS_GO_DIR, 'cmd', '/k', airPath, '-c', '.air.toml'],
-  { stdio: 'ignore', windowsHide: false }
-);
+// 要打开的开发进程：nas-go + 已经装好依赖的 Vue 项目。
+// 每个 target 对应一个独立控制台，命令和目录分开存，WT tab 和 cmd 窗口共用。
+const targets = [
+  { title: 'nas-go :8000', dir: NAS_GO_DIR, command: [airPath, '-c', '.air.toml'] },
+];
 
-go.on('error', (err) => {
-  console.error(`[nas-go :8000] failed to open window: ${err.message}`);
-  process.exit(1);
-});
+for (const app of VUE_APPS) {
+  const appDir = path.join(ROOT, app);
 
-console.log('[nas-go :8000] air started in a separate window (rebuilds on .go changes, Ctrl+C there to stop)');
+  if (!fs.existsSync(path.join(appDir, 'node_modules'))) {
+    console.warn(`[${app}] skipped: node_modules missing (run "npm install" in ${app}/)`);
+    continue;
+  }
+
+  const port = vitePort(appDir);
+  targets.push({
+    title: port ? `${app} :${port}` : app,
+    dir: appDir,
+    command: ['npm', 'run', 'dev'],
+  });
+}
 
 // Frontend: nginx (config in nas-web-nginx-dev/) serves nas-web on 9527
 // and proxies /api/ to nas-go on 127.0.0.1:8000. nginx stays in the
@@ -104,28 +127,64 @@ nginx.on('error', (err) => {
 
 nginx.unref();
 
-// Vue apps: note-vue, search-vue, user-vue and audio-vue, one console window each.
-for (const app of VUE_APPS) {
-  const appDir = path.join(ROOT, app);
+// One cmd.exe window per dev process (the old behavior; also the fallback
+// when Windows Terminal is not installed).
+function openSeparateWindows(list) {
+  for (const target of list) {
+    const child = spawn(
+      'cmd.exe',
+      ['/c', 'start', target.title, '/D', target.dir, 'cmd', '/k', ...target.command],
+      { stdio: 'ignore', windowsHide: false }
+    );
 
-  if (!fs.existsSync(path.join(appDir, 'node_modules'))) {
-    console.warn(`[${app}] skipped: node_modules missing (run "npm install" in ${app}/)`);
-    continue;
+    child.on('error', (err) => {
+      console.error(`[${target.title}] failed to open window: ${err.message}`);
+    });
+
+    console.log(`[${target.title}] started in a separate window`);
   }
+}
 
-  const port = vitePort(appDir);
-  const label = port ? `${app} :${port}` : app;
-  const vue = spawn(
-    'cmd.exe',
-    ['/c', 'start', label, '/D', appDir, 'cmd', '/k', 'npm', 'run', 'dev'],
-    { stdio: 'ignore', windowsHide: false }
-  );
+// Put every dev process in its own tab of one Windows Terminal window.
+// If `node start` itself is run inside Windows Terminal, add the tabs to that
+// window (-w 0); otherwise the first new-tab opens a fresh WT window.
+function openWindowsTerminal(wtPath, list) {
+  const args = [];
 
-  vue.on('error', (err) => {
-    console.error(`[${label}] failed to open window: ${err.message}`);
+  if (process.env.WT_SESSION) args.push('-w', '0');
+
+  list.forEach((target, index) => {
+    if (index > 0) args.push(';');
+    args.push(
+      'new-tab',
+      '--title', target.title,
+      '-d', target.dir,
+      'cmd', '/k', ...target.command
+    );
   });
 
-  console.log(`[${label}] npm run dev started in a separate window (Ctrl+C there to stop)`);
+  const wt = spawn(wtPath, args, { stdio: 'ignore', windowsHide: false });
+
+  wt.on('error', (err) => {
+    console.error(`[dev] failed to open Windows Terminal: ${err.message}`);
+    openSeparateWindows(list);
+  });
+
+  wt.unref();
+}
+
+const mode = process.env.DEV_WINDOW_MODE === 'windows' ? 'windows' : 'tabs';
+const wtPath = mode === 'tabs' ? findWindowsTerminal() : null;
+
+if (wtPath) {
+  openWindowsTerminal(wtPath, targets);
+  console.log(`[dev] opening ${targets.length} tabs in Windows Terminal`);
+  console.log('      (set DEV_WINDOW_MODE=windows to use separate windows)');
+} else {
+  if (mode === 'tabs') {
+    console.warn('[dev] Windows Terminal (wt.exe) not found, falling back to separate windows');
+  }
+  openSeparateWindows(targets);
 }
 
 // Give nginx a moment to fail on a bad config or a taken port.
@@ -136,5 +195,5 @@ setTimeout(() => {
   }
   console.log('[nas-web :9527] nginx started: http://localhost:9527');
   console.log('Stop backend and nginx with: node stop');
-  console.log('Stop the vite windows with Ctrl+C in each of them.');
+  console.log('Stop the dev tabs/windows with Ctrl+C in each of them.');
 }, 800);
