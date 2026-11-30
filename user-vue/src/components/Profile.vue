@@ -257,17 +257,15 @@ watch(displayName, (name) => {
 </template>
 
 <style scoped>
-/* 底部有固定 tabbar，给正文让出位置 */
-:global(body) {
-  padding-bottom: calc(58px + env(safe-area-inset-bottom));
-}
-
 /* 手机上就是一整屏宽。上限 640 是给在桌面浏览器里打开时兜底的 */
 .wrap {
   max-width: 640px;
   margin: 0 auto;
   background: var(--bg);
   min-height: 100vh;
+  /* 底部有固定 tabbar，给正文让出它的高度。
+     不写回 body：base.css 的 body padding 简写排在组件样式后面，会把 padding-bottom 盖掉 */
+  padding-bottom: calc(58px + env(safe-area-inset-bottom));
 }
 
 /* ---------- 头图：logo 是横着的，右边超出就裁掉 ---------- */
