@@ -7,8 +7,9 @@ function isUsername(value) {
 
 // 地址栏路径 -> 页面和用户身份。
 //
-// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile、/3/profile/rank、/_me；打包后站点挂在 /user/ 下，
-// 变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile、/user/3/profile/rank、/user/_me。
+// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile、/3/profile/rank、/3/profile/edit、/_me；
+// 打包后站点挂在 /user/ 下，变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile、
+// /user/3/profile/rank、/user/3/profile/edit、/user/_me。
 // 路径上没有身份时退回 ?user_id=，再没有就是 none（根路径什么都不显示）。
 export function parseRoute(pathname = window.location.pathname, search = window.location.search) {
   const segments = pathname.split('/').filter(Boolean)
@@ -32,6 +33,17 @@ export function parseRoute(pathname = window.location.pathname, search = window.
     }
     if (isUsername(who)) {
       return { page: 'rank', userId: 0, userName: who }
+    }
+  }
+
+  // /{id}/profile/edit 和 /{username}/profile/edit：主页底部「修改个人信息」
+  if (segments.length === 3 && prev === 'profile' && last === 'edit') {
+    const who = segments[0]
+    if (/^\d+$/.test(who)) {
+      return { page: 'edit', userId: Number(who), userName: '' }
+    }
+    if (isUsername(who)) {
+      return { page: 'edit', userId: 0, userName: who }
     }
   }
 

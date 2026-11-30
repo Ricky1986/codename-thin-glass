@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useProfileList } from '../composables/useProfileList'
+import { userApi } from '../api/user'
 import { ageTextOf } from '../utils/date'
 import { durationText, spanText } from '../utils/job'
 
@@ -49,6 +50,38 @@ const rankHref = computed(() => {
   }
   const id = (props.user && props.user.id) || props.userId
   return id ? `${import.meta.env.BASE_URL}${id}/profile/rank` : '#'
+})
+
+// 修改个人信息：/{userName|id}/profile/edit，身份写法跟主页一致
+const editHref = computed(() => {
+  if (props.userName) {
+    return `${import.meta.env.BASE_URL}${props.userName}/profile/edit`
+  }
+  const id = (props.user && props.user.id) || props.userId
+  return id ? `${import.meta.env.BASE_URL}${id}/profile/edit` : '#'
+})
+
+// 编辑器只给自己用：看的是别人的主页就把底部入口藏了。
+// 前端只存了 token、没存自己的 id，所以不带参数再问一次 /users/info；
+// 认不出自己是谁时先留着入口（编辑接口反正只改当前登录用户）。
+const meId = ref(0)
+
+watch(() => (props.user && props.user.id) || props.userId, async (id) => {
+  if (!id) return
+
+  try {
+    const res = await userApi.info()
+    if (res && Number(res.code) === 200 && res.data) {
+      meId.value = Number(res.data.id) || 0
+    }
+  } catch (err) {
+    // 认不出自己是谁就先留着
+  }
+}, { immediate: true })
+
+const canEdit = computed(() => {
+  const id = (props.user && props.user.id) || props.userId
+  return !meId.value || !id || meId.value === Number(id)
 })
 
 // 性别：1 男 / 2 女，0（没填）不给这截
@@ -276,13 +309,13 @@ watch(displayName, (name) => {
         </svg>
         我的主页
       </button>
-      <button class="tab" type="button">
+      <a v-if="canEdit" class="tab" :href="editHref">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Z" />
           <path d="M20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.33a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.82-1.84Z" />
         </svg>
         修改个人信息
-      </button>
+      </a>
     </nav>
   </template>
 </template>
@@ -666,6 +699,7 @@ watch(displayName, (name) => {
   color: var(--ink-3);
   font-size: 12px;
   font-family: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 

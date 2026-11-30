@@ -57,3 +57,9 @@ export function post(url, data) {
     body: encodeParams(data),
   })
 }
+
+// 带文件的表单（目前只有头像）。Content-Type 不能自己设：
+// 得让浏览器把 multipart 的 boundary 一起写上，手写的那个后端解不出来。
+export function postForm(url, formData) {
+  return request(url, { method: 'POST', body: formData })
+}

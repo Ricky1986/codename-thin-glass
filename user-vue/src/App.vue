@@ -8,6 +8,7 @@ import LoginGate from './components/LoginGate.vue'
 import User from './components/User.vue'
 import HomePage from './components/HomePage.vue'
 import AudioRank from './components/AudioRank.vue'
+import ProfileEdit from './components/ProfileEdit.vue'
 
 const route = parseRoute()
 
@@ -52,6 +53,12 @@ watch(user, (u) => {
       :user-id="route.userId"
       :user-name="route.userName"
       :error="error"
+    />
+    <ProfileEdit
+      v-else-if="route.page === 'edit'"
+      :user="user"
+      :user-id="route.userId"
+      :user-name="route.userName"
     />
     <User v-else :user="user" :user-name="route.userName" :loading="loading" :error="error" />
   </template>
