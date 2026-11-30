@@ -1,0 +1,42 @@
+<template>
+	<!-- 独立网页容器：仅承载一个 web-view，供外部网址打开 -->
+	<view class="page">
+		<web-view
+			id="screen-webview"
+			v-if="pageUrl.length > 0"
+			class="webview"
+			:src="pageUrl"
+			android-nested-scroll="none"
+		></web-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const pageUrl = ref('')
+
+	onLoad((options: OnLoadOptions) => {
+		const raw = options['url'] as string | null
+		if (raw == null || raw.length === 0) {
+			return
+		}
+		let target = raw
+		try {
+			target = decodeURIComponent(raw)
+		} catch (e) {
+			target = raw
+		}
+		pageUrl.value = target
+	})
+</script>
+
+<style>
+	.page {
+		flex: 1;
+		flex-direction: column;
+		background-color: #000000;
+	}
+
+	.webview {
+		flex: 1;
+	}
+</style>

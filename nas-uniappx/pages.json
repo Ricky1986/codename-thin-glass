@@ -29,6 +29,14 @@
 				"navigationStyle": "custom",
 				"navigationBarTitleText": "首页"
 			}
+		},
+		{
+			"path": "pages/screen/screen",
+			"style": {
+				"navigationStyle": "custom",
+				"disableScroll": true,
+				"navigationBarTitleText": "网页"
+			}
 		}
 	],
 	"globalStyle": {
