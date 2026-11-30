@@ -104,6 +104,8 @@
 					return
 				}
 				emit('modechange', MODE_OPTIONS[index].value)
+				// 切换模式后关闭抽屉，让用户直接看到效果
+				close()
 			}
 		})
 	}
