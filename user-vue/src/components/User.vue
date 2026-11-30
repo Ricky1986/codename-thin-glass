@@ -54,7 +54,7 @@ watch(displayName, (name) => {
   <div v-else-if="error" class="status is-error">{{ error }}</div>
 
   <template v-else>
-    <!-- 头像在左，资料在右，铃铛在角上 -->
+    <!-- 头像在左，资料在右 -->
     <div class="card">
       <div class="head">
         <div class="avatar">
@@ -69,13 +69,6 @@ watch(displayName, (name) => {
           <p class="headline">可类云 业务拓展专员</p>
           <p class="id">ID: {{ idText }}</p>
         </div>
-
-        <button class="bell" type="button" aria-label="通知">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path
-              d="M12 2a6 6 0 0 0-6 6v3.6L4.3 15a1 1 0 0 0 .9 1.5h13.6a1 1 0 0 0 .9-1.5L18 11.6V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 2.8-2H9.2A3 3 0 0 0 12 22Z" />
-          </svg>
-        </button>
       </div>
     </div>
 
@@ -85,16 +78,9 @@ watch(displayName, (name) => {
       <p class="bio">{{ sign }}</p>
     </div>
 
-    <!-- 发消息 / 主页 / 更多 -->
+    <!-- 主页 -->
     <div class="actions">
-      <button class="btn btn-primary" type="button">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M2.5 3.2 21 12 2.5 20.8 5 13l9-1-9-1-2.5-7.8Z" />
-        </svg>
-        发消息
-      </button>
       <a class="btn btn-outline" :href="profileHref">主页</a>
-      <button class="btn btn-more" type="button" aria-label="更多">···</button>
     </div>
   </template>
 </template>
@@ -119,7 +105,7 @@ watch(displayName, (name) => {
   font-weight: 600;
 }
 
-/* ---------- 头像在左，资料在右，铃铛在角上 ---------- */
+/* ---------- 头像在左，资料在右 ---------- */
 .head {
   display: flex;
   align-items: flex-start;
@@ -146,15 +132,6 @@ watch(displayName, (name) => {
   height: 100%;
   object-fit: cover;
   display: block;
-}
-
-.bell {
-  flex: none;
-  border: 0;
-  background: none;
-  padding: 6px;
-  margin: -6px -6px 0 0;
-  color: var(--ink);
 }
 
 /* ---------- 资料 ---------- */
@@ -194,7 +171,7 @@ watch(displayName, (name) => {
   color: var(--ink-2);
 }
 
-/* ---------- 三个按钮 ---------- */
+/* ---------- 主页按钮 ---------- */
 .actions {
   display: flex;
   align-items: center;
@@ -219,28 +196,11 @@ watch(displayName, (name) => {
   text-decoration: none;
 }
 
-.btn-primary {
-  flex: 1;
-  border: 1px solid var(--brand);
-  background: var(--brand);
-  color: #fff;
-}
-
 .btn-outline {
   flex: 1;
   border: 1px solid var(--brand);
   background: transparent;
   color: var(--brand-ink);
-}
-
-.btn-more {
-  flex: none;
-  width: 38px;
-  padding: 0;
-  border: 1px solid var(--ink-2);
-  background: transparent;
-  color: var(--ink);
-  letter-spacing: 1px;
 }
 
 .bio {
