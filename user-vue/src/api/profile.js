@@ -6,4 +6,10 @@ export const profileApi = {
   jobs(userId) {
     return get('/api/profile/jobs', userId ? { user_id: userId } : {})
   },
+  residence(userId) {
+    return get('/api/profile/residence', userId ? { user_id: userId } : {})
+  },
+  education(userId) {
+    return get('/api/profile/education', userId ? { user_id: userId } : {})
+  },
 }

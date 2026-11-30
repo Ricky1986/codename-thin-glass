@@ -8,15 +8,16 @@
   头像、名字、性别、ID、个人简介三块卡片 + 三个操作按钮。路径上是纯数字就按用户 id 查，
   否则按 `vb_user.username` 查。
 - `/{id}/profile` 或 `/{username}/profile` — `nas-web/app/profile.html` 的工程化版本：
-  头图、头像、资料、工作经历、简介、动态和底部 tabbar；从资料页的「主页」按钮进入，
-  按钮沿用访问时是 id 还是用户名。
+  头图、头像、资料、主要工作经历、居住历史、教育经历、简介、动态和底部 tabbar；
+  从资料页的「主页」按钮进入，按钮沿用访问时是 id 还是用户名。
 
 开发时是 `http://localhost:5294/3`、`http://localhost:5294/RickyC`、
 `http://localhost:5294/3/profile`，打包后在 `/user/` 下，前面加 `/user`。
 `/_me` 会先读当前登录用户，再跳到 `/{id}`（打包后是 `/user/{id}`）。
 
 数据走 `/api/users/info`（按 id 或 username 读名字、头像、性别、生日）和
-`/api/profile/jobs`（工作经历，带 `user_id`）；头像走 `/api/avatar/*`，和接口同一条反代。
+`/api/profile/jobs`、`/api/profile/residence`、`/api/profile/education`（主要工作经历、居住历史、教育经历，都带 `user_id`）；
+头像走 `/api/avatar/*`，和接口同一条反代。
 根路径 `/` 什么都不显示，也不发请求；要看某个用户就带上 id 或用户名，或者用 `?user_id=2`。
 
 ## 开发
@@ -45,11 +46,11 @@ src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
 │   ├── user.js          /api/users/info
-│   └── profile.js       /api/profile/jobs
+│   └── profile.js       /api/profile/jobs、/residence、/education
 ├── composables/         状态与业务逻辑
 │   ├── useAuth.js       登录态、向桌面父窗口要 token
 │   ├── useUserProfile.js 拉取用户资料
-│   └── useProfileJobs.js 拉取工作经历
+│   └── useProfileList.js 拉取工作经历 / 居住历史 / 教育经历
 ├── components/          展示组件
 │   ├── User.vue             资料卡（/{id}）
 │   ├── Profile.vue          个人主页（/{id}/profile）

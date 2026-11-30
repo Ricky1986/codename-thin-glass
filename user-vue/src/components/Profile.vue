@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useProfileJobs } from '../composables/useProfileJobs'
+import { useProfileList } from '../composables/useProfileList'
 import { ageTextOf } from '../utils/date'
 import { durationText, spanText } from '../utils/job'
 
@@ -11,13 +11,19 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 
-const { jobs, load: loadJobs } = useProfileJobs()
+const { items: jobs, load: loadJobs } = useProfileList('jobs')
+const { items: residence, load: loadResidence } = useProfileList('residence')
+const { items: education, load: loadEducation } = useProfileList('education')
 
 // 路径上可能只有用户名，工作经历得等 /users/info 回来拿到 id 再读
 const profileUserId = computed(() => (props.user && props.user.id) || props.userId || 0)
 
 watch(profileUserId, (id) => {
-  if (id) loadJobs(id)
+  if (id) {
+    loadJobs(id)
+    loadResidence(id)
+    loadEducation(id)
+  }
 }, { immediate: true })
 
 const displayName = computed(() => ((props.user && props.user.display_name) || '').trim())
@@ -61,6 +67,39 @@ const jobItems = computed(() => jobs.value.map((job) => ({
   duration: durationText(job),
   desc: (job.desc || []).join('、'),
 })))
+
+// 居住历史：「西三旗街道·北京」；只写得出城市的，就只显示城市
+const residenceItems = computed(() => residence.value.map((item) => {
+  // 还住着：勾了「至今」就算；没勾但搬离年份空着的也算
+  // （手写数据时只留了 end_year: null，没补 still_living_here 这个字段）
+  const still = !!item.still_living_here || !item.end_year
+  // 住到哪年：还住着的就算到今年
+  const endYear = still ? new Date().getFullYear() : Number(item.end_year)
+  // 住了多久只按年份相减，两头不加一：2004 - 1986 = 18 年
+  const years = endYear - Number(item.start_year)
+
+  const start = item.start_year ? `${item.start_year} 年 ` : ''
+  const end = still ? '至今' : (item.end_year ? `- ${item.end_year} 年` : '')
+
+  return {
+    place: [item.district, item.city].filter(Boolean).join('·'),
+    span: start + end + (years > 0 ? ` · ${years} 年` : ''),
+  }
+}))
+
+// 教育经历：第一行「软件工程 本科」，只填了学历（高中）时就是「高中」；
+// 年份只填了一头就只显示一头
+const educationItems = computed(() => education.value.map((item) => {
+  const years = []
+  if (item.start_year) years.push(`${item.start_year} 年`)
+  if (item.end_year) years.push(`${item.end_year} 年`)
+
+  return {
+    school: item.school,
+    major: [item.major, item.degree].filter(Boolean).join(' '),
+    years: years.join(' - '),
+  }
+}))
 
 const bioExpanded = ref(false)
 
@@ -125,7 +164,7 @@ watch(displayName, (name) => {
 
       <!-- 工作经历：内容跟 homepage.html 的「主要工作经历」是同一份 -->
       <div class="card">
-        <h2>工作经历 ({{ jobItems.length }})</h2>
+        <h2>主要工作经历 ({{ jobItems.length }})</h2>
         <div>
           <article v-for="(job, index) in jobItems" :key="index" class="job">
             <div class="job-logo job-logo-blank" aria-hidden="true">{{ job.initial }}</div>
@@ -138,6 +177,29 @@ watch(displayName, (name) => {
               <p class="job-loc">中国 北京市</p>
               <p class="job-desc">{{ job.desc }}</p>
             </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- 居住历史：内容跟 homepage.html 的「居住历史」是同一份 -->
+      <div class="card">
+        <h2>居住历史</h2>
+        <div>
+          <article v-for="(item, index) in residenceItems" :key="index" class="entry">
+            <p class="entry-title">{{ item.place }}</p>
+            <p class="entry-sub">{{ item.span }}</p>
+          </article>
+        </div>
+      </div>
+
+      <!-- 教育经历：内容跟 homepage.html 的「教育经历」是同一份 -->
+      <div class="card">
+        <h2>教育经历</h2>
+        <div>
+          <article v-for="(item, index) in educationItems" :key="index" class="entry">
+            <p class="entry-title">{{ item.school }}</p>
+            <p v-if="item.major" class="entry-sub">{{ item.major }}</p>
+            <p v-if="item.years" class="entry-sub">{{ item.years }}</p>
           </article>
         </div>
       </div>
@@ -528,6 +590,30 @@ watch(displayName, (name) => {
   color: var(--ink-3);
   font-size: 20px;
   font-weight: 600;
+}
+
+/* ---------- 居住历史 / 教育经历 ---------- */
+/* 跟 homepage.html 的 .entry 一样：一条一条往下排，最后一条不留底空 */
+.entry {
+  margin-bottom: 20px;
+}
+
+.entry:last-child {
+  margin-bottom: 0;
+}
+
+.entry-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.entry-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
 }
 
 /* ---------- 热门技能那张卡 ---------- */
