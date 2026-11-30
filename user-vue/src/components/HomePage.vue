@@ -42,6 +42,15 @@ const backHref = computed(() => {
     : '#'
 })
 
+// 听歌排行子页：/{userName|id}/profile/rank，身份写法跟主页一致
+const rankHref = computed(() => {
+  if (props.userName) {
+    return `${import.meta.env.BASE_URL}${props.userName}/profile/rank`
+  }
+  const id = (props.user && props.user.id) || props.userId
+  return id ? `${import.meta.env.BASE_URL}${id}/profile/rank` : '#'
+})
+
 // 性别：1 男 / 2 女，0（没填）不给这截
 const sexText = computed(() => {
   const sex = Number(props.user && props.user.sex)
@@ -158,11 +167,6 @@ watch(displayName, (name) => {
         <p class="conn">500+ 好友</p>
       </div>
 
-      <!-- 更多 -->
-      <div class="actions">
-        <button class="btn btn-more" type="button" aria-label="更多">···</button>
-      </div>
-
       <!-- 动态 / 资料 切换 -->
       <div class="section-tabs" role="tablist">
         <button class="section-tab" :class="{ active: activeTab === 'posts' }" type="button" role="tab"
@@ -200,7 +204,7 @@ watch(displayName, (name) => {
                 <span class="like-sub">0 个</span>
               </span>
             </div>
-            <div class="like-row">
+            <a class="like-row" :href="rankHref">
               <span class="like-icon">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
                   stroke-linecap="round" aria-hidden="true">
@@ -208,10 +212,10 @@ watch(displayName, (name) => {
                 </svg>
               </span>
               <span class="like-body">
-                <span class="like-title">听歌排行</span>
+                <span class="like-title">经常听</span>
                 <span class="like-sub">累计听歌 20 首</span>
               </span>
-            </div>
+            </a>
           </div>
         </div>
       </div>
@@ -456,41 +460,11 @@ watch(displayName, (name) => {
   color: var(--ink-2);
 }
 
-/* ---------- 更多按钮 ---------- */
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 18px;
-}
-
-.btn {
-  height: 38px;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.btn-more {
-  flex: none;
-  width: 38px;
-  padding: 0;
-  border: 1px solid var(--ink-2);
-  background: transparent;
-  color: var(--ink);
-  letter-spacing: 1px;
-}
-
 /* ---------- 动态 / 资料 切换 ---------- */
 .section-tabs {
   display: flex;
-  padding: 0 16px;
+  /* 上面原来有「更多」按钮占着 18px，按钮去掉后补回这段空 */
+  padding: 8px 16px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -630,6 +604,8 @@ watch(displayName, (name) => {
   align-items: center;
   gap: 12px;
   padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
 }
 
 .like-icon {

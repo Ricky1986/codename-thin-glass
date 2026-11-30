@@ -7,8 +7,8 @@ function isUsername(value) {
 
 // 地址栏路径 -> 页面和用户身份。
 //
-// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile、/_me；打包后站点挂在 /user/ 下，
-// 变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile、/user/_me。
+// 开发时是 /3、/RickyC、/3/profile、/RickyC/profile、/3/profile/rank、/_me；打包后站点挂在 /user/ 下，
+// 变成 /user/3、/user/RickyC、/user/3/profile、/user/RickyC/profile、/user/3/profile/rank、/user/_me。
 // 路径上没有身份时退回 ?user_id=，再没有就是 none（根路径什么都不显示）。
 export function parseRoute(pathname = window.location.pathname, search = window.location.search) {
   const segments = pathname.split('/').filter(Boolean)
@@ -22,6 +22,17 @@ export function parseRoute(pathname = window.location.pathname, search = window.
   // /_me：交给 App 拿到当前登录用户的 id 后再跳到 /{id}
   if (segments.length === 1 && last === '_me') {
     return { page: 'me', userId: 0, userName: '' }
+  }
+
+  // /{id}/profile/rank 和 /{username}/profile/rank：主页「喜欢」里的听歌排行子页
+  if (segments.length === 3 && prev === 'profile' && last === 'rank') {
+    const who = segments[0]
+    if (/^\d+$/.test(who)) {
+      return { page: 'rank', userId: Number(who), userName: '' }
+    }
+    if (isUsername(who)) {
+      return { page: 'rank', userId: 0, userName: who }
+    }
   }
 
   // /{id}/profile 和 /{username}/profile：主页按钮沿用访问时那一种写法

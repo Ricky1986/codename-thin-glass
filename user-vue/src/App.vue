@@ -7,6 +7,7 @@ import { parseRoute } from './utils/route'
 import LoginGate from './components/LoginGate.vue'
 import User from './components/User.vue'
 import HomePage from './components/HomePage.vue'
+import AudioRank from './components/AudioRank.vue'
 
 const route = parseRoute()
 
@@ -40,6 +41,13 @@ watch(user, (u) => {
     </div>
     <HomePage
       v-else-if="route.page === 'profile'"
+      :user="user"
+      :user-id="route.userId"
+      :user-name="route.userName"
+      :error="error"
+    />
+    <AudioRank
+      v-else-if="route.page === 'rank'"
       :user="user"
       :user-id="route.userId"
       :user-name="route.userName"
