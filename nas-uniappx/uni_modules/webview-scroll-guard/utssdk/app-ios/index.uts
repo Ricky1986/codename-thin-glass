@@ -1,0 +1,3 @@
+export function installScrollTopDecoy(): boolean {
+	return false
+}

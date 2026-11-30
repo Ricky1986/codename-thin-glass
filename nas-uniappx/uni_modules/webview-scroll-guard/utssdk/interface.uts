@@ -1,0 +1,11 @@
+/**
+ * 在当前页面安装“状态栏回顶诱饵”。
+ *
+ * HyperOS / MIUI 的“点击状态栏回到顶部”会遍历当前窗口的可滚动 View，
+ * 找到类名包含 WebView 的 View 后通过 loadUrl("javascript:window.scrollTo(0,0);") 触发回顶，
+ * 这会让 uni-app x 的 web-view 重载（白屏/报错）。本方法在页面容器最前面插入两个
+ * 不可见的原生 ScrollView，使系统的遍历提前命中它们并停止，不再操作 web-view。
+ *
+ * @returns 是否已安装（或此前已安装）
+ */
+export function installScrollTopDecoy(): boolean

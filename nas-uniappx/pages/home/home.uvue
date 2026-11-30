@@ -82,6 +82,7 @@
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import { getShowBottomBar, getHomeUrl, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
+	import { installScrollTopDecoy } from '@/uni_modules/webview-scroll-guard'
 
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化，仅用于判断当前页面
@@ -671,6 +672,13 @@
 			pageTitle.value = getHostName(target)
 		}
 		refreshTitle()
+	})
+
+	onReady(() => {
+		// 安装 HyperOS「点击状态栏回到顶部」诱饵：
+		// 系统会把 scrollToTop 发给可滚动 View，并对 web-view 执行 loadUrl 造成页面重载，
+		// 这里在页面容器最前面插入两个不可见的原生 ScrollView 承接该事件
+		installScrollTopDecoy()
 	})
 
 	// 从设置页返回时重新读取，确保底部地址栏显隐与显示模式与设置一致

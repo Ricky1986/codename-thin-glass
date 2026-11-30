@@ -1,0 +1,9 @@
+import { ScrollTopDecoy } from 'uts.sdk.modules.webviewScrollGuard'
+
+export function installScrollTopDecoy(): boolean {
+	const activity = UTSAndroid.getUniActivity()
+	if (activity == null) {
+		return false
+	}
+	return ScrollTopDecoy.install(activity)
+}

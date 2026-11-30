@@ -1,0 +1,22 @@
+{
+	"id": "webview-scroll-guard",
+	"displayName": "WebView 回顶守护",
+	"version": "1.0.0",
+	"description": "规避 HyperOS 点击状态栏回到顶部时系统对 web-view 调用 loadUrl 导致页面重载",
+	"keywords": [
+		"webview",
+		"scroll",
+		"miui",
+		"hyperos"
+	],
+	"dcloudext": {
+		"type": "uts"
+	},
+	"uni_modules": {
+		"dependencies": [],
+		"encrypt": [],
+		"platforms": {
+			"cloud": {}
+		}
+	}
+}
