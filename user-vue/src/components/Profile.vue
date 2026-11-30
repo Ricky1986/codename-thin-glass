@@ -7,6 +7,7 @@ import { durationText, spanText } from '../utils/job'
 const props = defineProps({
   user: { type: Object, default: null },
   userId: { type: Number, default: 0 },
+  userName: { type: String, default: '' },
   error: { type: String, default: '' },
 })
 
@@ -23,6 +24,17 @@ const displayName = computed(() => ((props.user && props.user.display_name) || '
 
 // 空（没传过）就用 0.jpg
 const avatarSrc = computed(() => `/api/avatar/${(props.user && props.user.avatar) || '0.jpg'}`)
+
+// 返回这个用户的资料卡（User.vue），沿用访问时的写法：
+// /ricky/profile -> /ricky，/3/profile -> /3。打包后在 /user/ 下同理。
+const backHref = computed(() => {
+  if (props.userName) {
+    return `${import.meta.env.BASE_URL}${props.userName}`
+  }
+  return props.user && props.user.id
+    ? `${import.meta.env.BASE_URL}${props.user.id}`
+    : '#'
+})
 
 // 性别：1 男 / 2 女，0（没填）不给这截
 const sexText = computed(() => {
@@ -65,6 +77,13 @@ watch(displayName, (name) => {
 
       <!-- 头图：公司 logo。真实素材应该换成一张 img，这里用字拼了个近似的 -->
       <div class="banner">
+        <!-- 左上角返回资料卡 -->
+        <a class="back" :href="backHref" aria-label="返回">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 5 8 12l7 7" />
+          </svg>
+        </a>
         <div class="logo">
           <span class="logo-mark"><span class="k">K</span><span class="b">B</span></span>
           <span class="logo-bar"></span>
@@ -99,21 +118,8 @@ watch(displayName, (name) => {
         <p class="conn">500+ 好友</p>
       </div>
 
-      <!-- 发消息 / 关注 / 更多 -->
+      <!-- 更多 -->
       <div class="actions">
-        <button class="btn btn-primary" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M2.5 3.2 21 12 2.5 20.8 5 13l9-1-9-1-2.5-7.8Z" />
-          </svg>
-          发消息
-        </button>
-        <button class="btn btn-outline" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-            stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          关注
-        </button>
         <button class="btn btn-more" type="button" aria-label="更多">···</button>
       </div>
 
@@ -228,9 +234,30 @@ watch(displayName, (name) => {
   border-bottom: 1px solid var(--line);
 }
 
+/* ---------- 左上角返回 ---------- */
+.back {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.back:active {
+  background: var(--line);
+}
+
 .logo {
   position: absolute;
-  left: 12px;
+  left: 56px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -359,7 +386,7 @@ watch(displayName, (name) => {
   color: var(--ink-2);
 }
 
-/* ---------- 三个按钮 ---------- */
+/* ---------- 更多按钮 ---------- */
 .actions {
   display: flex;
   align-items: center;
@@ -378,20 +405,6 @@ watch(displayName, (name) => {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-}
-
-.btn-primary {
-  flex: 1;
-  border: 1px solid var(--brand);
-  background: var(--brand);
-  color: #fff;
-}
-
-.btn-outline {
-  flex: 1;
-  border: 1px solid var(--brand);
-  background: transparent;
-  color: var(--brand-ink);
 }
 
 .btn-more {

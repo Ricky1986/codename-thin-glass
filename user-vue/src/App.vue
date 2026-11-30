@@ -42,6 +42,7 @@ watch(user, (u) => {
       v-else-if="route.page === 'profile'"
       :user="user"
       :user-id="route.userId"
+      :user-name="route.userName"
       :error="error"
     />
     <User v-else :user="user" :user-name="route.userName" :loading="loading" :error="error" />
