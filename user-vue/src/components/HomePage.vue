@@ -197,7 +197,6 @@ watch(displayName, (name) => {
           <span class="tag">北京城市学院</span>
           <span class="tag">获赞: 222</span>
         </div>
-        <p class="conn">500+ 好友</p>
       </div>
 
       <!-- 动态 / 资料 切换 -->
@@ -484,13 +483,6 @@ watch(displayName, (name) => {
   color: var(--ink-2);
   font-size: 12px;
   line-height: 18px;
-}
-
-.conn {
-  margin: 8px 0 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-2);
 }
 
 /* ---------- 动态 / 资料 切换 ---------- */
