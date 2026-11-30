@@ -4,31 +4,28 @@ package uts.sdk.modules.webviewScrollGuard
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Rect
 import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 
 /**
- * 在页面内容容器最前面插入两个不可见的小 ViewGroup，
- * 让 HyperOS / MIUI 的“点击状态栏回到顶部”遍历提前命中并停止，
- * 避免系统对 web-view 反射调用 loadUrl 导致页面重载白屏。
+ * 在页面内容容器最前面插入两个不可见 ViewGroup，让 HyperOS / MIUI 的
+ * “点击状态栏回到顶部”遍历提前命中并停止，避免系统对 web-view 反射调用
+ * loadUrl("javascript:...") 导致页面重载白屏。
  *
- * 诱饵不依赖真实滚动：直接覆写滚动相关的判定方法，始终表现为“可向上滚动”。
+ * 系统判定“可滚动 View”的条件（MIUI 反编译结果）：
+ * 1. 是 ViewGroup，且 computeVerticalScrollRange() > 0；
+ * 2. getGlobalVisibleRect 可见，且高度 >= 屏幕高度 / 3（否则视为不可见）；
+ * 3. canScrollVertically(-1) 或 computeVerticalScrollOffset() > 0；
+ * 并且收集到 2 个可滚动 View 后立即停止遍历。
  */
 object ScrollTopDecoy {
 
     private const val TAG = "ScrollTopDecoy"
     private const val DECOY_TAG = "scroll_top_decoy"
-    private const val DP_SIZE = 4
+    private const val DECOY_WIDTH_DP = 4
 
-    /**
-     * 安装诱饵。
-     *
-     * @param activity 目标 Activity
-     * @return true 表示已安装或此前已安装；false 表示安装失败（不影响页面）
-     */
     fun install(activity: Activity): Boolean {
         return try {
             if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -53,41 +50,21 @@ object ScrollTopDecoy {
         return try {
             val decorView = activity.window?.decorView ?: return false
             val content = decorView.findViewById<ViewGroup>(android.R.id.content) ?: return false
-            Log.d(TAG, "install: content=$content childCount=${content.childCount} class=${content.javaClass.name}")
 
             if (hasDecoy(content)) {
-                Log.d(TAG, "install: decoy already exists")
                 return true
             }
 
             val metrics = activity.resources.displayMetrics
-            val density = metrics.density
-            // 系统的 isViewOnScreen 要求 View 高度 >= 屏幕高度 / 3，否则判定为不可见
-            val widthPx = dpToPx(DP_SIZE, density)
+            val widthPx = dpToPx(DECOY_WIDTH_DP, metrics.density)
+            // 系统要求可见高度 >= 屏幕高度 / 3，否则判定为不可见
             val heightPx = metrics.heightPixels / 2
 
-            // 插入 index 0、index 1，确保位于页面前
-            content.addView(ScrollDecoyView(activity), 0, createParams(widthPx, heightPx))
+            // 插入 index 0、index 1，确保它们位于页面内容之前
+            content.addView(ScrollDecoyView(activity), 0, ViewGroup.LayoutParams(widthPx, heightPx))
             val secondIndex = if (content.childCount > 1) 1 else 0
-            content.addView(ScrollDecoyView(activity), secondIndex, createParams(widthPx, heightPx))
+            content.addView(ScrollDecoyView(activity), secondIndex, ViewGroup.LayoutParams(widthPx, heightPx))
 
-            Log.d(TAG, "install: decoys added, childCount=${content.childCount}")
-
-            // 下一帧打印诱饵状态，便于验证系统的可滚动判定
-            content.post {
-                for (i in 0 until content.childCount) {
-                    val child = content.getChildAt(i)
-                    if (child is ScrollDecoyView) {
-                        val rect = Rect()
-                        val visible = child.getGlobalVisibleRect(rect)
-                        Log.d(
-                            TAG,
-                            "decoy state: index=$i visible=$visible rect=$rect " +
-                                "size=${child.width}x${child.height} attached=${child.isAttachedToWindow}"
-                        )
-                    }
-                }
-            }
             true
         } catch (t: Throwable) {
             Log.e(TAG, "installInternal failed", t)
@@ -104,17 +81,13 @@ object ScrollTopDecoy {
         return false
     }
 
-    private fun createParams(widthPx: Int, heightPx: Int): ViewGroup.LayoutParams {
-        return ViewGroup.LayoutParams(widthPx, heightPx)
-    }
-
     private fun dpToPx(dp: Int, density: Float): Int {
         val px = (dp * density + 0.5f).toInt()
         return if (px < 4) 4 else px
     }
 
     /**
-     * 极小的透明 ViewGroup 诱饵：始终表现为“可向上滚动”，供系统回顶逻辑命中。
+     * 透明 ViewGroup 诱饵：始终表现为“可向上滚动”，供系统回顶逻辑命中。
      */
     private class ScrollDecoyView(context: Context) : ViewGroup(context) {
 
@@ -130,29 +103,10 @@ object ScrollTopDecoy {
             // 没有子 View，不需要布局
         }
 
-        override fun onAttachedToWindow() {
-            super.onAttachedToWindow()
-            Log.d(TAG, "decoy attached")
-        }
+        public override fun computeVerticalScrollRange(): Int = 100
 
-        override fun onDetachedFromWindow() {
-            super.onDetachedFromWindow()
-            Log.d(TAG, "decoy detached")
-        }
+        public override fun computeVerticalScrollOffset(): Int = 50
 
-        public override fun computeVerticalScrollRange(): Int {
-            Log.d(TAG, "decoy computeVerticalScrollRange called")
-            return 100
-        }
-
-        public override fun computeVerticalScrollOffset(): Int {
-            Log.d(TAG, "decoy computeVerticalScrollOffset called")
-            return 50
-        }
-
-        public override fun canScrollVertically(direction: Int): Boolean {
-            Log.d(TAG, "decoy canScrollVertically called direction=$direction")
-            return true
-        }
+        public override fun canScrollVertically(direction: Int): Boolean = true
     }
 }
