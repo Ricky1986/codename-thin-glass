@@ -80,9 +80,15 @@
 		statusBarHeight.value = info.statusBarHeight
 	})
 
-	// 点击网格项：带地址的项跳转到对应原生页面
+	// 点击网格项：内置路由跳转原生页面，外部网址交给 webview 页面加载
 	function onSelect(url: string) {
 		if (url.length === 0) {
+			return
+		}
+		if (url.startsWith('http://') || url.startsWith('https://')) {
+			uni.navigateTo({
+				url: '/pages/home/home?url=' + encodeURIComponent(url)
+			})
 			return
 		}
 		uni.navigateTo({
