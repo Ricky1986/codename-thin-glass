@@ -101,9 +101,7 @@ const educationItems = computed(() => education.value.map((item) => {
   }
 }))
 
-const bioExpanded = ref(false)
-
-// 上面的两个 tab：动态（个人简介）/ 资料（工作、居住、教育）
+// 上面的两个 tab：动态（喜欢）/ 资料（工作、居住、教育）
 const activeTab = ref('posts')
 
 watch(displayName, (name) => {
@@ -173,35 +171,48 @@ watch(displayName, (name) => {
           :aria-selected="activeTab === 'info'" @click="activeTab = 'info'">资料</button>
       </div>
 
-      <!-- 动态：个人简介 -->
+      <!-- 动态 -->
       <div v-show="activeTab === 'posts'">
+        <!-- 喜欢：版式照桌面 like.png，每行「图标 + 标题 + 副标题」 -->
         <div class="card">
-          <h2>个人简介</h2>
-          <p class="bio" :class="{ expanded: bioExpanded }">
-            Kingbo shareholder, "API + Industry Solutions," a one-stop solution provider for the pharmaceutical
-            industry, specializing in API + Pharmaceutical Equipment + Engineering Services + Medical Devices +
-            Technology Transfer<span class="ellipsis">...</span><span class="more-text">, serving clients across
-            China, Europe and Southeast Asia. We help partners move from lab-scale process to commercial
-            production, covering route development, equipment supply, plant engineering and regulatory
-            documentation.</span><button class="toggle" type="button" @click="bioExpanded = !bioExpanded">{{ bioExpanded ? '收起' : '更多' }}</button>
-          </p>
-
-          <!-- 热门技能 -->
-          <a class="skill-card" href="#">
-            <svg class="skill-card-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 3h10l4 5-9 13L3 8l4-5Z" />
-              <path d="M3 8h18M9.5 3 8 8l4 13M14.5 3 16 8l-4 13" />
-            </svg>
-            <span class="skill-card-body">
-              <span class="skill-card-title">热门技能</span>
-              <span class="skill-card-sub">企业管理 · 项目管理 · 心理咨询 · 国际市场营销</span>
-            </span>
-            <svg class="skill-card-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </a>
+          <h2>喜欢</h2>
+          <div class="likes">
+            <div class="like-row">
+              <span class="like-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </span>
+              <span class="like-body">
+                <span class="like-title">喜欢的音频</span>
+                <span class="like-sub">0 首</span>
+              </span>
+            </div>
+            <div class="like-row">
+              <span class="like-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5v14l11-7L8 5z" />
+                </svg>
+              </span>
+              <span class="like-body">
+                <span class="like-title">喜欢的视频</span>
+                <span class="like-sub">0 个</span>
+              </span>
+            </div>
+            <div class="like-row">
+              <span class="like-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                  stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 14v5M12 9v10M18 4v15" />
+                </svg>
+              </span>
+              <span class="like-body">
+                <span class="like-title">听歌排行</span>
+                <span class="like-sub">累计听歌 20 首</span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -514,38 +525,6 @@ watch(displayName, (name) => {
   font-weight: 600;
 }
 
-.bio {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-/* 「更多」展开前把后面的行裁掉 */
-.bio .more-text {
-  display: none;
-}
-
-.bio.expanded .more-text {
-  display: inline;
-}
-
-.bio:not(.expanded) .ellipsis {
-  display: inline;
-}
-
-.bio.expanded .ellipsis {
-  display: none;
-}
-
-.toggle {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-
 /* ---------- 工作经历 ---------- */
 /* 这整段是从 jobs-card.html 搬的。那边公司 logo 叫 .logo，跟本页头图那个重名，
    这里统一改成 .job-logo*，其余类名和值都没动 */
@@ -639,43 +618,48 @@ watch(displayName, (name) => {
   color: var(--ink-2);
 }
 
-/* ---------- 热门技能那张卡 ---------- */
-.skill-card {
+/* ---------- 喜欢：照 like.png 的深灰面板 + 圆角图标块 ---------- */
+.likes {
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: #1c1c1e;
+}
+
+.like-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  text-decoration: none;
-  color: inherit;
+  padding: 10px 0;
 }
 
-.skill-card-icon {
+.like-icon {
   flex: none;
-  color: var(--ink-2);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  background: #2b2b2e;
+  color: #d6d6da;
 }
 
-.skill-card-body {
-  flex: 1;
+.like-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
-.skill-card-title {
+.like-title {
   font-size: 16px;
   font-weight: 600;
+  line-height: 20px;
 }
 
-.skill-card-sub {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-
-.skill-card-arrow {
-  flex: none;
-  color: var(--ink);
+.like-sub {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 17px;
 }
 
 /* ---------- 底部 tabbar ---------- */
