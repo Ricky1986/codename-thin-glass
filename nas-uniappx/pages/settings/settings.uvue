@@ -8,17 +8,6 @@
 		</view>
 
 		<view class="content">
-			<text class="group-title">常规</text>
-			<view class="card">
-				<view class="row">
-					<view class="row-main">
-						<text class="row-title">显示底部地址栏</text>
-						<text class="row-sub">浏览器页底部地址栏的显示开关</text>
-					</view>
-					<switch :checked="showBottomBar" @change="onBottomBarChange"></switch>
-				</view>
-			</view>
-
 			<text class="group-title">浏览器</text>
 			<view class="card">
 				<view class="row-col">
@@ -49,37 +38,6 @@
 				</view>
 			</view>
 
-			<view class="card">
-				<view class="row-col">
-					<view class="row-main">
-						<text class="row-title">显示模式</text>
-						<text class="row-sub">浏览器页标题栏与全屏留白的显示方式</text>
-					</view>
-					<view class="mode-list">
-						<view class="mode-item" @click="onSelectModeBar">
-							<text class="mode-text">顶栏模式1</text>
-							<text v-if="isModeBar" class="mode-check">✓</text>
-						</view>
-						<view class="mode-item" @click="onSelectModeBar2">
-							<text class="mode-text">顶栏模式2</text>
-							<text v-if="isModeBar2" class="mode-check">✓</text>
-						</view>
-						<view class="mode-item" @click="onSelectModeFullscreen1">
-							<text class="mode-text">全屏模式1</text>
-							<text v-if="isModeFullscreen1" class="mode-check">✓</text>
-						</view>
-						<view class="mode-item" @click="onSelectModeFullscreen2">
-							<text class="mode-text">全屏模式2</text>
-							<text v-if="isModeFullscreen2" class="mode-check">✓</text>
-						</view>
-						<view class="mode-item" @click="onSelectModeFullscreen3">
-							<text class="mode-text">全屏模式3</text>
-							<text v-if="isModeFullscreen3" class="mode-check">✓</text>
-						</view>
-					</view>
-				</view>
-			</view>
-
 			<view class="action-btn" @click="onReloadConfig">
 				<text class="action-btn-text">重载配置</text>
 			</view>
@@ -94,19 +52,7 @@
 	import { nextTick } from 'vue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
-	import {
-		getShowBottomBar,
-		setShowBottomBar,
-		getCustomHomeUrl,
-		setHomeUrl,
-		getWebMode,
-		setWebMode,
-		WEB_MODE_BAR,
-		WEB_MODE_BAR_2,
-		WEB_MODE_FULLSCREEN_1,
-		WEB_MODE_FULLSCREEN_2,
-		WEB_MODE_FULLSCREEN_3
-	} from '@/utils/storage'
+	import { getCustomHomeUrl, setHomeUrl } from '@/utils/storage'
 
 	// 主页地址选择项
 	const HOME_MODE_DEFAULT = 'default'
@@ -115,28 +61,18 @@
 	const RELOAD_HOME_URL = 'http://josephbee.cn'
 
 	const statusBarHeight = ref(0)
-	// 是否显示浏览器页底部地址栏
-	const showBottomBar = ref(getShowBottomBar())
 	// 已保存的自定义主页地址，空串表示使用默认主页
 	const savedHomeUrl = ref(getCustomHomeUrl())
 	// 主页地址选择：默认主页 / 设置自定义地址
 	const homeMode = ref<string>(savedHomeUrl.value.length > 0 ? HOME_MODE_CUSTOM : HOME_MODE_DEFAULT)
 	// 主页地址输入框内容（空串时展示“设置自定义地址”占位）
 	const homeUrlInput = ref(savedHomeUrl.value)
-	// 浏览器页显示模式
-	const webMode = ref(getWebMode())
 	// 内建帮助抽屉显隐
 	const helpVisible = ref(false)
 	// 帮助抽屉是否正在关闭（离场动画中）
 	const helpClosing = ref(false)
 	// 关闭动画结束后是否需要重新打开（用于快速连点）
 	const helpReopen = ref(false)
-
-	const isModeBar = computed((): boolean => webMode.value === WEB_MODE_BAR)
-	const isModeBar2 = computed((): boolean => webMode.value === WEB_MODE_BAR_2)
-	const isModeFullscreen1 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_1)
-	const isModeFullscreen2 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_2)
-	const isModeFullscreen3 = computed((): boolean => webMode.value === WEB_MODE_FULLSCREEN_3)
 
 	const isHomeDefault = computed((): boolean => homeMode.value === HOME_MODE_DEFAULT)
 	const isHomeCustom = computed((): boolean => homeMode.value === HOME_MODE_CUSTOM)
@@ -152,7 +88,6 @@
 		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
 		// 重新读取存储，确保展示最新值
 		applyHomeState()
-		webMode.value = getWebMode()
 	})
 
 	function goBack() {
@@ -187,46 +122,6 @@
 				helpVisible.value = true
 			})
 		}
-	}
-
-	// 切换浏览器页底部地址栏显示
-	function onBottomBarChange(event: UniSwitchChangeEvent) {
-		const value = event.detail.value
-		showBottomBar.value = value
-		setShowBottomBar(value)
-	}
-
-	// 切换浏览器页显示模式并持久化
-	function onModeSelect(mode: string) {
-		if (webMode.value === mode) {
-			return
-		}
-		webMode.value = mode
-		setWebMode(mode)
-		uni.showToast({
-			title: '显示模式已保存',
-			icon: 'none'
-		})
-	}
-
-	function onSelectModeBar() {
-		onModeSelect(WEB_MODE_BAR)
-	}
-
-	function onSelectModeBar2() {
-		onModeSelect(WEB_MODE_BAR_2)
-	}
-
-	function onSelectModeFullscreen1() {
-		onModeSelect(WEB_MODE_FULLSCREEN_1)
-	}
-
-	function onSelectModeFullscreen2() {
-		onModeSelect(WEB_MODE_FULLSCREEN_2)
-	}
-
-	function onSelectModeFullscreen3() {
-		onModeSelect(WEB_MODE_FULLSCREEN_3)
 	}
 
 	// 规范化主页地址：内置地址原样保留，普通网址没写协议时补 https
@@ -368,13 +263,6 @@
 		background-color: #1c1c1e;
 		border: 1px solid #2c2c2e;
 		border-radius: 12px;
-	}
-
-	.row {
-		flex-direction: row;
-		align-items: center;
-		padding-top: 14px;
-		padding-bottom: 14px;
 	}
 
 	.row-main {

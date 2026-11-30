@@ -16,6 +16,7 @@
 			</view>
 			<scroll-view class="drawer-body" direction="vertical">
 				<view class="drawer-body-inner">
+					<text v-if="showBrowserTools" class="section-title">本页设置</text>
 					<view v-if="showBrowserTools" class="mode-row">
 						<view class="mode-item" @click="onSwitchMode">
 							<view class="mode-icon">
@@ -33,6 +34,7 @@
 							<text class="mode-title">显示地址栏</text>
 						</view>
 					</view>
+					<text class="section-title">常用功能</text>
 					<app-grid @select="onSelect"></app-grid>
 					<text class="footer">行车走路，注意安全</text>
 				</view>
@@ -103,11 +105,11 @@
 		}
 	})
 
-	// 抽屉高度取屏幕高度的 25%，留出上方可见区域；含「切换模式」时再加高一行，避免内容溢出需滚动
+	// 抽屉高度取屏幕高度的 25%，留出上方可见区域；含浏览器页设置时再加高（分组名 + 图标行），避免内容溢出需滚动
 	function ensureHeight() {
 		if (height.value === 0) {
 			const base = Math.round(uni.getWindowInfo().windowHeight * 0.25)
-			height.value = showBrowserTools.value ? base + 100 : base
+			height.value = showBrowserTools.value ? base + 160 : base
 		}
 	}
 
@@ -197,6 +199,13 @@
 		padding-left: 14px;
 		padding-right: 10px;
 		background-color: #000000;
+	}
+
+	.section-title {
+		padding-left: 16px;
+		padding-top: 10px;
+		font-size: 13px;
+		color: #8e8e93;
 	}
 
 	.mode-row {
