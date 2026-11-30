@@ -103,6 +103,9 @@ const educationItems = computed(() => education.value.map((item) => {
 
 const bioExpanded = ref(false)
 
+// 上面的两个 tab：动态（个人简介）/ 资料（工作、居住、教育）
+const activeTab = ref('posts')
+
 watch(displayName, (name) => {
   if (name) document.title = name
 }, { immediate: true })
@@ -162,76 +165,89 @@ watch(displayName, (name) => {
         <button class="btn btn-more" type="button" aria-label="更多">···</button>
       </div>
 
-      <!-- 工作经历：内容跟 homepage.html 的「主要工作经历」是同一份 -->
-      <div class="card">
-        <h2>主要工作经历 ({{ jobItems.length }})</h2>
-        <div>
-          <article v-for="(job, index) in jobItems" :key="index" class="job">
-            <div class="job-logo job-logo-blank" aria-hidden="true">{{ job.initial }}</div>
-            <div class="job-body">
-              <h3 class="job-title">{{ job.title }}</h3>
-              <p class="job-org">{{ job.company }}</p>
-              <p class="job-meta">
-                {{ job.span }}<template v-if="job.duration"> · {{ job.duration }}</template>
-              </p>
-              <p class="job-loc">中国 北京市</p>
-              <p class="job-desc">{{ job.desc }}</p>
-            </div>
-          </article>
+      <!-- 动态 / 资料 切换 -->
+      <div class="section-tabs" role="tablist">
+        <button class="section-tab" :class="{ active: activeTab === 'posts' }" type="button" role="tab"
+          :aria-selected="activeTab === 'posts'" @click="activeTab = 'posts'">动态</button>
+        <button class="section-tab" :class="{ active: activeTab === 'info' }" type="button" role="tab"
+          :aria-selected="activeTab === 'info'" @click="activeTab = 'info'">资料</button>
+      </div>
+
+      <!-- 动态：个人简介 -->
+      <div v-show="activeTab === 'posts'">
+        <div class="card">
+          <h2>个人简介</h2>
+          <p class="bio" :class="{ expanded: bioExpanded }">
+            Kingbo shareholder, "API + Industry Solutions," a one-stop solution provider for the pharmaceutical
+            industry, specializing in API + Pharmaceutical Equipment + Engineering Services + Medical Devices +
+            Technology Transfer<span class="ellipsis">...</span><span class="more-text">, serving clients across
+            China, Europe and Southeast Asia. We help partners move from lab-scale process to commercial
+            production, covering route development, equipment supply, plant engineering and regulatory
+            documentation.</span><button class="toggle" type="button" @click="bioExpanded = !bioExpanded">{{ bioExpanded ? '收起' : '更多' }}</button>
+          </p>
+
+          <!-- 热门技能 -->
+          <a class="skill-card" href="#">
+            <svg class="skill-card-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 3h10l4 5-9 13L3 8l4-5Z" />
+              <path d="M3 8h18M9.5 3 8 8l4 13M14.5 3 16 8l-4 13" />
+            </svg>
+            <span class="skill-card-body">
+              <span class="skill-card-title">热门技能</span>
+              <span class="skill-card-sub">企业管理 · 项目管理 · 心理咨询 · 国际市场营销</span>
+            </span>
+            <svg class="skill-card-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </a>
         </div>
       </div>
 
-      <!-- 居住历史：内容跟 homepage.html 的「居住历史」是同一份 -->
-      <div class="card">
-        <h2>居住历史</h2>
-        <div>
-          <article v-for="(item, index) in residenceItems" :key="index" class="entry">
-            <p class="entry-title">{{ item.place }}</p>
-            <p class="entry-sub">{{ item.span }}</p>
-          </article>
+      <!-- 资料：工作经历 / 居住历史 / 教育经历 -->
+      <div v-show="activeTab === 'info'">
+        <!-- 工作经历：内容跟 homepage.html 的「主要工作经历」是同一份 -->
+        <div class="card">
+          <h2>主要工作经历 ({{ jobItems.length }})</h2>
+          <div>
+            <article v-for="(job, index) in jobItems" :key="index" class="job">
+              <div class="job-logo job-logo-blank" aria-hidden="true">{{ job.initial }}</div>
+              <div class="job-body">
+                <h3 class="job-title">{{ job.title }}</h3>
+                <p class="job-org">{{ job.company }}</p>
+                <p class="job-meta">
+                  {{ job.span }}<template v-if="job.duration"> · {{ job.duration }}</template>
+                </p>
+                <p class="job-loc">中国 北京市</p>
+                <p class="job-desc">{{ job.desc }}</p>
+              </div>
+            </article>
+          </div>
         </div>
-      </div>
 
-      <!-- 教育经历：内容跟 homepage.html 的「教育经历」是同一份 -->
-      <div class="card">
-        <h2>教育经历</h2>
-        <div>
-          <article v-for="(item, index) in educationItems" :key="index" class="entry">
-            <p class="entry-title">{{ item.school }}</p>
-            <p v-if="item.major" class="entry-sub">{{ item.major }}</p>
-            <p v-if="item.years" class="entry-sub">{{ item.years }}</p>
-          </article>
+        <!-- 居住历史：内容跟 homepage.html 的「居住历史」是同一份 -->
+        <div class="card">
+          <h2>居住历史</h2>
+          <div>
+            <article v-for="(item, index) in residenceItems" :key="index" class="entry">
+              <p class="entry-title">{{ item.place }}</p>
+              <p class="entry-sub">{{ item.span }}</p>
+            </article>
+          </div>
         </div>
-      </div>
 
-      <!-- 个人简介 -->
-      <div class="card">
-        <h2>个人简介</h2>
-        <p class="bio" :class="{ expanded: bioExpanded }">
-          Kingbo shareholder, "API + Industry Solutions," a one-stop solution provider for the pharmaceutical
-          industry, specializing in API + Pharmaceutical Equipment + Engineering Services + Medical Devices +
-          Technology Transfer<span class="ellipsis">...</span><span class="more-text">, serving clients across
-          China, Europe and Southeast Asia. We help partners move from lab-scale process to commercial
-          production, covering route development, equipment supply, plant engineering and regulatory
-          documentation.</span><button class="toggle" type="button" @click="bioExpanded = !bioExpanded">{{ bioExpanded ? '收起' : '更多' }}</button>
-        </p>
-
-        <!-- 热门技能 -->
-        <a class="skill-card" href="#">
-          <svg class="skill-card-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 3h10l4 5-9 13L3 8l4-5Z" />
-            <path d="M3 8h18M9.5 3 8 8l4 13M14.5 3 16 8l-4 13" />
-          </svg>
-          <span class="skill-card-body">
-            <span class="skill-card-title">热门技能</span>
-            <span class="skill-card-sub">企业管理 · 项目管理 · 心理咨询 · 国际市场营销</span>
-          </span>
-          <svg class="skill-card-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
-        </a>
+        <!-- 教育经历：内容跟 homepage.html 的「教育经历」是同一份 -->
+        <div class="card">
+          <h2>教育经历</h2>
+          <div>
+            <article v-for="(item, index) in educationItems" :key="index" class="entry">
+              <p class="entry-title">{{ item.school }}</p>
+              <p v-if="item.major" class="entry-sub">{{ item.major }}</p>
+              <p v-if="item.years" class="entry-sub">{{ item.years }}</p>
+            </article>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -458,6 +474,32 @@ watch(displayName, (name) => {
   background: transparent;
   color: var(--ink);
   letter-spacing: 1px;
+}
+
+/* ---------- 动态 / 资料 切换 ---------- */
+.section-tabs {
+  display: flex;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-tab {
+  flex: 1;
+  margin-bottom: -1px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.section-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
 }
 
 /* ---------- 分区块 ---------- */
