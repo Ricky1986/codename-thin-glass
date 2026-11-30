@@ -512,7 +512,7 @@
 		})
 	}
 
-	// 处理扫码结果：内置 nas:// 地址跳转原生页面，网址在当前 web-view 打开，其余原样展示
+	// 处理扫码结果：内置 nas:// 地址跳转原生页面，网址交给 screen 页面打开，其余原样展示
 	function openScanResult(raw: string) {
 		const result = raw.trim()
 		if (result.length === 0) {
@@ -533,7 +533,10 @@
 			if (!target.startsWith('http://') && !target.startsWith('https://')) {
 				target = 'https://' + target
 			}
-			loadUrl(target, getHostName(target))
+			// 网址交给 screen 页面打开，而不是在当前页内加载
+			uni.navigateTo({
+				url: '/pages/screen/screen?url=' + encodeURIComponent(target)
+			})
 			return
 		}
 

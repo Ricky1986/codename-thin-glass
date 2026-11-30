@@ -1,5 +1,5 @@
 /* ==========================================================================
-   音乐 H5
+   音频 H5（Vue 版）
    整页配色沿用项目其它静态页的深色一套，主色换成红，更接近网易云
    ========================================================================== */
 
@@ -47,10 +47,6 @@ body {
   overflow: hidden;
 }
 
-.sprite {
-  display: none;
-}
-
 svg {
   width: 22px;
   height: 22px;
@@ -78,7 +74,7 @@ em {
 }
 
 /* ---------- 外壳：手机上满屏，桌面上居中成一列 ---------- */
-#app {
+.app-shell {
   position: relative;
   width: 100%;
   max-width: 560px;
@@ -96,7 +92,7 @@ em {
     background: #08080a;
   }
 
-  #app {
+  .app-shell {
     box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0, 0, 0, .6);
   }
 }
@@ -221,28 +217,40 @@ em {
 }
 
 /* ---------- 轻提示 ---------- */
-.toast {
-  position: absolute;
+/* 吐司按播放条和入口那排的高度抬起来，多条时往上堆 */
+.toast-host {
+  position: fixed;
   left: 50%;
   bottom: calc(var(--mini-h) + var(--dock-h) + 12px);
   z-index: 60;
-  transform: translate(-50%, 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
   padding: 8px 16px;
   border-radius: 20px;
   background: rgba(40, 40, 46, .96);
   color: var(--ink);
   font-size: 13px;
   white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity .2s ease, transform .2s ease, visibility .2s;
+  animation: toast-in .2s ease;
 }
 
-.toast.show {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ==========================================================================
@@ -414,7 +422,7 @@ em {
 
 .entry-grid {
   display: grid;
-  /* 四个方块平分整行；封个顶，免得桌面端（#app 最宽 560px）一格长到 120px，
+  /* 四个方块平分整行；封个顶，免得桌面端（.app-shell 最宽 560px）一格长到 120px，
      封顶之后靠 margin 居中，不然宽屏上右边会空出一截 */
   grid-template-columns: repeat(4, 1fr);
   max-width: 420px;
@@ -674,11 +682,11 @@ em {
 }
 
 /* 收藏后实心 + 主色 */
-#playerHeart.liked {
+.player-heart.liked {
   color: var(--accent-2);
 }
 
-#playerHeart.liked svg {
+.player-heart.liked svg {
   fill: var(--accent-2);
 }
 
@@ -920,15 +928,15 @@ em {
   display: none;
 }
 
-#btnMode {
+.btn-mode {
   position: relative;
 }
 
-#btnMode.single .badge {
+.btn-mode.single .badge {
   display: block;
 }
 
-#btnMode.shuffle svg {
+.btn-mode.shuffle svg {
   color: var(--accent-2);
 }
 
