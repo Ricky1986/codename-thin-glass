@@ -4,7 +4,7 @@
 			<view class="nav-bar">
 				<view class="nav-left-spacer"></view>
 				<text :class="navTitleClass" max-lines="1">{{ pageTitle }}</text>
-				<nav-actions mode="bar" action="plus" :theme="barLight ? 'light' : 'dark'" style="margin-top: 6px;" @help="openHelp" @home="toggleHomeMenu"></nav-actions>
+				<nav-actions mode="bar" action="close" :theme="barLight ? 'light' : 'dark'" style="margin-top: 6px;" @help="openHelp" @close="closeScreen"></nav-actions>
 			</view>
 		</view>
 
@@ -26,21 +26,12 @@
 		<nav-actions
 			v-if="navFloatVisible"
 			mode="float"
-			action="plus"
+			action="close"
 			:top="statusBarHeight"
 			:right="10"
 			@help="openHelp"
-			@home="toggleHomeMenu"
+			@close="closeScreen"
 		></nav-actions>
-
-		<!-- 右上角 + 的下拉菜单 -->
-		<view v-if="homeMenuVisible" class="mask" @click="closeHomeMenu"></view>
-		<view v-if="homeMenuVisible" class="home-menu" :style="homeMenuStyle">
-			<view class="home-menu-item" @click="selectHome">
-				<image class="home-menu-icon" :src="HOME_ICON_SRC" mode="aspectFit"></image>
-				<text class="menu-item-text">回首页</text>
-			</view>
-		</view>
 
 		<!-- 底部地址栏 -->
 		<view v-if="showBottomBar" class="address-bar" :style="addressBarStyle">
@@ -90,11 +81,8 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar, getHomeUrl, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
+	import { getShowBottomBar, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
-
-	// 「回首页」菜单项图标：白色描边主页图标（SVG data URI）
-	const HOME_ICON_SRC = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.85'><path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/></svg>")
 
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化
@@ -116,8 +104,6 @@
 	// 底部地址栏上方的间距（px）
 	const addressBarTopGap = ref(8)
 	const menuVisible = ref(false)
-	// 右上角 + 的下拉菜单显隐
-	const homeMenuVisible = ref(false)
 	// 标题栏是否显示；默认进入全屏模式3
 	const navVisible = ref(false)
 	// 顶栏模式是否为浅色
@@ -166,14 +152,6 @@
 		return {
 			bottom: (safeAreaBottom.value + 8 + addressBarTopGap.value + 40 + 4) + 'px',
 			right: '8px'
-		}
-	})
-
-	// 右上角 + 的下拉菜单位置
-	const homeMenuStyle = computed(() => {
-		return {
-			top: (statusBarHeight.value + (navVisible.value ? 44 : 38)) + 'px',
-			right: '10px'
 		}
 	})
 
@@ -459,63 +437,10 @@
 		refreshTitle()
 	}
 
-	// 加载设置页配置的主页地址；forceReload 为 true 时即使地址相同也重新加载
-	function loadHomeUrl(forceReload: boolean = false) {
-		const home = getHomeUrl()
-
-		const internal = resolveNasRoute(home)
-		if (internal.length > 0) {
-			uni.reLaunch({
-				url: internal
-			})
-			return
-		}
-
-		let target = home
-		if (!target.startsWith('http://') && !target.startsWith('https://')) {
-			target = 'https://' + target
-		}
-		const title = getHostName(target)
-
-		if (target === currentUrl.value) {
-			addressInput.value = target
-			if (forceReload) {
-				reloadWebview()
-			}
-			return
-		}
-
-		loadUrl(target, title)
-	}
-
-	// 重新加载当前 web-view
-	function reloadWebview() {
-		const context = uni.createWebViewContext('screen-webview')
-		if (context != null) {
-			context.reload()
-		}
-	}
-
-	// 点击主页按钮：回到设置页配置的主页地址并刷新
-	function goHome() {
+	// 点击右上角关闭按钮：退出当前网页页面
+	function closeScreen() {
 		menuVisible.value = false
-		homeMenuVisible.value = false
-		loadHomeUrl(true)
-	}
-
-	// 点击右上角 + ：展开/收起下拉菜单
-	function toggleHomeMenu() {
-		homeMenuVisible.value = !homeMenuVisible.value
-	}
-
-	function closeHomeMenu() {
-		homeMenuVisible.value = false
-	}
-
-	// 下拉菜单项「回首页」
-	function selectHome() {
-		homeMenuVisible.value = false
-		goHome()
+		uni.navigateBack()
 	}
 
 	function submitAddress() {
@@ -842,29 +767,5 @@
 	.menu-item-text {
 		font-size: 14px;
 		color: #ffffff;
-	}
-
-	.home-menu {
-		position: fixed;
-		width: 120px;
-		background-color: #1c1c1e;
-		border: 1px solid #2c2c2e;
-		border-radius: 8px;
-		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-		z-index: 999;
-	}
-
-	.home-menu-item {
-		height: 44px;
-		flex-direction: row;
-		align-items: center;
-		padding-left: 16px;
-		padding-right: 16px;
-	}
-
-	.home-menu-icon {
-		width: 17px;
-		height: 17px;
-		margin-right: 8px;
 	}
 </style>
