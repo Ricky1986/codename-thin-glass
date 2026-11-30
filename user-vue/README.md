@@ -53,7 +53,7 @@ src/
 │   └── useProfileList.js 拉取工作经历 / 居住历史 / 教育经历
 ├── components/          展示组件
 │   ├── User.vue             资料卡（/{id}）
-│   ├── Profile.vue          个人主页（/{id}/profile）
+│   ├── HomePage.vue         个人主页（/{id}/profile）
 │   └── LoginGate.vue        未登录时的浮层
 ├── utils/               纯函数
 │   ├── route.js         路径 -> 页面和用户 id
