@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Dev launcher: nas-go (port 8000) + nas-web (nginx, port 9527)
- * + note-vue, search-vue and user-vue vite dev servers.
+ * + note-vue, search-vue, user-vue and audio-vue vite dev servers.
  * Node port of the old run-dev.bat. Usage: node start
  */
 'use strict';
@@ -21,7 +21,7 @@ const NGINX_EXE = process.env.NGINX_EXE ||
 // Vue apps started alongside the backend, each running `npm run dev` in its own
 // console window. The port is read from the app's vite.config.js so the label
 // here never drifts from the actual dev server config.
-const VUE_APPS = ['note-vue', 'search-vue', 'user-vue'];
+const VUE_APPS = ['note-vue', 'search-vue', 'user-vue', 'audio-vue'];
 
 // air 热重载；PATH 里找不到就退回 %GOPATH%\bin\air.exe。
 function resolveAir() {
@@ -104,7 +104,7 @@ nginx.on('error', (err) => {
 
 nginx.unref();
 
-// Vue apps: note-vue, search-vue and user-vue, one console window each.
+// Vue apps: note-vue, search-vue, user-vue and audio-vue, one console window each.
 for (const app of VUE_APPS) {
   const appDir = path.join(ROOT, app);
 

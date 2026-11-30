@@ -21,5 +21,6 @@
   { "name": "广场 [开发版]", "icon": "🎪", "url": "/app/expo.html" },
   { "name": "房间规划 [开发版]", "icon": "📐", "url": "/app/plan_your_room.html" },
   { "name": "复活节的日期", "icon": "🥚", "url": "/app/easter.html", "width": "min(560px, 72%)" },
+  { "name": "音频 [开发版]", "icon": "🎵", "url": "http://localhost:5304", "width": "min(480px, 72%)", "height": "90%", "noMax": true, "noResize": true },
   { "name": "音频", "icon": "🎵", "url": "/app/audio/index.html", "width": "min(480px, 72%)", "height": "90%", "noMax": true, "noResize": true }
 ]
