@@ -62,22 +62,77 @@ export const WEB_MODE_FULLSCREEN_2 = 'fullscreen2'
 export const WEB_MODE_FULLSCREEN_3 = 'fullscreen3'
 const WEB_MODE_DEFAULT = WEB_MODE_FULLSCREEN_3
 
-// 读取“浏览器页显示模式”，未设置或值非法时返回默认值（全屏模式3）
-export function getWebMode(): string {
-	const value = uni.getStorageSync(STORAGE_KEY_WEB_MODE)
-	if (
+// 显示模式档案：默认档案与其他网页共享全局模式，音频等应用可保存独立模式
+export const WEB_PROFILE_DEFAULT = ''
+export const WEB_PROFILE_AUDIO = 'audio'
+
+// 判断是否为合法显示模式
+function isValidWebMode(value: string): boolean {
+	return (
 		value === WEB_MODE_BAR ||
 		value === WEB_MODE_BAR_2 ||
 		value === WEB_MODE_FULLSCREEN_1 ||
 		value === WEB_MODE_FULLSCREEN_2 ||
 		value === WEB_MODE_FULLSCREEN_3
+	)
+}
+
+// 依据网址判断显示模式档案；独立应用（如音频）使用各自档案
+export function resolveWebProfile(url: string): string {
+	let rest = url.trim()
+	if (rest.startsWith('https://')) {
+		rest = rest.substring(8)
+	} else if (rest.startsWith('http://')) {
+		rest = rest.substring(7)
+	}
+	if (rest.length === 0) {
+		return WEB_PROFILE_DEFAULT
+	}
+
+	// 去掉可能存在的 user:pass@ 前缀
+	const atIndex = rest.lastIndexOf('@')
+	if (atIndex >= 0) {
+		rest = rest.substring(atIndex + 1)
+	}
+
+	const slashIndex = rest.indexOf('/')
+	let host = slashIndex >= 0 ? rest.substring(0, slashIndex) : rest
+	const path = slashIndex >= 0 ? rest.substring(slashIndex) : ''
+	host = host.toLowerCase()
+	// 去掉端口
+	const portIndex = host.lastIndexOf(':')
+	if (portIndex > 0 && host.indexOf(']') < 0) {
+		host = host.substring(0, portIndex)
+	}
+
+	// 音频应用：class4ever.com 下的 /app/audio 路径（含其子路径）
+	if (
+		(host === 'class4ever.com' || host.endsWith('.class4ever.com')) &&
+		(path === '/app/audio' || path.startsWith('/app/audio/'))
 	) {
+		return WEB_PROFILE_AUDIO
+	}
+	return WEB_PROFILE_DEFAULT
+}
+
+// 显示模式存储 key；默认档案沿用原 key，独立档案追加后缀
+function webModeStorageKey(profile: string): string {
+	return profile.length > 0 ? STORAGE_KEY_WEB_MODE + '_' + profile : STORAGE_KEY_WEB_MODE
+}
+
+// 读取“浏览器页显示模式”；独立档案未单独设置时继承全局模式，非法值回退默认值（全屏模式3）
+export function getWebMode(profile: string = WEB_PROFILE_DEFAULT): string {
+	const value = uni.getStorageSync(webModeStorageKey(profile))
+	if (isValidWebMode(value as string)) {
 		return value as string
+	}
+	if (profile.length > 0) {
+		return getWebMode(WEB_PROFILE_DEFAULT)
 	}
 	return WEB_MODE_DEFAULT
 }
 
 // 写入“浏览器页显示模式”
-export function setWebMode(mode: string) {
-	uni.setStorageSync(STORAGE_KEY_WEB_MODE, mode)
+export function setWebMode(mode: string, profile: string = WEB_PROFILE_DEFAULT) {
+	uni.setStorageSync(webModeStorageKey(profile), mode)
 }

@@ -81,7 +81,7 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar, getWebMode, setWebMode, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
+	import { getShowBottomBar, getWebMode, setWebMode, resolveWebProfile, WEB_PROFILE_DEFAULT, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
 
 	const pageUrl = ref('')
@@ -123,7 +123,9 @@
 	})
 	// 全屏模式下操作按钮悬浮在右上角
 	const navFloatVisible = ref(true)
-	// 当前显示模式；持久化在本地存储，与设置页/首页共享
+	// 显示模式档案；由打开时的网址决定（音频为独立档案）
+	const webProfile = ref(WEB_PROFILE_DEFAULT)
+	// 当前显示模式；持久化在本地存储，按档案隔离（默认档案与设置页共享）
 	const webMode = ref(getWebMode())
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
@@ -488,7 +490,7 @@
 		webTopGapColor.value = light ? '#f5f6fa' : '#000000'
 		bottomGapEnabled.value = true
 		webMode.value = mode
-		setWebMode(mode)
+		setWebMode(mode, webProfile.value)
 	}
 
 	// 全屏模式1：隐藏标题栏，网页铺满整屏
@@ -500,7 +502,7 @@
 		webTopGapColor.value = '#000000'
 		bottomGapEnabled.value = false
 		webMode.value = 'fullscreen1'
-		setWebMode('fullscreen1')
+		setWebMode('fullscreen1', webProfile.value)
 	}
 
 	// 全屏模式2：与模式3 相同，仅顶部留白为浅色
@@ -517,7 +519,7 @@
 		webTopGapColor.value = gapColor
 		bottomGapEnabled.value = true
 		webMode.value = mode
-		setWebMode(mode)
+		setWebMode(mode, webProfile.value)
 	}
 
 	// 全屏模式3：顶部留白为黑色
@@ -576,19 +578,24 @@
 		statusBarHeight.value = info.statusBarHeight
 		safeAreaBottom.value = info.safeAreaInsets.bottom
 
-		// 应用持久化的显示模式（依赖状态栏高度，故在拿到高度后执行）
-		applyWebMode(webMode.value)
-
+		// 先解码打开时的网址，据其确定显示模式档案（音频为独立档案）
 		const raw = options['url'] as string | null
-		if (raw == null || raw.length === 0) {
-			return
+		let target = raw != null ? raw : ''
+		if (target.length > 0) {
+			try {
+				target = decodeURIComponent(target)
+			} catch (e) {
+				target = raw as string
+			}
 		}
 
-		let target = raw
-		try {
-			target = decodeURIComponent(raw)
-		} catch (e) {
-			target = raw
+		// 按档案读取显示模式并应用（依赖状态栏高度，故在拿到高度后执行）
+		webProfile.value = resolveWebProfile(target)
+		webMode.value = getWebMode(webProfile.value)
+		applyWebMode(webMode.value)
+
+		if (target.length === 0) {
+			return
 		}
 
 		pageUrl.value = target
@@ -614,7 +621,7 @@
 	// 从设置页返回时重新读取，确保底部地址栏显隐与显示模式与设置一致
 	onPageShow(() => {
 		showBottomBar.value = getShowBottomBar()
-		const mode = getWebMode()
+		const mode = getWebMode(webProfile.value)
 		if (mode !== webMode.value) {
 			applyWebMode(mode)
 		}
