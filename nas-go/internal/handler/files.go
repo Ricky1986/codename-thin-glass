@@ -12,8 +12,9 @@ import (
 // ===== 文件 =====
 
 const (
-	filePerPage  = 20
-	fileTotalKey = "file_total"
+	filePerPage = 20
+	// 公开文件总数的缓存 key。口径变了（只算 is_public=1），换新 key 免得读到旧的全量缓存。
+	fileTotalKey = "file_public_total"
 )
 
 var fileTypes = map[string]struct {
@@ -33,6 +34,8 @@ func (a *App) fileList(c *web.Ctx) {
 
 	var conds []string
 	var args []any
+	// file.html 是公开页面，只展示公开文件
+	conds = append(conds, "is_public=1")
 	if keyword != "" {
 		conds = append(conds, "title LIKE ?")
 		args = append(args, likeArg(keyword))
@@ -170,7 +173,7 @@ func (a *App) filePublicSize(c *web.Ctx) {
 }
 
 func (a *App) fileRefreshTotal(c *web.Ctx) {
-	n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file")
+	n, err := a.Store.IntValue(c.R.Context(), "SELECT COUNT(*) FROM vb_file WHERE is_public=1")
 	if err != nil {
 		c.ServerError(err)
 		return
@@ -364,6 +367,31 @@ const (
 	searchPerPage     = 10
 	searchPerPageGrid = 12
 )
+
+// 首页标语用：各类型公开文件的条数，类型口径与 searchIndex 保持一致。
+func (a *App) searchCounts(c *web.Ctx) {
+	types := []struct {
+		key  string
+		cond string
+	}{
+		{"audio", "uri LIKE '%.mp3'"},
+		{"video", "uri LIKE '%.mp4'"},
+		{"doc", "(uri LIKE '%.pdf' OR uri LIKE '%.jpg')"},
+	}
+
+	counts := make(map[string]any, len(types))
+	for _, t := range types {
+		n, err := a.Store.IntValue(c.R.Context(),
+			"SELECT COUNT(*) FROM vb_file WHERE is_public=1 AND "+t.cond)
+		if err != nil {
+			c.ServerError(err)
+			return
+		}
+		counts[t.key] = n
+	}
+
+	c.OK(counts)
+}
 
 func (a *App) searchIndex(c *web.Ctx) {
 	q := trim(c.Str("q"))

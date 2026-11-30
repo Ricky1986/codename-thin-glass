@@ -116,6 +116,7 @@ func (a *App) routes() {
 	a.GET("/music/likes", a.musicLikes)
 	a.POST("/music/like", a.musicLike)
 	a.GET("/search/index", a.searchIndex)
+	a.GET("/search/counts", a.searchCounts)
 	a.GET("/song/search", a.searchIndex)
 	a.GET("/song/search/index", a.searchIndex)
 

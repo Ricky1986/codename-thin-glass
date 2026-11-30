@@ -1,11 +1,25 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import SearchBox from '../components/SearchBox.vue'
 import Footer from '../components/Footer.vue'
 import config from '../config'
+import { searchApi } from '../api/search'
 
 // 当前筛选类型，跟着搜索框里的筛选条走；热门词链接带上它
 const type = ref('audio')
+
+// 各类型公开文件数，只用于首页标语；取不到就退回不带数字的说法
+const counts = ref({})
+const typeLabels = { audio: '音频', doc: '文档', video: '视频' }
+
+const scopeText = computed(() => {
+  const label = typeLabels[type.value] || '内容'
+  const n = Number(counts.value[type.value]) || 0
+  return n > 0 ? `在全站${n}个${label}中搜索` : `在全站${label}中搜索`
+})
+
+// 从结果页返回首页时不重复请求，本次会话内缓存即可
+let countsCache = null
 
 // 热门搜索词，点一下直接搜
 const hotWords = [
@@ -22,8 +36,23 @@ const hotWords = [
   '我愿为你去',
 ]
 
-onMounted(() => {
+onMounted(async () => {
   document.title = config.siteName
+
+  if (countsCache) {
+    counts.value = countsCache
+    return
+  }
+
+  try {
+    const res = await searchApi.counts()
+    if (res && Number(res.code) === 200 && res.data) {
+      countsCache = res.data
+      counts.value = res.data
+    }
+  } catch (err) {
+    // 数量只影响标语，请求失败就保持不带数字的文案
+  }
 })
 </script>
 
@@ -37,6 +66,11 @@ onMounted(() => {
       </header>
 
       <SearchBox class="home-search" @update:type="type = $event" />
+
+      <!-- 标语跟着当前筛选类型走，数字取自后端公开文件数 -->
+      <p class="type-hint">
+        {{ scopeText }}
+      </p>
 
       <section class="hot">
         <h2 class="hot-title">热门搜索</h2>
@@ -95,6 +129,15 @@ onMounted(() => {
 
 .home-search {
   margin-top: 28px;
+}
+
+/* 搜索范围提示：紧贴筛选条下方，弱化成说明文字 */
+.type-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-faint);
+  text-align: center;
 }
 
 /* ---------- 热门搜索词 ---------- */
