@@ -118,7 +118,7 @@ watch(displayName, (name) => {
       </div>
 
       <!-- 工作经历：内容跟 homepage.html 的「主要工作经历」是同一份 -->
-      <div class="section">
+      <div class="card">
         <h2>工作经历 ({{ jobItems.length }})</h2>
         <div>
           <article v-for="(job, index) in jobItems" :key="index" class="job">
@@ -137,7 +137,7 @@ watch(displayName, (name) => {
       </div>
 
       <!-- 个人简介 -->
-      <div class="section">
+      <div class="card">
         <h2>个人简介</h2>
         <p class="bio" :class="{ expanded: bioExpanded }">
           Kingbo shareholder, "API + Industry Solutions," a one-stop solution provider for the pharmaceutical
@@ -149,17 +149,17 @@ watch(displayName, (name) => {
         </p>
 
         <!-- 热门技能 -->
-        <a class="card" href="#">
-          <svg class="card-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        <a class="skill-card" href="#">
+          <svg class="skill-card-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
             <path d="M7 3h10l4 5-9 13L3 8l4-5Z" />
             <path d="M3 8h18M9.5 3 8 8l4 13M14.5 3 16 8l-4 13" />
           </svg>
-          <span class="card-body">
-            <span class="card-title">热门技能</span>
-            <span class="card-sub">企业管理 · 项目管理 · 心理咨询 · 国际市场营销</span>
+          <span class="skill-card-body">
+            <span class="skill-card-title">热门技能</span>
+            <span class="skill-card-sub">企业管理 · 项目管理 · 心理咨询 · 国际市场营销</span>
           </span>
-          <svg class="card-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          <svg class="skill-card-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14M13 6l6 6-6 6" />
           </svg>
@@ -167,7 +167,7 @@ watch(displayName, (name) => {
       </div>
 
       <!-- 动态 -->
-      <div class="section">
+      <div class="card">
         <div class="feed-head">
           <div>
             <h2>动态</h2>
@@ -405,12 +405,12 @@ watch(displayName, (name) => {
 }
 
 /* ---------- 分区块 ---------- */
-.section {
+.card {
   border-top: 8px solid var(--page);
   padding: 16px;
 }
 
-.section h2 {
+.card h2 {
   margin: 0 0 8px;
   font-size: 20px;
   font-weight: 600;
@@ -518,7 +518,7 @@ watch(displayName, (name) => {
 }
 
 /* ---------- 热门技能那张卡 ---------- */
-.card {
+.skill-card {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -531,27 +531,27 @@ watch(displayName, (name) => {
   color: inherit;
 }
 
-.card-icon {
+.skill-card-icon {
   flex: none;
   color: var(--ink-2);
 }
 
-.card-body {
+.skill-card-body {
   flex: 1;
   min-width: 0;
 }
 
-.card-title {
+.skill-card-title {
   font-size: 16px;
   font-weight: 600;
 }
 
-.card-sub {
+.skill-card-sub {
   font-size: 14px;
   color: var(--ink-2);
 }
 
-.card-arrow {
+.skill-card-arrow {
   flex: none;
   color: var(--ink);
 }

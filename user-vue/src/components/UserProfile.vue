@@ -80,7 +80,7 @@ watch(displayName, (name) => {
     </div>
 
     <!-- 个人简介 -->
-    <div class="card section">
+    <div class="card">
       <h2>个人简介</h2>
       <p class="bio">{{ sign }}</p>
     </div>
@@ -105,6 +105,7 @@ watch(displayName, (name) => {
 .card {
   max-width: 640px;
   margin: 0 auto;
+  padding: 16px;
   background: var(--bg);
 }
 
@@ -112,12 +113,17 @@ watch(displayName, (name) => {
   margin-top: 12px;
 }
 
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
 /* ---------- 头像在左，资料在右，铃铛在角上 ---------- */
 .head {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px;
 }
 
 .avatar {
@@ -235,17 +241,6 @@ watch(displayName, (name) => {
   background: transparent;
   color: var(--ink);
   letter-spacing: 1px;
-}
-
-/* ---------- 个人简介那张卡的里衬 ---------- */
-.section {
-  padding: 16px;
-}
-
-.section h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 600;
 }
 
 .bio {
