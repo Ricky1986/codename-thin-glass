@@ -18,6 +18,11 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // 首页进来直接聚焦、弹出键盘；结果页不能再弹，否则每次翻页都顶起页面
+  autoFocus: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 // 首页热门搜索词的链接要跟着当前筛选走，所以把类型变化抛出去
@@ -32,7 +37,7 @@ const type = ref('audio')
 const inputRef = ref(null)
 
 onMounted(() => {
-  inputRef.value?.focus()
+  if (props.autoFocus) inputRef.value?.focus()
 })
 
 // 结果页拿到后端归一化后的关键词后，回填到输入框
@@ -83,7 +88,12 @@ function search() {
         ref="inputRef"
         v-model="keyword"
         @keyup.enter="search"
-        type="text"
+        type="search"
+        inputmode="search"
+        enterkeyhint="search"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
         class="input-search"
         placeholder="搜索歌名、歌词或文件"
       />
@@ -92,7 +102,7 @@ function search() {
       </button>
     </div>
 
-    <div v-if="showFilters" class="filters">
+    <div v-if="showFilters" class="filters-row">
       <SearchFilters :model-value="type" @update:model-value="changeType" />
     </div>
   </div>
@@ -114,14 +124,10 @@ function search() {
 }
 
 /* 筛选条：首页放在搜索框正下方，居中对齐 */
-.filters {
+.filters-row {
   display: flex;
   justify-content: center;
-  margin-top: 14px;
-}
-
-.search-line:hover {
-  box-shadow: var(--shadow-2);
+  margin-top: 12px;
 }
 
 /* 聚焦时整条胶囊一起亮，而不是只亮输入框 */
@@ -130,27 +136,36 @@ function search() {
   box-shadow: 0 0 0 4px var(--accent-ring), var(--shadow-2);
 }
 
-/* 搜索文字框 */
+/* 搜索文字框：16px 起，避免 iOS 聚焦时自动放大页面 */
 .input-search {
   flex: 1;
   min-width: 0;
-  height: 40px;
-  padding: 0 8px 0 18px;
+  height: 44px;
+  padding: 0 8px 0 16px;
   font-size: 16px;
   background: transparent;
   border: 0;
+  border-radius: var(--radius-pill);
   outline: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .input-search::placeholder {
   color: var(--text-faint);
 }
 
+/* 原生清除按钮在移动端样式不统一，隐藏掉 */
+.input-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* 搜索按钮 */
 .btn-search {
   flex-shrink: 0;
-  height: 40px;
-  padding: 0 24px;
+  height: 44px;
+  padding: 0 20px;
   font-size: 15px;
   font-weight: 600;
   color: #fff;
@@ -158,25 +173,11 @@ function search() {
   border: 0;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: background 0.18s var(--ease), transform 0.18s var(--ease);
-}
-
-.btn-search:hover {
-  background: var(--accent-strong);
+  transition: background 0.15s var(--ease), transform 0.15s var(--ease);
 }
 
 .btn-search:active {
+  background: var(--accent-strong);
   transform: scale(0.97);
-}
-
-@media (max-width: 480px) {
-  .btn-search {
-    padding: 0 18px;
-  }
-
-  .input-search {
-    padding-left: 14px;
-    font-size: 15px;
-  }
 }
 </style>

@@ -23,7 +23,7 @@ const {
   changeType,
 } = useSearchResult()
 
-// 滚动超过导航高度后给顶栏加阴影
+// 滚动超过顶栏高度后给顶栏加阴影
 const scrolled = ref(false)
 
 // 文档结果里的图片取 OSS 缩略图；pdf 之类没有缩略图，用占位块
@@ -89,7 +89,7 @@ watch(type, () => {
 })
 
 function onScroll() {
-  scrolled.value = window.scrollY > 110
+  scrolled.value = window.scrollY > 8
 }
 
 onMounted(() => {
@@ -103,12 +103,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- 搜索结果页 -->
+  <!-- 搜索结果页：移动端顶栏只留返回 + 搜索框，筛选条吸顶 -->
   <div class="result">
     <nav class="nav" :class="{ shadow: scrolled }">
       <div class="nav-inner">
-        <router-link to="/" class="logo">
-          泥土搜索
+        <router-link to="/" class="back" aria-label="返回首页">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M15 5l-7 7 7 7"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </router-link>
 
         <SearchBox
@@ -116,6 +124,7 @@ onBeforeUnmount(() => {
           :keyword-backend="keyword.join(' ')"
           :type-backend="type"
           :show-filters="false"
+          :auto-focus="false"
         />
       </div>
     </nav>
@@ -124,7 +133,11 @@ onBeforeUnmount(() => {
       <!-- 翻页或再次搜索时，在旧结果上盖一层转圈 -->
       <Loading v-if="loading" overlay />
 
-      <!-- 类型筛选：换一项就回到第一页重查 -->
+      <div v-if="total" class="tip">
+        为您找到相关结果 {{ total }} 个
+      </div>
+
+      <!-- 类型筛选：吸在顶栏下面，换一项就回到第一页重查 -->
       <SearchFilters
         class="result-filters"
         :model-value="type"
@@ -132,11 +145,7 @@ onBeforeUnmount(() => {
       />
 
       <template v-if="total">
-        <div class="tip">
-          为您找到相关结果 {{ total }} 个
-        </div>
-
-        <!-- 文档 / 视频：缩略图网格 -->
+        <!-- 文档 / 视频：两列缩略图网格 -->
         <div v-if="type === 'doc' || type === 'video'" class="thumb-grid" :class="type">
           <a
             v-for="(v, k) in list"
@@ -215,8 +224,6 @@ onBeforeUnmount(() => {
         :total="total"
         :page-size="pageSize"
         :current-page="currentPage"
-        :btn-num="10"
-        show-total
         @change="goto"
       />
       <!-- /分页器 -->
@@ -228,11 +235,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .result {
-  /* 左侧栏距：窄屏收到 20px，宽屏最多 132px，内容始终靠左锚定 */
-  --gutter: clamp(20px, 7vw, 132px);
-  /* 内容列宽 + 左侧栏距 + 右侧留白，整页共用一条右边界 */
-  --col: calc(var(--container) + var(--gutter) + 20px);
-
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -245,7 +247,9 @@ onBeforeUnmount(() => {
   left: 0;
   width: 100%;
   z-index: 100;
-  background: rgba(255, 255, 255, 0.88);
+  padding-top: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid transparent;
@@ -262,52 +266,75 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 28px;
-  max-width: var(--col);
+  gap: 8px;
+  width: 100%;
+  max-width: var(--content-max);
   height: var(--nav-h);
-  margin: 0;
-  padding: 0 20px 0 var(--gutter);
+  margin: 0 auto;
+  padding: 0 12px 0 6px;
 }
 
-.logo {
+/* 返回首页：40px 圆形热区，拇指好点 */
+.back {
   flex-shrink: 0;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--text-muted);
+  border-radius: 50%;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.back:active {
   color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.back svg {
+  width: 22px;
+  height: 22px;
 }
 
 .nav-search {
   flex: 1;
   min-width: 0;
-  max-width: 520px;
 }
 
 /* ---------- 结果区 ---------- */
 .main {
   flex: 1;
   width: 100%;
-  max-width: var(--col);
-  margin: 0;
-  padding: calc(var(--nav-h) + 24px) 20px 48px var(--gutter);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: calc(var(--nav-h) + 12px) var(--page-pad) 16px;
+  padding-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px);
 }
 
 .tip {
-  margin-bottom: 8px;
-  padding-top: 14px;
-  font-size: 13px;
+  padding: 2px 0 10px;
+  font-size: 12px;
   color: var(--text-faint);
-  border-top: 1px solid var(--border);
 }
 
+/* 筛选条吸在顶栏下方，滚动结果时随时能换类型 */
 .result-filters {
-  margin-bottom: 12px;
+  position: sticky;
+  top: var(--nav-h);
+  top: calc(var(--nav-h) + env(safe-area-inset-top, 0px));
+  z-index: 50;
+  margin: 0 calc(var(--page-pad) * -1);
+  padding: 8px var(--page-pad) 10px;
+  background: var(--bg);
 }
 
 .no-result {
-  padding: 56px 0;
-  font-size: 16px;
+  padding: 48px 0;
+  font-size: 15px;
+  line-height: 1.7;
   color: var(--text-muted);
+  text-align: center;
   word-break: break-word;
 }
 
@@ -318,27 +345,42 @@ onBeforeUnmount(() => {
 
 /* ---------- 结果卡片 ---------- */
 .res-card {
-  padding: 16px;
-  margin: 0 -16px;
-  border-radius: var(--radius);
-  transition: background 0.18s var(--ease);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
 }
 
-.res-card:hover {
+.res-card:active {
   background: var(--bg-soft);
 }
 
-/* ---------- 文档 / 视频缩略图 ---------- */
-.thumb-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 18px 14px;
-  padding-top: 8px;
+.title a {
+  display: inline-block;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--accent);
+  word-break: break-word;
 }
 
-/* 视频是横图，列宽和比例都放宽一点 */
-.thumb-grid.video {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+.content {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  word-break: break-word;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+/* ---------- 文档 / 视频缩略图 ---------- */
+/* 移动端固定两列，窄屏也保证缩略图够大 */
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+  padding-top: 4px;
 }
 
 .thumb-card {
@@ -353,16 +395,15 @@ onBeforeUnmount(() => {
   background: var(--bg-soft);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  transition: border-color 0.15s var(--ease);
 }
 
 .thumb-frame.video {
   aspect-ratio: 16 / 9;
 }
 
-.thumb-card:hover .thumb-frame {
+.thumb-card:active .thumb-frame {
   border-color: var(--accent-ring);
-  box-shadow: var(--shadow-2);
 }
 
 .thumb-frame img {
@@ -372,15 +413,10 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   object-position: top center;
-  transition: transform 0.25s var(--ease);
 }
 
 .thumb-frame.video img {
   object-position: center;
-}
-
-.thumb-card:hover .thumb-frame img {
-  transform: scale(1.03);
 }
 
 /* pdf / 截帧失败时的占位块 */
@@ -391,7 +427,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-faint);
@@ -404,12 +440,11 @@ onBeforeUnmount(() => {
   z-index: 2;
   top: 50%;
   left: 50%;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
   background: rgba(0, 0, 0, 0.45);
   border-radius: 50%;
-  transition: background 0.18s var(--ease), transform 0.18s var(--ease);
 }
 
 .play-badge::after {
@@ -417,15 +452,10 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  margin: -9px 0 0 -6px;
+  margin: -8px 0 0 -5px;
   border-style: solid;
-  border-width: 9px 0 9px 15px;
+  border-width: 8px 0 8px 13px;
   border-color: transparent transparent transparent #fff;
-}
-
-.thumb-card:hover .play-badge {
-  background: rgba(0, 0, 0, 0.62);
-  transform: scale(1.06);
 }
 
 .thumb-title {
@@ -440,79 +470,25 @@ onBeforeUnmount(() => {
   -webkit-box-orient: vertical;
 }
 
-.thumb-card:hover .thumb-title {
+.thumb-card:active .thumb-title {
   color: var(--accent);
-}
-
-.title a {
-  display: inline-block;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--accent);
-  word-break: break-word;
-}
-
-.title a:hover {
-  text-decoration: underline;
-}
-
-.content {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 1.75;
-  color: var(--text-muted);
-  word-break: break-word;
 }
 
 /* ---------- 页脚 ---------- */
 .foot {
   width: 100%;
-  max-width: var(--col);
-  margin: 0;
-  padding: 8px 20px 28px var(--gutter);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 4px var(--page-pad) 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
 }
 
 .pager {
-  padding: 18px 0;
+  padding: 14px 0 18px;
 }
 
 .copyright {
-  margin-top: 6px;
-  justify-content: flex-start;
-}
-
-@media (max-width: 600px) {
-  .nav-inner {
-    gap: 14px;
-  }
-
-  .logo {
-    font-size: 18px;
-    letter-spacing: 0.02em;
-  }
-
-  .res-card {
-    padding: 14px 12px;
-    margin: 0 -12px;
-  }
-
-  .title a {
-    font-size: 17px;
-  }
-
-  .content {
-    font-size: 13px;
-  }
-
-  .thumb-grid {
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 14px 10px;
-  }
-
-  .thumb-grid.video {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
+  margin-top: 4px;
 }
 </style>

@@ -2,6 +2,9 @@
 
 `search-vue` 的 Vite 迁移版：Vue 3.5 `<script setup>` + 组合式函数。
 
+**定位：移动端搜索引擎（只适配手机）**。按 360–440px 宽度设计，宽屏也只保留一条
+手机宽度的内容列，不再维护桌面布局。
+
 与原版的区别：
 
 - Vue CLI / webpack 4 → Vite（不再有 MD4 / OpenSSL 兼容问题）

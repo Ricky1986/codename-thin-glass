@@ -1,6 +1,6 @@
 /* ============================================================
    泥土搜索 —— 全站主题
-   现代搜索引擎风格：白底、灰阶文字、单一蓝色强调色、大留白
+   移动端搜索引擎：白底、灰阶文字、单一蓝色强调色、拇指友好的触控尺寸
    ============================================================ */
 
 :root {
@@ -25,8 +25,8 @@
   --mark: #cc0000;
 
   /* 形状 */
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-sm: 10px;
   --radius-pill: 999px;
 
   /* 阴影：三层，越往下越"浮" */
@@ -38,9 +38,10 @@
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
 
-  /* 布局 */
-  --container: 760px;
-  --nav-h: 64px;
+  /* 布局：移动端铺满，宽屏也只保留一条手机宽度的内容列 */
+  --page-pad: 16px;
+  --content-max: 640px;
+  --nav-h: 56px;
 
   /* 动效 */
   --ease: cubic-bezier(0.2, 0.6, 0.3, 1);
@@ -55,12 +56,13 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   color: var(--text);
   background: var(--bg);
@@ -68,9 +70,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 整站撑满一屏，页脚自然落在底部 */
+/* 整站撑满一屏，页脚自然落在底部；dvh 跟随移动端地址栏收放 */
 #app {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -98,6 +101,18 @@ input {
   color: inherit;
 }
 
+/* 触控元素去掉双击缩放带来的 300ms 延迟 */
+button,
+a,
+input {
+  touch-action: manipulation;
+}
+
+button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 ::selection {
   background: var(--accent-ring);
 }
@@ -113,9 +128,10 @@ input {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 48px;
+  bottom: 32px;
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   z-index: 2000;
-  max-width: calc(100vw - 40px);
+  max-width: calc(100vw - 32px);
   padding: 12px 22px;
   border-radius: var(--radius-pill);
   background: rgba(32, 33, 36, 0.94);
@@ -134,11 +150,4 @@ input {
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
-}
-
-/* ---------- 窄屏 ---------- */
-@media (max-width: 600px) {
-  :root {
-    --nav-h: 58px;
-  }
 }

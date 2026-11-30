@@ -17,11 +17,6 @@ const props = defineProps({
     type: Number,
     default: 1,
   },
-  // 数字按钮最多个数，通常不可小于 4
-  btnNum: {
-    type: Number,
-    default: 10,
-  },
   // 是否显示总条数
   showTotal: {
     type: Boolean,
@@ -31,192 +26,109 @@ const props = defineProps({
 
 const emit = defineEmits(['change'])
 
+const current = computed(() => parseInt(props.currentPage) || 1)
 const maxPage = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
-
-// 中间有哪些数字
-const pagerMiddle = computed(() => {
-  const arr = []
-  const btnMid = props.btnNum - 2
-
-  let half
-  let left
-
-  if (btnMid % 2) {
-    half = Math.floor(btnMid / 2)
-    left = half
-  } else {
-    half = btnMid / 2
-    left = half - 1
-  }
-
-  const current = parseInt(props.currentPage)
-
-  // 初步生成数组
-  for (let i = current - left; i < current + half + 1; i++) {
-    if (i > 1 && i < maxPage.value) arr.push(i)
-  }
-
-  // 补齐
-  if (arr.length < btnMid) {
-    // 补齐右边
-    if (arr[0] === 2) {
-      const length = arr.length
-      for (let i = 2 + length; i < 2 + btnMid; i++) {
-        if (i < maxPage.value) arr.push(i)
-      }
-    } else {
-      // 补齐左边
-      const firstChild = arr[0]
-      const need = btnMid - arr.length + 1
-      for (let i = firstChild - 1; i > firstChild - need; i--) {
-        if (i > 1) arr.unshift(i)
-      }
-    }
-  }
-
-  return arr
-})
+const isFirst = computed(() => current.value <= 1)
+const isLast = computed(() => current.value >= maxPage.value)
 
 function setPage(param) {
-  let page = parseInt(props.currentPage)
-
-  if (param === 'prev') page--
-  else if (param === 'next') page++
-  else page = parseInt(param)
-
-  emit('change', page)
+  if (param === 'prev' && !isFirst.value) emit('change', current.value - 1)
+  if (param === 'next' && !isLast.value) emit('change', current.value + 1)
 }
 </script>
 
 <template>
+  <!-- 移动端分页：只保留上一页 / 页码 / 下一页，避免一排数字按钮挤在窄屏上 -->
   <div class="pager">
-    <ul>
-      <!-- 总条数 -->
-      <li v-show="showTotal" class="count">共{{ total }}条记录</li>
+    <div v-if="showTotal" class="pager-total">共 {{ total }} 条记录</div>
 
-      <!-- 按钮：上一页 -->
-      <li @click="setPage('prev')" class="n" :class="{ hide: currentPage == 1 }">
-        &lt; 上一页
-      </li>
-
-      <!-- 按钮：第 1 页 -->
-      <li v-if="maxPage > 1" @click="setPage(1)" :class="1 == currentPage ? 'currentPage' : 'pc'">
-        1
-      </li>
-
-      <!-- 省略号 -->
-      <li v-show="pagerMiddle.length && pagerMiddle[0] != 2" class="etc">
-        ...
-      </li>
-
-      <!-- 按钮：中间页 -->
-      <li
-        v-for="(v, k) in pagerMiddle"
-        :key="k"
-        @click="setPage(v)"
-        :class="v == currentPage ? 'currentPage' : 'pc'"
+    <div class="pager-row">
+      <button
+        type="button"
+        class="pager-btn"
+        :disabled="isFirst"
+        @click="setPage('prev')"
       >
-        {{ v }}
-      </li>
+        上一页
+      </button>
 
-      <!-- 省略号 -->
-      <li
-        v-show="pagerMiddle.length && pagerMiddle[pagerMiddle.length - 1] != maxPage - 1"
-        class="etc"
+      <span class="pager-page">
+        <b>{{ current }}</b> / {{ maxPage }}
+      </span>
+
+      <button
+        type="button"
+        class="pager-btn"
+        :disabled="isLast"
+        @click="setPage('next')"
       >
-        ...
-      </li>
-
-      <!-- 按钮：最后一页 -->
-      <li
-        @click="setPage(maxPage)"
-        v-show="maxPage != 1"
-        :class="maxPage == currentPage ? 'currentPage' : 'pc'"
-      >
-        {{ maxPage }}
-      </li>
-
-      <!-- 按钮：下一页 -->
-      <li @click="setPage('next')" v-show="currentPage < maxPage" class="n">
-        下一页 &gt;
-      </li>
-    </ul>
+        下一页
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.pager ul {
+.pager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pager-total {
+  font-size: 12px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.pager-row {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
+  gap: 12px;
 }
 
-.pager li {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 38px;
-  height: 38px;
-  padding: 0 10px;
-  list-style-type: none;
-  font-size: 14px;
-  text-align: center;
-  color: var(--text-muted);
+/* 拇指友好的大按钮，左右各占一半 */
+.pager-btn {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  color: var(--text);
   background: #fff;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  transition: color 0.18s var(--ease), border-color 0.18s var(--ease),
-    background 0.18s var(--ease);
-}
-
-/* 总条数只是一个说明，不该长得像按钮 */
-.pager .count {
-  min-width: auto;
-  padding: 0 8px;
-  color: var(--text-faint);
-  background: transparent;
-  border-color: transparent;
-}
-
-.pager .pc,
-.pager .n:not(.hide) {
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease),
+    border-color 0.15s var(--ease);
 }
 
-.pager .pc:hover,
-.pager .n:not(.hide):hover {
+.pager-btn:active:not(:disabled) {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: var(--accent);
 }
 
-.pager .n {
-  padding: 0 14px;
-}
-
-.pager .etc {
-  min-width: 20px;
-  padding: 0;
+.pager-btn:disabled {
   color: var(--text-faint);
-  background: transparent;
-  border-color: transparent;
-}
-
-.pager .currentPage {
-  color: #fff;
-  font-weight: 600;
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--bg-soft);
+  border-color: var(--border);
   cursor: default;
 }
 
-/* 用透明占位而不是 display:none，避免上一页按钮消失时整排抖动 */
-.pager .hide {
-  color: transparent;
-  background: transparent;
-  border-color: transparent;
+.pager-page {
+  flex-shrink: 0;
+  min-width: 64px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pager-page b {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
 }
 </style>

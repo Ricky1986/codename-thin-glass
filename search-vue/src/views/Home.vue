@@ -28,20 +28,26 @@ onMounted(() => {
 </script>
 
 <template>
+  <!-- 首页：移动端从上往下排，品牌 → 搜索 → 热门词 -->
   <div class="home">
     <main class="home-main">
-      <h1 class="logo">泥土搜索</h1>
-      <p class="slogan">赞美诗搜索引擎</p>
+      <header class="brand">
+        <h1 class="logo">泥土搜索</h1>
+        <p class="slogan">赞美诗搜索引擎</p>
+      </header>
 
       <SearchBox class="home-search" @update:type="type = $event" />
 
-      <ul class="hot-list">
-        <li v-for="(word, k) in hotWords" :key="k">
-          <router-link class="hot-item" :to="{ path: '/s', query: { q: word, type } }">
-            {{ word }}
-          </router-link>
-        </li>
-      </ul>
+      <section class="hot">
+        <h2 class="hot-title">热门搜索</h2>
+        <ul class="hot-list">
+          <li v-for="(word, k) in hotWords" :key="k">
+            <router-link class="hot-item" :to="{ path: '/s', query: { q: word, type } }">
+              {{ word }}
+            </router-link>
+          </li>
+        </ul>
+      </section>
     </main>
 
     <footer class="home-footer">
@@ -51,26 +57,29 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 整屏铺满，页脚压到底部 */
 .home {
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 
-/* 搜索台居中，底部多留一截，让搜索框落在偏上的视觉重心 */
+/* 内容列：移动端铺满，宽屏也保持手机宽度居中 */
 .home-main {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px 16vh;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 52px var(--page-pad) 32px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+}
+
+.brand {
+  text-align: center;
 }
 
 .logo {
   margin: 0;
-  font-size: 46px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.08em;
@@ -78,67 +87,54 @@ onMounted(() => {
 }
 
 .slogan {
-  margin: 12px 0 0;
-  font-size: 14px;
-  letter-spacing: 0.04em;
+  margin: 10px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
   color: var(--text-faint);
 }
 
-/* 搜索框 */
 .home-search {
-  width: 100%;
-  max-width: 584px;
-  margin-top: 34px;
+  margin-top: 28px;
 }
 
 /* ---------- 热门搜索词 ---------- */
+.hot {
+  margin-top: 40px;
+}
+
+.hot-title {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* 胶囊标签，比一行行文字链更好点 */
 .hot-list {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px 20px;
-  width: 100%;
-  max-width: 584px;
-  margin-top: 24px;
+  gap: 10px;
 }
 
-/* 文字链：平时灰字，悬停转强调色并加下划线 */
 .hot-item {
+  display: inline-block;
+  padding: 8px 14px;
   font-size: 13px;
   line-height: 20px;
   color: var(--text-muted);
-  transition: color 0.18s var(--ease);
+  background: var(--bg-soft);
+  border-radius: var(--radius-pill);
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
-.hot-item:hover {
+.hot-item:active {
   color: var(--accent);
-  text-decoration: underline;
+  background: var(--accent-soft);
 }
 
 .home-footer {
-  padding: 0 20px 26px;
-}
-
-@media (max-width: 600px) {
-  .home-main {
-    padding: 32px 20px 10vh;
-  }
-
-  .logo {
-    font-size: 34px;
-  }
-
-  .home-search {
-    margin-top: 26px;
-  }
-
-  .hot-list {
-    gap: 8px 16px;
-    margin-top: 20px;
-  }
-
-  .hot-item {
-    font-size: 12px;
-  }
+  padding: 0 var(--page-pad) 18px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
 }
 </style>

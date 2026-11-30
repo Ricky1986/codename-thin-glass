@@ -50,7 +50,7 @@ defineProps({
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  padding: 140px 0;
+  padding: 110px 0;
 }
 
 /* 蒙层方式：翻页/再次搜索，盖在旧结果之上 */
