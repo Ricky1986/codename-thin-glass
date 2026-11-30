@@ -16,7 +16,7 @@
 		mode: string
 		top?: number
 		right?: number
-		// 第二个按钮的形态：'home'（默认，主页图标）或 'close'（关闭图标）
+		// 第二个按钮的形态：'home'（默认，主页图标）、'close'（关闭图标）或 'plus'（加号图标）
 		action?: string
 		// 配色主题：'dark'（深色）/ 'light'（浅色）；不传时顶栏模式默认深色，悬浮模式默认浅色
 		theme?: string
@@ -34,6 +34,10 @@
 
 	const isClose = computed((): boolean => {
 		return props.action === 'close'
+	})
+
+	const isPlus = computed((): boolean => {
+		return props.action === 'plus'
 	})
 
 	// 深色主题：显式指定优先，未指定时顶栏模式默认深色、悬浮模式默认浅色
@@ -84,12 +88,17 @@
 		return buildIconSvg(squares)
 	})
 
-	// 第二个按钮图标：默认主页，action='close' 时显示关闭（圆环+中心实心点，仿小程序关闭按钮）
+	// 第二个按钮图标：默认主页；action='close' 显示关闭（圆环+中心实心点，仿小程序关闭按钮）；action='plus' 显示加号
 	const homeIconSrc = computed((): string => {
 		const c = iconColor.value
-		const body = isClose.value
-			? "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3.2' fill='" + c + "' stroke='none'/>"
-			: "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
+		let body: string
+		if (isClose.value) {
+			body = "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3.2' fill='" + c + "' stroke='none'/>"
+		} else if (isPlus.value) {
+			body = "<path d='M12 5v14'/><path d='M5 12h14'/>"
+		} else {
+			body = "<path d='M3 9.5L12 3l9 6.5'/><path d='M5 8.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5'/><path d='M9.5 21v-6h5v6'/>"
+		}
 		return buildIconSvg(body)
 	})
 
@@ -109,7 +118,7 @@
 		emit('help')
 	}
 
-	// 第二个按钮：home 形态触发 home，close 形态触发 close
+	// 第二个按钮：home/plus 形态触发 home，close 形态触发 close
 	function onAction() {
 		if (isClose.value) {
 			emit('close')
