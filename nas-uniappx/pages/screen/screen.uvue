@@ -48,7 +48,7 @@
 		</view>
 
 		<!-- 底部抽屉：内建帮助页；显示模式切换在抽屉内 -->
-		<help-drawer :show="helpVisible" :mode="webMode" @close="closeHelp" @afterleave="onDrawerAfterLeave" @modechange="onModeChange"></help-drawer>
+		<help-drawer :show="helpVisible" :mode="webMode" :show-bottom-bar="showBottomBar" @close="closeHelp" @afterleave="onDrawerAfterLeave" @modechange="onModeChange" @bottombarchange="onBottomBarChange"></help-drawer>
 	</view>
 </template>
 
@@ -56,7 +56,7 @@
 	import { nextTick } from 'vue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
-	import { getShowBottomBar, getWebMode, setWebMode, resolveWebProfile, WEB_PROFILE_DEFAULT, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
+	import { getShowBottomBar, setShowBottomBar, getWebMode, setWebMode, resolveWebProfile, WEB_PROFILE_DEFAULT, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
 
 	const pageUrl = ref('')
@@ -430,6 +430,12 @@
 	// 帮助抽屉内「切换模式」的选择结果
 	function onModeChange(mode: string) {
 		applyWebMode(mode)
+	}
+
+	// 帮助抽屉内「显示地址栏」开关结果
+	function onBottomBarChange(value: boolean) {
+		showBottomBar.value = value
+		setShowBottomBar(value)
 	}
 
 	// 顶栏模式1/2 共用逻辑

@@ -16,12 +16,21 @@
 			</view>
 			<scroll-view class="drawer-body" direction="vertical">
 				<view class="drawer-body-inner">
-					<view v-if="showModeSwitch" class="mode-row">
+					<view v-if="showBrowserTools" class="mode-row">
 						<view class="mode-item" @click="onSwitchMode">
 							<view class="mode-icon">
 								<image class="mode-icon-img" :src="MODE_ICON_SRC" mode="aspectFit"></image>
 							</view>
 							<text class="mode-title">切换模式</text>
+						</view>
+						<view class="mode-item" @click="onToggleBottomBar">
+							<view class="mode-icon mode-icon-blue" :class="showBottomBar ? '' : 'mode-icon-off'">
+								<image class="mode-icon-img" :src="ADDRESS_ICON_SRC" mode="aspectFit"></image>
+								<view v-if="showBottomBar" class="mode-badge">
+									<text class="mode-badge-text">✓</text>
+								</view>
+							</view>
+							<text class="mode-title">显示地址栏</text>
 						</view>
 					</view>
 					<app-grid @select="onSelect"></app-grid>
@@ -38,14 +47,17 @@
 
 	const props = defineProps<{
 		show: boolean
-		// 传入当前显示模式时，抽屉顶部显示「切换模式」入口；原生页面不传该属性
+		// 传入当前显示模式时，抽屉顶部显示浏览器页设置（切换模式/显示地址栏）；原生页面不传该属性
 		mode?: string
+		// 浏览器页当前是否显示底部地址栏，用于「显示地址栏」开关的状态
+		showBottomBar?: boolean
 	}>()
 
 	const emit = defineEmits<{
 		close: []
 		afterleave: []
 		modechange: [string]
+		bottombarchange: [boolean]
 	}>()
 
 	type ModeOption = {
@@ -62,18 +74,19 @@
 		{ label: '全屏模式3', value: WEB_MODE_FULLSCREEN_3 }
 	]
 
-	// 「切换模式」图标：圆底线性图形，与应用网格图标保持一致的视觉风格
-	const MODE_ICON_COLOR = '#34d399'
-
-	function buildModeIcon(body: string): string {
-		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + MODE_ICON_COLOR + "' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>" + body + "</svg>"
+	// 抽屉顶部设置图标：圆底线性图形，与应用网格图标保持一致的视觉风格
+	function buildModeIcon(body: string, color: string): string {
+		const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='" + color + "' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>" + body + "</svg>"
 		return 'data:image/svg+xml,' + encodeURIComponent(svg)
 	}
 
-	const MODE_ICON_SRC = buildModeIcon("<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M9 9v11'/>")
+	// 切换模式：布局图形（绿）
+	const MODE_ICON_SRC = buildModeIcon("<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 9h18'/><path d='M9 9v11'/>", '#34d399')
+	// 显示地址栏：链接图形（蓝）
+	const ADDRESS_ICON_SRC = buildModeIcon("<path d='M9.5 14.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1'/><path d='M14.5 9.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1'/>", '#38bdf8')
 
-	// 仅在宿主页面传入有效模式时才显示切换入口
-	const showModeSwitch = computed((): boolean => {
+	// 仅在宿主页面传入有效模式（浏览器页）时才显示顶部设置入口
+	const showBrowserTools = computed((): boolean => {
 		const mode = props.mode ?? ''
 		return mode.length > 0
 	})
@@ -94,7 +107,7 @@
 	function ensureHeight() {
 		if (height.value === 0) {
 			const base = Math.round(uni.getWindowInfo().windowHeight * 0.25)
-			height.value = showModeSwitch.value ? base + 100 : base
+			height.value = showBrowserTools.value ? base + 100 : base
 		}
 	}
 
@@ -126,6 +139,11 @@
 				close()
 			}
 		})
+	}
+
+	// 切换底部地址栏显示（仅浏览器页）
+	function onToggleBottomBar() {
+		emit('bottombarchange', !(props.showBottomBar ?? false))
 	}
 
 	function close() {
@@ -200,6 +218,7 @@
 	}
 
 	.mode-icon {
+		position: relative;
 		width: 48px;
 		height: 48px;
 		border-radius: 24px;
@@ -208,6 +227,33 @@
 		justify-content: center;
 		margin-bottom: 6px;
 		background-color: rgba(52, 211, 153, 0.18);
+	}
+
+	.mode-icon-blue {
+		background-color: rgba(56, 189, 248, 0.18);
+	}
+
+	.mode-icon-off {
+		opacity: 0.4;
+	}
+
+	.mode-badge {
+		position: absolute;
+		top: -2px;
+		right: -2px;
+		width: 18px;
+		height: 18px;
+		border-radius: 9px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		background-color: #0a84ff;
+		border: 1.5px solid #000000;
+	}
+
+	.mode-badge-text {
+		font-size: 11px;
+		color: #ffffff;
 	}
 
 	.mode-icon-img {
