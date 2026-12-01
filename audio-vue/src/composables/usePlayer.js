@@ -312,6 +312,10 @@ function createPlayer({ toast }) {
     const song = songById(queue.value[i])
     if (!song) return
 
+    // 上一次恢复播放位置用的 loadedmetadata 监听如果还没触发，先摘掉：
+    // 否则它会在这一首的元数据加载完后把进度跳到上一首存下的位置
+    cancelRestoreSeek()
+
     index.value = i
     currentTime.value = 0
     duration.value = 0
@@ -322,6 +326,36 @@ function createPlayer({ toast }) {
     })
 
     saveLast(true)
+  }
+
+  // 外部入口（/#/player?file_id=123）指定要播的那首：拉到详情后单独成一个队列。
+  // 详情里的歌不在任何列表中，塞进 extra 才能被 songById 找到；
+  // 同时记成 lastSong，免得之后 reindexExtra 把它清掉。
+  async function playSongById(fileId) {
+    const id = String(fileId || '')
+    if (!id) return
+
+    if (currentSong.value && currentSong.value.id === id) {
+      if (audio.paused) audio.play().catch(() => {})
+      return
+    }
+
+    try {
+      const res = await musicApi.detail(id)
+      const data = res && Number(res.code) === 200 ? res.data : null
+      if (!data || !data.url) {
+        toast('这首歌不存在或无法播放')
+        return
+      }
+
+      const song = normalize(data)
+      lastSong = song
+      extra[song.id] = song
+      queue.value = [song.id]
+      playAt(0)
+    } catch (err) {
+      toast('这首歌不存在或无法播放')
+    }
   }
 
   function togglePlay() {
@@ -435,6 +469,7 @@ function createPlayer({ toast }) {
   function clearQueue() {
     if (!queue.value.length) return
 
+    cancelRestoreSeek()
     audio.pause()
     audio.removeAttribute('src')
     queue.value = []
@@ -488,6 +523,8 @@ function createPlayer({ toast }) {
 
   // 记下「听到哪儿了」，下次打开能接着放（不自动播，等用户点）
   let lastSaveAt = 0
+  // restoreLast() 挂上的 loadedmetadata 监听；换歌时还没触发就摘掉
+  let restoreSeekHandler = null
 
   function saveLast(force) {
     const song = currentSong.value
@@ -512,12 +549,20 @@ function createPlayer({ toast }) {
 
     audio.src = song.url
     // 元数据没到之前设 currentTime 是无效的，等 loadedmetadata
-    audio.addEventListener('loadedmetadata', function once() {
-      audio.removeEventListener('loadedmetadata', once)
+    restoreSeekHandler = function once() {
+      cancelRestoreSeek()
       const time = last.time || 0
       audio.currentTime = time
       currentTime.value = time
-    })
+    }
+    audio.addEventListener('loadedmetadata', restoreSeekHandler)
+  }
+
+  // 摘掉还没触发的「恢复上次播放位置」监听
+  function cancelRestoreSeek() {
+    if (!restoreSeekHandler) return
+    audio.removeEventListener('loadedmetadata', restoreSeekHandler)
+    restoreSeekHandler = null
   }
 
   // ---------- 音频事件 ----------
@@ -627,6 +672,7 @@ function createPlayer({ toast }) {
     autoPlayRandom,
     playList,
     playAt,
+    playSongById,
     togglePlay,
     pause,
     next,

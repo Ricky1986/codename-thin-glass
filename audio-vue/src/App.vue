@@ -18,6 +18,7 @@ import { authed, requestTokenFromParent } from './composables/useAuth'
 import {
   closePlayer,
   closeQueue,
+  playerFileId,
   playerOpen,
   queueOpen,
   routeName,
@@ -44,6 +45,11 @@ watch(view, scrollViewsTop)
 // 所以看 routeName 而不是 view
 watch(routeName, (name) => {
   if (name === 'random') autoPlayRandom()
+})
+
+// 外部入口 /#/player?file_id=123：路由解析出 file_id 就拉详情并打开播放页
+watch(playerFileId, (id) => {
+  if (id) player.playSongById(id)
 })
 
 function onKeydown(event) {

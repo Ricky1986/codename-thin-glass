@@ -36,7 +36,7 @@ npm run build
 src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
-│   └── music.js         /api/music/list、likes、recent、rank、like、visit
+│   └── music.js         /api/music/list、detail、likes、recent、rank、like、visit
 ├── composables/         状态与业务逻辑
 │   ├── usePlayer.js     播放器单例：取歌、队列、喜欢、最近播放、时长探测、歌词时间轴
 │   ├── useRoute.js      hash 路由：首页 / 子页 / 全屏播放页 / 播放列表弹层
@@ -70,6 +70,8 @@ src/
 - 首页「最新」来自 `/api/music/latest`：按 `vb_file.create_at` 倒序取最近入库的
   5 首音频，回到首页时刷新。
 - 随机FM：从 `/api/music/list` 取 30 首，「换一批」重新取；进入该视图会自动播放这一批。
+- 外部入口：`/#/player?file_id=123` 会按 id 拉 `/api/music/detail`，直接把这首歌
+  放进单独的队列并打开播放页（搜索结果卡片的 `open_audio(file_id)` 最终落到这里）。
 - 点击列表按所在列表决定播放队列；点正在播的那首只切播放/暂停。
 - 「我喜欢的」存在服务端，启动时拉取；点播放页右上角的心切换。
 - 每开始播一首会调 `/api/music/visit`：往 `vb_file_visit_log` 插一条

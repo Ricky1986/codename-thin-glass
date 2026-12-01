@@ -19,6 +19,11 @@ export const musicApi = {
     return get('/api/music/latest', { limit })
   },
 
+  // 单首歌详情：给 /#/player?file_id=123 这种外部入口用
+  detail(id) {
+    return get('/api/music/detail', { id })
+  },
+
   // 我喜欢的：要带登录 token
   likes() {
     return get('/api/music/likes')

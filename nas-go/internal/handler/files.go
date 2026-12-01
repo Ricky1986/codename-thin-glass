@@ -217,6 +217,36 @@ func (a *App) musicList(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
+// musicDetail 按 file_id 取单首歌：给外部入口 /app/audio/#/player?file_id=123 用。
+// 只返回音频文件，查不到就返回 404 业务码。
+func (a *App) musicDetail(c *web.Ctx) {
+	f, ok := c.Numeric("id")
+	if !ok {
+		c.Fail(400, "缺少 id 参数")
+		return
+	}
+	id := int(f)
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE id=? AND uri LIKE '%.mp3' LIMIT 1", id)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if len(files) == 0 {
+		c.Fail(404, "歌曲不存在")
+		return
+	}
+
+	songs := a.songsOf(c, files)
+	song, ok := songs[id]
+	if !ok {
+		c.Fail(404, "歌曲不存在")
+		return
+	}
+	c.OK(song)
+}
+
 // musicHot 是首页「全站热门」：所有用户累计 visit_count 最多的歌。
 func (a *App) musicHot(c *web.Ctx) {
 	limit := c.Int("limit", 10)
