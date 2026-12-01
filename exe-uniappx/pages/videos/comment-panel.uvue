@@ -236,7 +236,7 @@
 
 	.comment-panel {
 		position: absolute;
-		top: 200px;
+		top: 300px;
 		bottom: 0;
 		left: 0;
 		right: 0;
