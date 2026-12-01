@@ -186,17 +186,17 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else>
-          <div v-for="(v, k) in list" :key="k" class="res-card">
-            <div class="title">
-              <a
-                v-html="highlight(v.title, keyword)"
-                :href="v.uri"
-                target="_blank"
-              ></a>
-            </div>
+          <a
+            v-for="(v, k) in list"
+            :key="k"
+            class="res-card"
+            :href="v.uri"
+            target="_blank"
+          >
+            <div class="title" v-html="highlight(v.title, keyword)"></div>
 
             <div class="content" v-html="highlight(excerpt(v.content, keyword), keyword)"></div>
-          </div>
+          </a>
         </template>
       </template>
 
@@ -345,6 +345,7 @@ onBeforeUnmount(() => {
 
 /* ---------- 结果卡片 ---------- */
 .res-card {
+  display: block;
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -353,8 +354,7 @@ onBeforeUnmount(() => {
   background: var(--bg-soft);
 }
 
-.title a {
-  display: inline-block;
+.title {
   font-size: 17px;
   font-weight: 500;
   line-height: 1.45;
