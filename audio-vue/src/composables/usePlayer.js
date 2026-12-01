@@ -56,6 +56,10 @@ function createPlayer({ toast }) {
   const likes = ref([])
   // 最近播放也在服务端：按 vb_file_visit_log 里每个文件最后一次访问时间倒序，换台设备也一致
   const recent = ref([])
+  // 首页全站热门：所有用户累计 visit_count 最多的歌
+  const hot = ref([])
+  // 首页最新：按 vb_file.create_at 倒序最近入库的音频
+  const latest = ref([])
   // 近7日榜：服务端按近 7 天 vb_file_visit_log 的播放次数排好
   const rankWeek = ref([])
   // 所有时间榜：服务端按 vb_file_user_rel.visit_count 累计次数排好
@@ -114,11 +118,17 @@ function createPlayer({ toast }) {
         extra[song.id] = song
       })
     })
-    // 服务端的近7日榜 / 所有时间榜放最后：和静态榜有重叠时以服务端的次数为准
+    // 服务端榜单放最后：和静态榜有重叠时以服务端的次数为准
     rankWeek.value.forEach((song) => {
       extra[song.id] = song
     })
     rankAll.value.forEach((song) => {
+      extra[song.id] = song
+    })
+    hot.value.forEach((song) => {
+      extra[song.id] = song
+    })
+    latest.value.forEach((song) => {
       extra[song.id] = song
     })
     if (lastSong) extra[lastSong.id] = lastSong
@@ -154,6 +164,32 @@ function createPlayer({ toast }) {
       else listState.value = 'error'
     } finally {
       loading.value = false
+    }
+  }
+
+  // 全站热门：所有用户的累计次数，首页展示前 10 首
+  async function loadHot() {
+    try {
+      const res = await musicApi.hot(10)
+      if (!res || Number(res.code) !== 200) return
+
+      hot.value = ((res.data && res.data.list) || []).map(normalize)
+      reindexExtra()
+    } catch (err) {
+      // 网络失败：热门是空的，播放照常
+    }
+  }
+
+  // 最新：按入库时间倒序，首页展示前 5 首
+  async function loadLatest() {
+    try {
+      const res = await musicApi.latest(5)
+      if (!res || Number(res.code) !== 200) return
+
+      latest.value = ((res.data && res.data.list) || []).map(normalize)
+      reindexExtra()
+    } catch (err) {
+      // 网络失败：最新是空的，播放照常
     }
   }
 
@@ -540,9 +576,10 @@ function createPlayer({ toast }) {
     reindexExtra()
     restoreLast()
     loadSongs()
+    loadHot()
+    loadLatest()
 
-    // 未登录时先不拉：等父窗口的 token 到了由上面的 watch 补上，
-    // 免得这批 401 晚到又把 authed 打回 false
+    // App 只在登录后调用 init()；用户相关的数据再确认一次 token 才拉
     if (authed.value) {
       loadLikes()
       loadRecent()
@@ -557,6 +594,8 @@ function createPlayer({ toast }) {
     loading,
     likes,
     recent,
+    hot,
+    latest,
     rankWeek,
     rankAll,
     durations,
@@ -578,6 +617,8 @@ function createPlayer({ toast }) {
     songById,
     init,
     loadSongs,
+    loadHot,
+    loadLatest,
     loadLikes,
     loadRecent,
     loadWeekRank,

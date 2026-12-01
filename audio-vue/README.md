@@ -43,7 +43,7 @@ src/
 │   ├── useAuth.js       token 读取；跨源 iframe 时向父窗口要 token
 │   └── useToast.js      全局轻提示
 ├── components/          展示组件
-│   ├── HomeView.vue     首页：全站热门静态卡
+│   ├── HomeView.vue     首页：全站热门 + 最新（均为服务端数据）
 │   ├── RandomView.vue / RecentView.vue / LikeView.vue / RankView.vue
 │   ├── MineView.vue     我的
 │   ├── SongList.vue / SongRow.vue
@@ -65,6 +65,10 @@ src/
 
 ## 行为约定
 
+- 首页「全站热门」来自 `/api/music/hot`：汇总所有用户的
+  `vb_file_user_rel.visit_count`，按次数降序取前 10 首，回到首页时刷新。
+- 首页「最新」来自 `/api/music/latest`：按 `vb_file.create_at` 倒序取最近入库的
+  5 首音频，回到首页时刷新。
 - 随机FM：从 `/api/music/list` 取 30 首，「换一批」重新取；进入该视图会自动播放这一批。
 - 点击列表按所在列表决定播放队列；点正在播的那首只切播放/暂停。
 - 「我喜欢的」存在服务端，启动时拉取；点播放页右上角的心切换。

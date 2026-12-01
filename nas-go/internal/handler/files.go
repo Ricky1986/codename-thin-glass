@@ -217,6 +217,86 @@ func (a *App) musicList(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
+// musicHot 是首页「全站热门」：所有用户累计 visit_count 最多的歌。
+func (a *App) musicHot(c *web.Ctx) {
+	limit := c.Int("limit", 10)
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	rows, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id, SUM(visit_count) AS cnt FROM vb_file_user_rel "+
+			"WHERE visit_count>0 GROUP BY file_id "+
+			"ORDER BY cnt DESC, MAX(last_visit_time) DESC LIMIT ?", limit)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if len(rows) == 0 {
+		c.OK(map[string]any{"list": []any{}})
+		return
+	}
+
+	ids := make([]int, 0, len(rows))
+	counts := make(map[int]int64, len(rows))
+	for _, r := range rows {
+		id := int(store.ToInt64(r["file_id"]))
+		ids = append(ids, id)
+		counts[id] = store.ToInt64(r["cnt"])
+	}
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE id IN ("+placeholders(len(ids))+") AND uri LIKE '%.mp3'", anyArgs(ids)...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	songs := a.songsOf(c, files)
+
+	list := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		s, ok := songs[id]
+		if !ok {
+			continue
+		}
+		s["n"] = counts[id]
+		list = append(list, s)
+	}
+	c.OK(map[string]any{"list": list})
+}
+
+// musicLatest 是首页「最新」：按 vb_file.create_at 倒序取最近入库的音频。
+func (a *App) musicLatest(c *web.Ctx) {
+	limit := c.Int("limit", 5)
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE uri LIKE '%.mp3' "+
+			"ORDER BY create_at DESC, id DESC LIMIT ?", limit)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	songs := a.songsOf(c, files)
+
+	list := make([]map[string]any, 0, len(files))
+	for _, f := range files {
+		id := int(store.ToInt64(f["id"]))
+		if s, ok := songs[id]; ok {
+			list = append(list, s)
+		}
+	}
+	c.OK(map[string]any{"list": list})
+}
+
 func (a *App) musicLikes(c *web.Ctx) {
 	current, ok := c.Auth()
 	if !ok {

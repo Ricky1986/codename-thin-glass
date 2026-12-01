@@ -118,6 +118,8 @@ func (a *App) routes() {
 	a.GET("/file/publicSize", a.filePublicSize)
 	a.GET("/file/refreshTotal", a.fileRefreshTotal)
 	a.GET("/music/list", a.musicList)
+	a.GET("/music/hot", a.musicHot)
+	a.GET("/music/latest", a.musicLatest)
 	a.GET("/music/likes", a.musicLikes)
 	a.GET("/music/recent", a.musicRecent)
 	a.GET("/music/rank", a.musicRank)

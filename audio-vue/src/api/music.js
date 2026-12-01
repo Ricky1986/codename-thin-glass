@@ -9,6 +9,16 @@ export const musicApi = {
     return get('/api/music/list', { limit })
   },
 
+  // 首页全站热门：所有用户累计播放次数最多的歌
+  hot(limit = 10) {
+    return get('/api/music/hot', { limit })
+  },
+
+  // 首页最新：按 vb_file.create_at 倒序最近入库的音频
+  latest(limit = 5) {
+    return get('/api/music/latest', { limit })
+  },
+
   // 我喜欢的：要带登录 token
   likes() {
     return get('/api/music/likes')
