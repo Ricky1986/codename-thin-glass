@@ -1,7 +1,7 @@
 <script setup>
 import AppIcon from './AppIcon.vue'
 import { usePlayer } from '../composables/usePlayer'
-import { openPlayer } from '../composables/useRoute'
+import { openPlayer, openQueue } from '../composables/useRoute'
 
 const { currentSong, playing, progressPercent, currentCover, togglePlay, next } = usePlayer()
 </script>
@@ -27,6 +27,9 @@ const { currentSong, playing, progressPercent, currentCover, togglePlay, next } 
     </button>
     <button class="icon-btn" type="button" @click.stop="next(false)">
       <AppIcon name="next" />
+    </button>
+    <button class="icon-btn" type="button" @click.stop="openQueue">
+      <AppIcon name="queue" />
     </button>
 
     <div class="mini-progress"><i :style="{ width: `${progressPercent}%` }"></i></div>

@@ -653,15 +653,17 @@ em {
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 12px 8px 4px;
   padding-top: calc(12px + env(safe-area-inset-top));
 }
 
-.player-hd-t {
-  flex: 1;
+/* 标题 + 作者，放在进度条上方靠左 */
+.player-meta {
   min-width: 0;
-  text-align: center;
+  text-align: left;
+  margin-bottom: 20px;
 }
 
 .player-title {

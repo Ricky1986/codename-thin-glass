@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { usePlayer } from '../composables/usePlayer'
-import { openQueue } from '../composables/useRoute'
 import { fmtTime } from '../utils/format'
 import { parseLrc } from '../utils/lyric'
 
@@ -146,10 +145,6 @@ function toggleLyric() {
       <button class="icon-btn" type="button" @click="emit('close')">
         <AppIcon name="down" />
       </button>
-      <div class="player-hd-t">
-        <div class="player-title">{{ currentSong && currentSong.title }}</div>
-        <div class="player-artist">{{ currentSong && currentSong.artist }}</div>
-      </div>
       <button
         class="icon-btn player-heart"
         :class="{ liked: isLiked }"
@@ -190,6 +185,11 @@ function toggleLyric() {
     </div>
 
     <div class="player-ft">
+      <div class="player-meta">
+        <div class="player-title">{{ currentSong && currentSong.title }}</div>
+        <div class="player-artist">{{ currentSong && currentSong.artist }}</div>
+      </div>
+
       <div
         ref="progressEl"
         class="progress"
@@ -230,9 +230,6 @@ function toggleLyric() {
         </button>
         <button class="icon-btn" type="button" @click="next(false)">
           <AppIcon name="next" />
-        </button>
-        <button class="icon-btn" type="button" @click="openQueue">
-          <AppIcon name="queue" />
         </button>
       </div>
     </div>
