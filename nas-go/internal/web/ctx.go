@@ -105,6 +105,23 @@ func (c *Ctx) Auth() (int, bool) {
 	return uid, true
 }
 
+// OptionalAuth 尝试识别登录用户，但不强制登录。
+// 没带 token 或 token 无效时返回 (0, false, nil)；查询数据库出错时返回 err。
+func (c *Ctx) OptionalAuth() (int, bool, error) {
+	token := bearerToken(c.R.Header.Get("Authorization"))
+	if token == "" {
+		return 0, false, nil
+	}
+	uid, found, err := c.S.UserIDByToken(c.R.Context(), token)
+	if err != nil {
+		return 0, false, err
+	}
+	if !found {
+		return 0, false, nil
+	}
+	return uid, true, nil
+}
+
 // ReadUserID 实现 Profile/Music/Videos 那一套「URL 上带 user_id 就是那个人，
 // 不带就退回当前登录用户」。鉴权失败时已经写好 401。
 func (c *Ctx) ReadUserID() (int, bool) {

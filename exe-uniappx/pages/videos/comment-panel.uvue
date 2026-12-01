@@ -10,13 +10,25 @@
 			@touchend="onPanelTouchEnd"
 		>
 			<view class="comment-panel-header">
-				<text class="comment-panel-title">评论 {{ commentList.length }}</text>
+				<text class="comment-panel-title">评论 {{ totalCount }}</text>
 				<view class="comment-panel-close" @click="handleClose">
 					<text class="close-text">✕</text>
 				</view>
 			</view>
 			<scroll-view ref="commentScrollRef" class="comment-scroll" :direction="scrollDirection" bounces="true">
-				<view class="comment-list">
+				<view v-if="loading" class="comment-tip">
+					<text class="comment-tip-text">加载中…</text>
+				</view>
+				<view v-else-if="loadError.length > 0" class="comment-tip">
+					<text class="comment-tip-text">{{ loadError }}</text>
+					<view class="comment-retry" @click="loadComments">
+						<text class="comment-retry-text">重试</text>
+					</view>
+				</view>
+				<view v-else-if="commentList.length == 0" class="comment-tip">
+					<text class="comment-tip-text">还没有评论，来抢沙发～</text>
+				</view>
+				<view v-else class="comment-list">
 					<view class="comment-item" v-for="(comment, index) in commentList" :key="index">
 						<view class="comment-avatar">
 							<text class="avatar-text">{{ comment.user.charAt(0) }}</text>
@@ -34,6 +46,7 @@
 					class="comment-input"
 					v-model="commentInput"
 					placeholder="说点什么..."
+					maxlength="500"
 					@confirm="submitComment"
 					:adjust-position="false"
 					@keyboardheightchange="onKeyboardHeightChange"
@@ -48,6 +61,8 @@
 </template>
 
 <script setup lang="ts">
+	import { getApiUrl } from '@/utils/api'
+
 	type CommentItem = {
 		user: string
 		content: string
@@ -56,6 +71,7 @@
 
 	const props = defineProps<{
 		show: boolean
+		videoId: string
 	}>()
 
 	const emit = defineEmits<{
@@ -66,6 +82,10 @@
 	const commentList = ref([] as CommentItem[])
 	const commentInput = ref('')
 	const keyboardHeight = ref(0)
+	const totalCount = ref(0)
+	const loading = ref(false)
+	const loadError = ref('')
+	const submitting = ref(false)
 
 	let panelMove = false
 	let panelStartY = 0
@@ -83,15 +103,93 @@
 		return commentInput.value.trim().length > 0
 	})
 
-	function initComments() {
-		commentList.value = [
-			{ user: '用户A', content: '这个视频太棒了！', time: '2分钟前' },
-			{ user: '用户B', content: '学到了很多，感谢分享', time: '5分钟前' },
-			{ user: '用户C', content: '期待更多精彩内容', time: '10分钟前' },
-			{ user: '用户D', content: '点赞支持！', time: '15分钟前' },
-			{ user: '用户E', content: '很有用的教程', time: '20分钟前' }
-		]
-		emit('countChange', commentList.value.length)
+	function pickText(obj: any, key: string): string {
+		if (obj == null) return ''
+		const value = obj[key]
+		return value == null ? '' : String(value)
+	}
+
+	function pad2(value: number): string {
+		return value < 10 ? '0' + value : '' + value
+	}
+
+	// 评论时间：一周内显示相对时间，更早显示日期
+	function formatCommentTime(unixSeconds: number): string {
+		if (unixSeconds <= 0) return ''
+
+		const now = Math.floor(Date.now() / 1000)
+		let diff = now - unixSeconds
+		if (diff < 0) diff = 0
+		if (diff < 60) return '刚刚'
+		if (diff < 3600) return Math.floor(diff / 60) + '分钟前'
+		if (diff < 86400) return Math.floor(diff / 3600) + '小时前'
+		if (diff < 604800) return Math.floor(diff / 86400) + '天前'
+
+		const t = new Date(unixSeconds * 1000)
+		return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate())
+	}
+
+	function toCommentItem(raw: any): CommentItem {
+		let ts = 0
+		const rawTs = pickText(raw, 'create_time')
+		if (rawTs.length > 0) {
+			const parsed = parseInt(rawTs)
+			if (parsed > 0) ts = parsed
+		}
+		const user = pickText(raw, 'author')
+		return {
+			user: user.length > 0 ? user : '匿名',
+			content: pickText(raw, 'content'),
+			time: formatCommentTime(ts)
+		}
+	}
+
+	function loadComments() {
+		const videoId = props.videoId
+		if (videoId.length == 0) {
+			commentList.value = []
+			totalCount.value = 0
+			emit('countChange', 0)
+			return
+		}
+
+		loading.value = true
+		loadError.value = ''
+		commentList.value = []
+
+		uni.request({
+			url: getApiUrl('/videos/comments?file_id=' + videoId),
+			method: 'GET',
+			timeout: 15000,
+			success: (res) => {
+				loading.value = false
+				const body: any = res.data
+				if (body == null || body.code != 200 || body.data == null) {
+					const msg = pickText(body, 'msg')
+					loadError.value = msg.length > 0 ? msg : '评论加载失败'
+					return
+				}
+
+				const data: any = body.data
+				const arr = data.list
+				const list = [] as CommentItem[]
+				if (Array.isArray(arr)) {
+					for (let i = 0; i < arr.length; i++) {
+						list.push(toCommentItem(arr[i]))
+					}
+				}
+				commentList.value = list
+
+				const rawCount = pickText(data, 'count')
+				const count = rawCount.length > 0 ? parseInt(rawCount) : list.length
+				totalCount.value = count > 0 ? count : 0
+				emit('countChange', totalCount.value)
+			},
+			fail: (err) => {
+				loading.value = false
+				loadError.value = '评论加载失败：' + err.errMsg
+			}
+		})
 	}
 
 	function handleClose() {
@@ -191,17 +289,57 @@
 	}
 
 	function submitComment() {
+		if (submitting.value) return
+
 		const text = commentInput.value.trim()
-		if (text.length == 0) {
+		const videoId = props.videoId
+		if (text.length == 0 || videoId.length == 0) {
 			return
 		}
-		commentList.value.unshift({
-			user: '我',
-			content: text,
-			time: '刚刚'
+
+		submitting.value = true
+		uni.request({
+			url: getApiUrl('/videos/comment'),
+			method: 'POST',
+			header: {
+				'Content-Type': 'application/json'
+			},
+			data: {
+				file_id: parseInt(videoId),
+				content: text,
+				author: '我'
+			},
+			timeout: 15000,
+			success: (res) => {
+				submitting.value = false
+				const body: any = res.data
+				if (body == null || body.code != 200 || body.data == null) {
+					const msg = pickText(body, 'msg')
+					uni.showToast({
+						title: msg.length > 0 ? msg : '评论发送失败',
+						icon: 'none'
+					})
+					return
+				}
+
+				const data: any = body.data
+				commentList.value.unshift(toCommentItem(data))
+
+				const rawCount = pickText(data, 'count')
+				const count = rawCount.length > 0 ? parseInt(rawCount) : commentList.value.length
+				totalCount.value = count > 0 ? count : 0
+				emit('countChange', totalCount.value)
+
+				commentInput.value = ''
+			},
+			fail: (err) => {
+				submitting.value = false
+				uni.showToast({
+					title: '评论发送失败：' + err.errMsg,
+					icon: 'none'
+				})
+			}
 		})
-		commentInput.value = ''
-		emit('countChange', commentList.value.length)
 	}
 
 	watch((): boolean => props.show, (val: boolean) => {
@@ -209,10 +347,9 @@
 			nextTick(() => {
 				measurePanelHeight()
 			})
+			loadComments()
 		}
 	})
-
-	initComments()
 </script>
 
 <style>
@@ -281,6 +418,35 @@
 
 	.comment-list {
 		padding: 10px 20px;
+	}
+
+	.comment-tip {
+		padding-top: 40px;
+		padding-bottom: 40px;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.comment-tip-text {
+		font-size: 13px;
+		color: #888888;
+	}
+
+	.comment-retry {
+		margin-top: 14px;
+		padding-left: 20px;
+		padding-right: 20px;
+		height: 32px;
+		border-radius: 16px;
+		background-color: #007aff;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.comment-retry-text {
+		font-size: 13px;
+		color: #ffffff;
 	}
 
 	.comment-item {

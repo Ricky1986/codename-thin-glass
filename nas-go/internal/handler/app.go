@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"nas-go/internal/config"
 	"nas-go/internal/store"
@@ -21,6 +22,10 @@ type App struct {
 	Store *store.Store
 	Cfg   *config.Config
 	mux   *http.ServeMux
+
+	// 评论表懒创建：首次读写评论时建表，之后直接复用
+	commentMu    sync.Mutex
+	commentReady bool
 }
 
 // New 组装路由。
@@ -126,6 +131,8 @@ func (a *App) routes() {
 	a.GET("/videos/liked", a.videosLiked)
 	a.POST("/videos/like", a.videosLike)
 	a.GETPOST("/videos/autonext", a.videosAutonext)
+	a.GET("/videos/comments", a.videosComments)
+	a.POST("/videos/comment", a.videosCommentCreate)
 
 	// 笔记
 	a.GET("/note/list", a.noteList)

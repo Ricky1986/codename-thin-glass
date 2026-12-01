@@ -40,6 +40,7 @@ func (a *App) videosList(c *web.Ctx) {
 		}
 		video["weight"] = weight
 		video["event_time"] = 0
+		video["comment_count"] = 0
 
 		index[id] = len(videos)
 		videos = append(videos, video)
@@ -65,6 +66,23 @@ func (a *App) videosList(c *web.Ctx) {
 			videos[pos]["metadata"].(map[string]any)[name] = value
 			if name == "event_time" {
 				videos[pos]["event_time"] = int(store.ToInt64(value))
+			}
+		}
+	}
+
+	// 评论数用于列表上的评论按钮；建表/查询失败都不影响视频列表本身
+	if len(ids) > 0 {
+		if err := a.ensureCommentTable(c.R.Context()); err == nil {
+			countRows, err := a.Store.Query(c.R.Context(),
+				"SELECT file_id, COUNT(*) AS cnt FROM vb_file_comment WHERE file_id IN ("+placeholders(len(ids))+
+					") AND is_deleted=0 GROUP BY file_id", anyArgs(ids)...)
+			if err == nil {
+				for _, r := range countRows {
+					pos, ok := index[int(store.ToInt64(r["file_id"]))]
+					if ok {
+						videos[pos]["comment_count"] = int(store.ToInt64(r["cnt"]))
+					}
+				}
 			}
 		}
 	}

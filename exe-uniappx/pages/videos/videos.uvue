@@ -50,11 +50,11 @@
 					<text class="like-count">{{ isLiked(item._id) ? 1 : 0 }}</text>
 				</view>
 				<!-- 评论入口 -->
-				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel">
+				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel(item._id)">
 					<view class="comment-icon">
 						<text class="comment-icon-text">💬</text>
 					</view>
-					<text class="comment-count">{{ commentCount }}</text>
+					<text class="comment-count">{{ item.commentCount }}</text>
 				</view>
 			</swiper-item>
 		</swiper>
@@ -90,7 +90,12 @@
 			@close="goBack"
 		></nav-actions>
 
-		<comment-panel :show="showCommentPanel" @close="closeCommentPanel" @countChange="onCommentCountChange"></comment-panel>
+		<comment-panel
+			:show="showCommentPanel"
+			:video-id="activeVideoId"
+			@close="closeCommentPanel"
+			@countChange="onCommentCountChange"
+		></comment-panel>
 
 		<!-- 底部抽屉：内建帮助页 -->
 		<help-drawer :show="helpVisible" @close="closeHelp" @afterleave="onDrawerAfterLeave"></help-drawer>
@@ -109,7 +114,7 @@
 	import CommentPanel from './comment-panel.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
-	import { getUseLocalApi } from '@/utils/storage'
+	import { getApiUrl } from '@/utils/api'
 
 	/**
 	 * 竖滑视频流：一屏一个视频，上下滑动切换，像抖音。
@@ -123,6 +128,7 @@
 		timeText: string
 		src: string
 		poster_src: string
+		commentCount: number
 	}
 
 	const $videoContextMap = new Map<string, VideoContext>()
@@ -132,7 +138,8 @@
 	const index = ref(0)
 	const stateList = ref(['pause', 'unPlay', 'unPlay'] as string[])
 	const showCommentPanel = ref(false)
-	const commentCount = ref(0)
+	// 当前评论面板对应的视频 id
+	const activeVideoId = ref('')
 	// 内建帮助抽屉
 	const helpVisible = ref(false)
 	// 抽屉正在收起动画中（等 afterleave 收尾）
@@ -208,18 +215,6 @@
 	const playStyle = computed(() => {
 		return 'transform: translateY(-' + videoShift.value + 'px);'
 	})
-
-	// 后端地址：H5 页用的是同源 /api，App 里必须写完整地址。
-	// 线上接口：https://www.class4ever.com/api/videos/list
-	// 设置页打开“使用本地接口”后改走局域网：http://192.168.31.57:9527/api/videos/list
-	const API_BASE_REMOTE = 'https://www.class4ever.com/api'
-	const API_BASE_LOCAL = 'http://192.168.31.57:9527/api'
-
-	// 读取设置页开关，实时决定视频列表接口地址
-	function getApiVideosUrl(): string {
-		const base = getUseLocalApi() ? API_BASE_LOCAL : API_BASE_REMOTE
-		return base + '/videos/list'
-	}
 
 	function goBack() {
 		uni.navigateBack()
@@ -400,13 +395,23 @@
 		const uri = pickText(video, 'uri')
 		const metadata = video == null ? null : video.metadata
 
+		let count = 0
+		const rawCount = pickText(video, 'comment_count')
+		if (rawCount.length > 0) {
+			const parsed = parseInt(rawCount)
+			if (parsed > 0) {
+				count = parsed
+			}
+		}
+
 		return {
 			_id: pickText(video, 'id'),
 			author: pickText(metadata, 'author'),
 			title: pickText(video, 'title'),
 			timeText: buildTimeText(metadata),
 			src: uri,
-			poster_src: snapshot(uri)
+			poster_src: snapshot(uri),
+			commentCount: count
 		}
 	}
 
@@ -452,7 +457,7 @@
 		loadError.value = ''
 
 		uni.request({
-			url: getApiVideosUrl(),
+			url: getApiUrl('/videos/list'),
 			method: 'GET',
 			timeout: 15000,
 			success: (res) => {
@@ -538,7 +543,9 @@
 		}
 	}
 
-	function openCommentPanel() {
+	function openCommentPanel(videoId: string) {
+		if (videoId.length == 0) return
+		activeVideoId.value = videoId
 		showCommentPanel.value = true
 		// 评论面板弹出时，视频对齐到屏幕最顶部
 		videoShift.value = 0
@@ -550,8 +557,16 @@
 		videoShift.value = baseVideoShift.value
 	}
 
+	// 评论面板加载/发表后回传最新评论数，更新对应视频的按钮数字
 	function onCommentCountChange(count: number) {
-		commentCount.value = count
+		const id = activeVideoId.value
+		if (id.length == 0) return
+		for (let i = 0; i < list.value.length; i++) {
+			if (list.value[i]._id == id) {
+				list.value[i].commentCount = count
+				break
+			}
+		}
 	}
 
 	onLoad(() => {
