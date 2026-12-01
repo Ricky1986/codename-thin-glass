@@ -32,13 +32,7 @@
 					@play="onPlay(i)"
 					@pause="onPause(i)"
 					@timeupdate="onTimeUpdate(i, $event as VideoTimeUpdateEvent)"
-					@fullscreenchange="onFullscreenChange"
-				>
-					<!-- 全屏时左上角常驻的退出按钮（video 子组件在全屏 UI 中显示） -->
-					<view v-if="isFullscreen" class="exit-fullscreen-btn" @click.stop="exitFullscreen(i)">
-						<view class="exit-fullscreen-chevron"></view>
-					</view>
-				</video>
+				></video>
 				<!-- 隐藏的封面图探针：加载后拿到原图宽高，推算视频宽高比 -->
 				<image
 					v-if="item.poster_src.length > 0"
@@ -51,7 +45,7 @@
 						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
 					</view>
 				</view>
-				<view v-if="!seeking" class="video-info">
+				<view v-if="!seeking && !isFullscreen" class="video-info">
 					<view class="video-info-meta">
 						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
 						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
@@ -59,21 +53,21 @@
 					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-				<view v-if="!seeking" class="like-btn" @click="toggleLike(item._id)">
+				<view v-if="!seeking && !isFullscreen" class="like-btn" @click="toggleLike(item._id)">
 					<view class="like-icon">
 						<text class="like-icon-text" :class="{ 'like-icon-text-liked': isLiked(item._id) }">♥</text>
 					</view>
 					<text class="like-count">{{ isLiked(item._id) ? 1 : 0 }}</text>
 				</view>
 				<!-- 评论入口 -->
-				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel(item._id)">
+				<view v-if="!seeking && !isFullscreen" class="comment-btn" @click="openCommentPanel(item._id)">
 					<view class="comment-icon">
 						<text class="comment-icon-text">💬</text>
 					</view>
 					<text class="comment-count">{{ item.commentCount }}</text>
 				</view>
-				<!-- 全屏播放：横屏全屏 -->
-				<view v-if="!seeking" class="fullscreen-wrap" :style="fullscreenStyleAt(i)">
+				<!-- 全屏观看：进入页面内伪全屏（沉浸式铺满，可上划切换） -->
+				<view v-if="!seeking && !isFullscreen" class="fullscreen-wrap" :style="fullscreenStyleAt(i)">
 					<view class="fullscreen-btn" @click="enterFullscreen(i)">
 						<view class="fullscreen-icon">
 							<view class="fullscreen-icon-inner"></view>
@@ -86,6 +80,7 @@
 
 		<!-- 进度条：点按或拖动跳转 -->
 		<view
+			v-if="!isFullscreen"
 			class="progress"
 			:class="swiping ? 'progress-hidden' : ''"
 			@touchstart="onProgressTouchStart"
@@ -100,12 +95,13 @@
 		</view>
 
 		<!-- 拖动进度条时显示时间：当前位置 / 总时长 -->
-		<view v-if="seeking" class="seek-time">
+		<view v-if="seeking && !isFullscreen" class="seek-time">
 			<text class="seek-time-text">{{ seekTimeText }}</text>
 		</view>
 
 		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
 		<nav-actions
+			v-if="!isFullscreen"
 			mode="float"
 			theme="dark"
 			action="close"
@@ -114,6 +110,15 @@
 			@help="openHelp"
 			@close="goBack"
 		></nav-actions>
+
+		<!-- 伪全屏：左上角返回按钮，退出全屏恢复普通浏览；全屏期间仍可上划切换下一个视频 -->
+		<view
+			v-if="isFullscreen"
+			class="exit-fullscreen-btn"
+			@click="exitFullscreen(current)"
+		>
+			<view class="exit-fullscreen-chevron"></view>
+		</view>
 
 		<comment-panel
 			:show="showCommentPanel"
@@ -193,6 +198,9 @@
 	// 上下滑动切换视频时隐藏进度条
 	const swiping = ref(false)
 
+	// 伪全屏状态：全屏时隐藏周边 UI、视频铺满整屏，仍可用 swiper 上划切换下一个视频
+	const isFullscreen = ref(false)
+
 	const progressRatio = computed(() => {
 		if (duration.value <= 0) return 0
 		const seconds = seeking.value ? seekValue.value : position.value
@@ -242,6 +250,21 @@
 	}
 
 	function videoStyleAt(i: number): string {
+		if (isFullscreen.value) {
+			// 伪全屏：视频按原始比例最大化铺满整屏（contain）并居中
+			const ratio = videoRatioAt(i)
+			const W = windowWidth.value
+			const H = windowHeight.value
+			if (ratio > 0 && W > 0 && H > 0) {
+				const scale = Math.min(W, H / ratio)
+				const w = scale
+				const h = ratio * scale
+				const left = (W - w) / 2
+				const top = (H - h) / 2
+				return 'position: absolute; top: ' + top + 'px; left: ' + left + 'px; width: ' + w + 'px; height: ' + h + 'px;'
+			}
+			return 'position: absolute; top: 0; left: 0; width: 100%; height: 100%;'
+		}
 		if (showCommentPanel.value) {
 			// 面板弹出时，视频盒子精确占据「屏幕顶部 → 评论面板顶部」的区域，
 			// 画面在该区间内垂直居中
@@ -289,6 +312,9 @@
 
 	// 视频整体上移了，播放键也按同样幅度上移，才落在视频画面的正中
 	const playStyle = computed(() => {
+		if (isFullscreen.value) {
+			return 'transform: translateY(0);'
+		}
 		if (showCommentPanel.value) {
 			// 图标从全屏中心移到顶部区域中心
 			const shift = Math.round(windowHeight.value / 2 - COMMENT_PANEL_TOP / 2)
@@ -359,22 +385,48 @@
 		getVideoContext(idx).pause()
 	}
 
-	// 全屏播放：设为横屏（direction -90 = 屏幕顺时针 90°，向右转）
-	function enterFullscreen(idx: number) {
-		getVideoContext(idx).requestFullScreen({ direction: -90 } as RequestFullScreenOptions)
+	// 运行时切换页面方向（横屏全屏 / 竖屏信息流）
+	function setPageOrientation(orientation: string, hideStatusBar: boolean) {
+		const pages = getCurrentPages()
+		if (pages.length == 0) return
+		const page = pages[pages.length - 1] as any
+		page.setPageStyle({
+			pageOrientation: orientation,
+			hideStatusBar: hideStatusBar
+		})
 	}
 
-	// 退出全屏（左上角常驻按钮）
-	function exitFullscreen(idx: number) {
-		getVideoContext(idx).exitFullScreen()
+	// 方向切换是异步的，重新读取窗口尺寸，让视频按横屏尺寸重算
+	function refreshWindowSize() {
+		const info = uni.getWindowInfo()
+		windowWidth.value = info.windowWidth
+		windowHeight.value = info.windowHeight
+		statusBarHeight.value = info.statusBarHeight
 	}
 
-	// 记录全屏状态：全屏时显示左上角退出按钮（video 子组件在全屏 UI 中显示）
-	const isFullscreen = ref(false)
-	function onFullscreenChange(e: any) {
-		const d = e.detail
-		if (d == null) return
-		isFullscreen.value = d.fullScreen as boolean
+	// 进入横屏全屏：页面切到横屏并隐藏状态栏，swiper 铺满横屏，
+	// 不用原生全屏（原生全屏是独立渲染层，无法叠加页面手势），全屏期间仍可上划切换下一个视频
+	function enterFullscreen(_idx: number) {
+		isFullscreen.value = true
+		setPageOrientation('landscape', true)
+		setTimeout(refreshWindowSize, 100)
+		setTimeout(refreshWindowSize, 350)
+		setTimeout(refreshWindowSize, 700)
+		setTimeout(refreshWindowSize, 1100)
+		// 方向切换可能让播放中断，稍后确认继续播放当前视频
+		setTimeout(() => {
+			doPlay(current.value)
+		}, 500)
+	}
+
+	// 退出横屏全屏（左上角返回按钮）：恢复竖屏信息流
+	function exitFullscreen(_idx: number) {
+		isFullscreen.value = false
+		setPageOrientation('portrait', false)
+		setTimeout(refreshWindowSize, 100)
+		setTimeout(refreshWindowSize, 350)
+		setTimeout(refreshWindowSize, 700)
+		setTimeout(refreshWindowSize, 1100)
 	}
 
 	function changeState(idx: number) {
@@ -699,6 +751,10 @@
 	})
 
 	onBackPress((): boolean => {
+		if (isFullscreen.value) {
+			exitFullscreen(current.value)
+			return true
+		}
 		if (helpVisible.value || helpClosing.value) {
 			closeHelp()
 			return true
@@ -712,6 +768,11 @@
 
 	onUnload(() => {
 		doPause(current.value)
+		// 横屏全屏时离开页面，恢复竖屏，避免方向残留
+		if (isFullscreen.value) {
+			isFullscreen.value = false
+			setPageOrientation('portrait', false)
+		}
 	})
 </script>
 
@@ -945,11 +1006,11 @@
 
 	.exit-fullscreen-btn {
 		position: absolute;
-		top: 20px;
-		left: 16px;
-		width: 36px;
-		height: 36px;
-		border-radius: 18px;
+		top: 10px;
+		left: 52px;
+		width: 48px;
+		height: 48px;
+		border-radius: 24px;
 		background-color: rgba(0, 0, 0, 0.4);
 		justify-content: center;
 		align-items: center;
@@ -957,10 +1018,10 @@
 	}
 
 	.exit-fullscreen-chevron {
-		width: 9px;
-		height: 9px;
-		border-left: 2px solid #ffffff;
-		border-bottom: 2px solid #ffffff;
+		width: 12px;
+		height: 12px;
+		border-left: 2.5px solid #ffffff;
+		border-bottom: 2.5px solid #ffffff;
 		transform: rotate(45deg);
 	}
 
