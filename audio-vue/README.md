@@ -14,9 +14,11 @@ npm run dev                  # http://localhost:5304
 `VITE_PROXY_TARGET` 只用于开发时把 `/api/music/*` 代理到后端（去掉 `/api`），避免跨域；
 线上同源，由 nginx 把 `/api/` 反代到后端，所以接口地址统一写成 `/api/music/*`。
 
-「我喜欢的」需要登录 token（`localStorage.access_token`）。开发版跑在 localhost，
-和桌面不同源，拿不到桌面那边的 token；播放、最近播放、排行榜都不受影响，
-只有点喜欢时后端可能返回 401，此时和原来的页面一样跳到 `/login.html`。
+「我喜欢的」和「最近播放」需要登录 token（`localStorage.access_token`）。生产版
+`/app/audio/` 和桌面同源，能直接读到；开发版跑在 localhost，被桌面用 iframe 嵌进去
+时是跨源的，启动后会像 note-vue / user-vue 一样向父窗口发 `request-access-token`，
+由桌面把 token 递进来，拿到后自动补拉喜欢和最近播放。随机播放、排行榜不受影响；
+如果在桌面之外单独打开，这些需要登录的数据是空的。
 
 ## 构建 / 部署
 
@@ -34,11 +36,11 @@ npm run build
 src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
-│   └── music.js         /api/music/list、/api/music/likes、/api/music/like、/api/music/visit
+│   └── music.js         /api/music/list、/api/music/likes、/api/music/recent、/api/music/like、/api/music/visit
 ├── composables/         状态与业务逻辑
 │   ├── usePlayer.js     播放器单例：取歌、队列、喜欢、最近播放、时长探测、歌词时间轴
 │   ├── useRoute.js      hash 路由：首页 / 子页 / 全屏播放页 / 播放列表弹层
-│   ├── useAuth.js       token 读取（喜欢接口要用）
+│   ├── useAuth.js       token 读取；跨源 iframe 时向父窗口要 token
 │   └── useToast.js      全局轻提示
 ├── components/          展示组件
 │   ├── HomeView.vue     首页：全站热门静态卡
@@ -67,7 +69,8 @@ src/
 - 「我喜欢的」存在服务端，启动时拉取；点播放页右上角的心切换。
 - 每开始播一首会调 `/api/music/visit` 记一次访问（登录后写 `vb_file_user_rel` 的
   访问次数和最后访问时间）；暂停后接着放、自动播放被拦下都不计数。
-- 「最近播放」存在本地（最多 50 首），不进服务端。
+- 「最近播放」存在服务端：按 `vb_file_user_rel.last_visit_time` 倒序取回（最多 50 首），
+  换设备也一致，需要登录 token。
 - 播放模式：列表循环 / 单曲循环 / 顺序播放 / 随机播放，记在 `h5music.mode`。
 - 进度、播放位置、时长缓存都在本地：下次打开接着上次的位置，但不会自动播。
 - 歌词：带足够多 `[mm:ss]` 时间轴的按 LRC 逐行滚动，否则整篇静态显示。

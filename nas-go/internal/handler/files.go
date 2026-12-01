@@ -260,6 +260,60 @@ func (a *App) musicLikes(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
+func (a *App) musicRecent(c *web.Ctx) {
+	current, ok := c.Auth()
+	if !ok {
+		return
+	}
+	userID := current
+	if uid := c.Int("user_id", 0); uid > 0 {
+		userID = uid
+	}
+
+	limit := c.Int("limit", 50)
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	rels, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id FROM vb_file_user_rel WHERE user_id=? AND last_visit_time IS NOT NULL "+
+			"ORDER BY last_visit_time DESC LIMIT ?", userID, limit)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if len(rels) == 0 {
+		c.OK(map[string]any{"list": []any{}})
+		return
+	}
+
+	ids := make([]int, 0, len(rels))
+	for _, r := range rels {
+		ids = append(ids, int(store.ToInt64(r["file_id"])))
+	}
+	// 关系表没有 (user_id, file_id) 唯一键，理论上可能有多行，按顺序去重
+	ids = uniqueInts(ids)
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE id IN ("+placeholders(len(ids))+") AND uri LIKE '%.mp3'", anyArgs(ids)...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	songs := a.songsOf(c, files)
+
+	list := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		if s, ok := songs[id]; ok {
+			list = append(list, s)
+		}
+	}
+	c.OK(map[string]any{"list": list})
+}
+
 func (a *App) musicLike(c *web.Ctx) {
 	userID, ok := c.Auth()
 	if !ok {

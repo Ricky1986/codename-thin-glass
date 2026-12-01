@@ -14,6 +14,11 @@ export const musicApi = {
     return get('/api/music/likes')
   },
 
+  // 最近播放：按服务端记录的最后访问时间倒序，要带登录 token
+  recent(limit = 50) {
+    return get('/api/music/recent', { limit })
+  },
+
   // 点 / 取消喜欢：切换由后端做，返回什么就是什么
   like(id) {
     return post('/api/music/like', { id })

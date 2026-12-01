@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { musicApi } from '../api/music'
 import { COVERS, RANK } from '../data/music'
 import { store } from '../utils/storage'
@@ -29,13 +29,6 @@ export function usePlayer(options) {
   return instance
 }
 
-function loadSongList(key) {
-  const raw = store.get(key, [])
-  if (!Array.isArray(raw)) return []
-  // 早先版本存的是 id 字符串数组，顺手滤掉
-  return raw.filter((song) => song && typeof song === 'object' && song.url)
-}
-
 function normalize(song) {
   return {
     id: String(song.id),
@@ -60,8 +53,8 @@ function createPlayer({ toast }) {
   // 接口给的是整首歌，不是 id —— 列表每次都是新随机的一批，
   // 光有 id 的话这些歌下次打开就查不到了（歌词、播放地址全没了）
   const likes = ref([])
-  // 最近播放还在本地：它只对这台机器有意义，没必要往服务端存
-  const recent = ref(loadSongList('recent'))
+  // 最近播放也在服务端：按 vb_file_user_rel.last_visit_time 倒序，换台设备也一致
+  const recent = ref([])
   // 列表里的时长要读音频元数据才知道，探到就存缓存
   const durations = reactive({ ...store.get('durations', {}) })
 
@@ -165,6 +158,25 @@ function createPlayer({ toast }) {
     }
   }
 
+  async function loadRecent() {
+    try {
+      const res = await musicApi.recent()
+      if (!res || Number(res.code) !== 200) return
+
+      recent.value = ((res.data && res.data.list) || []).map(normalize)
+      reindexExtra()
+    } catch (err) {
+      // 未登录 / 网络失败：最近播放是空的，播放照常
+    }
+  }
+
+  // 从父窗口拿到 token 后，把启动时因未登录没拉成的喜欢 / 最近播放补上
+  watch(authed, (ok) => {
+    if (!ok) return
+    loadLikes()
+    loadRecent()
+  })
+
   // 点喜欢：切换由后端做，返回什么就是什么，前端不自己算
   async function toggleLike() {
     const song = currentSong.value
@@ -236,7 +248,6 @@ function createPlayer({ toast }) {
       // 被浏览器拦下就等用户点播放键
     })
 
-    pushRecent(song)
     saveLast(true)
   }
 
@@ -373,7 +384,12 @@ function createPlayer({ toast }) {
     pendingVisitId = ''
 
     if (!authed.value) return
-    musicApi.visit(id).catch(() => {
+    musicApi.visit(id).then((res) => {
+      if (!res || Number(res.code) !== 200 || !res.data || !res.data.recorded) return
+      // 服务端记成功，本地列表同步挪到最前，不用再拉一次 /music/recent
+      const song = songById(id)
+      if (song) pushRecent(song)
+    }).catch(() => {
       // 上报失败不影响播放
     })
   }
@@ -387,7 +403,6 @@ function createPlayer({ toast }) {
     recent.value.unshift(song)
     if (recent.value.length > 50) recent.value.length = 50
 
-    store.set('recent', recent.value)
     reindexExtra()
   }
 
@@ -481,7 +496,13 @@ function createPlayer({ toast }) {
     reindexExtra()
     restoreLast()
     loadSongs()
-    loadLikes()
+
+    // 未登录时先不拉：等父窗口的 token 到了由上面的 watch 补上，
+    // 免得这批 401 晚到又把 authed 打回 false
+    if (authed.value) {
+      loadLikes()
+      loadRecent()
+    }
   }
 
   return {

@@ -13,6 +13,7 @@ import QueueSheet from './components/QueueSheet.vue'
 import ToastHost from './components/ToastHost.vue'
 import { useToast } from './composables/useToast'
 import { usePlayer } from './composables/usePlayer'
+import { authed, requestTokenFromParent } from './composables/useAuth'
 import {
   closePlayer,
   closeQueue,
@@ -63,6 +64,10 @@ function onKeydown(event) {
 let stopRouting = null
 
 onMounted(() => {
+  // 跨源 iframe（开发版）读不到桌面的 localStorage，启动时向父窗口要一份 token；
+  // 同源生产版本来就有，则什么都不用做
+  if (!authed.value) requestTokenFromParent()
+
   // 先恢复上次听到哪儿，再按 hash 落到对应视图
   player.init()
   stopRouting = startRouting()
