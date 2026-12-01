@@ -1074,22 +1074,22 @@
 
 	.exit-fullscreen-btn {
 		position: absolute;
-		top: 10px;
-		left: 52px;
+		top: 40px;
+		left: 20px;
 		width: 48px;
 		height: 48px;
 		border-radius: 24px;
-		background-color: rgba(0, 0, 0, 0.4);
+		background-color: transparent;
 		justify-content: center;
 		align-items: center;
 		z-index: 100;
 	}
 
 	.exit-fullscreen-chevron {
-		width: 12px;
-		height: 12px;
-		border-left: 2.5px solid #ffffff;
-		border-bottom: 2.5px solid #ffffff;
+		width: 16px;
+		height: 16px;
+		border-left: 3.5px solid #ffffff;
+		border-bottom: 3.5px solid #ffffff;
 		transform: rotate(45deg);
 	}
 
