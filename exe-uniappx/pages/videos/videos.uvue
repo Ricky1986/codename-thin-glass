@@ -5,6 +5,7 @@
 			:current="current"
 			:circular="index != 0"
 			:vertical="true"
+			:disable-touch="isFullscreen && controlsLocked"
 			:duration="300"
 			easing-function="easeOutCubic"
 			@change="onSwiperChange"
@@ -45,22 +46,28 @@
 						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
 					</view>
 				</view>
-				<view v-if="!seeking" class="video-info" :style="isFullscreen ? 'bottom: 48px;' : ''">
+				<view v-if="!seeking && !(isFullscreen && controlsLocked)" class="video-info" :style="isFullscreen ? 'bottom: 48px;' : ''">
 					<view class="video-info-meta">
 						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
 						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
 					</view>
 					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
+				<!-- 全屏锁定：全屏时点击切换锁定/解锁，锁定后隐藏点赞与评论按钮 -->
+				<view v-if="isFullscreen && !seeking" class="lock-btn" @click="toggleLock">
+					<view class="lock-icon">
+						<text class="lock-icon-text">{{ controlsLocked ? '🔓' : '🔒' }}</text>
+					</view>
+				</view>
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-				<view v-if="!seeking" class="like-btn" :style="isFullscreen ? 'bottom: 137px;' : ''" @click="toggleLike(item._id)">
+				<view v-if="!seeking && !(isFullscreen && controlsLocked)" class="like-btn" :style="isFullscreen ? 'bottom: 137px; right: 8px;' : ''" @click="toggleLike(item._id)">
 					<view class="like-icon">
 						<text class="like-icon-text" :class="{ 'like-icon-text-liked': item.liked }">♥</text>
 					</view>
 					<text class="like-count">{{ item.likeCount }}</text>
 				</view>
 				<!-- 评论入口 -->
-				<view v-if="!seeking" class="comment-btn" :style="isFullscreen ? 'bottom: 65px;' : ''" @click="openCommentPanel(item._id)">
+				<view v-if="!seeking && !(isFullscreen && controlsLocked)" class="comment-btn" :style="isFullscreen ? 'bottom: 65px; right: 8px;' : ''" @click="openCommentPanel(item._id)">
 					<view class="comment-icon">
 						<text class="comment-icon-text">💬</text>
 					</view>
@@ -80,6 +87,7 @@
 
 		<!-- 进度条：点按或拖动跳转 -->
 		<view
+			v-if="!(isFullscreen && controlsLocked)"
 			class="progress"
 			:class="swiping ? 'progress-hidden' : ''"
 			:style="isFullscreen ? 'bottom: 24px;' : ''"
@@ -233,6 +241,9 @@
 
 	// 伪全屏状态：全屏时隐藏周边 UI、视频铺满整屏，仍可用 swiper 上划切换下一个视频
 	const isFullscreen = ref(false)
+
+	// 全屏锁定：锁定后隐藏点赞与评论按钮，避免误触
+	const controlsLocked = ref(false)
 
 	const progressRatio = computed(() => {
 		if (duration.value <= 0) return 0
@@ -441,6 +452,7 @@
 	// 不用原生全屏（原生全屏是独立渲染层，无法叠加页面手势），全屏期间仍可上划切换下一个视频
 	function enterFullscreen(_idx: number) {
 		isFullscreen.value = true
+		controlsLocked.value = false
 		setPageOrientation('landscape', true)
 		setTimeout(refreshWindowSize, 100)
 		setTimeout(refreshWindowSize, 350)
@@ -452,9 +464,15 @@
 		}, 500)
 	}
 
+	// 全屏锁定按钮：切换锁定状态，锁定后隐藏点赞与评论按钮
+	function toggleLock() {
+		controlsLocked.value = !controlsLocked.value
+	}
+
 	// 退出横屏全屏（左上角返回按钮）：恢复竖屏信息流
 	function exitFullscreen(_idx: number) {
 		isFullscreen.value = false
+		controlsLocked.value = false
 		setPageOrientation('portrait', false)
 		setTimeout(refreshWindowSize, 100)
 		setTimeout(refreshWindowSize, 350)
@@ -999,6 +1017,29 @@
 
 	.comment-btn {
 		bottom: 117px;
+	}
+
+	.lock-btn {
+		position: absolute;
+		right: 8px;
+		bottom: 210px;
+		flex-direction: column;
+		align-items: center;
+		z-index: 11;
+	}
+
+	.lock-icon {
+		width: 48px;
+		height: 48px;
+		border-radius: 24px;
+		background-color: transparent;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.lock-icon-text {
+		font-size: 22px;
+		color: #ffffff;
 	}
 
 	.like-icon,
