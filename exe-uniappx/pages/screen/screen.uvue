@@ -58,6 +58,7 @@
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import { getShowBottomBar, setShowBottomBar, getWebMode, setWebMode, resolveWebProfile, WEB_PROFILE_DEFAULT, WEB_MODE_BAR, WEB_MODE_BAR_2, WEB_MODE_FULLSCREEN_2 } from '@/utils/storage'
 	import { resolveNasRoute } from '@/utils/nas-route'
+	import { requireLogin } from '@/utils/auth'
 
 	const pageUrl = ref('')
 	// 当前 web-view 实际显示的地址；站内跳转时会变化
@@ -518,6 +519,7 @@
 	}
 
 	onLoad((options: OnLoadOptions) => {
+		if (!requireLogin()) return
 		// 自定义导航栏需要自己让出状态栏高度
 		const info = uni.getWindowInfo()
 		statusBarHeight.value = info.statusBarHeight

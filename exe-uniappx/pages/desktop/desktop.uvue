@@ -46,6 +46,7 @@
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import { resolveNasRoute } from '@/utils/nas-route'
 	import { getHomeUrl } from '@/utils/storage'
+	import { requireLogin } from '@/utils/auth'
 
 	const addressInput = ref('')
 	// 底部安全区高度，避免地址栏被手势条遮挡
@@ -75,6 +76,7 @@
 	})
 
 	onLoad(() => {
+		if (!requireLogin()) return
 		const info = uni.getWindowInfo()
 		safeAreaBottom.value = info.safeAreaInsets.bottom
 		statusBarHeight.value = info.statusBarHeight

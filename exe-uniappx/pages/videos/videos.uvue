@@ -146,6 +146,7 @@
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import { getApiUrl } from '@/utils/api'
+	import { getToken, requireLogin } from '@/utils/auth'
 
 	/**
 	 * 竖滑视频流：一屏一个视频，上下滑动切换，像抖音。
@@ -187,8 +188,8 @@
 
 	// 点赞接口需要登录 token：和 note/tiku 等页同一个键 access_token
 	function authHeader(): any {
-		const token = uni.getStorageSync('access_token')
-		if (typeof token === 'string' && token.length > 0) {
+		const token = getToken()
+		if (token.length > 0) {
 			return { 'Authorization': 'Bearer ' + token }
 		}
 		return {}
@@ -788,6 +789,7 @@
 	}
 
 	onLoad(() => {
+		if (!requireLogin()) return
 		const info = uni.getWindowInfo()
 		statusBarHeight.value = info.statusBarHeight
 		baseVideoShift.value = Math.round(info.windowHeight * VIDEO_SHIFT_RATIO)

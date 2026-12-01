@@ -17,3 +17,12 @@ export function getApiBase(): string {
 export function getApiUrl(path: string): string {
 	return getApiBase() + path
 }
+
+// 根地址（去掉末尾 /api），登录等接口挂在根域 /login 下
+export function getApiRoot(): string {
+	const base = getApiBase()
+	if (base.endsWith('/api')) {
+		return base.substring(0, base.length - 4)
+	}
+	return base
+}

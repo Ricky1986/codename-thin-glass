@@ -66,6 +66,7 @@
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
 	import { getCustomHomeUrl, setHomeUrl, getUseLocalApi, setUseLocalApi } from '@/utils/storage'
+	import { requireLogin } from '@/utils/auth'
 
 	// 主页地址选择项
 	const HOME_MODE_DEFAULT = 'default'
@@ -99,6 +100,7 @@
 	})
 
 	onLoad(() => {
+		if (!requireLogin()) return
 		// 自定义导航栏需要自己让出状态栏高度
 		statusBarHeight.value = uni.getWindowInfo().statusBarHeight
 		// 重新读取存储，确保展示最新值

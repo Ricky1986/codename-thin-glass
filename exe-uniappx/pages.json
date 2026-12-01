@@ -37,6 +37,14 @@
 				"disableScroll": true,
 				"navigationBarTitleText": "网页"
 			}
+		},
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationStyle": "custom",
+				"disableScroll": true,
+				"navigationBarTitleText": "登录"
+			}
 		}
 	],
 	"globalStyle": {
