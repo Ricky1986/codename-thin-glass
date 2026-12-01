@@ -2049,6 +2049,29 @@
     // 搜索结果的音频卡片就是调 window.open_audio(fileId) 把歌交给宿主的。
     window.open_audio = openAudio;
 
+    // ===== 外部入口:open_app(app_id) =====
+    // 在桌面页的控制台里调 open_app('search'),按 app.json 里的 id 打开对应应用
+    // (「search」就是搜索应用的 id,见 app.json 第一条)。窗口身份、尺寸、
+    // 最大化/拉伸开关都沿用清单那条;已经开着就还原到前台 —— 与点桌面图标
+    // 走的是同一个 openApp。
+    // 只认 id,不按名字或 url 找:名字会改,url 可能带参数,id 才是稳定标识。
+    function openAppById(appId) {
+      var id = appId === null || appId === undefined ? '' : String(appId).trim();
+      if (!id) return;
+
+      var app = APPS.filter(function(a) { return String(a.id) === id; })[0];
+      if (!app) {
+        // 本机开发用的 localhost 条目在生产环境会被读取清单时的过滤挡在 APPS 外,
+        // 这里同样当作「没有」—— 那个地址在访问者机器上本来也打不开
+        console.warn('open_app: app.json 里没有 id 为 "' + id + '" 的应用');
+        return;
+      }
+
+      openApp(app);
+    }
+    // 与 open_audio 一样递进同源应用窗口(见 initWin 的 bindFrame)
+    window.open_app = openAppById;
+
     // layer 对 type 2 是把 success 挂在 iframe 的 load 上,点刷新会重新加载
     // iframe、再触发一次,所以这里第一件事就是判重
     function initWin(app, layero, index) {
@@ -2108,11 +2131,12 @@
             // 就收起」的点击看不到,这里补一下
             toggleStartMenu(false);
           });
-          // 同源窗口里把桌面的 open_audio 递进去:窗口里的页面调的是自己的
-          // window.open_audio(如搜索结果的音频卡片),而不是 parent 上的。
+          // 同源窗口里把桌面的 open_audio / open_app 递进去:窗口里的页面调的是
+          // 自己的 window.open_audio(如搜索结果的音频卡片),而不是 parent 上的。
           // 跨源时这一句会抛 SecurityError,连同上面那个监听一起跳过;
           // 应用自己定义了同名函数就不覆盖。
           if (!frame.contentWindow.open_audio) frame.contentWindow.open_audio = openAudio;
+          if (!frame.contentWindow.open_app) frame.contentWindow.open_app = openAppById;
         } catch (e) { /* 拿不到 contentWindow 就算了,顶多是点内容不置顶、开始菜单不收 */ }
       };
       bindFrame();
