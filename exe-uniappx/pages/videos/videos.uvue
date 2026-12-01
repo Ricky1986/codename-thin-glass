@@ -42,6 +42,20 @@
 					</view>
 					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
+				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
+				<view v-if="!seeking" class="like-btn" @click="toggleLike(item._id)">
+					<view class="like-icon">
+						<text class="like-icon-text" :class="{ 'like-icon-text-liked': isLiked(item._id) }">♥</text>
+					</view>
+					<text class="like-count">{{ isLiked(item._id) ? 1 : 0 }}</text>
+				</view>
+				<!-- 评论入口 -->
+				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel">
+					<view class="comment-icon">
+						<text class="comment-icon-text">💬</text>
+					</view>
+					<text class="comment-count">{{ commentCount }}</text>
+				</view>
 			</swiper-item>
 		</swiper>
 
@@ -75,22 +89,6 @@
 			@help="openHelp"
 			@close="goBack"
 		></nav-actions>
-
-		<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-		<view v-if="!seeking" class="like-btn" :style="dragFollowStyle" @click="toggleLike">
-			<view class="like-icon">
-				<text class="like-icon-text" :class="{ 'like-icon-text-liked': liked }">♥</text>
-			</view>
-			<text class="like-count">{{ likeCount }}</text>
-		</view>
-
-		<!-- 评论入口 -->
-		<view v-if="!seeking" class="comment-btn" :style="dragFollowStyle" @click="openCommentPanel">
-			<view class="comment-icon">
-				<text class="comment-icon-text">💬</text>
-			</view>
-			<text class="comment-count">{{ commentCount }}</text>
-		</view>
 
 		<comment-panel :show="showCommentPanel" @close="closeCommentPanel" @countChange="onCommentCountChange"></comment-panel>
 
@@ -146,16 +144,9 @@
 
 	// 点赞暂时只存在本地，按视频 id 记，滑走再滑回来还亮着；以后接后端时换掉
 	const likedIds = ref([] as string[])
-	const currentVideoId = computed(() => {
-		const items = visibleList.value
-		if (items.length == 0 || current.value >= items.length) return ''
-		return items[current.value]._id
-	})
-	const liked = computed(() => {
-		const id = currentVideoId.value
+	function isLiked(id: string): boolean {
 		return id.length > 0 && likedIds.value.indexOf(id) >= 0
-	})
-	const likeCount = computed(() => liked.value ? 1 : 0)
+	}
 
 	// 进度条：跟着当前视频的 timeupdate 走，拖动时用自己的临时值
 	const windowWidth = ref(0)
@@ -165,8 +156,6 @@
 	const seekValue = ref(0)
 	// 上下滑动切换视频时隐藏进度条
 	const swiping = ref(false)
-	// 上下拖动时，点赞/评论图标跟随视频的纵向偏移
-	const dragOffsetY = ref(0)
 
 	const progressRatio = computed(() => {
 		if (duration.value <= 0) return 0
@@ -187,10 +176,6 @@
 		const left = ratio * 100
 		const offsetX = -(2 * radius * ratio)
 		return 'left: ' + left + '%; margin-left: ' + offsetX + 'px; margin-top: ' + (-radius) + 'px;'
-	})
-
-	const dragFollowStyle = computed(() => {
-		return 'transform: translateY(' + dragOffsetY.value + 'px);'
 	})
 
 	// 拖动时页面中间显示「01:10 / 04:53」
@@ -488,14 +473,12 @@
 		current.value = e.detail.current
 	}
 
-	function onSwiperTransition(e: SwiperTransitionEvent) {
+	function onSwiperTransition(_e: SwiperTransitionEvent) {
 		swiping.value = true
-		dragOffsetY.value = -e.detail.dy
 	}
 
 	function onSwiperAnimationFinish(_e: SwiperAnimationFinishEvent) {
 		swiping.value = false
-		dragOffsetY.value = 0
 	}
 
 	// 滑动换页时：更新可见的 3 条数据，播放当前，停止其他
@@ -529,8 +512,7 @@
 		})
 	})
 
-	function toggleLike() {
-		const id = currentVideoId.value
+	function toggleLike(id: string) {
 		if (id.length == 0) return
 
 		const idx = likedIds.value.indexOf(id)
