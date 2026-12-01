@@ -24,12 +24,20 @@
 					:show-fullscreen-btn="false"
 					:show-play-btn="false"
 					:show-center-play-btn="false"
+					:enable-progress-gesture="false"
+					:vslide-gesture-in-fullscreen="false"
 					:http-cache="true"
 					@click="changeState(i)"
 					@play="onPlay(i)"
 					@pause="onPause(i)"
 					@timeupdate="onTimeUpdate(i, $event as VideoTimeUpdateEvent)"
-				></video>
+					@fullscreenchange="onFullscreenChange"
+				>
+					<!-- 全屏时左上角常驻的退出按钮（video 子组件在全屏 UI 中显示） -->
+					<view v-if="isFullscreen" class="exit-fullscreen-btn" @click.stop="exitFullscreen(i)">
+						<text class="exit-fullscreen-text">✕</text>
+					</view>
+				</video>
 				<!-- 隐藏的封面图探针：加载后拿到原图宽高，推算视频宽高比 -->
 				<image
 					v-if="item.poster_src.length > 0"
@@ -353,6 +361,19 @@
 	// 全屏播放：设为横屏（direction -90 = 屏幕顺时针 90°，向右转）
 	function enterFullscreen(idx: number) {
 		getVideoContext(idx).requestFullScreen({ direction: -90 } as RequestFullScreenOptions)
+	}
+
+	// 退出全屏（左上角常驻按钮）
+	function exitFullscreen(idx: number) {
+		getVideoContext(idx).exitFullScreen()
+	}
+
+	// 记录全屏状态：全屏时显示左上角退出按钮（video 子组件在全屏 UI 中显示）
+	const isFullscreen = ref(false)
+	function onFullscreenChange(e: any) {
+		const d = e.detail
+		if (d == null) return
+		isFullscreen.value = d.fullScreen as boolean
 	}
 
 	function changeState(idx: number) {
@@ -918,6 +939,24 @@
 	.fullscreen-text {
 		margin-left: 6px;
 		font-size: 12px;
+		color: #ffffff;
+	}
+
+	.exit-fullscreen-btn {
+		position: absolute;
+		top: 20px;
+		left: 16px;
+		width: 36px;
+		height: 36px;
+		border-radius: 18px;
+		background-color: rgba(0, 0, 0, 0.4);
+		justify-content: center;
+		align-items: center;
+		z-index: 100;
+	}
+
+	.exit-fullscreen-text {
+		font-size: 18px;
 		color: #ffffff;
 	}
 
