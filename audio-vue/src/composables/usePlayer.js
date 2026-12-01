@@ -56,8 +56,10 @@ function createPlayer({ toast }) {
   const likes = ref([])
   // 最近播放也在服务端：按 vb_file_visit_log 里每个文件最后一次访问时间倒序，换台设备也一致
   const recent = ref([])
-  // 近7日榜：服务端按近 7 天 vb_file_visit_log 的播放次数排好；「所有时间」仍是静态榜单
+  // 近7日榜：服务端按近 7 天 vb_file_visit_log 的播放次数排好
   const rankWeek = ref([])
+  // 所有时间榜：服务端按 vb_file_user_rel.visit_count 累计次数排好
+  const rankAll = ref([])
   // 列表里的时长要读音频元数据才知道，探到就存缓存
   const durations = reactive({ ...store.get('durations', {}) })
 
@@ -112,8 +114,11 @@ function createPlayer({ toast }) {
         extra[song.id] = song
       })
     })
-    // 服务端的近7日榜放最后：和静态榜有重叠时以服务端的次数为准
+    // 服务端的近7日榜 / 所有时间榜放最后：和静态榜有重叠时以服务端的次数为准
     rankWeek.value.forEach((song) => {
+      extra[song.id] = song
+    })
+    rankAll.value.forEach((song) => {
       extra[song.id] = song
     })
     if (lastSong) extra[lastSong.id] = lastSong
@@ -186,6 +191,20 @@ function createPlayer({ toast }) {
       if (!res || Number(res.code) !== 200) return
 
       rankWeek.value = ((res.data && res.data.list) || []).map(normalize)
+      reindexExtra()
+    } catch (err) {
+      // 未登录 / 网络失败：榜单是空的，播放照常
+    }
+  }
+
+  // 所有时间榜：按 vb_file_user_rel 的累计 visit_count 排，取前 100 首
+  async function loadAllRank() {
+    if (!authed.value) return
+    try {
+      const res = await musicApi.rankAll(100)
+      if (!res || Number(res.code) !== 200) return
+
+      rankAll.value = ((res.data && res.data.list) || []).map(normalize)
       reindexExtra()
     } catch (err) {
       // 未登录 / 网络失败：榜单是空的，播放照常
@@ -528,6 +547,7 @@ function createPlayer({ toast }) {
       loadLikes()
       loadRecent()
       loadWeekRank()
+      loadAllRank()
     }
   }
 
@@ -538,6 +558,7 @@ function createPlayer({ toast }) {
     likes,
     recent,
     rankWeek,
+    rankAll,
     durations,
     queue,
     index,
@@ -560,6 +581,7 @@ function createPlayer({ toast }) {
     loadLikes,
     loadRecent,
     loadWeekRank,
+    loadAllRank,
     toggleLike,
     autoPlayRandom,
     playList,

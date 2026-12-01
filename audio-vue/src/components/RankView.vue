@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import SongList from './SongList.vue'
-import { RANK } from '../data/music'
 import { usePlayer } from '../composables/usePlayer'
 import { closeSub } from '../composables/useRoute'
 
@@ -12,19 +11,21 @@ const props = defineProps({
 
 const emit = defineEmits(['change-tab'])
 
-const { currentId, playing, durations, playFrom, rankWeek, loadWeekRank } = usePlayer()
+const { currentId, playing, durations, playFrom, rankWeek, rankAll, loadWeekRank, loadAllRank } = usePlayer()
 
 const tab = ref('week')
-// 近7日来自 vb_file_visit_log（按 visit_time 圈定窗口、按记录数排序）；
-// 所有时间还是静态榜单
-const songs = computed(() => (tab.value === 'week' ? rankWeek.value : RANK.all || []))
-const emptyText = computed(() => (tab.value === 'week' ? '近 7 日还没有播放记录' : '榜单是空的'))
+// 两个榜都来自服务端：近7日按 vb_file_visit_log 近 7 天的记录数，
+// 所有时间按 vb_file_user_rel.visit_count 的累计次数
+const songs = computed(() => (tab.value === 'week' ? rankWeek.value : rankAll.value))
+const emptyText = computed(() => (tab.value === 'week' ? '近 7 日还没有播放记录' : '还没有播放记录'))
 
-// 每次打开「我最常听」重新拉一次：刚听完的歌才能出现在榜上
+// 每次打开「我最常听」重新拉一次当前 tab：刚听完的歌才能出现在榜上
 watch(
   () => props.active,
   (on) => {
-    if (on) loadWeekRank()
+    if (!on) return
+    if (tab.value === 'week') loadWeekRank()
+    else loadAllRank()
   }
 )
 
@@ -32,6 +33,7 @@ function selectTab(name) {
   if (name === tab.value) return
   tab.value = name
   if (name === 'week') loadWeekRank()
+  else loadAllRank()
   emit('change-tab')
 }
 </script>

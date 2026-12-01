@@ -52,7 +52,7 @@ src/
 │   ├── LoginGate.vue    未登录时盖住应用的登录浮层
 │   ├── AppIcon.vue      内联 SVG 图标
 │   └── ToastHost.vue
-├── data/music.js        封面渐变 + 两个写死的榜单
+├── data/music.js        封面渐变 + 静态榜单（榜单已由服务端数据取代）
 ├── utils/               纯函数
 │   ├── format.js        时间、序号
 │   ├── lyric.js         LRC 解析
@@ -73,9 +73,10 @@ src/
   `last_visit_time`；暂停后接着放、自动播放被拦下都不计数。
 - 「最近播放」存在服务端：从 `vb_file_visit_log` 按文件聚合，取最后访问时间最近的
   50 首，换设备也一致，需要登录 token。
-- 「我最常听」的「近7日」来自 `/api/music/rank`：统计 7 天内 `vb_file_visit_log`
-  每个文件的记录数，从多到少排，最多取 100 首；打开这个视图时重新拉取。
-  「所有时间」仍是静态榜单。
+- 「我最常听」两个 tab 都来自 `/api/music/rank`，各取前 100 首：
+  - 「近7日」统计 7 天内 `vb_file_visit_log` 每个文件的记录数；
+  - 「所有时间」按 `vb_file_user_rel.visit_count` 的累计次数排。
+  打开这个视图时重新拉取当前 tab。
 - 播放模式：列表循环 / 单曲循环 / 顺序播放 / 随机播放，记在 `h5music.mode`。
 - 进度、播放位置、时长缓存都在本地：下次打开接着上次的位置，但不会自动播。
 - 歌词：带足够多 `[mm:ss]` 时间轴的按 LRC 逐行滚动，否则整篇静态显示。

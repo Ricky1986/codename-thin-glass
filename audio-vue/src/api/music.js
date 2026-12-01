@@ -24,6 +24,11 @@ export const musicApi = {
     return get('/api/music/rank', { limit, days })
   },
 
+  // 我最常听「所有时间」：按 vb_file_user_rel.visit_count 累计次数排（最多 100 条）
+  rankAll(limit = 100) {
+    return get('/api/music/rank', { limit, days: 0 })
+  },
+
   // 点 / 取消喜欢：切换由后端做，返回什么就是什么
   like(id) {
     return post('/api/music/like', { id })

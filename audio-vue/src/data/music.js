@@ -4,9 +4,9 @@
  * covers 是封面配色：歌是从 /music/list 拿的（vb_file 里 uri 以 .mp3 结尾的条目，随机 30 首），
  * 库里没有封面图，就用这一组渐变按顺序轮流当封面。
  *
- * rank 是「我最常听」：week 已改为从 /api/music/rank 取（vb_file_visit_log 的
- * 逐次播放记录），下面留的这份 week 静态数据不再展示；
- * all（所有时间）仍然写死 30 首，往后接着取。
+ * rank 是「我最常听」：两个 tab 现在都从 /api/music/rank 取（近7日按
+ * vb_file_visit_log 的记录数，所有时间按 vb_file_user_rel.visit_count），
+ * 下面这份静态榜单不再展示。
  * id 和 url 都是真的，所以点得动、能播；n 是次数，编的（播放次数前端拿不到），
  * 只为了让榜看着像榜。
  * 歌词没带，播放页会显示「暂无歌词」。

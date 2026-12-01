@@ -312,8 +312,9 @@ func (a *App) musicRecent(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
-// musicRank 是「我最常听」的近 N 日榜：访问日志里 visit_time 在窗口内的记录，
-// 按文件统计播放次数，从多到少排。
+// musicRank 是「我最常听」榜单：
+// days>0 时统计近 N 天 vb_file_visit_log 里的播放次数；
+// days=0 时按 vb_file_user_rel.visit_count 取所有时间的累计次数。
 func (a *App) musicRank(c *web.Ctx) {
 	userID, ok := c.Auth()
 	if !ok {
@@ -321,8 +322,8 @@ func (a *App) musicRank(c *web.Ctx) {
 	}
 
 	days := c.Int("days", 7)
-	if days < 1 {
-		days = 1
+	if days < 0 {
+		days = 0
 	}
 	if days > 365 {
 		days = 365
@@ -336,14 +337,25 @@ func (a *App) musicRank(c *web.Ctx) {
 		limit = 100
 	}
 
-	since := nowUnix() - int64(days)*86400
-
-	rows, err := a.Store.Query(c.R.Context(),
-		"SELECT file_id, COUNT(*) AS cnt FROM vb_file_visit_log "+
-			"WHERE user_id=? AND visit_time>=? "+
-			"GROUP BY file_id "+
-			"ORDER BY cnt DESC, MAX(visit_time) DESC LIMIT ?",
-		userID, since, limit)
+	var rows []map[string]any
+	var err error
+	if days == 0 {
+		// 所有时间：关系表里的累计次数；同一文件可能有多行，先按文件求和
+		rows, err = a.Store.Query(c.R.Context(),
+			"SELECT file_id, SUM(visit_count) AS cnt FROM vb_file_user_rel "+
+				"WHERE user_id=? AND visit_count>0 "+
+				"GROUP BY file_id "+
+				"ORDER BY cnt DESC, MAX(last_visit_time) DESC LIMIT ?",
+			userID, limit)
+	} else {
+		since := nowUnix() - int64(days)*86400
+		rows, err = a.Store.Query(c.R.Context(),
+			"SELECT file_id, COUNT(*) AS cnt FROM vb_file_visit_log "+
+				"WHERE user_id=? AND visit_time>=? "+
+				"GROUP BY file_id "+
+				"ORDER BY cnt DESC, MAX(visit_time) DESC LIMIT ?",
+			userID, since, limit)
+	}
 	if err != nil {
 		c.ServerError(err)
 		return

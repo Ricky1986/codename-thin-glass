@@ -109,7 +109,7 @@ curl -s http://127.0.0.1:8000/desktop/loadInstanceName
 - 设置：`/manage/*`、`/account/*`、`/env/load`、`/database/load`、`/log/load`、`/mount/*`
 - 用户：`/users/members|count|info`
 - 最近应用：`/index/recent`（GET/POST）
-- 文件 / 音乐 / 搜索：`/file/*`、`/music/*`（`visit` 往 `vb_file_visit_log` 插一条播放记录并累加 `vb_file_user_rel.visit_count`，`recent` 按文件取最近访问时间，`rank` 统计近 N 天播放次数；均针对登录用户）、`/search/index`（含 `/song/search` 别名）
+- 文件 / 音乐 / 搜索：`/file/*`、`/music/*`（`visit` 往 `vb_file_visit_log` 插一条播放记录并累加 `vb_file_user_rel.visit_count`，`recent` 按文件取最近访问时间，`rank` 的 `days>0` 统计近 N 天日志播放次数、`days=0` 按 `visit_count` 取所有时间累计；均针对登录用户）、`/search/index`（含 `/song/search` 别名）
 - 视频：`/videos/list|likes|liked|like|autonext|comments|comment`（`comments` 按 `file_id` 查评论，`comment` 发表评论；评论表 `vb_file_comment` 首次使用时自动创建）
 - 笔记：`/note/list|save|history|op`
 - 个人主页：`/profile/*`（三段经历、公开范围、基本资料、账号、安全邮箱）

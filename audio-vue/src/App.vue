@@ -98,6 +98,7 @@ watch(authed, (ok) => {
     player.loadLikes()
     player.loadRecent()
     player.loadWeekRank()
+    player.loadAllRank()
   } else {
     start()
   }
