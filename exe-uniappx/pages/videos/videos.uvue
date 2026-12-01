@@ -175,7 +175,11 @@
 	})
 
 	const progressDotStyle = computed(() => {
-		return 'left: ' + (progressRatio.value * 100) + '%;'
+		const ratio = progressRatio.value
+		const radius = seeking.value ? 7 : 2.5
+		const left = ratio * 100
+		const offsetX = -(2 * radius * ratio)
+		return 'left: ' + left + '%; margin-left: ' + offsetX + 'px; margin-top: ' + (-radius) + 'px;'
 	})
 
 	// 拖动时页面中间显示「01:10 / 04:53」
@@ -633,8 +637,6 @@
 		top: 50%;
 		width: 5px;
 		height: 5px;
-		margin-top: -2.5px;
-		margin-left: -2.5px;
 		border-radius: 2.5px;
 		background-color: #d0d0d0;
 	}
@@ -642,8 +644,6 @@
 	.progress-thumb {
 		width: 14px;
 		height: 14px;
-		margin-top: -7px;
-		margin-left: -7px;
 		border-radius: 7px;
 		background-color: #ffffff;
 	}
