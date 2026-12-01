@@ -15,7 +15,7 @@ const typeLabels = { audio: '音频', doc: '文档', video: '视频' }
 const scopeText = computed(() => {
   const label = typeLabels[type.value] || '内容'
   const n = Number(counts.value[type.value]) || 0
-  return n > 0 ? `在全站${n}个${label}中搜索` : `在全站${label}中搜索`
+  return n > 0 ? `在全站 ${n} 个${label}中搜索` : `在全站${label}中搜索`
 })
 
 // 从结果页返回首页时不重复请求，本次会话内缓存即可
