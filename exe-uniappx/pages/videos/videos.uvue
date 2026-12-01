@@ -654,7 +654,7 @@
 		position: absolute;
 		left: 16px;
 		right: 16px;
-		bottom: 85px;
+		bottom: 55px;
 		/* 条本身很细，外面这层撑出可触摸的高度 */
 		height: 30px;
 		justify-content: center;
@@ -703,8 +703,8 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		/* 进度条顶边在 115px（85 + 30），文字再往上放一些 */
-		bottom: 145px;
+		/* 进度条顶边在 85px（55 + 30），文字再往上放一些 */
+		bottom: 115px;
 		align-items: center;
 		/* 别挡住进度条的拖动 */
 		pointer-events: none;
@@ -722,7 +722,7 @@
 		left: 0;
 		right: 0;
 		/* 跟右侧评论按钮的底边对齐，别贴着屏幕最下面 */
-		bottom: 110px;
+		bottom: 100px;
 		padding: 15px;
 	}
 
@@ -762,11 +762,11 @@
 
 	.like-btn {
 		/* 两个按钮一起下移，评论数字正好和标题那行对齐，相对距离保持不变 */
-		bottom: 199px;
+		bottom: 189px;
 	}
 
 	.comment-btn {
-		bottom: 127px;
+		bottom: 117px;
 	}
 
 	.like-icon,
