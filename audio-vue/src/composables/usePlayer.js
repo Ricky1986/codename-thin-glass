@@ -54,9 +54,9 @@ function createPlayer({ toast }) {
   // 接口给的是整首歌，不是 id —— 列表每次都是新随机的一批，
   // 光有 id 的话这些歌下次打开就查不到了（歌词、播放地址全没了）
   const likes = ref([])
-  // 最近播放也在服务端：按 vb_file_user_rel.last_visit_time 倒序，换台设备也一致
+  // 最近播放也在服务端：按 vb_file_visit_log 里每个文件最后一次访问时间倒序，换台设备也一致
   const recent = ref([])
-  // 近7日榜：服务端按近 7 天的 visit_count 排好；「所有时间」仍是静态榜单
+  // 近7日榜：服务端按近 7 天 vb_file_visit_log 的播放次数排好；「所有时间」仍是静态榜单
   const rankWeek = ref([])
   // 列表里的时长要读音频元数据才知道，探到就存缓存
   const durations = reactive({ ...store.get('durations', {}) })
@@ -396,7 +396,7 @@ function createPlayer({ toast }) {
   }
 
   // ---------- 访问上报 ----------
-  // 每开始播一首往服务端记一次（vb_file_user_rel.visit_count / last_visit_time）。
+  // 每开始播一首往服务端记一次（vb_file_visit_log 插一条记录）。
   // 先记在 pendingVisitId 里，等真正出声（play 事件）再发：自动播放被浏览器拦下的
   // 那首不算访问；同一首暂停后接着放也不会重复记。
   let pendingVisitId = ''

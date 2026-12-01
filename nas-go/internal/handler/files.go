@@ -278,24 +278,22 @@ func (a *App) musicRecent(c *web.Ctx) {
 		limit = 100
 	}
 
-	rels, err := a.Store.Query(c.R.Context(),
-		"SELECT file_id FROM vb_file_user_rel WHERE user_id=? AND last_visit_time IS NOT NULL "+
-			"ORDER BY last_visit_time DESC LIMIT ?", userID, limit)
+	rows, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id FROM vb_file_visit_log WHERE user_id=? "+
+			"GROUP BY file_id ORDER BY MAX(visit_time) DESC LIMIT ?", userID, limit)
 	if err != nil {
 		c.ServerError(err)
 		return
 	}
-	if len(rels) == 0 {
+	if len(rows) == 0 {
 		c.OK(map[string]any{"list": []any{}})
 		return
 	}
 
-	ids := make([]int, 0, len(rels))
-	for _, r := range rels {
+	ids := make([]int, 0, len(rows))
+	for _, r := range rows {
 		ids = append(ids, int(store.ToInt64(r["file_id"])))
 	}
-	// 关系表没有 (user_id, file_id) 唯一键，理论上可能有多行，按顺序去重
-	ids = uniqueInts(ids)
 
 	files, err := a.Store.Query(c.R.Context(),
 		"SELECT id, title, uri FROM vb_file WHERE id IN ("+placeholders(len(ids))+") AND uri LIKE '%.mp3'", anyArgs(ids)...)
@@ -314,8 +312,8 @@ func (a *App) musicRecent(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
-// musicRank 是「我最常听」的近 N 日榜：last_visit_time 在窗口内的文件里，
-// 按累计访问次数从多到少排（表里没有逐次记录，只能这样圈定时间范围）。
+// musicRank 是「我最常听」的近 N 日榜：访问日志里 visit_time 在窗口内的记录，
+// 按文件统计播放次数，从多到少排。
 func (a *App) musicRank(c *web.Ctx) {
 	userID, ok := c.Auth()
 	if !ok {
@@ -341,10 +339,10 @@ func (a *App) musicRank(c *web.Ctx) {
 	since := nowUnix() - int64(days)*86400
 
 	rows, err := a.Store.Query(c.R.Context(),
-		"SELECT file_id, SUM(visit_count) AS cnt FROM vb_file_user_rel "+
-			"WHERE user_id=? AND visit_count>0 AND last_visit_time IS NOT NULL "+
-			"GROUP BY file_id HAVING MAX(last_visit_time)>=? "+
-			"ORDER BY cnt DESC, MAX(last_visit_time) DESC LIMIT ?",
+		"SELECT file_id, COUNT(*) AS cnt FROM vb_file_visit_log "+
+			"WHERE user_id=? AND visit_time>=? "+
+			"GROUP BY file_id "+
+			"ORDER BY cnt DESC, MAX(visit_time) DESC LIMIT ?",
 		userID, since, limit)
 	if err != nil {
 		c.ServerError(err)
@@ -431,7 +429,7 @@ func (a *App) musicLike(c *web.Ctx) {
 	c.OK(map[string]any{"id": id, "liked": liked})
 }
 
-// musicVisit 记一次播放：累加访问次数、刷新最后访问时间。
+// musicVisit 记一次播放：往 vb_file_visit_log 插一条记录，不再改 vb_file_user_rel。
 // 音频页不强制登录，未登录时直接跳过，不把它当成错误。
 func (a *App) musicVisit(c *web.Ctx) {
 	f, isNum := c.Numeric("id")
@@ -454,25 +452,13 @@ func (a *App) musicVisit(c *web.Ctx) {
 	ctx := c.R.Context()
 	now := nowUnix()
 
-	// 先累加已有关系行；没有关系行再插一条，访问次数从 1 开始
-	res, err := a.Store.Exec(ctx,
-		"UPDATE vb_file_user_rel SET visit_count=visit_count+1, last_visit_time=? WHERE user_id=? AND file_id=?",
-		now, userID, id)
-	if err != nil {
+	if _, err := a.Store.InsertRow(ctx, "vb_file_visit_log", map[string]any{
+		"user_id":    userID,
+		"file_id":    id,
+		"visit_time": now,
+	}); err != nil {
 		c.ServerError(err)
 		return
-	}
-
-	if n, _ := res.RowsAffected(); n == 0 {
-		if _, err := a.Store.InsertRow(ctx, "vb_file_user_rel", map[string]any{
-			"user_id":         userID,
-			"file_id":         id,
-			"visit_count":     1,
-			"last_visit_time": now,
-		}); err != nil {
-			c.ServerError(err)
-			return
-		}
 	}
 
 	c.OK(map[string]any{"id": id, "recorded": true})

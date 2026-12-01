@@ -15,7 +15,7 @@ const emit = defineEmits(['change-tab'])
 const { currentId, playing, durations, playFrom, rankWeek, loadWeekRank } = usePlayer()
 
 const tab = ref('week')
-// 近7日来自 vb_file_user_rel（按 last_visit_time 圈定、visit_count 排序）；
+// 近7日来自 vb_file_visit_log（按 visit_time 圈定窗口、按记录数排序）；
 // 所有时间还是静态榜单
 const songs = computed(() => (tab.value === 'week' ? rankWeek.value : RANK.all || []))
 const emptyText = computed(() => (tab.value === 'week' ? '近 7 日还没有播放记录' : '榜单是空的'))

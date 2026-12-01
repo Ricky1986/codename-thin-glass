@@ -29,7 +29,7 @@ export const musicApi = {
     return post('/api/music/like', { id })
   },
 
-  // 播放上报：后端累加这首歌的访问次数并刷新最后访问时间（未登录时后端直接跳过）
+  // 播放上报：后端往 vb_file_visit_log 插一条记录（未登录时后端直接跳过）
   visit(id) {
     return post('/api/music/visit', { id })
   },
