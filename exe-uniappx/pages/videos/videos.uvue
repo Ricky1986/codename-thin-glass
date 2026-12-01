@@ -53,14 +53,14 @@
 					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-				<view v-if="!seeking" class="like-btn" @click="toggleLike(item._id)">
+				<view v-if="!seeking" class="like-btn" :style="isFullscreen ? 'bottom: 137px;' : ''" @click="toggleLike(item._id)">
 					<view class="like-icon">
 						<text class="like-icon-text" :class="{ 'like-icon-text-liked': item.liked }">♥</text>
 					</view>
 					<text class="like-count">{{ item.likeCount }}</text>
 				</view>
 				<!-- 评论入口 -->
-				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel(item._id)">
+				<view v-if="!seeking" class="comment-btn" :style="isFullscreen ? 'bottom: 65px;' : ''" @click="openCommentPanel(item._id)">
 					<view class="comment-icon">
 						<text class="comment-icon-text">💬</text>
 					</view>
@@ -1006,7 +1006,7 @@
 		width: 56px;
 		height: 56px;
 		border-radius: 28px;
-		background-color: rgba(0, 0, 0, 0.3);
+		background-color: transparent;
 		justify-content: center;
 		align-items: center;
 	}
