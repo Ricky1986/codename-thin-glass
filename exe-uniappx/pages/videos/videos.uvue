@@ -15,7 +15,7 @@
 				<video
 					class="video-box"
 					:id="'video-' + i"
-					:style="videoStyle"
+					:style="videoStyleAt(i)"
 					:src="item.src"
 					:poster="item.poster_src"
 					:autoplay="false"
@@ -30,6 +30,13 @@
 					@pause="onPause(i)"
 					@timeupdate="onTimeUpdate(i, $event as VideoTimeUpdateEvent)"
 				></video>
+				<!-- 隐藏的封面图探针：加载后拿到原图宽高，推算视频宽高比 -->
+				<image
+					v-if="item.poster_src.length > 0"
+					class="aspect-probe"
+					:src="item.poster_src"
+					@load="onPosterLoad(i, $event)"
+				></image>
 				<view class="video-cover" @click="changeState(i)">
 					<view class="play-icon-wrap" :style="playStyle">
 						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
@@ -56,6 +63,15 @@
 					</view>
 					<text class="comment-count">{{ item.commentCount }}</text>
 				</view>
+				<!-- 全屏播放：横屏全屏 -->
+				<view v-if="!seeking" class="fullscreen-wrap" :style="fullscreenStyleAt(i)">
+					<view class="fullscreen-btn" @click="enterFullscreen(i)">
+						<view class="fullscreen-icon">
+							<view class="fullscreen-icon-inner"></view>
+						</view>
+						<text class="fullscreen-text">全屏观看</text>
+					</view>
+				</view>
 			</swiper-item>
 		</swiper>
 
@@ -77,16 +93,6 @@
 		<!-- 拖动进度条时显示时间：当前位置 / 总时长 -->
 		<view v-if="seeking" class="seek-time">
 			<text class="seek-time-text">{{ seekTimeText }}</text>
-		</view>
-
-		<!-- 全屏播放：横屏全屏 -->
-		<view v-if="!seeking" class="fullscreen-wrap">
-			<view class="fullscreen-btn" @click="enterFullscreen">
-				<view class="fullscreen-icon">
-					<view class="fullscreen-icon-inner"></view>
-				</view>
-				<text class="fullscreen-text">全屏播放</text>
-			</view>
 		</view>
 
 		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
@@ -139,6 +145,8 @@
 		src: string
 		poster_src: string
 		commentCount: number
+		// 视频宽高比（height / width），由封面图推算，0 表示未知
+		ratio: number
 	}
 
 	const $videoContextMap = new Map<string, VideoContext>()
@@ -212,16 +220,63 @@
 	// 评论面板顶边距屏幕顶部的距离，需与 comment-panel.uvue 中 .comment-panel 的 top 保持一致
 	const COMMENT_PANEL_TOP = 300
 
+	// 「全屏播放」按钮与视频控件底边之间的固定间距
+	const FULLSCREEN_GAP = 12
+
+	// 视频控件按视频本身比例显示：控件高度 = 画面在屏幕内 contain 后的高度，居中摆放。
+	// 比例来自封面图（poster）的原图宽高，未知时退回全屏。
 	// 用布局偏移（top）而不是 transform：video 是原生组件，Android 上
 	// 播放画面不一定跟着 transform 走，位置偏移则一定生效
-	const videoStyle = computed(() => {
+	function videoRatioAt(i: number): number {
+		if (i < 0 || i >= visibleList.value.length) return 0
+		return visibleList.value[i].ratio
+	}
+
+	function videoStyleAt(i: number): string {
 		if (showCommentPanel.value) {
 			// 面板弹出时，视频盒子精确占据「屏幕顶部 → 评论面板顶部」的区域，
 			// 画面在该区间内垂直居中
 			return 'position: absolute; top: 0; left: 0; width: 100%; height: ' + COMMENT_PANEL_TOP + 'px;'
 		}
+		const ratio = videoRatioAt(i)
+		const W = windowWidth.value
+		const H = windowHeight.value
+		if (ratio > 0 && W > 0 && H > 0) {
+			const scale = Math.min(W, H / ratio)
+			const w = scale
+			const h = ratio * scale
+			const left = (W - w) / 2
+			const top = (H - h) / 2 - videoShift.value
+			return 'position: absolute; top: ' + top + 'px; left: ' + left + 'px; width: ' + w + 'px; height: ' + h + 'px;'
+		}
 		return 'position: absolute; top: -' + videoShift.value + 'px; left: 0; width: 100%; height: 100%;'
-	})
+	}
+
+	// 封面图加载完成 → 记录视频宽高比（height / width），用于按比例显示视频控件
+	function onPosterLoad(i: number, e: any) {
+		const d = e.detail
+		if (d == null) return
+		const w = d.width as number
+		const h = d.height as number
+		if (w > 0 && h > 0 && i >= 0 && i < visibleList.value.length) {
+			visibleList.value[i].ratio = h / w
+		}
+	}
+
+	// 「全屏播放」按钮贴着视频控件底边下方固定间距；比例未知时退回屏幕底部附近
+	function fullscreenStyleAt(i: number): string {
+		const ratio = videoRatioAt(i)
+		const W = windowWidth.value
+		const H = windowHeight.value
+		if (ratio > 0 && W > 0 && H > 0) {
+			const scale = Math.min(W, H / ratio)
+			const h = ratio * scale
+			// 视频控件底边（相对屏幕顶部）
+			const videoBottom = (H + h) / 2 - videoShift.value
+			return 'top: ' + (videoBottom + FULLSCREEN_GAP) + 'px;'
+		}
+		return 'bottom: 40px;'
+	}
 
 	// 视频整体上移了，播放键也按同样幅度上移，才落在视频画面的正中
 	const playStyle = computed(() => {
@@ -296,8 +351,8 @@
 	}
 
 	// 全屏播放：设为横屏（direction -90 = 屏幕顺时针 90°，向右转）
-	function enterFullscreen() {
-		getVideoContext(current.value).requestFullScreen({ direction: -90 } as RequestFullScreenOptions)
+	function enterFullscreen(idx: number) {
+		getVideoContext(idx).requestFullScreen({ direction: -90 } as RequestFullScreenOptions)
 	}
 
 	function changeState(idx: number) {
@@ -433,7 +488,8 @@
 			timeText: buildTimeText(metadata),
 			src: uri,
 			poster_src: snapshot(uri),
-			commentCount: count
+			commentCount: count,
+			ratio: 0
 		}
 	}
 
@@ -660,6 +716,16 @@
 		align-items: center;
 	}
 
+	.aspect-probe {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+		pointer-events: none;
+	}
+
 	.play-icon {
 		font-size: 48px;
 		color: rgba(255, 255, 255, 0.5);
@@ -818,7 +884,6 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		bottom: 165px;
 		flex-direction: row;
 		justify-content: center;
 		z-index: 10;
@@ -829,7 +894,9 @@
 		align-items: center;
 		padding: 6px 16px;
 		border-radius: 18px;
-		background-color: rgba(0, 0, 0, 0.45);
+		background-color: rgba(0, 0, 0, 0.25);
+		border: 1px solid rgba(255, 255, 255, 0.5);
+		opacity: 0.6;
 	}
 
 	.fullscreen-icon {
@@ -850,7 +917,7 @@
 
 	.fullscreen-text {
 		margin-left: 6px;
-		font-size: 14px;
+		font-size: 12px;
 		color: #ffffff;
 	}
 
