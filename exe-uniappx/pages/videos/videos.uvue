@@ -109,6 +109,7 @@
 	import CommentPanel from './comment-panel.uvue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
+	import { getUseLocalApi } from '@/utils/storage'
 
 	/**
 	 * 竖滑视频流：一屏一个视频，上下滑动切换，像抖音。
@@ -200,11 +201,16 @@
 	})
 
 	// 后端地址：H5 页用的是同源 /api，App 里必须写完整地址。
-	// 线上目前是旧版本，接口在根路径下：https://www.class4ever.com/videos/list
-	// （新版本部署后应改回 https://www.class4ever.com/api/videos/list）
-	// 本地开发（仓库里的 nginx.conf）用 http://localhost:9527/api/videos/list。
-	const API_BASE = 'https://www.class4ever.com/api'
-	const API_VIDEOS = API_BASE + '/videos/list'
+	// 线上接口：https://www.class4ever.com/api/videos/list
+	// 设置页打开“使用本地接口”后改走局域网：http://192.168.31.57:9527/api/videos/list
+	const API_BASE_REMOTE = 'https://www.class4ever.com/api'
+	const API_BASE_LOCAL = 'http://192.168.31.57:9527/api'
+
+	// 读取设置页开关，实时决定视频列表接口地址
+	function getApiVideosUrl(): string {
+		const base = getUseLocalApi() ? API_BASE_LOCAL : API_BASE_REMOTE
+		return base + '/videos/list'
+	}
 
 	function goBack() {
 		uni.navigateBack()
@@ -437,7 +443,7 @@
 		loadError.value = ''
 
 		uni.request({
-			url: API_VIDEOS,
+			url: getApiVideosUrl(),
 			method: 'GET',
 			timeout: 15000,
 			success: (res) => {

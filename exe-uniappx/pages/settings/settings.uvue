@@ -41,6 +41,19 @@
 			<view class="action-btn" @click="onReloadConfig">
 				<text class="action-btn-text">重载配置</text>
 			</view>
+
+			<text class="group-title">开发调试</text>
+			<view class="card">
+				<view class="row">
+					<view class="row-main">
+						<text class="row-title">使用本地接口</text>
+						<text class="row-sub">开启后视频列表改用局域网地址 192.168.31.57:9527</text>
+					</view>
+					<view class="toggle" :class="useLocalApi ? 'toggle-on' : ''" @click="onToggleLocalApi">
+						<view class="toggle-thumb" :class="useLocalApi ? 'toggle-thumb-on' : ''"></view>
+					</view>
+				</view>
+			</view>
 		</view>
 
 		<!-- 底部抽屉：内建帮助页 -->
@@ -52,7 +65,7 @@
 	import { nextTick } from 'vue'
 	import NavActions from '@/components/nav-actions/nav-actions.uvue'
 	import HelpDrawer from '@/components/help-drawer/help-drawer.uvue'
-	import { getCustomHomeUrl, setHomeUrl } from '@/utils/storage'
+	import { getCustomHomeUrl, setHomeUrl, getUseLocalApi, setUseLocalApi } from '@/utils/storage'
 
 	// 主页地址选择项
 	const HOME_MODE_DEFAULT = 'default'
@@ -63,6 +76,8 @@
 	const statusBarHeight = ref(0)
 	// 已保存的自定义主页地址，空串表示使用默认主页
 	const savedHomeUrl = ref(getCustomHomeUrl())
+	// 是否使用本地接口（局域网地址），开启后视频列表走 192.168.31.57:9527
+	const useLocalApi = ref(getUseLocalApi())
 	// 主页地址选择：默认主页 / 设置自定义地址
 	const homeMode = ref<string>(savedHomeUrl.value.length > 0 ? HOME_MODE_CUSTOM : HOME_MODE_DEFAULT)
 	// 主页地址输入框内容（空串时展示“设置自定义地址”占位）
@@ -213,6 +228,12 @@
 			icon: 'none'
 		})
 	}
+
+	// 切换“使用本地接口”开关并持久化
+	function onToggleLocalApi() {
+		useLocalApi.value = !useLocalApi.value
+		setUseLocalApi(useLocalApi.value)
+	}
 </script>
 
 <style>
@@ -276,6 +297,13 @@
 		padding-bottom: 14px;
 	}
 
+	.row {
+		flex-direction: row;
+		align-items: center;
+		padding-top: 14px;
+		padding-bottom: 14px;
+	}
+
 	.mode-input {
 		flex: 1;
 		height: 44px;
@@ -323,6 +351,33 @@
 	.mode-check {
 		font-size: 16px;
 		color: #0a84ff;
+	}
+
+	.toggle {
+		width: 44px;
+		height: 26px;
+		border-radius: 13px;
+		padding: 3px;
+		flex-direction: row;
+		align-items: center;
+		background-color: #3a3a3c;
+	}
+
+	.toggle-on {
+		background-color: #34c759;
+	}
+
+	.toggle-thumb {
+		width: 20px;
+		height: 20px;
+		border-radius: 10px;
+		background-color: #ffffff;
+		transform: translateX(0px);
+		transition: transform 0.2s;
+	}
+
+	.toggle-thumb-on {
+		transform: translateX(18px);
 	}
 
 	.action-btn {

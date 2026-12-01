@@ -136,3 +136,21 @@ export function getWebMode(profile: string = WEB_PROFILE_DEFAULT): string {
 export function setWebMode(mode: string, profile: string = WEB_PROFILE_DEFAULT) {
 	uni.setStorageSync(webModeStorageKey(profile), mode)
 }
+
+// 是否使用本地接口（局域网 API）；默认关闭，走线上地址
+export const STORAGE_KEY_USE_LOCAL_API = 'use_local_api'
+const USE_LOCAL_API_DEFAULT = false
+
+// 读取“是否使用本地接口”，未设置时返回默认值 false
+export function getUseLocalApi(): boolean {
+	const value = uni.getStorageSync(STORAGE_KEY_USE_LOCAL_API)
+	if (value === '' || value == null) {
+		return USE_LOCAL_API_DEFAULT
+	}
+	return value as boolean
+}
+
+// 写入“是否使用本地接口”
+export function setUseLocalApi(enabled: boolean) {
+	uni.setStorageSync(STORAGE_KEY_USE_LOCAL_API, enabled)
+}
