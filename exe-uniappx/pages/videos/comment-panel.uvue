@@ -4,6 +4,7 @@
 		<view
 			ref="commentPanelRef"
 			class="comment-panel"
+			:class="{ 'comment-panel-side': landscape }"
 			@click.stop
 			@touchstart="onPanelTouchStart"
 			@touchmove="onPanelTouchMove"
@@ -72,6 +73,8 @@
 	const props = defineProps<{
 		show: boolean
 		videoId: string
+		// 横屏全屏时评论区改为右侧面板
+		landscape?: boolean
 	}>()
 
 	const emit = defineEmits<{
@@ -383,6 +386,19 @@
 		border-top-left-radius: 20px;
 		border-top-right-radius: 20px;
 		flex-direction: column;
+	}
+
+	/* 横屏全屏：评论区改为从右侧滑出的侧边面板 */
+	.comment-panel-side {
+		top: 0;
+		bottom: 0;
+		left: auto;
+		right: 0;
+		width: 45%;
+		border-top-left-radius: 20px;
+		border-bottom-left-radius: 20px;
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
 	}
 
 	.comment-panel-header {

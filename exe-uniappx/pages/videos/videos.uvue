@@ -53,14 +53,14 @@
 					<text v-if="item.title.length > 0" class="video-title">{{ item.title }}</text>
 				</view>
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
-				<view v-if="!seeking && !isFullscreen" class="like-btn" @click="toggleLike(item._id)">
+				<view v-if="!seeking" class="like-btn" @click="toggleLike(item._id)">
 					<view class="like-icon">
 						<text class="like-icon-text" :class="{ 'like-icon-text-liked': isLiked(item._id) }">♥</text>
 					</view>
 					<text class="like-count">{{ isLiked(item._id) ? 1 : 0 }}</text>
 				</view>
 				<!-- 评论入口 -->
-				<view v-if="!seeking && !isFullscreen" class="comment-btn" @click="openCommentPanel(item._id)">
+				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel(item._id)">
 					<view class="comment-icon">
 						<text class="comment-icon-text">💬</text>
 					</view>
@@ -123,6 +123,7 @@
 		<comment-panel
 			:show="showCommentPanel"
 			:video-id="activeVideoId"
+			:landscape="isFullscreen"
 			@close="closeCommentPanel"
 			@countChange="onCommentCountChange"
 		></comment-panel>
