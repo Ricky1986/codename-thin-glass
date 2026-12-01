@@ -51,10 +51,10 @@
 			@touchend="onProgressTouchEnd"
 			@touchcancel="onProgressTouchEnd"
 		>
-			<view class="progress-track">
+			<view class="progress-track" :class="seeking ? 'progress-track-active' : ''">
 				<view class="progress-fill" :style="progressFillStyle"></view>
 			</view>
-			<view class="progress-dot" :style="progressDotStyle"></view>
+			<view class="progress-dot" :class="seeking ? 'progress-thumb' : ''" :style="progressDotStyle"></view>
 		</view>
 
 		<!-- 拖动进度条时显示时间：当前位置 / 总时长 -->
@@ -602,8 +602,8 @@
 
 	.progress {
 		position: absolute;
-		left: 0;
-		right: 0;
+		left: 16px;
+		right: 16px;
 		bottom: 85px;
 		/* 条本身很细，外面这层撑出可触摸的高度 */
 		height: 30px;
@@ -614,11 +614,17 @@
 	.progress-track {
 		width: 100%;
 		height: 2px;
+		border-radius: 4px;
 		background-color: rgba(255, 255, 255, 0.25);
+	}
+
+	.progress-track-active {
+		height: 8px;
 	}
 
 	.progress-fill {
 		height: 100%;
+		border-radius: 4px;
 		background-color: #d0d0d0;
 	}
 
@@ -631,6 +637,15 @@
 		margin-left: -2.5px;
 		border-radius: 2.5px;
 		background-color: #d0d0d0;
+	}
+
+	.progress-thumb {
+		width: 14px;
+		height: 14px;
+		margin-top: -7px;
+		margin-left: -7px;
+		border-radius: 7px;
+		background-color: #ffffff;
 	}
 
 	.seek-time {
