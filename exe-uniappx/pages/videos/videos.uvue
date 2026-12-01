@@ -46,7 +46,7 @@
 						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
 					</view>
 				</view>
-				<view v-if="!seeking && !(isFullscreen && controlsLocked)" class="video-info" :style="isFullscreen ? 'bottom: 48px;' : ''">
+				<view v-if="!seeking && !(isFullscreen && controlsLocked)" class="video-info" :style="isFullscreen ? 'bottom: 48px;' : ''" @click="changeState(i)">
 					<view class="video-info-meta">
 						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
 						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
