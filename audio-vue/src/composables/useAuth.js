@@ -36,7 +36,10 @@ export function markUnauthorized() {
 // 向父窗口（桌面页 nas-web/index.html）要 token。
 // 请求本身不带任何凭据，targetOrigin 用 '*' 即可 —— 收到回复时会校验来源。
 export function requestTokenFromParent() {
-  if (window.parent === window) return
+  if (window.parent === window) {
+    loginError.value = '当前不在桌面窗口中，请先在桌面登录后再打开。'
+    return
+  }
 
   loginPending.value = true
   loginError.value = ''

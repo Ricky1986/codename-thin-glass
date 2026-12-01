@@ -314,6 +314,75 @@ func (a *App) musicRecent(c *web.Ctx) {
 	c.OK(map[string]any{"list": list})
 }
 
+// musicRank 是「我最常听」的近 N 日榜：last_visit_time 在窗口内的文件里，
+// 按累计访问次数从多到少排（表里没有逐次记录，只能这样圈定时间范围）。
+func (a *App) musicRank(c *web.Ctx) {
+	userID, ok := c.Auth()
+	if !ok {
+		return
+	}
+
+	days := c.Int("days", 7)
+	if days < 1 {
+		days = 1
+	}
+	if days > 365 {
+		days = 365
+	}
+
+	limit := c.Int("limit", 30)
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	since := nowUnix() - int64(days)*86400
+
+	rows, err := a.Store.Query(c.R.Context(),
+		"SELECT file_id, SUM(visit_count) AS cnt FROM vb_file_user_rel "+
+			"WHERE user_id=? AND visit_count>0 AND last_visit_time IS NOT NULL "+
+			"GROUP BY file_id HAVING MAX(last_visit_time)>=? "+
+			"ORDER BY cnt DESC, MAX(last_visit_time) DESC LIMIT ?",
+		userID, since, limit)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if len(rows) == 0 {
+		c.OK(map[string]any{"list": []any{}})
+		return
+	}
+
+	ids := make([]int, 0, len(rows))
+	counts := make(map[int]int64, len(rows))
+	for _, r := range rows {
+		id := int(store.ToInt64(r["file_id"]))
+		ids = append(ids, id)
+		counts[id] = store.ToInt64(r["cnt"])
+	}
+
+	files, err := a.Store.Query(c.R.Context(),
+		"SELECT id, title, uri FROM vb_file WHERE id IN ("+placeholders(len(ids))+") AND uri LIKE '%.mp3'", anyArgs(ids)...)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	songs := a.songsOf(c, files)
+
+	list := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		s, ok := songs[id]
+		if !ok {
+			continue
+		}
+		s["n"] = counts[id]
+		list = append(list, s)
+	}
+	c.OK(map[string]any{"list": list})
+}
+
 func (a *App) musicLike(c *web.Ctx) {
 	userID, ok := c.Auth()
 	if !ok {

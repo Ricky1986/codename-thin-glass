@@ -120,6 +120,7 @@ func (a *App) routes() {
 	a.GET("/music/list", a.musicList)
 	a.GET("/music/likes", a.musicLikes)
 	a.GET("/music/recent", a.musicRecent)
+	a.GET("/music/rank", a.musicRank)
 	a.POST("/music/like", a.musicLike)
 	a.POST("/music/visit", a.musicVisit)
 	a.GET("/search/index", a.searchIndex)

@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { musicApi } from '../api/music'
 import { COVERS, RANK } from '../data/music'
 import { store } from '../utils/storage'
@@ -37,6 +37,7 @@ function normalize(song) {
     album: song.album || '',
     url: song.url,
     lyric: song.lyric || '',
+    n: Number(song.n) || 0,
   }
 }
 
@@ -55,6 +56,8 @@ function createPlayer({ toast }) {
   const likes = ref([])
   // 最近播放也在服务端：按 vb_file_user_rel.last_visit_time 倒序，换台设备也一致
   const recent = ref([])
+  // 近7日榜：服务端按近 7 天的 visit_count 排好；「所有时间」仍是静态榜单
+  const rankWeek = ref([])
   // 列表里的时长要读音频元数据才知道，探到就存缓存
   const durations = reactive({ ...store.get('durations', {}) })
 
@@ -108,6 +111,10 @@ function createPlayer({ toast }) {
       ;(RANK[key] || []).forEach((song) => {
         extra[song.id] = song
       })
+    })
+    // 服务端的近7日榜放最后：和静态榜有重叠时以服务端的次数为准
+    rankWeek.value.forEach((song) => {
+      extra[song.id] = song
     })
     if (lastSong) extra[lastSong.id] = lastSong
   }
@@ -170,12 +177,22 @@ function createPlayer({ toast }) {
     }
   }
 
-  // 从父窗口拿到 token 后，把启动时因未登录没拉成的喜欢 / 最近播放补上
-  watch(authed, (ok) => {
-    if (!ok) return
-    loadLikes()
-    loadRecent()
-  })
+  // 近7日榜：登录后才拉；没登录就是空的
+  async function loadWeekRank() {
+    if (!authed.value) return
+    try {
+      const res = await musicApi.rank(30, 7)
+      if (!res || Number(res.code) !== 200) return
+
+      rankWeek.value = ((res.data && res.data.list) || []).map(normalize)
+      reindexExtra()
+    } catch (err) {
+      // 未登录 / 网络失败：榜单是空的，播放照常
+    }
+  }
+
+  // 从父窗口拿到 token 后要补拉的数据由 App 的 watch(authed) 负责：
+  // 未登录时不会 init()，所以这里不用再监听登录状态
 
   // 点喜欢：切换由后端做，返回什么就是什么，前端不自己算
   async function toggleLike() {
@@ -258,6 +275,12 @@ function createPlayer({ toast }) {
     }
     if (audio.paused) audio.play().catch(() => {})
     else audio.pause()
+  }
+
+  // 登录失效时由 App 调用：立刻停声，并丢掉还没上报的那次访问
+  function pause() {
+    pendingVisitId = ''
+    audio.pause()
   }
 
   // auto 为 true 表示是上一首播完自动切的，单曲循环只在这种时候生效
@@ -502,6 +525,7 @@ function createPlayer({ toast }) {
     if (authed.value) {
       loadLikes()
       loadRecent()
+      loadWeekRank()
     }
   }
 
@@ -511,6 +535,7 @@ function createPlayer({ toast }) {
     loading,
     likes,
     recent,
+    rankWeek,
     durations,
     queue,
     index,
@@ -531,11 +556,14 @@ function createPlayer({ toast }) {
     init,
     loadSongs,
     loadLikes,
+    loadRecent,
+    loadWeekRank,
     toggleLike,
     autoPlayRandom,
     playList,
     playAt,
     togglePlay,
+    pause,
     next,
     prev,
     cycleMode,
