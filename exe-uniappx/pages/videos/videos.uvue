@@ -158,6 +158,7 @@
 
 	// 进度条：跟着当前视频的 timeupdate 走，拖动时用自己的临时值
 	const windowWidth = ref(0)
+	const windowHeight = ref(0)
 	const duration = ref(0)
 	const position = ref(0)
 	const seeking = ref(false)
@@ -205,7 +206,8 @@
 	// 播放画面不一定跟着 transform 走，位置偏移则一定生效
 	const videoStyle = computed(() => {
 		if (showCommentPanel.value) {
-			// 面板弹出时，视频收缩到面板上方的顶部区域，避免被面板遮住
+			// 面板弹出时，视频盒子精确占据「屏幕顶部 → 评论面板顶部」的区域，
+			// 画面在该区间内垂直居中
 			return 'position: absolute; top: 0; left: 0; width: 100%; height: ' + COMMENT_PANEL_TOP + 'px;'
 		}
 		return 'position: absolute; top: -' + videoShift.value + 'px; left: 0; width: 100%; height: 100%;'
@@ -213,6 +215,11 @@
 
 	// 视频整体上移了，播放键也按同样幅度上移，才落在视频画面的正中
 	const playStyle = computed(() => {
+		if (showCommentPanel.value) {
+			// 图标从全屏中心移到顶部区域中心
+			const shift = Math.round(windowHeight.value / 2 - COMMENT_PANEL_TOP / 2)
+			return 'transform: translateY(-' + shift + 'px);'
+		}
 		return 'transform: translateY(-' + videoShift.value + 'px);'
 	})
 
@@ -575,6 +582,7 @@
 		baseVideoShift.value = Math.round(info.windowHeight * VIDEO_SHIFT_RATIO)
 		videoShift.value = baseVideoShift.value
 		windowWidth.value = info.windowWidth
+		windowHeight.value = info.windowHeight
 	})
 
 	loadData()
