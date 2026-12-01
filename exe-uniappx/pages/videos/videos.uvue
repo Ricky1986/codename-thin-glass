@@ -45,7 +45,7 @@
 						<text v-if="stateList[i] === 'pause' && !seeking" class="play-icon">▶</text>
 					</view>
 				</view>
-				<view v-if="!seeking && !isFullscreen" class="video-info">
+				<view v-if="!seeking" class="video-info" :style="isFullscreen ? 'bottom: 48px;' : ''">
 					<view class="video-info-meta">
 						<text v-if="item.author.length > 0" class="video-topic">#{{ item.author }}</text>
 						<text v-if="item.timeText.length > 0" class="video-date">·{{ item.timeText }}</text>
@@ -80,9 +80,9 @@
 
 		<!-- 进度条：点按或拖动跳转 -->
 		<view
-			v-if="!isFullscreen"
 			class="progress"
 			:class="swiping ? 'progress-hidden' : ''"
+			:style="isFullscreen ? 'bottom: 24px;' : ''"
 			@touchstart="onProgressTouchStart"
 			@touchmove="onProgressTouchMove"
 			@touchend="onProgressTouchEnd"
@@ -95,7 +95,7 @@
 		</view>
 
 		<!-- 拖动进度条时显示时间：当前位置 / 总时长 -->
-		<view v-if="seeking && !isFullscreen" class="seek-time">
+		<view v-if="seeking" class="seek-time" :style="isFullscreen ? 'bottom: 84px;' : ''">
 			<text class="seek-time-text">{{ seekTimeText }}</text>
 		</view>
 
