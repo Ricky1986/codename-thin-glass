@@ -68,8 +68,9 @@ src/
 - 随机FM：从 `/api/music/list` 取 30 首，「换一批」重新取；进入该视图会自动播放这一批。
 - 点击列表按所在列表决定播放队列；点正在播的那首只切播放/暂停。
 - 「我喜欢的」存在服务端，启动时拉取；点播放页右上角的心切换。
-- 每开始播一首会调 `/api/music/visit`，往 `vb_file_visit_log` 插一条
-  `(user_id, file_id, visit_time)`；暂停后接着放、自动播放被拦下都不计数。
+- 每开始播一首会调 `/api/music/visit`：往 `vb_file_visit_log` 插一条
+  `(user_id, file_id, visit_time)`，同时累加 `vb_file_user_rel.visit_count` 并刷新
+  `last_visit_time`；暂停后接着放、自动播放被拦下都不计数。
 - 「最近播放」存在服务端：从 `vb_file_visit_log` 按文件聚合，取最后访问时间最近的
   50 首，换设备也一致，需要登录 token。
 - 「我最常听」的「近7日」来自 `/api/music/rank`：统计 7 天内 `vb_file_visit_log`

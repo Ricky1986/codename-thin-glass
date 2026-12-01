@@ -396,7 +396,8 @@ function createPlayer({ toast }) {
   }
 
   // ---------- 访问上报 ----------
-  // 每开始播一首往服务端记一次（vb_file_visit_log 插一条记录）。
+  // 每开始播一首往服务端记一次（vb_file_visit_log 插一条 +
+  // vb_file_user_rel.visit_count 累加）。
   // 先记在 pendingVisitId 里，等真正出声（play 事件）再发：自动播放被浏览器拦下的
   // 那首不算访问；同一首暂停后接着放也不会重复记。
   let pendingVisitId = ''

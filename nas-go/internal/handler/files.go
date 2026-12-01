@@ -429,7 +429,8 @@ func (a *App) musicLike(c *web.Ctx) {
 	c.OK(map[string]any{"id": id, "liked": liked})
 }
 
-// musicVisit 记一次播放：往 vb_file_visit_log 插一条记录，不再改 vb_file_user_rel。
+// musicVisit 记一次播放：往 vb_file_visit_log 插一条记录，同时累加
+// vb_file_user_rel 上的 visit_count 并刷新最后访问时间。
 // 音频页不强制登录，未登录时直接跳过，不把它当成错误。
 func (a *App) musicVisit(c *web.Ctx) {
 	f, isNum := c.Numeric("id")
@@ -452,6 +453,28 @@ func (a *App) musicVisit(c *web.Ctx) {
 	ctx := c.R.Context()
 	now := nowUnix()
 
+	// 关系表上的累计次数：有行就 +1，没有行再插一条，从 1 开始
+	res, err := a.Store.Exec(ctx,
+		"UPDATE vb_file_user_rel SET visit_count=visit_count+1, last_visit_time=? WHERE user_id=? AND file_id=?",
+		now, userID, id)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		if _, err := a.Store.InsertRow(ctx, "vb_file_user_rel", map[string]any{
+			"user_id":         userID,
+			"file_id":         id,
+			"visit_count":     1,
+			"last_visit_time": now,
+		}); err != nil {
+			c.ServerError(err)
+			return
+		}
+	}
+
+	// 访问日志保留逐次记录，最近播放 / 近 N 日榜从这份日志聚合
 	if _, err := a.Store.InsertRow(ctx, "vb_file_visit_log", map[string]any{
 		"user_id":    userID,
 		"file_id":    id,
