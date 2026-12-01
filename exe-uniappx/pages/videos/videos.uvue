@@ -985,12 +985,14 @@
 		font-size: 16px;
 		font-weight: bold;
 		color: #ffffff;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 	}
 
 	.video-date {
 		margin-left: 5px;
 		font-size: 11px;
 		color: rgba(255, 255, 255, 0.55);
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 	}
 
 	.video-title {
@@ -999,6 +1001,7 @@
 		/* 固定行高，评论按钮的数字按这个位置对齐 */
 		line-height: 18px;
 		color: #ffffff;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 	}
 
 	.like-btn,
