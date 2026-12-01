@@ -20,6 +20,7 @@
 					:poster="item.poster_src"
 					:autoplay="false"
 					:loop="true"
+					:controls="false"
 					:show-progress="false"
 					:show-fullscreen-btn="false"
 					:show-play-btn="false"
@@ -35,7 +36,7 @@
 				>
 					<!-- 全屏时左上角常驻的退出按钮（video 子组件在全屏 UI 中显示） -->
 					<view v-if="isFullscreen" class="exit-fullscreen-btn" @click.stop="exitFullscreen(i)">
-						<text class="exit-fullscreen-text">✕</text>
+						<view class="exit-fullscreen-chevron"></view>
 					</view>
 				</video>
 				<!-- 隐藏的封面图探针：加载后拿到原图宽高，推算视频宽高比 -->
@@ -955,9 +956,12 @@
 		z-index: 100;
 	}
 
-	.exit-fullscreen-text {
-		font-size: 18px;
-		color: #ffffff;
+	.exit-fullscreen-chevron {
+		width: 9px;
+		height: 9px;
+		border-left: 2px solid #ffffff;
+		border-bottom: 2px solid #ffffff;
+		transform: rotate(45deg);
 	}
 
 	.boot {
