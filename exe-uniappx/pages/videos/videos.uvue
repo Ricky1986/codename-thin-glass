@@ -79,6 +79,16 @@
 			<text class="seek-time-text">{{ seekTimeText }}</text>
 		</view>
 
+		<!-- 全屏播放：横屏全屏 -->
+		<view v-if="!seeking" class="fullscreen-wrap">
+			<view class="fullscreen-btn" @click="enterFullscreen">
+				<view class="fullscreen-icon">
+					<view class="fullscreen-icon-inner"></view>
+				</view>
+				<text class="fullscreen-text">全屏播放</text>
+			</view>
+		</view>
+
 		<!-- 顶栏操作：右上角悬浮，配色同 webview 顶栏模式的 nav-actions；第二个按钮为关闭 -->
 		<nav-actions
 			mode="float"
@@ -283,6 +293,11 @@
 
 	function doPause(idx: number) {
 		getVideoContext(idx).pause()
+	}
+
+	// 全屏播放：设为横屏（direction -90 = 屏幕顺时针 90°，向右转）
+	function enterFullscreen() {
+		getVideoContext(current.value).requestFullScreen({ direction: -90 } as RequestFullScreenOptions)
 	}
 
 	function changeState(idx: number) {
@@ -797,6 +812,46 @@
 		line-height: 14px;
 		color: #ffffff;
 		text-align: center;
+	}
+
+	.fullscreen-wrap {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 165px;
+		flex-direction: row;
+		justify-content: center;
+		z-index: 10;
+	}
+
+	.fullscreen-btn {
+		flex-direction: row;
+		align-items: center;
+		padding: 6px 16px;
+		border-radius: 18px;
+		background-color: rgba(0, 0, 0, 0.45);
+	}
+
+	.fullscreen-icon {
+		width: 20px;
+		height: 15px;
+		border-radius: 4px;
+		border: 1.5px solid #ffffff;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.fullscreen-icon-inner {
+		width: 10px;
+		height: 6px;
+		border-radius: 2px;
+		background-color: #ffffff;
+	}
+
+	.fullscreen-text {
+		margin-left: 6px;
+		font-size: 14px;
+		color: #ffffff;
 	}
 
 	.boot {
