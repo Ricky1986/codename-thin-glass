@@ -340,12 +340,11 @@ func (a *App) musicRank(c *web.Ctx) {
 	var rows []map[string]any
 	var err error
 	if days == 0 {
-		// 所有时间：关系表里的累计次数；同一文件可能有多行，先按文件求和
+		// 所有时间：关系表上的累计次数，(file_id, user_id) 有唯一约束，一个文件只有一行
 		rows, err = a.Store.Query(c.R.Context(),
-			"SELECT file_id, SUM(visit_count) AS cnt FROM vb_file_user_rel "+
+			"SELECT file_id, visit_count AS cnt FROM vb_file_user_rel "+
 				"WHERE user_id=? AND visit_count>0 "+
-				"GROUP BY file_id "+
-				"ORDER BY cnt DESC, MAX(last_visit_time) DESC LIMIT ?",
+				"ORDER BY visit_count DESC, last_visit_time DESC LIMIT ?",
 			userID, limit)
 	} else {
 		since := nowUnix() - int64(days)*86400
@@ -465,25 +464,15 @@ func (a *App) musicVisit(c *web.Ctx) {
 	ctx := c.R.Context()
 	now := nowUnix()
 
-	// 关系表上的累计次数：有行就 +1，没有行再插一条，从 1 开始
-	res, err := a.Store.Exec(ctx,
-		"UPDATE vb_file_user_rel SET visit_count=visit_count+1, last_visit_time=? WHERE user_id=? AND file_id=?",
-		now, userID, id)
-	if err != nil {
+	// 关系表上的累计次数：靠 (file_id, user_id) 唯一约束做 upsert，
+	// 有行就 +1，没有行就插一条并从 1 开始
+	if _, err := a.Store.Exec(ctx,
+		"INSERT INTO vb_file_user_rel (user_id, file_id, visit_count, last_visit_time) "+
+			"VALUES (?, ?, 1, ?) "+
+			"ON DUPLICATE KEY UPDATE visit_count=visit_count+1, last_visit_time=VALUES(last_visit_time)",
+		userID, id, now); err != nil {
 		c.ServerError(err)
 		return
-	}
-
-	if n, _ := res.RowsAffected(); n == 0 {
-		if _, err := a.Store.InsertRow(ctx, "vb_file_user_rel", map[string]any{
-			"user_id":         userID,
-			"file_id":         id,
-			"visit_count":     1,
-			"last_visit_time": now,
-		}); err != nil {
-			c.ServerError(err)
-			return
-		}
 	}
 
 	// 访问日志保留逐次记录，最近播放 / 近 N 日榜从这份日志聚合
