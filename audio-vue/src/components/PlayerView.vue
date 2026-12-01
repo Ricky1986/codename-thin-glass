@@ -145,14 +145,6 @@ function toggleLyric() {
       <button class="icon-btn" type="button" @click="emit('close')">
         <AppIcon name="down" />
       </button>
-      <button
-        class="icon-btn player-heart"
-        :class="{ liked: isLiked }"
-        type="button"
-        @click="toggleLike"
-      >
-        <AppIcon name="heart" />
-      </button>
     </div>
 
     <div class="player-stage" @click="toggleLyric">
@@ -230,6 +222,14 @@ function toggleLyric() {
         </button>
         <button class="icon-btn" type="button" @click="next(false)">
           <AppIcon name="next" />
+        </button>
+        <button
+          class="icon-btn player-heart"
+          :class="{ liked: isLiked }"
+          type="button"
+          @click="toggleLike"
+        >
+          <AppIcon name="heart" />
         </button>
       </div>
     </div>
