@@ -56,7 +56,7 @@
 				<!-- 全屏锁定：全屏时点击切换锁定/解锁，锁定后隐藏点赞与评论按钮 -->
 				<view v-if="isFullscreen && !seeking" class="lock-btn" @click="toggleLock">
 					<view class="lock-icon">
-						<text class="lock-icon-text">{{ controlsLocked ? '🔓' : '🔒' }}</text>
+						<text class="lock-icon-text">{{ controlsLocked ? '🔒' : '🔓' }}</text>
 					</view>
 				</view>
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
@@ -973,7 +973,7 @@
 		right: 0;
 		/* 跟右侧评论按钮的底边对齐，别贴着屏幕最下面 */
 		bottom: 100px;
-		padding: 15px;
+		padding: 15px 15px 15px 23px;
 	}
 
 	.video-info-meta {
@@ -1115,7 +1115,7 @@
 
 	.exit-fullscreen-btn {
 		position: absolute;
-		top: 40px;
+		top: 24px;
 		left: 20px;
 		width: 48px;
 		height: 48px;
