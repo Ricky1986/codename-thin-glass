@@ -1274,6 +1274,10 @@
     // ===== 应用清单 =====
     // 桌面应用、图标和窗口尺寸统一维护在同目录的 app.json 里，加应用不用改这个文件。
     // 每项字段：
+    //   id                  必填。窗口的稳定 DOM id，由这里直接指定，不再按 url 推导。
+    //                       只许小写字母、数字和连字符（layer 会把它拼进 jQuery
+    //                       选择器 #+id），整个清单里唯一。漏写或不合法时退回按
+    //                       url 推导（见 resolveDomId），但会在控制台告警
     //   name / icon / url   必填。icon 就是桌面图标本身（emoji 文本，不引用图片）
     //                       name 里带 [开发版] 的条目任何模式下都不作为桌面图标
     //                       平铺、也不进开始菜单的「全部应用」；本机开发时收进
@@ -1353,7 +1357,7 @@
     var TASKBAR_H = $('taskbar').offsetHeight || 48; // 任务栏高度(窗口避免被遮挡)
     var WIN_Z = 1000; // 窗口 z-index 号段起点(见 raiseWin)
     var wins = {}; // url -> { app, index, layero, geo, maxed, minimized, domId }
-    var usedDomIds = {}; // 窗口 id -> url,给 makeDomId 判重
+    var usedDomIds = {}; // 窗口 id -> url,给 resolveDomId 判重
     var winOrder = []; // 窗口 url,末尾 = 最前
     var taskBtns = {}; // url -> 任务栏按钮
     var winCtl = $('tb-winctl'); // 任务栏最右侧那排"最大化窗口"控制按钮
@@ -1889,12 +1893,14 @@
     // 点第一个算出来的值会跟第二个打平,平局由 DOM 顺序决胜 —— 表现就是第一次
     // 点击不置顶,要点两下。窗口数量很少,按 winOrder 重新发号既准又便宜。
 
-    // 每个应用窗口一个稳定 id,按 url 生成(同一个应用每次打开都一样)。
-    // slug 只留小写字母、数字和连字符:layer.open 的 id 会被拼进 jQuery 选择器
-    // (#+id),url 原样带 "/"、"." 进去会炸(见 openApp 里那条注释)。
+    // 每个应用窗口一个稳定 id,现在以 app.json 的 id 字段为准(见 resolveDomId)。
     // 这个 id 由 layer 落在 .layui-layer-content 上,也就是 iframe 的直接父节点;
     // 外层容器的 #layui-layer<index> 不能改名 —— layer 的 close/auto/restore
-    // 都按 index 找它。跨应用撞了 slug 时在 usedDomIds 里判重,补 -2、-3。
+    // 都按 index 找它。
+    //
+    // 下面的 makeDomId 只做兜底:清单里漏写 id(或写得不像 id)时按 url 推导一个。
+    // slug 只留小写字母、数字和连字符 —— layer.open 的 id 会被拼进 jQuery 选择器
+    // (#+id),url 原样带 "/"、"." 进去会炸(见 openApp 里那条注释)。
     function makeDomId(url) {
       var slug = String(url)
         .toLowerCase()
@@ -1903,9 +1909,20 @@
         .replace(/^app\//, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-      var base = 'app-' + (slug || 'window');
-      var id = base;
-      for (var n = 2; usedDomIds[id] && usedDomIds[id] !== url; n++) id = base + '-' + n;
+      return 'app-' + (slug || 'window');
+    }
+
+    // 窗口 id:优先用清单里的 app.id。不合法就按 url 推导;清单里两条撞了 id 时
+    // 后来者补 -2、-3。usedDomIds 同时记着「这个 id 归哪个 url」,关窗时释放。
+    function resolveDomId(app) {
+      var id = String(app.id || '').trim();
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+        if (id) console.warn('app.json 里 "' + app.name + '" 的 id 不合法,改用按 url 推导:', id);
+        id = makeDomId(app.url);
+      }
+      var base = id;
+      for (var n = 2; usedDomIds[id] && usedDomIds[id] !== app.url; n++) id = base + '-' + n;
+      if (id !== base) console.warn('app.json 里 "' + app.name + '" 的 id 与其他应用重复,改用:', id);
       return id;
     }
 
@@ -1930,7 +1947,7 @@
       }
 
       var off = (winCount++ % 8) * 28; // 初始位置的级联偏移
-      var domId = makeDomId(url); // 稳定 id,layer 会落在 .layui-layer-content 上
+      var domId = resolveDomId(app); // 清单里的稳定 id,layer 会落在 .layui-layer-content 上
 
       // 打开时给地址挂一个时间戳,让这次加载不撞浏览器缓存
       var target = contentUrl || url;
@@ -1938,7 +1955,7 @@
 
       var index = layer.open({
         type: 2,
-        // 稳定的窗口 id(见 makeDomId)。layer 会把它写到 .layui-layer-content 上,
+        // 稳定的窗口 id(见 resolveDomId)。layer 会把它写到 .layui-layer-content 上,
         // layer.close(domId) 也认;只含字母数字连字符,拼进选择器不会出问题。
         id: domId,
         content: content,
@@ -2006,8 +2023,9 @@
     // 在桌面页的控制台里调 open_audio(39081),让「音频」窗口打开播放页
     // /app/audio/#/player?file_id=39081 —— 音频应用按 hash 里的 file_id 拉详情并开播
     // (见 audio-vue 的 useRoute / usePlayer)。
-    // 窗口身份用「音频」应用自己的 url(/app/audio/index.html),所以窗口 id 就是
-    // app-audio-index-html:没开过就开一个,开过就把 iframe 导航过去,不同的歌共用这一个窗口。
+    // 窗口身份用「音频」应用自己的 url(/app/audio/index.html),窗口 id 取 app.json
+    // 里「音频」那条的 id(当前是 app-audio-index-html):没开过就开一个,开过就把
+    // iframe 导航过去,不同的歌共用这一个窗口。
     // 尺寸、最大化/拉伸开关也自然沿用 app.json 里那条,不另立一套。
     function openAudio(fileId) {
       var id = fileId === null || fileId === undefined ? '' : String(fileId).trim();

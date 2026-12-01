@@ -1,26 +1,165 @@
 [
-  { "name": "搜索", "icon": "🔍", "url": "/app/search/" },
-  { "name": "搜索 [开发版]", "icon": "🧪", "url": "http://localhost:5284" },
-  { "name": "系统设置", "icon": "⚙️", "url": "/app/settings.html", "width": "min(760px, 72%)" },
-  { "name": "视频", "icon": "📽️", "url": "/app/videos/index.html" },
-  { "name": "文件库", "icon": "🗄️", "url": "/app/file.html" },
-  { "name": "文档 [开发版]", "icon": "📄", "url": "/app/documents.html" },
-  { "name": "工作空间 [开发版]", "icon": "🗂️", "url": "/app/workspace.html" },
-  { "name": "笔记", "icon": "📒", "url": "/app/note/" },
-  { "name": "笔记 [开发版]", "icon": "🧪", "url": "http://localhost:5274" },
-  { "name": "题库 [开发版]", "icon": "📚", "url": "/app/tiku.html", "width": "min(1080px, 72%)", "height": "92%" },
-  { "name": "题库-试卷模式 [开发版]", "icon": "📝", "url": "/app/tiku-paper.html", "width": "min(1080px, 72%)", "height": "92%" },
-  { "name": "Wiki [开发版]", "icon": "📖", "url": "/app/wiki/" },
-  { "name": "可类云SE [开发版]", "icon": "🆑", "url": "/app/se.html" },
-  { "name": "贪吃蛇", "icon": "🐍", "url": "/app/snake.html" },
-  { "name": "二维码", "icon": "📱", "url": "/app/qrcode.html", "width": "min(420px, 72%)", "noMax": true, "noResize": true },
-  { "name": "我的主页", "icon": "👤", "url": "/app/homepage.html" },
-  { "name": "我 [开发版]", "icon": "🧪", "url": "http://localhost:5294/_me", "width": "min(420px, 72%)" },
-  { "name": "我", "icon": "📇", "url": "/user/_me", "width": "min(420px, 72%)" },
-  { "name": "全员 [开发版]", "icon": "👥", "url": "/app/members.html" },
-  { "name": "广场 [开发版]", "icon": "🎪", "url": "/app/expo.html" },
-  { "name": "房间规划 [开发版]", "icon": "📐", "url": "/app/plan_your_room.html" },
-  { "name": "复活节的日期", "icon": "🥚", "url": "/app/easter.html", "width": "min(560px, 72%)" },
-  { "name": "音频 [开发版]", "icon": "🎵", "url": "http://localhost:5304", "width": "min(480px, 72%)", "height": "90%", "noMax": true, "noResize": true },
-  { "name": "音频", "icon": "🎵", "url": "/app/audio/index.html", "width": "min(480px, 72%)", "height": "90%", "noMax": true, "noResize": true }
+  {
+    "id": "app-search",
+    "name": "搜索",
+    "icon": "🔍",
+    "url": "/app/search/"
+  },
+  {
+    "id": "app-localhost-5284",
+    "name": "搜索 [开发版]",
+    "icon": "🧪",
+    "url": "http://localhost:5284"
+  },
+  {
+    "id": "app-settings-html",
+    "name": "系统设置",
+    "icon": "⚙️",
+    "url": "/app/settings.html",
+    "width": "min(760px, 72%)"
+  },
+  {
+    "id": "app-videos-index-html",
+    "name": "视频",
+    "icon": "📽️",
+    "url": "/app/videos/index.html"
+  },
+  {
+    "id": "app-file-html",
+    "name": "文件库",
+    "icon": "🗄️",
+    "url": "/app/file.html"
+  },
+  {
+    "id": "app-documents-html",
+    "name": "文档 [开发版]",
+    "icon": "📄",
+    "url": "/app/documents.html"
+  },
+  {
+    "id": "app-workspace-html",
+    "name": "工作空间 [开发版]",
+    "icon": "🗂️",
+    "url": "/app/workspace.html"
+  },
+  {
+    "id": "app-note",
+    "name": "笔记",
+    "icon": "📒",
+    "url": "/app/note/"
+  },
+  {
+    "id": "app-localhost-5274",
+    "name": "笔记 [开发版]",
+    "icon": "🧪",
+    "url": "http://localhost:5274"
+  },
+  {
+    "id": "app-tiku-html",
+    "name": "题库 [开发版]",
+    "icon": "📚",
+    "url": "/app/tiku.html",
+    "width": "min(1080px, 72%)",
+    "height": "92%"
+  },
+  {
+    "id": "app-tiku-paper-html",
+    "name": "题库-试卷模式 [开发版]",
+    "icon": "📝",
+    "url": "/app/tiku-paper.html",
+    "width": "min(1080px, 72%)",
+    "height": "92%"
+  },
+  {
+    "id": "app-wiki",
+    "name": "Wiki [开发版]",
+    "icon": "📖",
+    "url": "/app/wiki/"
+  },
+  {
+    "id": "app-se-html",
+    "name": "可类云SE [开发版]",
+    "icon": "🆑",
+    "url": "/app/se.html"
+  },
+  {
+    "id": "app-snake-html",
+    "name": "贪吃蛇",
+    "icon": "🐍",
+    "url": "/app/snake.html"
+  },
+  {
+    "id": "app-qrcode-html",
+    "name": "二维码",
+    "icon": "📱",
+    "url": "/app/qrcode.html",
+    "width": "min(420px, 72%)",
+    "noMax": true,
+    "noResize": true
+  },
+  {
+    "id": "app-homepage-html",
+    "name": "我的主页",
+    "icon": "👤",
+    "url": "/app/homepage.html"
+  },
+  {
+    "id": "app-localhost-5294-me",
+    "name": "我 [开发版]",
+    "icon": "🧪",
+    "url": "http://localhost:5294/_me",
+    "width": "min(420px, 72%)"
+  },
+  {
+    "id": "app-user-me",
+    "name": "我",
+    "icon": "📇",
+    "url": "/user/_me",
+    "width": "min(420px, 72%)"
+  },
+  {
+    "id": "app-members-html",
+    "name": "全员 [开发版]",
+    "icon": "👥",
+    "url": "/app/members.html"
+  },
+  {
+    "id": "app-expo-html",
+    "name": "广场 [开发版]",
+    "icon": "🎪",
+    "url": "/app/expo.html"
+  },
+  {
+    "id": "app-plan-your-room-html",
+    "name": "房间规划 [开发版]",
+    "icon": "📐",
+    "url": "/app/plan_your_room.html"
+  },
+  {
+    "id": "app-easter-html",
+    "name": "复活节的日期",
+    "icon": "🥚",
+    "url": "/app/easter.html",
+    "width": "min(560px, 72%)"
+  },
+  {
+    "id": "app-localhost-5304",
+    "name": "音频 [开发版]",
+    "icon": "🎵",
+    "url": "http://localhost:5304",
+    "width": "min(480px, 72%)",
+    "height": "90%",
+    "noMax": true,
+    "noResize": true
+  },
+  {
+    "id": "app-audio-index-html",
+    "name": "音频",
+    "icon": "🎵",
+    "url": "/app/audio/index.html",
+    "width": "min(480px, 72%)",
+    "height": "90%",
+    "noMax": true,
+    "noResize": true
+  }
 ]
