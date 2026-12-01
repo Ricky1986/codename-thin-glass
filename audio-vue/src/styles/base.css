@@ -910,13 +910,13 @@ em {
 }
 
 .btn-main {
-  width: 64px !important;
-  height: 64px !important;
+  width: 80px !important;
+  height: 80px !important;
 }
 
 .btn-main svg {
-  width: 34px !important;
-  height: 34px !important;
+  width: 44px !important;
+  height: 44px !important;
 }
 
 /* 单曲循环时在循环图标右上角挂个 1 */

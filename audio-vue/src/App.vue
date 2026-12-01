@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
 
     <div class="mask" :class="{ show: queueOpen }" @click="closeQueue"></div>
 
-    <QueueSheet :open="queueOpen" @close="closeQueue" />
+    <QueueSheet :open="queueOpen" />
 
     <ToastHost />
 
