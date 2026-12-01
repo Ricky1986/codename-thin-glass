@@ -34,7 +34,7 @@ npm run build
 src/
 ├── api/                 接口层
 │   ├── http.js          fetch 封装：统一带 Authorization、表单编码
-│   └── music.js         /api/music/list、/api/music/likes、/api/music/like
+│   └── music.js         /api/music/list、/api/music/likes、/api/music/like、/api/music/visit
 ├── composables/         状态与业务逻辑
 │   ├── usePlayer.js     播放器单例：取歌、队列、喜欢、最近播放、时长探测、歌词时间轴
 │   ├── useRoute.js      hash 路由：首页 / 子页 / 全屏播放页 / 播放列表弹层
@@ -65,6 +65,8 @@ src/
 - 随机FM：从 `/api/music/list` 取 30 首，「换一批」重新取；进入该视图会自动播放这一批。
 - 点击列表按所在列表决定播放队列；点正在播的那首只切播放/暂停。
 - 「我喜欢的」存在服务端，启动时拉取；点播放页右上角的心切换。
+- 每开始播一首会调 `/api/music/visit` 记一次访问（登录后写 `vb_file_user_rel` 的
+  访问次数和最后访问时间）；暂停后接着放、自动播放被拦下都不计数。
 - 「最近播放」存在本地（最多 50 首），不进服务端。
 - 播放模式：列表循环 / 单曲循环 / 顺序播放 / 随机播放，记在 `h5music.mode`。
 - 进度、播放位置、时长缓存都在本地：下次打开接着上次的位置，但不会自动播。

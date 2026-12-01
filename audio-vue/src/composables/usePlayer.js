@@ -4,6 +4,7 @@ import { COVERS, RANK } from '../data/music'
 import { store } from '../utils/storage'
 import { fmtTime } from '../utils/format'
 import { hashCover } from '../utils/cover'
+import { authed } from './useAuth'
 import { view } from './useRoute'
 
 // 播放模式：单曲循环和列表循环共用同一个图标，靠按钮上的角标区分
@@ -230,6 +231,7 @@ function createPlayer({ toast }) {
     currentTime.value = 0
     duration.value = 0
     audio.src = song.url
+    pendingVisitId = song.id
     audio.play().catch(() => {
       // 被浏览器拦下就等用户点播放键
     })
@@ -359,6 +361,23 @@ function createPlayer({ toast }) {
     currentTime.value = seconds
   }
 
+  // ---------- 访问上报 ----------
+  // 每开始播一首往服务端记一次（vb_file_user_rel.visit_count / last_visit_time）。
+  // 先记在 pendingVisitId 里，等真正出声（play 事件）再发：自动播放被浏览器拦下的
+  // 那首不算访问；同一首暂停后接着放也不会重复记。
+  let pendingVisitId = ''
+
+  function reportVisit() {
+    const id = pendingVisitId
+    if (!id) return
+    pendingVisitId = ''
+
+    if (!authed.value) return
+    musicApi.visit(id).catch(() => {
+      // 上报失败不影响播放
+    })
+  }
+
   // ---------- 本地记录 ----------
 
   function pushRecent(song) {
@@ -416,6 +435,7 @@ function createPlayer({ toast }) {
 
   audio.addEventListener('play', () => {
     playing.value = true
+    reportVisit()
   })
   audio.addEventListener('pause', () => {
     playing.value = false

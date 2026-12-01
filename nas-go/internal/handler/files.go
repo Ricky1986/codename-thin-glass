@@ -308,6 +308,53 @@ func (a *App) musicLike(c *web.Ctx) {
 	c.OK(map[string]any{"id": id, "liked": liked})
 }
 
+// musicVisit 记一次播放：累加访问次数、刷新最后访问时间。
+// 音频页不强制登录，未登录时直接跳过，不把它当成错误。
+func (a *App) musicVisit(c *web.Ctx) {
+	f, isNum := c.Numeric("id")
+	if !isNum {
+		c.Fail(400, "缺少 id 参数")
+		return
+	}
+	id := int(f)
+
+	userID, authed, err := c.OptionalAuth()
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if !authed {
+		c.OK(map[string]any{"id": id, "recorded": false})
+		return
+	}
+
+	ctx := c.R.Context()
+	now := nowUnix()
+
+	// 先累加已有关系行；没有关系行再插一条，访问次数从 1 开始
+	res, err := a.Store.Exec(ctx,
+		"UPDATE vb_file_user_rel SET visit_count=visit_count+1, last_visit_time=? WHERE user_id=? AND file_id=?",
+		now, userID, id)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		if _, err := a.Store.InsertRow(ctx, "vb_file_user_rel", map[string]any{
+			"user_id":         userID,
+			"file_id":         id,
+			"visit_count":     1,
+			"last_visit_time": now,
+		}); err != nil {
+			c.ServerError(err)
+			return
+		}
+	}
+
+	c.OK(map[string]any{"id": id, "recorded": true})
+}
+
 // songsOf 把一批 vb_file 行拼成页面要的歌曲结构。
 func (a *App) songsOf(c *web.Ctx, files []map[string]any) map[int]map[string]any {
 	out := make(map[int]map[string]any, len(files))
