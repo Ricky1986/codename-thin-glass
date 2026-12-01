@@ -88,6 +88,11 @@ watch(type, () => {
   failedThumbs.value = {}
 })
 
+// 音频结果不跳链接，交给宿主环境注册的 open_audio(file_id) 打开播放器
+function openAudio(fileId) {
+  if (typeof window.open_audio === 'function') window.open_audio(fileId)
+}
+
 function onScroll() {
   scrolled.value = window.scrollY > 8
 }
@@ -186,17 +191,19 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else>
-          <a
+          <div
             v-for="(v, k) in list"
             :key="k"
             class="res-card"
-            :href="v.uri"
-            target="_blank"
+            role="button"
+            tabindex="0"
+            @click="openAudio(v.id)"
+            @keydown.enter.prevent="openAudio(v.id)"
           >
             <div class="title" v-html="highlight(v.title, keyword)"></div>
 
             <div class="content" v-html="highlight(excerpt(v.content, keyword), keyword)"></div>
-          </a>
+          </div>
         </template>
       </template>
 
@@ -348,6 +355,7 @@ onBeforeUnmount(() => {
   display: block;
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
 }
 
 .res-card:active {
