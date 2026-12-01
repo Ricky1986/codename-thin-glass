@@ -328,7 +328,7 @@ func (a *App) musicRank(c *web.Ctx) {
 		days = 365
 	}
 
-	limit := c.Int("limit", 30)
+	limit := c.Int("limit", 100)
 	if limit < 1 {
 		limit = 1
 	}

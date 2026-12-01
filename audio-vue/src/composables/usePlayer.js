@@ -177,11 +177,12 @@ function createPlayer({ toast }) {
     }
   }
 
-  // 近7日榜：登录后才拉；没登录就是空的
+  // 近7日榜：登录后才拉；近 7 天在 vb_file_visit_log 里有播放记录的歌，
+  // 按播放次数从多到少取前 100 首
   async function loadWeekRank() {
     if (!authed.value) return
     try {
-      const res = await musicApi.rank(30, 7)
+      const res = await musicApi.rank(100, 7)
       if (!res || Number(res.code) !== 200) return
 
       rankWeek.value = ((res.data && res.data.list) || []).map(normalize)

@@ -19,8 +19,8 @@ export const musicApi = {
     return get('/api/music/recent', { limit })
   },
 
-  // 我最常听：近 days 天里播放次数最多的歌，要带登录 token
-  rank(limit = 30, days = 7) {
+  // 我最常听：近 days 天里播放次数最多的歌（最多 100 条），要带登录 token
+  rank(limit = 100, days = 7) {
     return get('/api/music/rank', { limit, days })
   },
 
