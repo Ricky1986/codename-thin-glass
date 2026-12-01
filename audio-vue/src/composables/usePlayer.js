@@ -5,7 +5,7 @@ import { store } from '../utils/storage'
 import { fmtTime } from '../utils/format'
 import { hashCover } from '../utils/cover'
 import { authed } from './useAuth'
-import { view } from './useRoute'
+import { playerOpen, view } from './useRoute'
 
 // 播放模式：单曲循环和列表循环共用同一个图标，靠按钮上的角标区分
 export const MODES = [
@@ -304,6 +304,41 @@ function createPlayer({ toast }) {
     playAt(startIndex || 0)
   }
 
+  // 自动播放被浏览器拦下时（常见于外部入口刚打开页面、还没有用户手势），
+  // 等用户第一次点按 / 按键再补播。延迟到本次事件处理完再判断：
+  // 如果点的是「收起播放页」，播放页已经关了就不再出声。
+  let resumeOnGesture = null
+
+  function armResumeOnGesture() {
+    if (resumeOnGesture) return
+    resumeOnGesture = () => {
+      cancelResumeOnGesture()
+      setTimeout(() => {
+        if (playerOpen.value && audio.paused && queue.value.length) {
+          audio.play().catch(() => {})
+        }
+      }, 0)
+    }
+    document.addEventListener('pointerdown', resumeOnGesture, true)
+    document.addEventListener('keydown', resumeOnGesture, true)
+    document.addEventListener('touchstart', resumeOnGesture, true)
+  }
+
+  function cancelResumeOnGesture() {
+    if (!resumeOnGesture) return
+    document.removeEventListener('pointerdown', resumeOnGesture, true)
+    document.removeEventListener('keydown', resumeOnGesture, true)
+    document.removeEventListener('touchstart', resumeOnGesture, true)
+    resumeOnGesture = null
+  }
+
+  function tryPlay() {
+    audio.play().catch((err) => {
+      // NotAllowedError：被自动播放策略拦下。其它错误（比如换源打断）不重试
+      if (err && err.name === 'NotAllowedError') armResumeOnGesture()
+    })
+  }
+
   function playAt(i) {
     if (!queue.value.length) return
     if (i < 0) i = 0
@@ -315,15 +350,14 @@ function createPlayer({ toast }) {
     // 上一次恢复播放位置用的 loadedmetadata 监听如果还没触发，先摘掉：
     // 否则它会在这一首的元数据加载完后把进度跳到上一首存下的位置
     cancelRestoreSeek()
+    cancelResumeOnGesture()
 
     index.value = i
     currentTime.value = 0
     duration.value = 0
     audio.src = song.url
     pendingVisitId = song.id
-    audio.play().catch(() => {
-      // 被浏览器拦下就等用户点播放键
-    })
+    tryPlay()
 
     saveLast(true)
   }
@@ -336,7 +370,7 @@ function createPlayer({ toast }) {
     if (!id) return
 
     if (currentSong.value && currentSong.value.id === id) {
-      if (audio.paused) audio.play().catch(() => {})
+      if (audio.paused) tryPlay()
       return
     }
 
@@ -370,6 +404,7 @@ function createPlayer({ toast }) {
   // 登录失效时由 App 调用：立刻停声，并丢掉还没上报的那次访问
   function pause() {
     pendingVisitId = ''
+    cancelResumeOnGesture()
     audio.pause()
   }
 
@@ -470,6 +505,7 @@ function createPlayer({ toast }) {
     if (!queue.value.length) return
 
     cancelRestoreSeek()
+    cancelResumeOnGesture()
     audio.pause()
     audio.removeAttribute('src')
     queue.value = []

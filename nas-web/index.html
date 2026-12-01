@@ -1973,6 +1973,34 @@
       raiseWin(url);
     }
 
+    // ===== 外部入口:open_audio(file_id) =====
+    // 在桌面页的控制台里调 open_audio(39081),开一个播放器窗口直达
+    // /app/audio/#/player?file_id=39081 —— 音频应用按 hash 里的 file_id 拉详情并开播
+    // (见 audio-vue 的 useRoute / usePlayer)。
+    // 窗口身份认带 file_id 的完整地址,所以不同的歌各开一个窗口,同一首再叫一次只还原。
+    // 尺寸、最大化/拉伸开关沿用 app.json 里「音频」那条,不另立一套。
+    function openAudio(fileId) {
+      var id = fileId === null || fileId === undefined ? '' : String(fileId).trim();
+      if (!id) return;
+
+      var audioApp = APPS.filter(function(app) {
+        return String(app.url).indexOf('/app/audio/') === 0;
+      })[0] || {};
+
+      openApp({
+        name: '播放器',
+        icon: '🎵',
+        url: '/app/audio/#/player?file_id=' + encodeURIComponent(id),
+        width: audioApp.width,
+        height: audioApp.height,
+        noMax: audioApp.noMax,
+        noResize: audioApp.noResize
+      });
+    }
+    // 桌面的控制台入口。同源的应用窗口里也认得到(见 initWin 的 bindFrame),
+    // 搜索结果的音频卡片就是调 window.open_audio(fileId) 把歌交给宿主的。
+    window.open_audio = openAudio;
+
     // layer 对 type 2 是把 success 挂在 iframe 的 load 上,点刷新会重新加载
     // iframe、再触发一次,所以这里第一件事就是判重
     function initWin(app, layero, index) {
@@ -2032,6 +2060,11 @@
             // 就收起」的点击看不到,这里补一下
             toggleStartMenu(false);
           });
+          // 同源窗口里把桌面的 open_audio 递进去:窗口里的页面调的是自己的
+          // window.open_audio(如搜索结果的音频卡片),而不是 parent 上的。
+          // 跨源时这一句会抛 SecurityError,连同上面那个监听一起跳过;
+          // 应用自己定义了同名函数就不覆盖。
+          if (!frame.contentWindow.open_audio) frame.contentWindow.open_audio = openAudio;
         } catch (e) { /* 拿不到 contentWindow 就算了,顶多是点内容不置顶、开始菜单不收 */ }
       };
       bindFrame();
