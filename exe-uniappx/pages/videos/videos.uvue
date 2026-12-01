@@ -55,9 +55,9 @@
 				<!-- 点赞入口（暂未对接后端，只在本地切换） -->
 				<view v-if="!seeking" class="like-btn" @click="toggleLike(item._id)">
 					<view class="like-icon">
-						<text class="like-icon-text" :class="{ 'like-icon-text-liked': isLiked(item._id) }">♥</text>
+						<text class="like-icon-text" :class="{ 'like-icon-text-liked': item.liked }">♥</text>
 					</view>
-					<text class="like-count">{{ isLiked(item._id) ? 1 : 0 }}</text>
+					<text class="like-count">{{ item.likeCount }}</text>
 				</view>
 				<!-- 评论入口 -->
 				<view v-if="!seeking" class="comment-btn" @click="openCommentPanel(item._id)">
@@ -160,6 +160,8 @@
 		src: string
 		poster_src: string
 		commentCount: number
+		likeCount: number
+		liked: boolean
 		// 视频宽高比（height / width），由封面图推算，0 表示未知
 		ratio: number
 	}
@@ -183,10 +185,39 @@
 	const loading = ref(true)
 	const loadError = ref('')
 
-	// 点赞暂时只存在本地，按视频 id 记，滑走再滑回来还亮着；以后接后端时换掉
-	const likedIds = ref([] as string[])
-	function isLiked(id: string): boolean {
-		return id.length > 0 && likedIds.value.indexOf(id) >= 0
+	// 点赞接口需要登录 token：和 note/tiku 等页同一个键 access_token
+	function authHeader(): any {
+		const token = uni.getStorageSync('access_token')
+		if (typeof token === 'string' && token.length > 0) {
+			return { 'Authorization': 'Bearer ' + token }
+		}
+		return {}
+	}
+
+	// 拉取全部视频的点赞情况（需要登录），合并进列表
+	function fetchLikes() {
+		uni.request({
+			url: getApiUrl('/videos/likes'),
+			method: 'GET',
+			header: authHeader(),
+			timeout: 15000,
+			success: (res) => {
+				const body: any = res.data
+				if (body == null || body.code != 200) return
+				const likes: any = body.data
+				if (likes == null) return
+				for (let i = 0; i < list.value.length; i++) {
+					const item = list.value[i]
+					const entry: any = likes[item._id]
+					if (entry == null) continue
+					if (entry.count != null) {
+						item.likeCount = entry.count as number
+					}
+					item.liked = entry.liked == true
+				}
+			},
+			fail: (_err) => {}
+		})
 	}
 
 	// 进度条：跟着当前视频的 timeupdate 走，拖动时用自己的临时值
@@ -564,6 +595,8 @@
 			src: uri,
 			poster_src: snapshot(uri),
 			commentCount: count,
+			likeCount: 0,
+			liked: false,
 			ratio: 0
 		}
 	}
@@ -634,6 +667,7 @@
 					mapped.push(toFeedItem(arr[i]))
 				}
 				applyData(mapped)
+				fetchLikes()
 			},
 			fail: (err) => {
 				loading.value = false
@@ -685,15 +719,46 @@
 		})
 	})
 
+	// 点喜欢：由后端切换，返回什么就显示什么
 	function toggleLike(id: string) {
 		if (id.length == 0) return
+		const videoId = parseInt(id)
+		if (videoId <= 0) return
 
-		const idx = likedIds.value.indexOf(id)
-		if (idx >= 0) {
-			likedIds.value.splice(idx, 1)
-		} else {
-			likedIds.value.push(id)
-		}
+		uni.request({
+			url: getApiUrl('/videos/like?id=' + videoId),
+			method: 'POST',
+			header: authHeader(),
+			timeout: 15000,
+			success: (res) => {
+				const body: any = res.data
+				if (body == null) return
+				if (body.code == 401) {
+					uni.showToast({ title: '请先登录', icon: 'none' })
+					return
+				}
+				if (body.code != 200) {
+					const msg = pickText(body, 'msg')
+					uni.showToast({ title: msg.length > 0 ? msg : '操作失败', icon: 'none' })
+					return
+				}
+				const d: any = body.data
+				if (d == null) return
+				for (let i = 0; i < list.value.length; i++) {
+					const item = list.value[i]
+					if (item._id == id) {
+						if (d.count != null) {
+							item.likeCount = d.count as number
+						}
+						item.liked = d.liked == true
+						break
+					}
+				}
+			},
+			fail: (err) => {
+				uni.showToast({ title: '操作失败：' + err.errMsg, icon: 'none' })
+			}
+		})
 	}
 
 	function openCommentPanel(videoId: string) {
