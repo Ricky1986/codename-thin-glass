@@ -8,6 +8,8 @@
 			:duration="300"
 			easing-function="easeOutCubic"
 			@change="onSwiperChange"
+			@transition="onSwiperTransition"
+			@animationfinish="onSwiperAnimationFinish"
 		>
 			<swiper-item class="swiper-item" v-for="(item, i) in visibleList" :key="i">
 				<video
@@ -46,6 +48,7 @@
 		<!-- 进度条：点按或拖动跳转 -->
 		<view
 			class="progress"
+			:class="swiping ? 'progress-hidden' : ''"
 			@touchstart="onProgressTouchStart"
 			@touchmove="onProgressTouchMove"
 			@touchend="onProgressTouchEnd"
@@ -160,6 +163,8 @@
 	const position = ref(0)
 	const seeking = ref(false)
 	const seekValue = ref(0)
+	// 上下滑动切换视频时隐藏进度条
+	const swiping = ref(false)
 
 	const progressRatio = computed(() => {
 		if (duration.value <= 0) return 0
@@ -477,6 +482,14 @@
 		current.value = e.detail.current
 	}
 
+	function onSwiperTransition(_e: SwiperTransitionEvent) {
+		swiping.value = true
+	}
+
+	function onSwiperAnimationFinish(_e: SwiperAnimationFinishEvent) {
+		swiping.value = false
+	}
+
 	// 滑动换页时：更新可见的 3 条数据，播放当前，停止其他
 	watch(current, (curr: number, oldCurrent: number) => {
 		if (dataResetting) return
@@ -613,6 +626,11 @@
 		height: 30px;
 		justify-content: center;
 		z-index: 10;
+		transition: opacity 0.2s;
+	}
+
+	.progress-hidden {
+		opacity: 0;
 	}
 
 	.progress-track {
