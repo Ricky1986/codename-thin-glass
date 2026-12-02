@@ -2,7 +2,8 @@
 # nas-go 只在内部网络（nas-go:8000），不映射宿主机端口；
 # nas-web 绑定 127.0.0.1:9527，公网映射由宿主机另行完成。
 #
-# 启动前确认 nas-go/.env 存在（含数据库、SMTP、短信密钥，已被 .gitignore 忽略）。
+# 首次安装不需要先准备 .env：nas-go 会把宿主机上的 ./nas-go 目录挂成配置目录，
+# 数据库信息由 /install.html 写进其中的 .env。已有 .env 的环境照常使用。
 
 services:
   nas-go:
@@ -11,10 +12,13 @@ services:
       dockerfile: Dockerfile
     image: codename-thin-glass/nas-go:latest
     restart: unless-stopped
-    configs:
-      - source: nas_go_env
-        target: /app/nas-go/.env
+    environment:
+      # 配置从宿主机目录读，安装页写的就是 ./nas-go/.env
+      - NAS_GO_ENV=/app/nas-go-config/.env
     volumes:
+      # 挂目录而不是单个文件：.env 还不存在时 Docker 不会把它创建成目录，
+      # 安装页可以直接在里面新建 .env。
+      - ./nas-go:/app/nas-go-config
       # 需要在容器外编辑/备份、或由应用写入的目录
       - ./nas-go/data:/app/nas-go/data
       - ./nas-go/public/avatar:/app/nas-go/public/avatar
@@ -38,12 +42,6 @@ services:
       - "127.0.0.1:9527:9527"
     networks:
       - nas
-
-configs:
-  # 用 config 而不是 bind mount 文件：宿主机缺 .env 时 compose 直接报错，
-  # 不会悄悄建一个同名目录。
-  nas_go_env:
-    file: ./nas-go/.env
 
 networks:
   nas:

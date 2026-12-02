@@ -47,6 +47,16 @@ nas-go/
 在 `nas-go/` 里跑、或在项目根跑 `go run ./nas-go` 都能找到正确的目录；单独把
 二进制放到别处时用 `APP_ROOT` / `DATA_DIR` / `PUBLIC_DIR` 指定。
 
+### 首次安装
+
+`.env` 里的 `DB_NAME` 为空时，nas-go 不连库，而是启动一个安装服务：
+`GET /install/status`、`POST /install/test`、`POST /install/run`。
+浏览器打开 nas-web 的 `/install.html` 填数据库信息即可。
+
+安装服务会确认数据库是空的，按 `internal/install/schema.sql` 建全部表，
+把 `DB_*` 写回 `.env`，然后进程原地重新加载配置、切换成正常服务。
+正常模式下这几个安装接口会返回已安装或 409，不会再次执行安装。
+
 ### 数据库重连
 
 CynosDB serverless 空闲后会挂起，恢复过程中连接会返回 `9449 CynosDB serverless

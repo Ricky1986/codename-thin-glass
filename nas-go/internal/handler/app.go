@@ -97,6 +97,12 @@ func (a *App) routes() {
 	a.GET("/env/load", a.envLoad)
 	a.GET("/database/load", a.databaseLoad)
 	a.GET("/log/load", a.logLoad)
+
+	// 安装页在正常模式下也要能打开：status 告诉它已经装好了，
+	// test / run 直接拒绝，免得装完之后还能继续建表、改 .env。
+	a.GET("/install/status", a.installStatus)
+	a.POST("/install/test", a.installFinished)
+	a.POST("/install/run", a.installFinished)
 	a.GET("/mount/load", a.mountLoad)
 	a.POST("/mount/save", a.mountSave)
 
@@ -218,6 +224,19 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, fp)
+}
+
+func (a *App) installStatus(c *web.Ctx) {
+	c.W.Header().Set("Cache-Control", "no-store")
+	c.OK(map[string]any{
+		"installed":     true,
+		"db_configured": a.Cfg.DBConfigured(),
+		"env_file":      a.Cfg.EnvFile,
+	})
+}
+
+func (a *App) installFinished(c *web.Ctx) {
+	c.Fail(409, "系统已经完成安装")
 }
 
 func (a *App) think(c *web.Ctx) {

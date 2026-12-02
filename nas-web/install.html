@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#023644">
+  <meta name="robots" content="noindex,nofollow">
+  <title>安装可类云</title>
+  <link rel="icon" href="./favicon.png">
+  <style>
+    :root {
+      --bg: #023644;
+      --bg-soft: #064a5c;
+      --card: #ffffff;
+      --ink: #10262d;
+      --muted: #6b7f86;
+      --line: #dbe5e8;
+      --primary: #0b7f8f;
+      --primary-dark: #066573;
+      --ok: #16845b;
+      --err: #c0392b;
+      --warn: #a5670a;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 18px;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 600px at 15% -10%, rgba(46, 181, 189, .28), transparent 60%),
+        radial-gradient(900px 500px at 105% 110%, rgba(9, 84, 105, .55), transparent 60%),
+        linear-gradient(145deg, #023644 0%, #043f50 55%, #062f3b 100%);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .34);
+      overflow: hidden;
+    }
+
+    .head {
+      padding: 30px 34px 24px;
+      background:
+        linear-gradient(120deg, rgba(11, 127, 143, .10), rgba(11, 127, 143, 0) 60%),
+        #f6fafb;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .mark {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 23px;
+      background: linear-gradient(145deg, #0e8fa0, #055c6c);
+      box-shadow: 0 8px 18px rgba(6, 101, 115, .28);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: .02em;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .steps {
+      display: flex;
+      gap: 8px;
+      margin-top: 22px;
+      flex-wrap: wrap;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12.5px;
+      transition: .18s ease;
+    }
+
+    .step i {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #eef3f5;
+      color: var(--muted);
+      font-style: normal;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .step.active {
+      border-color: rgba(11, 127, 143, .42);
+      color: var(--primary-dark);
+      background: rgba(11, 127, 143, .06);
+    }
+
+    .step.active i { background: var(--primary); color: #fff; }
+
+    .step.done {
+      border-color: rgba(22, 132, 91, .3);
+      color: var(--ok);
+      background: rgba(22, 132, 91, .06);
+    }
+
+    .step.done i { background: var(--ok); color: #fff; }
+
+    .body { padding: 26px 34px 30px; }
+
+    .banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin-bottom: 18px;
+      border: 1px solid transparent;
+    }
+
+    .banner.show { display: block; }
+    .banner.info { background: #f2f8fa; border-color: #d7e8ed; color: #285562; }
+    .banner.err { background: #fdf3f2; border-color: #f2d3cf; color: #923125; }
+    .banner.ok { background: #f1faf6; border-color: #cfe9dd; color: #146b4b; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 18px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 7px;
+      color: #2b4249;
+    }
+
+    label span {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 12px;
+      margin-left: 4px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"] {
+      width: 100%;
+      height: 43px;
+      padding: 0 13px;
+      border: 1px solid #cddadd;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .16s, box-shadow .16s;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(11, 127, 143, .12);
+    }
+
+    input::placeholder { color: #a6b4b8; }
+
+    .secret { position: relative; }
+    .secret input { padding-right: 70px; }
+
+    .reveal {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: var(--primary-dark);
+      font-size: 12.5px;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 7px;
+    }
+
+    .reveal:hover { background: #eef6f7; }
+
+    .hint {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+
+    button.primary,
+    button.ghost,
+    a.button {
+      height: 44px;
+      padding: 0 24px;
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: .16s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button.primary {
+      color: #fff;
+      background: linear-gradient(145deg, #0d8b9c, #066978);
+      box-shadow: 0 8px 18px rgba(6, 101, 115, .22);
+    }
+
+    button.primary:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+
+    button.primary:disabled,
+    button.ghost:disabled {
+      opacity: .48;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    button.ghost {
+      color: #33555e;
+      background: #fff;
+      border-color: #cddadd;
+    }
+
+    button.ghost:hover:not(:disabled) { background: #f5fafb; border-color: #b9cdd2; }
+
+    a.button {
+      color: #fff;
+      background: linear-gradient(145deg, #0d8b9c, #066978);
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, .35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+
+    button.busy .spinner { display: inline-block; }
+    button.busy .label { opacity: .85; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .log {
+      margin-top: 22px;
+      border-radius: 12px;
+      background: #072a33;
+      color: #c9e6ea;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      padding: 13px 15px;
+      max-height: 190px;
+      overflow: auto;
+      display: none;
+    }
+
+    .log.show { display: block; }
+    .log .line { white-space: pre-wrap; word-break: break-word; }
+    .log .t { color: #7099a0; }
+    .log .ok { color: #79e0b3; }
+    .log .err { color: #ff9d90; }
+    .log .info { color: #9fd8e2; }
+
+    .success { display: none; }
+    .success.show { display: block; }
+
+    .success .check {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(22, 132, 91, .1);
+      color: var(--ok);
+      font-size: 28px;
+      margin-bottom: 16px;
+    }
+
+    .success h2 { margin: 0 0 8px; font-size: 21px; }
+    .success p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+    footer {
+      padding: 0 34px 26px;
+      color: #9fb3b8;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 16px 10px; }
+      .head, .body, footer { padding-left: 20px; padding-right: 20px; }
+      .grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .actions { flex-direction: column; align-items: stretch; }
+      button.primary, button.ghost, a.button { width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="panel">
+    <div class="head">
+      <div class="brand">
+        <div class="mark">☁</div>
+        <div>
+          <h1>安装可类云</h1>
+          <p>第一次运行，先连接一个空的 MySQL 数据库</p>
+        </div>
+      </div>
+      <div class="steps" aria-label="安装步骤">
+        <div class="step active" data-step="1"><i>1</i>填写数据库</div>
+        <div class="step" data-step="2"><i>2</i>测试连接</div>
+        <div class="step" data-step="3"><i>3</i>创建数据表</div>
+        <div class="step" data-step="4"><i>4</i>完成</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="banner" id="banner"></div>
+
+      <form id="form" autocomplete="off" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label for="host">数据库地址</label>
+            <input id="host" name="host" type="text" placeholder="127.0.0.1 或 mysql.example.com" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="port">端口</label>
+            <input id="port" name="port" type="number" min="1" max="65535" value="3306" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="name">数据库名</label>
+            <input id="name" name="name" type="text" placeholder="例如 vb_nas" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="user">用户名</label>
+            <input id="user" name="user" type="text" placeholder="例如 root" spellcheck="false">
+          </div>
+          <div class="field full">
+            <label for="pass">密码 <span>没有密码可以留空</span></label>
+            <div class="secret">
+              <input id="pass" name="pass" type="password" placeholder="数据库密码" autocomplete="new-password">
+              <button class="reveal" type="button" id="reveal" aria-label="显示密码">显示</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="hint" id="hint">
+          数据库需要事先在 MySQL 里创建好，并且是一个空库。安装会创建本站需要的全部数据表，
+          然后把连接信息写入 nas-go 的 <code>.env</code>。
+        </p>
+
+        <div class="actions">
+          <button class="ghost" type="button" id="testBtn">
+            <span class="spinner"></span><span class="label">测试连接</span>
+          </button>
+          <button class="primary" type="submit" id="installBtn" disabled>
+            <span class="spinner"></span><span class="label">开始安装</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="log" id="log" role="status" aria-live="polite"></div>
+
+      <div class="success" id="success">
+        <div class="check">✓</div>
+        <h2 id="successTitle">安装完成</h2>
+        <p id="successText">数据表已经创建，数据库配置也已经写入 .env。服务已切换为正常模式。</p>
+        <div class="actions">
+          <a class="button" href="./login.html">进入登录页</a>
+          <a class="button" href="./index.html" style="background:#fff;color:#33555e;border-color:#cddadd">返回首页</a>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      安装接口只在数据库尚未配置时开放，完成安装后会自动关闭。
+      如果页面提示无法连接后端，请确认 nas-go 容器已经启动。
+      登录验证码用的短信和绑定邮箱用的 SMTP 仍需在 nas-go/.env 中填写。
+    </footer>
+  </div>
+
+  <script src="./config.js"></script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var form = $('form');
+      var host = $('host'), port = $('port'), name = $('name'), user = $('user'), pass = $('pass');
+      var testBtn = $('testBtn'), installBtn = $('installBtn');
+      var banner = $('banner'), hint = $('hint'), logBox = $('log'), success = $('success');
+      var busy = false;
+      var lastTested = '';
+      var requiredTables = 0;
+
+      function api(path) {
+        if (typeof window.nasApi === 'function') return window.nasApi(path);
+        return '/api' + path;
+      }
+
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+      function payload() {
+        return {
+          host: host.value.trim(),
+          port: port.value.trim(),
+          name: name.value.trim(),
+          user: user.value.trim(),
+          pass: pass.value
+        };
+      }
+
+      function signature() { return JSON.stringify(payload()); }
+
+      function setBanner(msg, kind) {
+        banner.className = 'banner ' + (kind || 'info');
+        if (!msg) { banner.classList.remove('show'); banner.textContent = ''; return; }
+        banner.textContent = msg;
+        banner.classList.add('show');
+      }
+
+      function setHint(msg, kind) {
+        hint.textContent = msg;
+        hint.style.color = kind === 'err' ? 'var(--err)' : kind === 'ok' ? 'var(--ok)' : '';
+      }
+
+      function setStep(n) {
+        var steps = document.querySelectorAll('.step');
+        for (var i = 0; i < steps.length; i++) {
+          var v = Number(steps[i].getAttribute('data-step'));
+          steps[i].classList.toggle('active', v === n);
+          steps[i].classList.toggle('done', v < n);
+        }
+      }
+
+      function log(msg, kind) {
+        logBox.classList.add('show');
+        var line = document.createElement('div');
+        line.className = 'line';
+        var t = document.createElement('span');
+        t.className = 't';
+        t.textContent = '[' + new Date().toLocaleTimeString() + '] ';
+        var m = document.createElement('span');
+        m.className = kind || 'info';
+        m.textContent = msg;
+        line.appendChild(t);
+        line.appendChild(m);
+        logBox.appendChild(line);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      function setBusy(on, label) {
+        busy = !!on;
+        testBtn.disabled = busy;
+        installBtn.disabled = busy || !lastTested || lastTested !== signature();
+        testBtn.classList.toggle('busy', busy && label === 'test');
+        installBtn.classList.toggle('busy', busy && label === 'install');
+      }
+
+      async function request(path, options) {
+        var res;
+        try {
+          res = await fetch(api(path), options);
+        } catch (e) {
+          throw new Error('连不上 nas-go，请确认容器已启动');
+        }
+        var text = await res.text();
+        var body = null;
+        try { body = JSON.parse(text); } catch (e) { /* 非 JSON，下面统一处理 */ }
+        if (!body) {
+          if (res.status === 404) throw new Error('没有找到安装接口，后端可能已经完成安装');
+          throw new Error('后端返回了无法识别的响应（HTTP ' + res.status + '）');
+        }
+        if (body.code !== 200) throw new Error(body.msg || '请求失败');
+        return body.data;
+      }
+
+      function validate() {
+        var p = payload();
+        if (!p.host) { setHint('请填写数据库地址', 'err'); host.focus(); return false; }
+        if (!/^\d+$/.test(p.port) || Number(p.port) < 1 || Number(p.port) > 65535) {
+          setHint('端口要填 1 到 65535 之间的数字', 'err'); port.focus(); return false;
+        }
+        if (!p.name) { setHint('请填写数据库名', 'err'); name.focus(); return false; }
+        if (!/^[A-Za-z0-9_$-]+$/.test(p.name)) {
+          setHint('数据库名只能包含字母、数字、下划线、美元符号和短横线', 'err'); name.focus(); return false;
+        }
+        if (!p.user) { setHint('请填写数据库用户名', 'err'); user.focus(); return false; }
+        return true;
+      }
+
+      async function testConnection() {
+        if (busy || !validate()) return;
+        var p = payload();
+        setBusy(true, 'test');
+        setBanner('', '');
+        setHint('正在连接数据库…');
+        log('测试连接 ' + p.host + ':' + p.port + ' / ' + p.name, 'info');
+
+        try {
+          var r = await request('/install/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(p)
+          });
+          lastTested = signature();
+          setStep(2);
+          setBanner('连接成功：MySQL ' + r.version + '。' + r.message, 'ok');
+          setHint('连接正常。点击「开始安装」创建 ' + (requiredTables || 22) + ' 张数据表。', 'ok');
+          log('连接成功，MySQL ' + r.version + '。' + r.message, 'ok');
+          if (r.retryable) log('检测到上次安装留下的空表，安装时会补齐缺失的表。', 'info');
+        } catch (e) {
+          lastTested = '';
+          setStep(1);
+          setBanner('测试失败：' + e.message, 'err');
+          setHint('请检查地址、端口、库名和账号密码，并确认数据库允许这台机器连接。', 'err');
+          log('测试失败：' + e.message, 'err');
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function doInstall() {
+        if (busy) return;
+        if (!lastTested || lastTested !== signature()) {
+          setHint('参数改过了，请先重新测试连接。', 'err');
+          return;
+        }
+        if (!validate()) return;
+
+        var p = payload();
+        setBusy(true, 'install');
+        setStep(3);
+        setBanner('正在创建数据表，请不要关闭页面…', 'info');
+        log('开始创建数据表…', 'info');
+
+        try {
+          var r = await request('/install/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(p)
+          });
+          log('已创建 ' + r.tables + ' 张数据表。', 'ok');
+          log('数据库配置已写入 ' + r.env_file + '。', 'ok');
+          setStep(4);
+          setBanner('数据表创建完成，正在等待 nas-go 重新加载配置…', 'ok');
+
+          await waitInstalled();
+
+          setBanner('', '');
+          form.style.display = 'none';
+          logBox.style.display = 'none';
+          success.classList.add('show');
+          $('successTitle').textContent = '安装完成';
+          $('successText').textContent = '数据表已经创建，数据库配置也已经写入 .env。服务已切换为正常模式。';
+        } catch (e) {
+          setStep(2);
+          setBanner('安装失败：' + e.message, 'err');
+          setHint('如果数据表已经建好但写 .env 失败，修正挂载后可以重新安装，空表会继续补齐。', 'err');
+          log('安装失败：' + e.message, 'err');
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function waitInstalled() {
+        for (var i = 0; i < 60; i++) {
+          await sleep(1000);
+          try {
+            var st = await request('/install/status', { method: 'GET' });
+            if (st && st.installed) {
+              log('nas-go 已切换到正常服务。', 'ok');
+              return;
+            }
+          } catch (e) {
+            // 服务重启的瞬间会拒绝连接，继续等。
+          }
+          if (i > 0 && i % 5 === 0) log('服务还在重启，继续等待…', 'info');
+        }
+        throw new Error('等待 nas-go 重启超时，请查看 docker compose logs nas-go');
+      }
+
+      function showInstalled() {
+        form.style.display = 'none';
+        logBox.style.display = 'none';
+        banner.className = 'banner';
+        setStep(4);
+        success.classList.add('show');
+      }
+
+      function fillValues(values) {
+        if (!values) return;
+        if (values.host) host.value = values.host;
+        if (values.port) port.value = values.port;
+        if (values.name) name.value = values.name;
+        if (values.user) user.value = values.user;
+      }
+
+      async function init() {
+        setStep(1);
+        try {
+          var st = await request('/install/status', { method: 'GET' });
+          if (st && st.installed) { showInstalled(); return; }
+          requiredTables = st.table_count || 0;
+          fillValues(st.values);
+          if (st.env_writable === false) {
+            setBanner('检测到 .env 不可写。请确认宿主机上的 nas-go 配置目录可写，并且 .env 不是目录。', 'err');
+          }
+          if (st.db_configured) {
+            setBanner('检测到数据库配置已经存在，但服务仍处于安装模式，请检查 .env 是否写入了正确的库名。', 'info');
+          }
+        } catch (e) {
+          setBanner('无法连接 nas-go：' + e.message + '。请先运行 docker compose up -d，等待容器健康后再刷新。', 'err');
+        }
+      }
+
+      testBtn.addEventListener('click', testConnection);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        doInstall();
+      });
+      form.addEventListener('input', function () {
+        if (lastTested && lastTested !== signature()) {
+          lastTested = '';
+          setHint('参数改过了，请重新测试连接。', 'info');
+        }
+        if (!busy) installBtn.disabled = !lastTested || lastTested !== signature();
+      });
+      $('reveal').addEventListener('click', function () {
+        var show = pass.type === 'password';
+        pass.type = show ? 'text' : 'password';
+        this.textContent = show ? '隐藏' : '显示';
+      });
+
+      init();
+    })();
+  </script>
+</body>
+
+</html>

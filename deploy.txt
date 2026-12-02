@@ -30,6 +30,10 @@ docker-compose.prod.yml：把镜像换成 TCR
 nas-go/.env：数据库、SMTP、短信密钥（不在镜像、也不在 git 里）
 0.jpg / 1.jpg：默认头像。空服务器的 bind mount 会遮住镜像里的同名文件，前端多处直接引用 /avatar/0.jpg
 
+全新安装时不必先准备 nas-go/.env：compose 会把整个 nas-go 目录挂成配置目录，
+启动后打开 http://127.0.0.1:9527/install.html 填数据库信息，
+安装页会建表并创建 nas-go/.env。
+
 如果是从旧版迁移，再把运行时数据一起传：
 
 scp -r nas-php/data/. $SERVER:/opt/codename-thin-glass/nas-go/data/

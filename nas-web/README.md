@@ -8,12 +8,23 @@
 nas-web/
 ├── index.html          桌面页
 ├── login.html          登录页
+├── install.html        首次安装页（填写数据库、测试连接、建表）
 ├── config.js           接口地址配置
 ├── app.json            桌面应用清单（id / 名称 / 图标 / 地址 / 窗口尺寸）
 ├── favicon.png
 ├── static/             登录页样式与背景图
 └── app/                桌面子应用（settings、note、tiku、videos、wiki ...）
 ```
+
+## 首次安装
+
+数据库还没配置时（`nas-go/.env` 的 `DB_NAME` 为空），打开 <http://127.0.0.1:9527/install.html>：
+
+1. 填数据库地址、端口、库名、用户名和密码
+2. 点「测试连接」确认账号能连上、库也是空的
+3. 点「开始安装」，页面会建好全部表并把配置写回 `.env`
+
+安装接口由 nas-go 提供，装完后自动关闭。页面本身是纯静态的，不依赖构建。
 
 ## 桌面应用清单
 

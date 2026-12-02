@@ -9,11 +9,16 @@
 
 MySQL、SMTP、短信都还是外部的，配置放在 `nas-go/.env`，没有数据库容器。
 
+首次安装不需要先手写数据库配置：`DB_*` 留空启动，nas-go 会进入安装模式，
+浏览器打开 `/install.html` 填库信息，安装页会测试连接、建表，并把配置写回 `nas-go/.env`。
+
 ## 前置
 
 1. Docker Engine / Docker Desktop + Compose v2。
-2. `nas-go/.env` 必须存在（含数据库、SMTP、短信密钥，已被 `.gitignore` 忽略）。
-   这个文件由 compose 的 `configs` 挂进容器；缺失时 `docker compose up` 会直接报错。
+2. 宿主机上的 `nas-go/` 目录会以可写方式挂进容器（compose 里的
+   `./nas-go:/app/nas-go-config`），安装页写的是其中的 `.env`。
+   第一次运行不需要先建这个文件，安装完成后它会出现在 `nas-go/.env`。
+   从旧环境迁移时，把已有的 `.env` 放到同一位置即可。
 
 ## 从 nas-php 迁移
 
@@ -55,7 +60,11 @@ rsync -av --exclude '.git' \
 
 ### 2. 放好 .env
 
-它被 `.gitignore` 忽略，必须单独传，并且不要进版本库：
+它被 `.gitignore` 忽略，并且不要进版本库。
+
+全新安装：可以跳过这一步，安装页会创建它。如果先建好空文件也可以。
+
+从旧环境迁移：直接把已有的 `.env` 传上去。
 
 ```bash
 scp nas-go/.env user@服务器:/opt/codename-thin-glass/nas-go/.env
@@ -70,11 +79,34 @@ docker compose up -d --build
 docker compose ps
 ```
 
-### 4. 在服务器本机验证
+### 4. 首次安装（全新库）
+
+容器起来后，nas-go 发现 `DB_NAME` 为空，会进入安装模式（日志里有
+「数据库尚未配置，进入安装模式」）。浏览器打开：
+
+```text
+http://127.0.0.1:9527/install.html
+```
+
+填写数据库地址、端口、库名、用户名和密码，先点「测试连接」，再点「开始安装」。
+安装页会确认库是空的，创建全部数据表，然后把 `DB_*` 写回 `nas-go/.env`。
+写完以后 nas-go 会自动重新加载配置，不需要手动重启容器。
+
+> 安装页要传数据库密码，建议在服务器本机或 SSH 隧道里访问，
+> 不要在公网 HTTP 地址上填写。装完后安装接口会自动关闭。
+
+安装页写完后，宿主机上的 `nas-go/.env` 就是最终的配置文件：
+
+```bash
+ls -l /opt/codename-thin-glass/nas-go/.env   # 应该是普通文件
+```
+
+### 5. 在服务器本机验证
 
 ```bash
 curl -I http://127.0.0.1:9527/
 curl -s http://127.0.0.1:9527/api/think      # 应输出 hello,ThinkPHP6!
+curl -s http://127.0.0.1:9527/api/install/status   # 安装后应返回 installed:true
 docker compose logs --tail=50 nas-go
 ```
 
@@ -149,7 +181,7 @@ frp / 云负载均衡 / 防火墙端口转发同理，目标填 `127.0.0.1:9527`
 
 | 宿主机 | 容器内 | 用途 |
 | --- | --- | --- |
-| `nas-go/.env` | `/app/nas-go/.env` | 只读配置（compose `configs`） |
+| `nas-go/` | `/app/nas-go-config/` | 配置目录，安装页写其中的 `.env` |
 | `nas-go/data/` | `/app/nas-go/data/` | `repos.json` 等应用数据 |
 | `nas-go/public/avatar/` | `/app/nas-go/public/avatar/` | 头像上传 |
 | `nas-go/public/public-drive/` | `/app/nas-go/public/public-drive/` | 公共盘文件 |
@@ -191,13 +223,20 @@ docker compose up -d --no-build
 
 - `port is already allocated`：宿主机 9527 被占用。开发环境的 `node start` 会占它，
   先 `node stop`；其他进程用 `ss -lptn ':9527'` 查。
-- `failed to create config ... nas-go/.env`：`.env` 没传上去，按「首次部署」第 2 步补。
+- 打不开 `install.html` 或接口 502：`docker compose logs nas-go`。全新安装时日志里应有
+  「数据库尚未配置，进入安装模式」；没有的话说明 `.env` 里的 `DB_NAME` 已经填了值。
+- 安装页提示 `.env` 不可写：确认 `./nas-go` 目录在宿主机上可写，并且 compose 里保留了
+  `./nas-go:/app/nas-go-config` 和 `NAS_GO_ENV=/app/nas-go-config/.env`。
+- 安装完成后页面一直停在「等待服务重启」：看 `docker compose logs nas-go`。
+  建表和写 `.env` 成功后会打印「安装完成，重新加载配置」；若写库失败，修正后可以
+  再点一次安装（已建好的空表会继续补齐，不会覆盖数据）。
 - 页面能开但接口 502：`docker compose logs nas-go`。多半是 `.env` 里的数据库/端口写错，
   或数据库还在唤醒；启动日志里会看到「数据库暂不可用…后重试」。
 - CynosDB serverless 唤醒慢：可以调大 `DB_CONNECT_RETRY_SECONDS`（默认 60）和
   `DB_RETRY_SECONDS`（默认 20）。
 - CentOS/RHEL 上挂载目录 `Permission denied`：SELinux 拦了 bind mount，给挂载加
-  `:z`，例如 `./nas-go/data:/app/nas-go/data:z`。
+  `:z`，例如 `./nas-go/data:/app/nas-go/data:z`。配置目录同理，
+  写成 `./nas-go:/app/nas-go-config:z`，否则安装页写不进去。
 - 连不上 MySQL / SMTP / 短信：检查服务器出站安全组，需要放行
   `24584`（云数据库）、`465`（SMTP）、`443`（阿里云短信）。
 

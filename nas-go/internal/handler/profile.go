@@ -736,7 +736,13 @@ func (a *App) profileSaveAccount(c *web.Ctx) {
 		return
 	}
 
-	if _, err := a.Store.Exec(ctx, "UPDATE vb_user SET username=? WHERE id=?", username, userID); err != nil {
+	// 空用户名写 NULL：uk_username 是唯一索引，多个没设用户名的账号
+	// 都写空串会互相撞库。
+	var usernameValue any
+	if username != "" {
+		usernameValue = username
+	}
+	if _, err := a.Store.Exec(ctx, "UPDATE vb_user SET username=? WHERE id=?", usernameValue, userID); err != nil {
 		c.ServerError(err)
 		return
 	}

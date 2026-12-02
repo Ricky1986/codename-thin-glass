@@ -1,8 +1,8 @@
 # nas-go 的独立部署文件，和根目录的 docker-compose.yml 互不影响。
 #
 # 用法：
-#   cp .env.example .env   # 然后填入真实配置（迁移时从原 nas-php/.env 拷过来即可）
 #   docker compose up -d --build
+# 首次安装不需要先建 .env，/install.html 会创建它。
 #
 # 默认只绑回环地址，前端 Nginx 的 /api/ 继续反代到 127.0.0.1:8000 即可。
 
@@ -11,19 +11,16 @@ services:
     build: .
     image: codename-thin-glass/nas-go:latest
     restart: unless-stopped
-    # 用 configs 而不是 env_file：原 PHP 版的 .env 是 `KEY = VALUE`（等号两边有空格），
-    # Docker 的 env_file 解析不了；挂成文件交给 nas-go 自己的解析器就没问题。
-    configs:
-      - source: nas_go_env
-        target: /app/nas-go/.env
+    # 用 bind mount 而不是 env_file：原 PHP 版的 .env 是 `KEY = VALUE`（等号两边有空格），
+    # Docker 的 env_file 解析不了；挂成目录交给 nas-go 自己的解析器就没问题。
+    # 安装页还要把数据库配置写回 .env，所以不能只读。
+    environment:
+      - NAS_GO_ENV=/app/nas-go-config/.env
     volumes:
+      - .:/app/nas-go-config
       # 需要在容器外编辑/备份、或由应用写入的目录
       - ./data:/app/nas-go/data
       - ./public/avatar:/app/nas-go/public/avatar
       - ./public/public-drive:/app/nas-go/public/public-drive
     ports:
       - "127.0.0.1:8000:8000"
-
-configs:
-  nas_go_env:
-    file: .env
