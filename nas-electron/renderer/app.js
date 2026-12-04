@@ -890,6 +890,8 @@ if (isElectron) {
 const photosBody = $('#photos-body')
 const photosStatusEl = $('#photos-status')
 const photosFilterEl = $('#photos-filter-system')
+const photosPersonalEl = $('#photos-filter-personal')
+const photosVideosEl = $('#photos-filter-videos')
 
 const photosState = {
   loaded: false,
@@ -900,9 +902,15 @@ const photosState = {
   groups: [],
   // 是否过滤 AppData / Program Files / Windows 等系统目录（默认开启）
   systemFilter: true,
-  // 下一个要渲染的分组；折叠的月份会被直接跳过
-  cursorGroup: 0,
-  // 记住用户折叠过的月份，重新读取索引后仍然保持折叠
+  // 是否只显示系统已知的个人文件夹（桌面、文档、下载、图片、视频、音乐）
+  personalOnly: false,
+  // 是否只显示视频
+  videosOnly: false,
+  // 由主进程提供，小写、带结尾反斜杠
+  personalRoots: [],
+  // 虚拟列表：当前所有块（按顺序）
+  chunks: [],
+  // 按月份记住用户折叠过的月份，重新读取索引后仍然保持折叠
   collapsedKeys: new Set(),
   version: '',
 }
@@ -910,20 +918,33 @@ const photosState = {
 try {
   const saved = localStorage.getItem('photos.systemFilter')
   photosState.systemFilter = saved == null ? true : saved === '1'
+  // 「仅显示个人文件夹」不记住选择，每次启动默认不选中
+  localStorage.removeItem('photos.personalOnly')
 } catch {
-  // 读不到偏好就用默认值（开启）
+  // 读不到偏好就用默认值（系统过滤开启）
 }
-photosFilterEl.checked = photosState.systemFilter
+photosFilterEl.checked = photosState.personalOnly ? true : photosState.systemFilter
+photosFilterEl.disabled = photosState.personalOnly
+photosPersonalEl.checked = photosState.personalOnly
+photosVideosEl.checked = photosState.videosOnly
 
-const PHOTO_BATCH = 120
+const PHOTO_CHUNK = 100
+const THUMB_H = 150
+const CHUNK_GAP = 6
+const DAY_LABEL_H = 20
+const PHOTO_DEFAULT_AR = 4 / 3
 const THUMB_CONCURRENCY = 6
 const THUMB_CACHE_MAX = 1200
 const photosCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
 
 const thumbCache = new Map()
+// 缩略图比例缓存：虚拟列表重渲染时保持格子宽度稳定
+const arCache = new Map()
 const thumbQueue = []
 let thumbActive = 0
 let photosObserver = null
+let chunkObserver = null
+let chunkResizeObserver = null
 
 function photosEmpty(title, hint) {
   return `<div class="photos-empty"><div class="pane-empty">
@@ -965,7 +986,11 @@ function renderPhotosStatus() {
   const time = s.builtAt
     ? new Date(s.builtAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
     : '—'
-  const filterNote = photosState.systemFilter ? ' · 已过滤系统文件夹' : ''
+  const notes = []
+  if (photosState.personalOnly) notes.push('仅个人文件夹')
+  if (photosState.systemFilter || photosState.personalOnly) notes.push('已过滤系统文件夹')
+  if (photosState.videosOnly) notes.push('仅视频')
+  const filterNote = notes.length ? ` · ${notes.join(' · ')}` : ''
   photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 个图片/视频${filterNote} · 索引更新于 ${esc(time)}`
 }
 
@@ -1061,11 +1086,26 @@ function isSystemImagePath(path) {
   return false
 }
 
+// 主进程给的个人目录：桌面 / 文档 / 下载只看目录本身，图片 / 视频递归包含子文件夹
+function isPersonalMediaPath(path) {
+  const p = path.toLowerCase()
+  return photosState.personalRoots.some((root) => {
+    if (!p.startsWith(root.path)) return false
+    if (root.recursive) return true
+    const rest = p.slice(root.path.length)
+    return rest.length > 0 && !rest.includes('\\')
+  })
+}
+
 function applyPhotoFilter() {
-  const all = photosState.allImages
-  photosState.images = photosState.systemFilter
-    ? all.filter((r) => !isSystemImagePath(r.path))
-    : all
+  let list = photosState.allImages
+  if (photosState.personalOnly) list = list.filter((r) => isPersonalMediaPath(r.path))
+  // 仅个人文件夹时强制过滤系统目录
+  if (photosState.systemFilter || photosState.personalOnly) {
+    list = list.filter((r) => !isSystemImagePath(r.path))
+  }
+  if (photosState.videosOnly) list = list.filter((r) => r.kind === 'video')
+  photosState.images = list
   photosState.groups = buildPhotoGroups(photosState.images)
   renderPhotosGrid()
   renderPhotosStatus()
@@ -1178,6 +1218,7 @@ async function ensurePhotos() {
     const images = (res && Array.isArray(res.images)) ? res.images : []
 
     photosState.allImages = images
+    photosState.personalRoots = (res && Array.isArray(res.personalRoots)) ? res.personalRoots : []
     photosState.loaded = true
     if (res && res.status) {
       fileState.status = res.status
@@ -1196,8 +1237,9 @@ async function ensurePhotos() {
 
 function renderPhotosGrid() {
   if (!photosState.groups.length) {
-    photosBody.innerHTML = photosState.systemFilter && photosState.allImages.length
-      ? photosEmpty('没有可显示的图片或视频', '已过滤系统文件夹，取消勾选可查看全部')
+    const filtered = photosState.systemFilter || photosState.personalOnly || photosState.videosOnly
+    photosBody.innerHTML = photosState.allImages.length && filtered
+      ? photosEmpty('没有可显示的图片或视频', '当前过滤条件下没有内容，调整顶部选项试试')
       : photosEmpty('这台电脑上还没有图片或视频', '图片库的数据来自本机文件索引')
     return
   }
@@ -1342,6 +1384,27 @@ photosFilterEl.addEventListener('change', () => {
   } catch {
     // 写不了偏好也不影响本次使用
   }
+  if (photosState.loaded) applyPhotoFilter()
+})
+
+// 仅显示个人文件夹开关；开启时强制勾选并置灰系统过滤（不记住选择）
+photosPersonalEl.addEventListener('change', () => {
+  photosState.personalOnly = photosPersonalEl.checked
+
+  if (photosState.personalOnly) {
+    photosFilterEl.checked = true
+    photosFilterEl.disabled = true
+  } else {
+    photosFilterEl.checked = photosState.systemFilter
+    photosFilterEl.disabled = false
+  }
+
+  if (photosState.loaded) applyPhotoFilter()
+})
+
+// 仅视频开关
+photosVideosEl.addEventListener('change', () => {
+  photosState.videosOnly = photosVideosEl.checked
   if (photosState.loaded) applyPhotoFilter()
 })
 

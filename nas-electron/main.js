@@ -152,15 +152,41 @@ function imageDataURL(img, maxSide, quality) {
 const thumbCache = new Map()
 const THUMB_CACHE_MAX = 800
 
+// 个人文件位置：桌面 / 文档 / 下载只看目录本身，图片 / 视频包含子文件夹
+function personalMediaRoots() {
+  const defs = [
+    ['desktop', false],
+    ['documents', false],
+    ['downloads', false],
+    ['pictures', true],
+    ['videos', true],
+  ]
+
+  const roots = []
+  for (const [key, recursive] of defs) {
+    try {
+      const dir = app.getPath(key)
+      if (dir) roots.push({
+        path: dir.toLowerCase().replace(/[\\/]+$/, '') + '\\',
+        recursive,
+      })
+    } catch {
+      // 某些系统上没有这个位置
+    }
+  }
+  return roots
+}
+
 ipcMain.handle('photos:list', async () => {
-  if (!fileIndex) return { images: [], status: null }
+  if (!fileIndex) return { images: [], status: null, personalRoots: [] }
   // 首次启动时缓存还在 worker 里加载，等索引 ready 再取，避免拿到空列表
   try {
     await fileIndex.init()
   } catch {
     // worker 挂了就用当前状态
   }
-  return fileIndex.media()
+  const res = await fileIndex.media()
+  return { ...res, personalRoots: personalMediaRoots() }
 })
 
 ipcMain.handle('photos:thumb', async (_e, target) => {

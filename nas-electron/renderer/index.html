@@ -379,9 +379,17 @@
         <header class="files-head">
           <h1>图片库</h1>
           <div class="spacer"></div>
+          <label class="photos-filter" title="只显示视频">
+            <input type="checkbox" id="photos-filter-videos">
+            <span>仅视频</span>
+          </label>
           <label class="photos-filter" title="过滤 AppData、Program Files、Windows 以及用户目录下以 . 开头的隐藏文件夹">
             <input type="checkbox" id="photos-filter-system">
             <span>过滤系统文件夹</span>
+          </label>
+          <label class="photos-filter" title="只显示桌面、文档、下载（仅目录本身）和图片、视频（含子文件夹）中的内容；开启后会强制开启系统文件夹过滤">
+            <input type="checkbox" id="photos-filter-personal">
+            <span>仅个人文件夹</span>
           </label>
           <button class="files-btn" id="photos-reindex" title="重建索引">
             <svg class="ico"><use href="#i-refresh" /></svg>

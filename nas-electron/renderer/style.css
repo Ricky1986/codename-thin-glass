@@ -980,6 +980,16 @@ svg {
   cursor: pointer;
 }
 
+.photos-filter:has(input:disabled) {
+  color: #5a5a5c;
+  cursor: default;
+  pointer-events: none;
+}
+
+.photos-filter input:disabled {
+  cursor: default;
+}
+
 .photo-month {
   position: sticky;
   top: 0;
