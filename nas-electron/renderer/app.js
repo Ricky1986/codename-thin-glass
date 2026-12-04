@@ -1518,6 +1518,36 @@ $('#prop-dialog').addEventListener('click', (e) => {
   if (e.target === $('#prop-dialog')) closePhotoProps()
 })
 
+/* ===== 设置 ===== */
+
+function paintSettings(pane) {
+  $$('.settings-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane))
+  $$('.settings-page').forEach((p) => { p.hidden = p.dataset.pane !== pane })
+}
+
+function openSettings() {
+  paintSettings('about')
+  $('#settings-dialog').classList.add('show')
+}
+
+function closeSettings() {
+  $('#settings-dialog').classList.remove('show')
+}
+
+// 浏览器里直接打开时没有 nasAPI，版本号退回占位符
+const appVersions = (window.nasAPI && window.nasAPI.versions) || {}
+$('#settings-electron').textContent = appVersions.electron || '—'
+$('#settings-chromium').textContent = appVersions.chromium || '—'
+
+$('#settings-close').addEventListener('click', closeSettings)
+$('#settings-dialog').addEventListener('click', (e) => {
+  if (e.target === $('#settings-dialog')) closeSettings()
+  else if (e.target.closest('[data-demo]')) toast('界面演示，暂无功能')
+})
+$$('.settings-nav-item').forEach((b) => {
+  b.addEventListener('click', () => paintSettings(b.dataset.pane))
+})
+
 /* ===== 浮层 ===== */
 
 function showPopmenu(anchor, items, opts = {}) {
@@ -1756,7 +1786,7 @@ $('#emoji-pop').addEventListener('click', (e) => {
 $('#btn-menu').addEventListener('click', (e) => {
   e.stopPropagation()
   showPopmenu(e.currentTarget, [
-    { label: '设置' },
+    { label: '设置', action: openSettings },
     { label: '切换账号' },
     { sep: true },
     { label: '退出登录', danger: true },
@@ -1823,6 +1853,7 @@ document.addEventListener('keydown', (e) => {
   $('#emoji-pop').classList.remove('show')
   closeViewer()
   closePhotoProps()
+  closeSettings()
 })
 
 /* ===== 窗口控制 ===== */

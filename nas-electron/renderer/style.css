@@ -18,6 +18,7 @@
   --green: #00a361;
   --green-bright: #07c160;
   --red: #f24a4a;
+  --sel: #2f6fd0;
 
   --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
 }
@@ -340,9 +341,21 @@ svg {
   cursor: default;
 }
 
-.conv:hover,
-.conv.active {
+.conv:hover {
   background: var(--hover);
+}
+
+.conv.active {
+  background: var(--sel);
+}
+
+.conv.active .conv-name {
+  color: #fff;
+}
+
+.conv.active .conv-time,
+.conv.active .conv-preview {
+  color: rgba(255, 255, 255, .78);
 }
 
 .conv-main {
@@ -1990,6 +2003,135 @@ svg {
 
 .dialog-btn:hover {
   background: #06ad56;
+}
+
+/* ===== 设置 ===== */
+.settings-box {
+  width: 780px;
+  height: 580px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+}
+
+.settings-nav {
+  flex: none;
+  width: 180px;
+  padding: 46px 0 12px;
+}
+
+.settings-nav-item {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: #c8c8ca;
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.settings-nav-item .ico {
+  width: 16px;
+  height: 16px;
+  color: #9a9a9b;
+}
+
+.settings-nav-item:hover {
+  background: rgba(255, 255, 255, .06);
+}
+
+.settings-nav-item.active {
+  background: var(--green-bright);
+  color: #fff;
+}
+
+.settings-nav-item.active .ico {
+  color: #fff;
+}
+
+.settings-pane {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 46px 40px 26px;
+}
+
+.settings-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.settings-title {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-page[hidden] {
+  display: none;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.settings-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-row-main b {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-row-main span {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.settings-chip {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .07);
+  color: #d8d8d9;
+  font-size: 12px;
+}
+
+.settings-chip:hover {
+  background: rgba(255, 255, 255, .13);
+}
+
+.settings-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  color: var(--mute);
 }
 
 .toast {

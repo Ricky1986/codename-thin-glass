@@ -2,6 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 // 渲染进程只需要窗口控制，以及本机文件搜索这几件事。
 contextBridge.exposeInMainWorld('nasAPI', {
+  versions: {
+    electron: process.versions.electron || '',
+    chromium: process.versions.chrome || '',
+  },
   minimize: () => ipcRenderer.send('window:minimize'),
   toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
   close: () => ipcRenderer.send('window:close'),
