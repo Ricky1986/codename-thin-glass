@@ -971,9 +971,12 @@ function renderPhotosStatus() {
 
 function photoCellHTML(r) {
   const video = r.kind === 'video'
-  return `<button class="photo-cell${video ? ' is-video' : ''}" data-path="${esc(r.path)}" data-kind="${video ? 'video' : 'image'}" title="${esc(r.name)}">
-    <span class="photo-ph"></span>${video ? '<span class="photo-play"></span>' : ''}
-  </button>`
+  const day = r.dayFirst ? `<div class="photo-day">${esc(r.dayLabel)}</div>` : ''
+  return `<div class="photo-item">
+    <button class="photo-cell${video ? ' is-video' : ''}" data-path="${esc(r.path)}" data-kind="${video ? 'video' : 'image'}" title="${esc(r.name)}">
+      <span class="photo-ph"></span>${video ? '<span class="photo-play"></span>' : ''}
+    </button>${day}
+  </div>`
 }
 
 function monthKey(ms) {
@@ -988,7 +991,7 @@ function monthLabel(key, ms) {
   return `${d.getFullYear()}年${d.getMonth() + 1}月`
 }
 
-// 按修改时间倒序，再按月切成组
+// 按修改时间倒序，再按月切成组；每天的第一项标记出来，在缩略图下方写日期
 function buildPhotoGroups(images) {
   const sorted = images.slice().sort((a, b) => {
     const diff = (b.mtime || 0) - (a.mtime || 0)
@@ -997,6 +1000,8 @@ function buildPhotoGroups(images) {
 
   const groups = []
   let cur = null
+  let lastDay = ''
+
   for (const r of sorted) {
     const key = monthKey(r.mtime)
     if (!cur || cur.key !== key) {
@@ -1010,6 +1015,18 @@ function buildPhotoGroups(images) {
       }
       groups.push(cur)
     }
+
+    if (r.mtime) {
+      const d = new Date(r.mtime)
+      const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+      r.dayFirst = dayKey !== lastDay
+      r.dayLabel = r.dayFirst ? `${d.getMonth() + 1}月${d.getDate()}日` : ''
+      lastDay = dayKey
+    } else {
+      r.dayFirst = false
+      r.dayLabel = ''
+    }
+
     cur.items.push(r)
   }
   return groups
@@ -1075,9 +1092,10 @@ function appendPhotoCells(g, start, take) {
   for (let i = start; i < end; i++) html += photoCellHTML(g.items[i])
   grid.insertAdjacentHTML('beforeend', html)
 
-  // children 是实时的 HTMLCollection，按下标取新追加的格子
+  // children 是实时的 HTMLCollection，按下标取新追加的格子（外层是 .photo-item）
   for (let i = start; i < end; i++) {
-    if (photosObserver) photosObserver.observe(grid.children[i])
+    const cell = grid.children[i] && grid.children[i].querySelector('.photo-cell')
+    if (cell && photosObserver) photosObserver.observe(cell)
   }
   g.rendered = end
 }
@@ -1241,11 +1259,12 @@ function applyThumb(cell, data) {
     cell.classList.add('has-img')
     cell.innerHTML = `<img alt="" draggable="false">${play}`
     const img = cell.firstElementChild
+    const item = cell.parentElement
     // 缩略图与原图同比例，加载后按真实比例调整这一格的宽度
     img.onload = () => {
       const w = img.naturalWidth
       const h = img.naturalHeight
-      if (w && h) cell.style.setProperty('--ar', (w / h).toFixed(4))
+      if (w && h && item) item.style.setProperty('--ar', (w / h).toFixed(4))
     }
     img.src = data
   } else {
