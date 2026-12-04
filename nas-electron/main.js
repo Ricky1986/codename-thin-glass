@@ -167,7 +167,7 @@ ipcMain.handle('photos:thumb', async (_e, target) => {
   if (typeof target !== 'string' || !target) return null
   if (thumbCache.has(target)) return thumbCache.get(target)
 
-  const data = imageDataURL(await decodeImage(target, 240), 240, 76)
+  const data = imageDataURL(await decodeImage(target, 360), 360, 78)
 
   if (thumbCache.size >= THUMB_CACHE_MAX) thumbCache.delete(thumbCache.keys().next().value)
   thumbCache.set(target, data)

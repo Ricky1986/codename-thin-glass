@@ -1132,11 +1132,20 @@ function pumpThumbs() {
 
 function applyThumb(cell, data) {
   if (data) {
-    cell.innerHTML = `<img src="${data}" alt="" draggable="false">`
     cell.classList.add('has-img')
+    cell.innerHTML = '<img alt="" draggable="false">'
+    const img = cell.firstElementChild
+    // 缩略图与原图同比例，加载后按真实比例调整这一格的宽度
+    img.onload = () => {
+      const w = img.naturalWidth
+      const h = img.naturalHeight
+      if (w && h) cell.style.setProperty('--ar', (w / h).toFixed(4))
+    }
+    img.src = data
   } else {
-    cell.innerHTML = `<span class="photo-broken">${icon('i-image')}</span>`
     cell.classList.add('broken')
+    // 保留占位块撑起高度，失败图标叠在上面
+    cell.innerHTML = `<span class="photo-ph"></span><span class="photo-broken">${icon('i-image')}</span>`
   }
 }
 

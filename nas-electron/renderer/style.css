@@ -922,6 +922,8 @@ svg {
   overflow-y: auto;
   overflow-y: overlay;
   padding: 0 14px 18px;
+  /* 缩略图固定高度，宽度 = 图片比例 × 高度；不随窗口大小变化 */
+  --thumb-h: 150px;
 }
 
 .photos-body::-webkit-scrollbar {
@@ -978,17 +980,19 @@ svg {
 }
 
 .photo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .photo-cell {
   position: relative;
-  aspect-ratio: 1;
+  flex: none;
+  width: calc(var(--ar, 1.3333) * var(--thumb-h));
+  height: var(--thumb-h);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   overflow: hidden;
   background: #2b2b2c;
   cursor: zoom-in;
@@ -996,7 +1000,8 @@ svg {
 }
 
 .photo-cell:hover {
-  filter: brightness(1.08);
+  outline: 2px solid var(--green-bright);
+  outline-offset: -2px;
 }
 
 .photo-cell.has-img {
