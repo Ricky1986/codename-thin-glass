@@ -125,6 +125,14 @@
       <path d="M13.6 3.8v4.2h4.2" />
       <path d="M9.2 13h5.6M9.2 16.2h4" />
     </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+      <path d="M20 4.2v4.4h-4.4" />
+    </symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="6.2" />
+      <path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3" />
+    </symbol>
 
     <!-- 头像图标 -->
     <symbol id="i-pay" viewBox="0 0 24 24">
@@ -340,20 +348,22 @@
         </div>
       </main>
 
-      <!-- ===== 文件页 ===== -->
+      <!-- ===== 文件搜索页 ===== -->
       <main class="files" id="files" hidden>
         <header class="files-head">
-          <h1>文件</h1>
-        </header>
-        <div class="files-body">
-          <div class="pane-empty">
-            <span class="pe-ico">
-              <svg class="ico"><use href="#i-folder" /></svg>
-            </span>
-            <b>暂无文件</b>
-            <span>文件空间还是空的</span>
+          <div class="files-search">
+            <svg class="ico"><use href="#i-search" /></svg>
+            <input id="files-q" type="text" placeholder="搜索这台电脑上的所有文件" spellcheck="false" autocomplete="off">
+            <button class="files-clear" id="files-clear" title="清空" hidden>
+              <svg class="ico"><use href="#i-win-close" /></svg>
+            </button>
           </div>
-        </div>
+          <button class="files-btn" id="files-reindex" title="重建索引">
+            <svg class="ico"><use href="#i-refresh" /></svg>
+          </button>
+        </header>
+        <div class="files-body" id="files-body"></div>
+        <div class="files-status" id="files-status"></div>
       </main>
 
     </div>

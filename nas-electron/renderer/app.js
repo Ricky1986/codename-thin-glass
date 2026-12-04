@@ -1,6 +1,7 @@
 /* ============================================================
    微信桌面版风格 —— 界面原型
-   所有会话、联系人、图片都是写死的假数据，不连后端。
+   会话、联系人、图片都是写死的假数据，不连后端。
+   例外是「文件」页：通过 preload 暴露的 nasAPI.files 调主进程搜索本机磁盘。
    ============================================================ */
 
 const $ = (s, r = document) => r.querySelector(s)
@@ -384,7 +385,12 @@ function setView(view) {
   $('.chat').hidden = isFiles
   $('#files').hidden = !isFiles
 
-  if (isFiles) return
+  if (isFiles) {
+    renderFilesBody()
+    renderFilesStatus()
+    $('#files-q').focus()
+    return
+  }
 
   const chats = view === 'chats'
   $('.chat').classList.toggle('no-chat', !chats)
@@ -409,6 +415,9 @@ function openChat(id) {
   if (state.view !== 'chats') {
     state.view = 'chats'
     paintRail()
+    $('.side').hidden = false
+    $('.chat').hidden = false
+    $('#files').hidden = true
     $('.chat').classList.remove('no-chat')
   }
 
@@ -428,6 +437,294 @@ function openChat(id) {
 
   const box = $('#msgs')
   box.scrollTop = box.scrollHeight
+}
+
+/* ===== 本机文件搜索 ===== */
+
+const fileState = {
+  query: '',
+  results: [],
+  selected: -1,
+  searching: false,
+  status: null,
+  seq: 0,
+}
+
+const filesQ = $('#files-q')
+const filesBody = $('#files-body')
+const filesStatusEl = $('#files-status')
+
+function fmtSize(n) {
+  if (n == null) return ''
+  if (n < 1024) return `${n} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let v = n / 1024
+  let i = 0
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024
+    i++
+  }
+  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`
+}
+
+function fmtTime(ms) {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (x) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function queryRegs(q) {
+  return q.trim().split(/\s+/).filter(Boolean).map((t) => {
+    const src = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\\\*/g, '.*')
+      .replace(/\\\?/g, '.')
+    return new RegExp(src, 'gi')
+  })
+}
+
+// 把命中的片段包成 <mark>，其余部分先转义
+function highlight(text, regs) {
+  const marks = []
+  for (const re of regs) {
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(text))) {
+      if (!m[0]) {
+        re.lastIndex++
+        continue
+      }
+      marks.push([m.index, m.index + m[0].length])
+    }
+  }
+
+  if (!marks.length) return esc(text)
+  marks.sort((a, b) => a[0] - b[0])
+
+  let html = ''
+  let pos = 0
+  for (const [start, end] of marks) {
+    if (start < pos) continue
+    html += esc(text.slice(pos, start)) + `<mark>${esc(text.slice(start, end))}</mark>`
+    pos = end
+  }
+  return html + esc(text.slice(pos))
+}
+
+function filesEmpty(title, hint) {
+  return `<div class="files-empty"><div class="pane-empty">
+    <span class="pe-ico">${icon('i-folder')}</span>
+    <b>${esc(title)}</b>
+    <span>${esc(hint)}</span>
+  </div></div>`
+}
+
+function fileRowHTML(r, i, regs) {
+  return `<div class="frow ${i === fileState.selected ? 'sel' : ''}" data-i="${i}">
+    <span class="frow-ico ${r.isDir ? 'is-dir' : ''}">${icon(r.isDir ? 'i-folder' : 'i-file')}</span>
+    <div class="frow-main">
+      <div class="frow-name" title="${esc(r.name)}">${highlight(r.name, regs)}</div>
+      <div class="frow-dir" title="${esc(r.dir || '')}">${esc(r.dir || '')}</div>
+    </div>
+    <span class="frow-size">${r.isDir ? '文件夹' : fmtSize(r.size)}</span>
+    <span class="frow-date">${fmtTime(r.mtime)}</span>
+    <button class="frow-reveal" data-reveal="${esc(r.path)}" title="在资源管理器中显示">${icon('i-locate')}</button>
+  </div>`
+}
+
+function renderFilesBody() {
+  if (!isElectron) {
+    filesBody.innerHTML = filesEmpty('仅桌面端可用', '文件搜索需要在 nas-electron 中运行')
+    return
+  }
+
+  const q = fileState.query.trim()
+  if (!q) {
+    filesBody.innerHTML = filesEmpty('搜索这台电脑上的所有文件', '支持通配符，例如 *.pdf；↑↓ 选择，回车打开')
+    return
+  }
+
+  if (!fileState.results.length) {
+    filesBody.innerHTML = `<div class="files-tip">${fileState.searching ? '搜索中…' : '没有找到匹配的文件'}</div>`
+    return
+  }
+
+  const regs = queryRegs(q)
+  filesBody.innerHTML = fileState.results.map((r, i) => fileRowHTML(r, i, regs)).join('')
+}
+
+function renderFilesStatus() {
+  if (!isElectron) {
+    filesStatusEl.textContent = ''
+    return
+  }
+
+  const s = fileState.status
+  if (!s) {
+    filesStatusEl.textContent = '正在读取索引…'
+    return
+  }
+
+  const fmt = (n) => (n || 0).toLocaleString('zh-CN')
+
+  if (s.scanning) {
+    const drives = (s.drives || []).map((d) => d.slice(0, 1)).join(' ')
+    filesStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项`
+    return
+  }
+
+  const time = s.builtAt
+    ? new Date(s.builtAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    : '—'
+  filesStatusEl.innerHTML = `已索引 <b>${fmt(s.files)}</b> 个文件、<b>${fmt(s.dirs)}</b> 个文件夹 · ${esc(time)}`
+}
+
+let filesTimer = null
+
+function scheduleFileSearch() {
+  clearTimeout(filesTimer)
+  filesTimer = setTimeout(runFileSearch, 140)
+}
+
+async function runFileSearch() {
+  if (!isElectron) return
+
+  const q = fileState.query
+  const seq = ++fileState.seq
+  fileState.searching = true
+
+  try {
+    const res = await window.nasAPI.files.search(q)
+    if (seq !== fileState.seq) return
+
+    fileState.results = q.trim() ? (res.results || []) : []
+    if (fileState.selected >= fileState.results.length) fileState.selected = -1
+    if (res.status) fileState.status = res.status
+  } catch {
+    if (seq !== fileState.seq) return
+    fileState.results = []
+  }
+
+  if (seq !== fileState.seq) return
+  fileState.searching = false
+  renderFilesBody()
+  renderFilesStatus()
+}
+
+function selectFileRow(i) {
+  if (!fileState.results.length) return
+
+  fileState.selected = Math.max(0, Math.min(i, fileState.results.length - 1))
+  $$('.frow', filesBody).forEach((el, idx) => el.classList.toggle('sel', idx === fileState.selected))
+
+  const row = $(`.frow[data-i="${fileState.selected}"]`, filesBody)
+  if (row) row.scrollIntoView({ block: 'nearest' })
+}
+
+function moveFileSelection(delta) {
+  if (!fileState.results.length) return
+  if (fileState.selected < 0) {
+    selectFileRow(delta > 0 ? 0 : fileState.results.length - 1)
+    return
+  }
+  selectFileRow(fileState.selected + delta)
+}
+
+function openFilePath(p) {
+  if (!isElectron) return
+  window.nasAPI.files.open(p).then((err) => {
+    if (err) toast(`无法打开：${err}`)
+  })
+}
+
+function clearFileSearch() {
+  filesQ.value = ''
+  fileState.query = ''
+  fileState.results = []
+  fileState.selected = -1
+  fileState.searching = false
+  fileState.seq++
+  $('#files-clear').hidden = true
+  renderFilesBody()
+  filesQ.focus()
+}
+
+filesQ.addEventListener('input', () => {
+  fileState.query = filesQ.value
+  fileState.selected = -1
+  $('#files-clear').hidden = !filesQ.value
+
+  if (!filesQ.value.trim()) {
+    fileState.results = []
+    fileState.searching = false
+    fileState.seq++
+    renderFilesBody()
+  } else if (!fileState.results.length) {
+    fileState.searching = true
+    renderFilesBody()
+  }
+
+  scheduleFileSearch()
+})
+
+filesQ.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    moveFileSelection(1)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    moveFileSelection(-1)
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    if (fileState.selected >= 0) {
+      openFilePath(fileState.results[fileState.selected].path)
+    } else {
+      runFileSearch()
+    }
+  }
+})
+
+$('#files-clear').addEventListener('click', clearFileSearch)
+
+$('#files-reindex').addEventListener('click', async () => {
+  if (!isElectron) {
+    toast('文件搜索仅在桌面端可用')
+    return
+  }
+  const started = await window.nasAPI.files.reindex()
+  toast(started ? '正在重建索引…' : '索引正在重建中')
+})
+
+filesBody.addEventListener('click', (e) => {
+  const reveal = e.target.closest('[data-reveal]')
+  if (reveal) {
+    if (isElectron) window.nasAPI.files.reveal(reveal.dataset.reveal)
+    return
+  }
+
+  const row = e.target.closest('.frow')
+  if (row) selectFileRow(Number(row.dataset.i))
+})
+
+filesBody.addEventListener('dblclick', (e) => {
+  if (e.target.closest('[data-reveal]')) return
+  const row = e.target.closest('.frow')
+  if (!row) return
+
+  const r = fileState.results[Number(row.dataset.i)]
+  if (r) openFilePath(r.path)
+})
+
+if (isElectron) {
+  window.nasAPI.files.onProgress((s) => {
+    fileState.status = s
+    if (state.view === 'files') renderFilesStatus()
+  })
+
+  window.nasAPI.files.status().then((s) => {
+    fileState.status = s
+    if (state.view === 'files') renderFilesStatus()
+  }).catch(() => {})
 }
 
 /* ===== 浮层 ===== */

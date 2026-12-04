@@ -1,8 +1,16 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const path = require('path')
+const { createFileIndex } = require('./file-index')
 
 /** @type {BrowserWindow|null} */
 let win = null
+
+/** @type {ReturnType<typeof createFileIndex>|null} */
+let fileIndex = null
+
+function sendFileProgress(status) {
+  if (win && !win.isDestroyed()) win.webContents.send('files:progress', status)
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -52,8 +60,37 @@ ipcMain.handle('window:toggle-pin', () => {
   return next
 })
 
+// ===== 本机文件搜索 =====
+
+ipcMain.handle('files:status', () => fileIndex && fileIndex.status())
+
+ipcMain.handle('files:search', async (_e, query) => {
+  if (!fileIndex) return { results: [], status: null }
+  return fileIndex.search(query)
+})
+
+ipcMain.handle('files:reindex', () => (fileIndex ? fileIndex.rebuild() : false))
+
+ipcMain.handle('files:open', (_e, target) => {
+  if (typeof target !== 'string' || !target) return '无效路径'
+  return shell.openPath(target)
+})
+
+ipcMain.handle('files:reveal', (_e, target) => {
+  if (typeof target !== 'string' || !target) return false
+  shell.showItemInFolder(target)
+  return true
+})
+
 app.whenReady().then(() => {
   createWindow()
+
+  fileIndex = createFileIndex({
+    cacheDir: app.getPath('userData'),
+    onProgress: sendFileProgress,
+  })
+  fileIndex.init()
+
   // macOS:点 dock 图标且没有窗口时重建
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
