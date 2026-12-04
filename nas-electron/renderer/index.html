@@ -3,312 +3,355 @@
 
 <head>
   <meta charset="utf-8">
-  <title>云盘</title>
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>微信</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
-  <!-- ===== 图标精灵:全部走 currentColor,颜色由外层 class 控制 ===== -->
+  <!-- ===== 图标精灵 ===== -->
   <svg class="sprite" aria-hidden="true">
-    <symbol id="i-cloud" viewBox="0 0 24 24">
-      <path d="M7.5 18.5h9.2a4.3 4.3 0 0 0 .5-8.57 5.7 5.7 0 0 0-10.9.86 4.2 4.2 0 0 0 1.2 7.71Z" />
+    <!-- 左侧栏 -->
+    <symbol id="i-chat-filled" viewBox="0 0 24 24">
+      <path d="M12 3.5c-5.2 0-9 3.4-9 7.9 0 2.4 1 4.4 2.8 5.9-.2.8-.7 1.9-1.6 2.8 1.9 0 3.4-.8 4.4-1.5 1 .3 2.2.5 3.4.5 5.2 0 9-3.4 9-7.9s-3.8-7.7-9-7.7Z"
+        fill="currentColor" stroke="none" />
     </symbol>
+    <symbol id="i-contacts" viewBox="0 0 24 24">
+      <circle cx="8.8" cy="8.1" r="3.1" />
+      <path d="M3.5 19.2c.4-3.6 2.5-5.7 5.3-5.7 2.8 0 5 2.1 5.3 5.7" />
+      <path d="M16.4 7.4h4M16.4 10.1h4M16.4 12.8h4" />
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <path d="M12 3.4 20 7.9v8.2L12 20.6 4 16.1V7.9l8-4.5Z" />
+      <path d="M4.2 7.9 12 12.4l7.8-4.5M12 12.4v8.2" />
+    </symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m15.7 8.3-1.9 5.5-5.5 1.9 1.9-5.5 5.5-1.9Z" />
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <rect x="8" y="3.1" width="8" height="17.8" rx="2.2" />
+      <path d="M11 17.7h2" />
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 7.5h16M4 12h16M4 16.5h16" stroke-width="1.8" />
+    </symbol>
+
+    <!-- 通用 -->
     <symbol id="i-search" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="6.2" />
-      <path d="m15.6 15.6 4 4" />
+      <circle cx="10.8" cy="10.8" r="6.2" />
+      <path d="m15.3 15.3 4.3 4.3" />
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 6.4v11.2M6.4 12h11.2" stroke-width="1.8" />
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M9.1 3.8h5.8l-.8 4.2 2.8 2.8v1.7H7.1v-1.7l2.8-2.8-.8-4.2Z" />
+      <path d="M12 12.5v7.7" />
+    </symbol>
+    <symbol id="i-win-min" viewBox="0 0 24 24">
+      <path d="M4.8 12h14.4" />
+    </symbol>
+    <symbol id="i-win-max" viewBox="0 0 24 24">
+      <rect x="5.4" y="5.4" width="13.2" height="13.2" rx=".8" />
+    </symbol>
+    <symbol id="i-win-restore" viewBox="0 0 24 24">
+      <rect x="4.6" y="7.6" width="11.8" height="11.8" rx=".8" />
+      <path d="M8.4 7.6V4.6h11v11h-3" />
+    </symbol>
+    <symbol id="i-win-close" viewBox="0 0 24 24">
+      <path d="m5.8 5.8 12.4 12.4M18.2 5.8 5.8 18.2" />
+    </symbol>
+    <symbol id="i-chat-dots" viewBox="0 0 24 24">
+      <path d="M12 4.2c-4.6 0-8 3-8 6.8 0 2 1 3.8 2.6 5-.2.7-.6 1.6-1.3 2.3 1.6 0 2.9-.7 3.7-1.2.9.3 2 .4 3 .4 4.6 0 8-3 8-6.8s-3.4-6.5-8-6.5Z" />
+      <circle cx="8.8" cy="11.3" r=".85" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="11.3" r=".85" fill="currentColor" stroke="none" />
+      <circle cx="15.2" cy="11.3" r=".85" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24">
+      <path d="m6.5 9.2 5.5 5.6 5.5-5.6" />
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24">
+      <path d="m9.2 6.5 5.6 5.5-5.6 5.5" />
+    </symbol>
+    <symbol id="i-call" viewBox="0 0 24 24">
+      <path d="M4.7 5.1c1.4-.5 2.9-.4 4.2.1l-.7 3.2-2 .8c.8 2.2 2.5 4 4.7 4.8l.8-2 3.2-.7c.5 1.3.6 2.8.1 4.2-.2.7-.9 1.2-1.6 1.1C7.5 15.8 4 12.3 3.5 6.7c-.1-.7.4-1.4 1.2-1.6Z" />
+      <rect x="16.6" y="4.6" width="4.2" height="4.8" rx="1.1" />
+      <path d="M16.6 5.4 14.9 4v5.8l1.7-1.2" />
+    </symbol>
+    <symbol id="i-more-dots" viewBox="0 0 24 24">
+      <circle cx="5.6" cy="12" r="1.65" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.65" fill="currentColor" stroke="none" />
+      <circle cx="18.4" cy="12" r="1.65" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.3" />
+      <circle cx="9.3" cy="10" r=".9" fill="currentColor" stroke="none" />
+      <circle cx="14.7" cy="10" r=".9" fill="currentColor" stroke="none" />
+      <path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" />
     </symbol>
     <symbol id="i-folder" viewBox="0 0 24 24">
-      <path d="M3.5 7.2a2 2 0 0 1 2-2h3.1a2 2 0 0 1 1.55.74l1.05 1.26h7.3a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
+      <path d="M3.6 7.4a2 2 0 0 1 2-2h3.1a2 2 0 0 1 1.55.74l1.05 1.26h7.1a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
     </symbol>
-    <symbol id="i-files" viewBox="0 0 24 24">
-      <path d="M3.5 8.4a2 2 0 0 1 2-2h2.6a2 2 0 0 1 1.5.7l.9 1.1h6.4a2 2 0 0 1 2 2v6.4a2 2 0 0 1-2 2h-11.4a2 2 0 0 1-2-2Z" />
+    <symbol id="i-scissors" viewBox="0 0 24 24">
+      <circle cx="6.9" cy="6.4" r="2.2" />
+      <circle cx="6.9" cy="17.6" r="2.2" />
+      <path d="M8.8 8 19 17.2M8.8 16 19 6.8" />
     </symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="7.8" />
-      <path d="M12 7.6V12l2.9 1.9" />
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3.4" width="6" height="10.6" rx="3" />
+      <path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v3" />
     </symbol>
-    <symbol id="i-star" viewBox="0 0 24 24">
-      <path d="m12 4.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 9.9l5.4-.8Z" />
+    <symbol id="i-voice-wave" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M9.1 12h.01M11.1 9.8v4.4M13.1 8.7v6.6M15.1 10.5v3" />
     </symbol>
-    <symbol id="i-share" viewBox="0 0 24 24">
-      <circle cx="17.2" cy="6" r="2.5" />
-      <circle cx="6.8" cy="12" r="2.5" />
-      <circle cx="17.2" cy="18" r="2.5" />
-      <path d="m9 10.8 6.1-3.5M9 13.2l6.1 3.5" />
-    </symbol>
-    <symbol id="i-trash" viewBox="0 0 24 24">
-      <path d="M4.5 7h15M9.5 7V4.9h5V7M6.9 7l.9 11.6h8.4L17.1 7" />
-    </symbol>
-    <symbol id="i-upload" viewBox="0 0 24 24">
-      <path d="M12 19.5V6M7.2 10.8 12 6l4.8 4.8" />
-    </symbol>
-    <symbol id="i-download" viewBox="0 0 24 24">
-      <path d="M12 4.5V18M7.2 13.2 12 18l4.8-4.8" />
-    </symbol>
-    <symbol id="i-folder-plus" viewBox="0 0 24 24">
-      <path d="M3.5 7.2a2 2 0 0 1 2-2h3.1a2 2 0 0 1 1.55.74l1.05 1.26h7.3a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
-      <path d="M12 10.6v5M9.5 13.1h5" />
-    </symbol>
-    <symbol id="i-more" viewBox="0 0 24 24">
-      <circle cx="5.2" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="18.8" cy="12" r="1.5" />
-    </symbol>
-    <symbol id="i-sort" viewBox="0 0 24 24">
-      <path d="M7 5v14M4.2 7.8 7 5l2.8 2.8M17 19V5M14.2 16.2 17 19l2.8-2.8" />
-    </symbol>
-    <symbol id="i-list" viewBox="0 0 24 24">
-      <path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01" />
-    </symbol>
-    <symbol id="i-grid" viewBox="0 0 24 24">
-      <rect x="4" y="4" width="7" height="7" rx="1.5" />
-      <rect x="13" y="4" width="7" height="7" rx="1.5" />
-      <rect x="4" y="13" width="7" height="7" rx="1.5" />
-      <rect x="13" y="13" width="7" height="7" rx="1.5" />
-    </symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24">
-      <path d="m9 6 6 6-6 6" />
-    </symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24">
-      <path d="M9.5 6v12M14.5 6v12" />
+    <symbol id="i-mute" viewBox="0 0 24 24">
+      <path d="M9 9.6V8.1a3 3 0 0 1 6 0v4.1c0 .6.1 1.1.4 1.6" />
+      <path d="M6.7 10.5v1.4a5.3 5.3 0 0 0 7.8 4.7M17.3 11.9v-.1" />
+      <path d="M12 17.2v2.3M9.8 19.5h4.4M4.8 4.2l14.4 15.6" />
     </symbol>
     <symbol id="i-check" viewBox="0 0 24 24">
-      <path d="m5.5 12.5 4.2 4.2 8.8-9.4" />
+      <path d="m5.5 12.5 4.2 4.2 9-9.4" />
     </symbol>
-    <!-- 文件类型 -->
-    <symbol id="i-video" viewBox="0 0 24 24">
-      <rect x="3.2" y="5.2" width="17.6" height="13.6" rx="2.2" />
-      <path d="m10.3 9.4 5 2.6-5 2.6Z" />
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v11M7.5 11.5 12 16l4.5-4.5M5 20h14" />
     </symbol>
-    <symbol id="i-image" viewBox="0 0 24 24">
-      <rect x="3.2" y="5.2" width="17.6" height="13.6" rx="2.2" />
-      <circle cx="8.6" cy="10" r="1.5" />
-      <path d="m4 17.4 5-4.9 3.7 3.6 3-2.6 5.1 4.4" />
-    </symbol>
-    <symbol id="i-zip" viewBox="0 0 24 24">
-      <rect x="4.6" y="4.2" width="14.8" height="15.6" rx="2.2" />
-      <path d="M10.6 4.2v3.2M13.4 7.4v3.2M10.6 10.6v3.2M13.4 13.8v2.4" />
-    </symbol>
-    <symbol id="i-doc" viewBox="0 0 24 24">
-      <path d="M6.2 4.2h7.4l4.2 4.2v11.4H6.2Z" />
-      <path d="M13.6 4.2v4.2h4.2" />
+    <symbol id="i-file" viewBox="0 0 24 24">
+      <path d="M6.2 3.8h7.6l4 4v12.4H6.2Z" />
+      <path d="M13.6 3.8v4.2h4.2" />
       <path d="M9.2 13h5.6M9.2 16.2h4" />
     </symbol>
-    <symbol id="i-pdf" viewBox="0 0 24 24">
-      <path d="M6.2 4.2h7.4l4.2 4.2v11.4H6.2Z" />
-      <path d="M13.6 4.2v4.2h4.2" />
-      <path d="M9 16.4v-4.2h1.3a1.3 1.3 0 0 1 0 2.6H9M13.4 12.2h1a1.4 1.4 0 0 1 1.4 1.4v1.4a1.4 1.4 0 0 1-1.4 1.4h-1Z" />
+
+    <!-- 头像图标 -->
+    <symbol id="i-pay" viewBox="0 0 24 24">
+      <path d="M7.3 7 12 12.1 16.7 7M12 12.1v6.3M9.1 13.4h5.8M9.1 15.7h5.8"
+        fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="18.2" cy="6.8" r="1.15" fill="#fff" stroke="none" />
     </symbol>
-    <symbol id="i-audio" viewBox="0 0 24 24">
-      <path d="M9.4 17.2V6.6l9-1.9v10.6" />
-      <circle cx="6.9" cy="17.2" r="2.5" />
-      <circle cx="15.9" cy="15.3" r="2.5" />
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M11.5 4.2c.7 4.1 1.6 5 5.7 5.7-4.1.7-5 1.6-5.7 5.7-.7-4.1-1.6-5-5.7-5.7 4.1-.7 5-1.6 5.7-5.7Z"
+        fill="#fff" stroke="none" />
+      <path d="M17.6 14.2c.3 1.7.7 2.1 2.4 2.4-1.7.3-2.1.7-2.4 2.4-.3-1.7-.7-2.1-2.4-2.4 1.7-.3 2.1-.7 2.4-2.4Z"
+        fill="#fff" stroke="none" opacity=".9" />
     </symbol>
-    <symbol id="i-code" viewBox="0 0 24 24">
-      <path d="m9 7.5-5 4.5 5 4.5M15 7.5l5 4.5-5 4.5" />
+    <symbol id="i-official" viewBox="0 0 24 24">
+      <path d="M6.4 17.2c0-4.8 2.9-8 7.6-8.6.5-.1.9.3.8.8-.6 4.8-3.6 7.7-8.4 7.8Z"
+        fill="#fff" stroke="none" />
+      <path d="M8.3 15.5c1.6-1.8 3.2-3.1 4.9-3.9" fill="none" stroke="#2f9cf4" stroke-width="1.2"
+        stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24">
+      <rect x="5.4" y="7.4" width="13.2" height="9.8" rx="1.8" fill="#fff" stroke="none" />
+      <path d="m6.2 8.3 5.8 4.2 5.8-4.2" fill="none" stroke="#2f9cf4" stroke-width="1.4"
+        stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-filebox" viewBox="0 0 24 24">
+      <path d="M4.3 8.3a2 2 0 0 1 2-2h3.2a2 2 0 0 1 1.5.7l.8 1h6.4a2 2 0 0 1 2 2v6.1a2 2 0 0 1-2 2H6.3a2 2 0 0 1-2-2Z"
+        fill="#fff" stroke="none" />
+      <path d="M9.9 13h4.2M12 10.9v4.2" fill="none" stroke="#07c160" stroke-width="1.8"
+        stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-ledger" viewBox="0 0 24 24">
+      <rect x="4.6" y="3.8" width="14.8" height="16.4" rx="2" fill="#fff" stroke="none" />
+      <path d="M8.4 8.4h7.2M8.4 11.6h7.2M8.4 14.8h4.6" fill="none" stroke="#1aa97b" stroke-width="1.3"
+        stroke-linecap="round" />
+      <path d="m8.4 17.4 1.4 1.4 2.6-2.8" fill="none" stroke="#1aa97b" stroke-width="1.3"
+        stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-portrait" viewBox="0 0 36 36">
+      <rect width="36" height="36" fill="#f5f2ed" />
+      <path d="M6.6 20.2c0-8.7 4.2-13.6 11.4-13.6s11.4 4.9 11.4 13.6c-1.6-3.7-3.2-5.8-5.3-7.3-2.7 2.7-9.4 3.2-12.5 1.6-2.1 1.6-3.7 3.6-5 5.7Z"
+        fill="#28221f" stroke="none" />
+      <ellipse cx="18" cy="19.3" rx="7.3" ry="8.4" fill="#f0cdb2" stroke="none" />
+      <path d="M8.6 36c.8-6.7 4.3-9.8 9.4-9.8s8.6 3.1 9.4 9.8H8.6Z" fill="#dbccc4" stroke="none" />
+      <circle cx="15.1" cy="18.7" r=".95" fill="#3a2a23" stroke="none" />
+      <circle cx="20.9" cy="18.7" r=".95" fill="#3a2a23" stroke="none" />
+      <path d="M15.9 23.2c1.1.9 3.1.9 4.2 0" fill="none" stroke="#b5635a" stroke-width="1"
+        stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-bird-mascot" viewBox="0 0 36 36">
+      <rect width="36" height="36" fill="#fff" />
+      <path d="M6.3 16.6c0-7.3 5.1-11.4 11.8-11.4 5.1 0 8.7 2.7 8.7 6.8 0 1.4-.4 2.6-1.2 3.5-2.6-.7-5.7-.6-8.2.2-2.9 1-5 2.7-6.2 5l-4.9-4.1Z"
+        fill="#f2a23f" stroke="none" />
+      <circle cx="18.5" cy="21.3" r="9.2" fill="#8fcbea" stroke="none" />
+      <circle cx="14.1" cy="20.2" r="2.7" fill="#fff" stroke="none" />
+      <circle cx="21.7" cy="20.2" r="2.7" fill="#fff" stroke="none" />
+      <circle cx="14.7" cy="20.6" r="1.25" fill="#243246" stroke="none" />
+      <circle cx="22.3" cy="20.6" r="1.25" fill="#243246" stroke="none" />
+      <path d="m16.9 24.7 2 1.7 2-1.7" fill="none" stroke="#e07a2f" stroke-width="1.3"
+        stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+
+    <!-- 发现页图标 -->
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <rect x="3.4" y="5" width="17.2" height="14" rx="3" />
+      <path d="m10.2 9 5 3-5 3Z" />
+    </symbol>
+    <symbol id="i-live" viewBox="0 0 24 24">
+      <rect x="3.4" y="4.5" width="17.2" height="12.3" rx="2.4" />
+      <path d="M8 20.8h8M12 16.8v4" />
+      <path d="m10.5 8 4 2.5-4 2.5Z" />
+    </symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24">
+      <path d="M4 8V5.2a1.2 1.2 0 0 1 1.2-1.2H8M16 4h2.8A1.2 1.2 0 0 1 20 5.2V8M20 16v2.8a1.2 1.2 0 0 1-1.2 1.2H16M8 20H5.2A1.2 1.2 0 0 1 4 18.8V16M4 12h16" />
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="6" height="6" rx="1.4" />
+      <rect x="14" y="4" width="6" height="6" rx="1.4" />
+      <rect x="4" y="14" width="6" height="6" rx="1.4" />
+      <rect x="14" y="14" width="6" height="6" rx="1.4" />
+    </symbol>
+    <symbol id="i-game" viewBox="0 0 24 24">
+      <path d="M7.6 7.4h8.8A4.6 4.6 0 0 1 21 12v3.1a3 3 0 0 1-5.2 2.1l-1.1-1.2H9.3l-1.1 1.2A3 3 0 0 1 3 15.1V12a4.6 4.6 0 0 1 4.6-4.6Z" />
+      <path d="M7.5 11.1v3M6 12.6h3M15.4 12h.01M17.4 13.5h.01" />
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M4.4 5.5A2.5 2.5 0 0 1 6.9 3h12.7v16.2H6.9a2.5 2.5 0 0 0-2.5 2.5Z" />
+      <path d="M4.4 5.5v16.2M8 7.5h8M8 11h6" />
     </symbol>
   </svg>
 
   <div class="app">
 
-    <!-- ===== 标题栏 ===== -->
+    <!-- ===== 窗口标题栏 ===== -->
     <header class="titlebar">
-      <div class="tb-brand">
-        <span class="logo"><svg><use href="#i-cloud" /></svg></span>
-        <span class="app-name">云盘</span>
-      </div>
-
-      <div class="tb-search">
-        <svg class="s-ico"><use href="#i-search" /></svg>
-        <input id="search" type="text" placeholder="搜索我的文件" spellcheck="false">
-      </div>
-
-      <div class="tb-right">
-        <span class="avatar" title="本地演示账号">R</span>
-        <div class="win-btns">
-          <button class="win-btn" id="btn-min" title="最小化">─</button>
-          <button class="win-btn" id="btn-max" title="最大化">▢</button>
-          <button class="win-btn win-close" id="btn-close" title="关闭">✕</button>
-        </div>
+      <div class="tb-drag"></div>
+      <div class="win-btns">
+        <button class="win-btn" id="btn-pin" title="置顶">
+          <svg class="ico"><use href="#i-pin" /></svg>
+        </button>
+        <button class="win-btn" id="btn-min" title="最小化">
+          <svg class="ico"><use href="#i-win-min" /></svg>
+        </button>
+        <button class="win-btn" id="btn-max" title="最大化">
+          <svg class="ico"><use href="#i-win-max" /></svg>
+        </button>
+        <button class="win-btn win-close" id="btn-close" title="关闭">
+          <svg class="ico"><use href="#i-win-close" /></svg>
+        </button>
       </div>
     </header>
 
     <div class="body">
 
-      <!-- ===== 侧边栏 ===== -->
-      <aside class="sidebar">
-        <nav class="nav" id="nav">
-          <button class="nav-item active" data-view="files">
-            <svg class="ni"><use href="#i-files" /></svg><span>我的文件</span>
+      <!-- ===== 最左导航栏 ===== -->
+      <aside class="rail">
+        <button class="me" id="me-btn" title="笔记">
+          <span>Ricky C.</span>
+        </button>
+
+        <nav class="rail-nav">
+          <button class="rail-btn active" data-view="chats" title="微信">
+            <svg class="ico rail-ico"><use href="#i-chat-filled" /></svg>
           </button>
-          <button class="nav-item" data-view="recent">
-            <svg class="ni"><use href="#i-clock" /></svg><span>最近</span>
+          <button class="rail-btn" data-view="contacts" title="通讯录">
+            <svg class="ico rail-ico"><use href="#i-contacts" /></svg>
           </button>
-          <button class="nav-item" data-view="fav">
-            <svg class="ni"><use href="#i-star" /></svg><span>收藏</span>
+          <button class="rail-btn" data-view="fav" title="收藏">
+            <svg class="ico rail-ico"><use href="#i-box" /></svg>
           </button>
-          <button class="nav-item" data-view="share">
-            <svg class="ni"><use href="#i-share" /></svg><span>我的分享</span>
-          </button>
-          <button class="nav-item" data-view="trash">
-            <svg class="ni"><use href="#i-trash" /></svg><span>回收站</span>
+          <button class="rail-btn" data-view="discover" title="发现">
+            <span class="rail-dot"></span>
+            <svg class="ico rail-ico"><use href="#i-compass" /></svg>
           </button>
         </nav>
 
-        <div class="storage">
-          <div class="st-head">
-            <span>存储空间</span>
-            <span class="st-num">62%</span>
-          </div>
-          <div class="st-bar"><i style="width:62%"></i></div>
-          <div class="st-foot">620 GB / 1 TB 已用</div>
-          <button class="st-upgrade" id="btn-upgrade">升级容量</button>
+        <div class="spacer"></div>
+
+        <div class="rail-bottom">
+          <button class="rail-btn" id="btn-phone" title="手机">
+            <svg class="ico rail-ico"><use href="#i-phone" /></svg>
+          </button>
+          <button class="rail-btn" id="btn-menu" title="更多">
+            <svg class="ico rail-ico"><use href="#i-menu" /></svg>
+          </button>
         </div>
       </aside>
 
-      <!-- ===== 主区 ===== -->
-      <main class="main">
+      <!-- ===== 中间列表 ===== -->
+      <section class="side">
+        <div class="side-search">
+          <div class="search-box">
+            <svg class="ico"><use href="#i-search" /></svg>
+            <input id="search" type="text" placeholder="搜索" spellcheck="false" autocomplete="off">
+          </div>
+          <button class="add-btn" id="btn-add" title="发起群聊">
+            <svg class="ico"><use href="#i-plus" /></svg>
+          </button>
+        </div>
+        <div class="side-body" id="side-body"></div>
+      </section>
 
-        <div class="toolbar">
-          <button class="btn primary" data-act="upload">
-            <svg><use href="#i-upload" /></svg>上传
-          </button>
-          <button class="btn" data-act="download">
-            <svg><use href="#i-download" /></svg>下载
-          </button>
-          <button class="btn" data-act="newfolder">
-            <svg><use href="#i-folder-plus" /></svg>新建文件夹
-          </button>
-          <button class="btn icon-only" data-act="more" title="更多">
-            <svg><use href="#i-more" /></svg>
-          </button>
-          <div class="spacer"></div>
-          <button class="btn" data-act="sort">
-            <svg><use href="#i-sort" /></svg>名称
-          </button>
-          <div class="seg" id="seg-view">
-            <button class="seg-btn active" data-mode="list" title="列表">
-              <svg><use href="#i-list" /></svg>
+      <!-- ===== 右侧会话 ===== -->
+      <main class="chat">
+        <header class="chat-head">
+          <h1 id="chat-title">笔记</h1>
+          <div class="chat-actions">
+            <button class="ibtn group" id="btn-chat-info" title="聊天信息">
+              <svg class="ico"><use href="#i-chat-dots" /></svg>
+              <svg class="ico chev"><use href="#i-chevron-down" /></svg>
             </button>
-            <button class="seg-btn" data-mode="grid" title="网格">
-              <svg><use href="#i-grid" /></svg>
+            <button class="ibtn" id="btn-call" title="语音通话">
+              <svg class="ico"><use href="#i-call" /></svg>
+            </button>
+            <button class="ibtn" id="btn-chat-more" title="更多">
+              <svg class="ico"><use href="#i-more-dots" /></svg>
             </button>
           </div>
+        </header>
+
+        <div class="msgs" id="msgs"></div>
+
+        <div class="composer" id="composer">
+          <textarea id="input" spellcheck="false"></textarea>
+          <div class="comp-bar">
+            <div class="comp-tools">
+              <button class="tbtn" data-tool="emoji" title="表情">
+                <svg class="ico"><use href="#i-smile" /></svg>
+              </button>
+              <button class="tbtn" data-tool="file" title="发送文件">
+                <svg class="ico"><use href="#i-box" /></svg>
+              </button>
+              <button class="tbtn" data-tool="folder" title="聊天文件">
+                <svg class="ico"><use href="#i-folder" /></svg>
+              </button>
+              <button class="tbtn wide" data-tool="shot" title="截图">
+                <svg class="ico"><use href="#i-scissors" /></svg>
+                <svg class="ico chev"><use href="#i-chevron-down" /></svg>
+              </button>
+              <button class="tbtn" data-tool="voice" title="语音">
+                <svg class="ico"><use href="#i-mic" /></svg>
+              </button>
+            </div>
+            <div class="comp-right">
+              <button class="tbtn" data-tool="call" title="语音通话">
+                <svg class="ico"><use href="#i-voice-wave" /></svg>
+              </button>
+              <button class="send" id="btn-send" disabled>发送</button>
+            </div>
+          </div>
         </div>
-
-        <div class="crumbbar">
-          <nav class="crumbs" id="crumbs"></nav>
-          <span class="count" id="count"></span>
-        </div>
-
-        <div class="listhead">
-          <div class="c-chk"><span class="chk" id="chk-all"></span></div>
-          <div class="c-name">名称</div>
-          <div class="c-size">大小</div>
-          <div class="c-time">修改时间</div>
-          <div class="c-state">状态</div>
-          <div class="c-act"></div>
-        </div>
-
-        <div class="list" id="list"></div>
-
-        <!-- ===== 传输面板 ===== -->
-        <section class="transfers" id="transfers">
-          <header class="tr-head" id="tr-toggle">
-            <svg class="tr-caret"><use href="#i-chevron" /></svg>
-            <span class="tr-title">传输列表</span>
-            <span class="tr-badge" id="tr-badge">2</span>
-            <div class="spacer"></div>
-            <button class="btn tiny" data-act="pause-all">全部暂停</button>
-            <button class="btn tiny" data-act="clear-done">清除已完成</button>
-          </header>
-          <div class="tr-body" id="tr-body"></div>
-        </section>
-
       </main>
+
     </div>
-
-    <!-- ===== 状态栏 ===== -->
-    <footer class="statusbar">
-      <span id="st-left">共 0 项</span>
-      <div class="spacer"></div>
-      <span class="dot"></span><span>已连接</span>
-      <span class="sep"></span>
-      <span>192.168.1.10 · 12 ms</span>
-    </footer>
-
   </div>
 
-  <!-- ===== 升级容量弹窗 ===== -->
-  <div class="modal-mask" id="upgrade-modal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="up-title">
+  <!-- ===== 浮层 ===== -->
+  <div class="popmenu" id="popmenu"></div>
+  <div class="emoji-pop" id="emoji-pop"></div>
 
-      <header class="modal-head">
-        <span class="modal-ico"><svg><use href="#i-cloud" /></svg></span>
-        <h2 id="up-title">升级容量</h2>
-        <button class="modal-close" id="up-close" title="关闭">✕</button>
-      </header>
-
-      <div class="modal-body">
-
-        <div class="usage">
-          <div class="usage-top">
-            <span>当前套餐 <b>免费版</b></span>
-            <span class="usage-num">620 GB / 1 TB</span>
-          </div>
-          <div class="usage-bar"><i style="width:62%"></i></div>
-        </div>
-
-        <div class="plans" id="plans" role="radiogroup" aria-label="选择套餐">
-
-          <div class="plan" data-plan="basic" data-name="基础版" role="radio" tabindex="0" aria-checked="false">
-            <span class="plan-name">基础版</span>
-            <span class="plan-price"><b>¥12</b> /月</span>
-            <ul class="plan-feat">
-              <li><svg><use href="#i-check" /></svg>1 TB 存储空间</li>
-              <li><svg><use href="#i-check" /></svg>单文件最大 20 GB</li>
-              <li><svg><use href="#i-check" /></svg>30 天回收站</li>
-            </ul>
-          </div>
-
-          <div class="plan sel" data-plan="pro" data-name="高级版" role="radio" tabindex="0" aria-checked="true">
-            <span class="plan-name">高级版<i class="plan-tag">推荐</i></span>
-            <span class="plan-price"><b>¥29</b> /月</span>
-            <ul class="plan-feat">
-              <li><svg><use href="#i-check" /></svg>4 TB 存储空间</li>
-              <li><svg><use href="#i-check" /></svg>单文件最大 100 GB</li>
-              <li><svg><use href="#i-check" /></svg>90 天回收站</li>
-              <li><svg><use href="#i-check" /></svg>视频在线播放</li>
-            </ul>
-          </div>
-
-          <div class="plan" data-plan="ultra" data-name="尊享版" role="radio" tabindex="0" aria-checked="false">
-            <span class="plan-name">尊享版</span>
-            <span class="plan-price"><b>¥69</b> /月</span>
-            <ul class="plan-feat">
-              <li><svg><use href="#i-check" /></svg>12 TB 存储空间</li>
-              <li><svg><use href="#i-check" /></svg>单文件不限大小</li>
-              <li><svg><use href="#i-check" /></svg>365 天回收站</li>
-              <li><svg><use href="#i-check" /></svg>家庭成员共享 5 人</li>
-            </ul>
-          </div>
-
-        </div>
-      </div>
-
-      <footer class="modal-foot">
-        <span class="foot-hint">随时可取消，按剩余天数退款</span>
-        <button class="btn" id="up-cancel">取消</button>
-        <button class="btn primary" id="up-confirm">立即升级</button>
-      </footer>
-
-    </div>
+  <div class="viewer" id="viewer">
+    <button class="viewer-close" id="viewer-close" title="关闭">
+      <svg class="ico"><use href="#i-win-close" /></svg>
+    </button>
+    <div class="viewer-stage" id="viewer-stage"></div>
   </div>
 
   <div class="toast" id="toast"></div>
-  <div class="ctxmenu" id="ctxmenu"></div>
 
   <script src="app.js"></script>
 </body>

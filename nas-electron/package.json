@@ -2,7 +2,7 @@
   "name": "nas-electron",
   "version": "0.1.0",
   "private": true,
-  "description": "NAS 网盘桌面客户端（界面原型）",
+  "description": "微信桌面版风格的界面原型（Electron）",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

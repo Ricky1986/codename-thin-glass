@@ -1,276 +1,459 @@
 /* ============================================================
-   云盘客户端 —— 界面原型
-   全部数据都是写死的假数据,只负责把交互跑通,不连任何后端。
+   微信桌面版风格 —— 界面原型
+   所有会话、联系人、图片都是写死的假数据，不连后端。
    ============================================================ */
 
-const $ = (s) => document.querySelector(s)
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const isElectron = !!window.nasAPI
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]))
+
+const icon = (id, cls = 'ico') => `<svg class="${cls}"><use href="#${id}"/></svg>`
+
+const ME = 'Ricky C.'
+
+/* ===== 头像 ===== */
+
+const AVATAR_ICON = {
+  pay: 'i-pay',
+  service: 'i-spark',
+  official: 'i-official',
+  mail: 'i-mail',
+  file: 'i-filebox',
+  bird: 'i-bird-mascot',
+  photo: 'i-portrait',
+  ledger: 'i-ledger',
+}
+
+function avHTML(key) {
+  if (!key) return ''
+  if (key === 'me') return `<span class="av av-me">${ME}</span>`
+  if (key === 'love') return `<span class="av av-love"><b>爱</b></span>`
+  return `<span class="av av-${key}"><svg><use href="#${AVATAR_ICON[key]}"/></svg></span>`
+}
 
 /* ===== 假数据 ===== */
 
-// 我的文件:按路径存的虚拟目录树,'' 是根
-const VFS = {
-  '': [
-    { name: '电影', type: 'folder', size: '12 项', time: '2026-09-12 21:40' },
-    { name: '剧集', type: 'folder', size: '48 项', time: '2026-09-08 19:02' },
-    { name: '家庭照片', type: 'folder', size: '1,284 项', time: '2026-08-30 10:15' },
-    { name: '工作文档', type: 'folder', size: '233 项', time: '2026-09-16 09:24' },
-    { name: '备份', type: 'folder', size: '96 项', time: '2026-07-21 03:00' },
-    { name: '流浪地球3.4K.mkv', type: 'video', size: '18.6 GB', time: '2026-09-14 22:08', state: 'cloud' },
-    { name: '年会视频_final.mp4', type: 'video', size: '2.4 GB', time: '2026-09-02 15:33', state: 'local' },
-    { name: '素材包_2026Q3.zip', type: 'zip', size: '4.7 GB', time: '2026-09-17 11:50', state: 'down' },
-    { name: '产品路线图.pdf', type: 'pdf', size: '3.2 MB', time: '2026-09-16 17:41', state: 'local' },
-    { name: '合同扫描件.jpg', type: 'image', size: '8.1 MB', time: '2026-06-11 14:20', state: 'cloud' },
-    { name: '会议录音_0912.m4a', type: 'audio', size: '46.3 MB', time: '2026-09-12 10:05', state: 'local' },
-    { name: 'deploy.sh', type: 'code', size: '2.1 KB', time: '2026-09-15 20:12', state: 'local' },
+const NOTE = {
+  id: 'note',
+  name: '笔记',
+  avatar: null,
+  messages: [
+    { type: 'images', dir: 'out', noAvatar: true, arts: ['a', 'b', 'c', 'd'] },
+    { type: 'shot', dir: 'out', shot: 'spring' },
+    { type: 'shot', dir: 'out', shot: 'punks' },
   ],
-  '电影': [
-    { name: '4K 原盘', type: 'folder', size: '6 项', time: '2026-09-12 21:40' },
-    { name: '星际穿越.mkv', type: 'video', size: '22.4 GB', time: '2026-09-12 21:40', state: 'cloud' },
-    { name: '沙丘2.mkv', type: 'video', size: '19.8 GB', time: '2026-09-10 20:31', state: 'cloud' },
-    { name: '奥本海默.mp4', type: 'video', size: '8.2 GB', time: '2026-09-05 22:17', state: 'local' },
-    { name: '海报.jpg', type: 'image', size: '2.4 MB', time: '2026-09-05 22:18', state: 'local' },
-  ],
-  '剧集': [
-    { name: '三体 第一季', type: 'folder', size: '15 项', time: '2026-09-08 19:02' },
-    { name: '繁花', type: 'folder', size: '30 项', time: '2026-09-01 21:00' },
-  ],
-  '家庭照片': [
-    { name: '2026 春节', type: 'folder', size: '312 项', time: '2026-02-18 12:00' },
-    { name: '2026 暑假', type: 'folder', size: '540 项', time: '2026-08-30 10:15' },
-    { name: '全家福.jpg', type: 'image', size: '12.6 MB', time: '2026-08-30 10:15', state: 'cloud' },
-  ],
-  '工作文档': [
-    { name: '合同.pdf', type: 'pdf', size: '1.8 MB', time: '2026-09-16 09:24', state: 'local' },
-    { name: '需求文档.docx', type: 'doc', size: '486 KB', time: '2026-09-14 16:02', state: 'local' },
-    { name: '排期.xlsx', type: 'doc', size: '92 KB', time: '2026-09-11 11:30', state: 'cloud' },
-  ],
-  '备份': [
-    { name: 'nas-config.tar.gz', type: 'zip', size: '18.4 MB', time: '2026-07-21 03:00', state: 'cloud' },
-  ],
-  '电影/4K 原盘': [
-    { name: '星际穿越.REMUX.mkv', type: 'video', size: '64.2 GB', time: '2026-09-12 21:40', state: 'cloud' },
-    { name: '沙丘2.REMUX.mkv', type: 'video', size: '58.7 GB', time: '2026-09-10 20:31', state: 'cloud' },
-  ],
-  '剧集/三体 第一季': [
-    { name: 'S01E01.mkv', type: 'video', size: '1.4 GB', time: '2026-09-08 19:02', state: 'local' },
-  ],
-  '剧集/繁花': [],
-  '家庭照片/2026 春节': [],
-  '家庭照片/2026 暑假': [],
 }
 
-// 侧边栏其它视图:都是平铺列表,不支持进目录
-const VIEWS = {
-  recent: {
-    label: '最近',
-    items: [
-      { name: '素材包_2026Q3.zip', type: 'zip', size: '4.7 GB', time: '今天 11:50', state: 'down' },
-      { name: '流浪地球3.4K.mkv', type: 'video', size: '18.6 GB', time: '今天 09:12', state: 'cloud' },
-      { name: '产品路线图.pdf', type: 'pdf', size: '3.2 MB', time: '昨天 17:41', state: 'local' },
-      { name: '合同.pdf', type: 'pdf', size: '1.8 MB', time: '昨天 09:24', state: 'local' },
+const CHATS = [
+  {
+    id: 'wxpay', name: '微信支付', time: '18:06', preview: '已支付¥12.80',
+    avatar: 'pay', unread: true, muted: true,
+    messages: [
+      { type: 'time', text: '今天 18:06' },
+      { type: 'pay', dir: 'in', amount: '12.80', merchant: '7-ELEVEN 便利店', payTime: '2026-09-18 18:06' },
     ],
   },
-  fav: {
-    label: '收藏',
-    items: [
-      { name: '家庭照片', type: 'folder', size: '1,284 项', time: '2026-08-30 10:15' },
-      { name: '产品路线图.pdf', type: 'pdf', size: '3.2 MB', time: '2026-09-16 17:41', state: 'local' },
+  {
+    id: 'service', name: '服务号', time: '17:47', preview: '美的官方：美的美享家全屋智能家电...',
+    avatar: 'service', unread: true,
+    messages: [
+      { type: 'time', text: '今天 17:47' },
+      { type: 'text', dir: 'in', text: '美的官方：美的美享家全屋智能家电焕新季，以旧换新最高补贴 20%，点击查看活动详情。' },
+      { type: 'text', dir: 'in', text: '「美的美享家」小程序已更新，欢迎体验。' },
     ],
   },
-  share: {
-    label: '我的分享',
-    items: [
-      { name: '年会视频_final.mp4', type: 'video', size: '2.4 GB', time: '2026-09-02 15:33', state: 'local' },
-      { name: '全家福.jpg', type: 'image', size: '12.6 MB', time: '2026-08-30 10:15', state: 'cloud' },
+  {
+    id: 'official', name: '公众号', time: '17:32', preview: '[22条] 启明星辰集团：中国安全服务...',
+    avatar: 'official', unread: true,
+    messages: [
+      { type: 'time', text: '今天 17:32' },
+      { type: 'text', dir: 'in', text: '[22条] 启明星辰集团：中国安全服务市场持续增长，云安全与数据安全成为新的增长引擎。' },
     ],
   },
-  trash: {
-    label: '回收站',
-    items: [
-      { name: '旧版方案_v2.docx', type: 'doc', size: '318 KB', time: '2026-09-09 14:22', state: 'local' },
-      { name: 'test-render.mov', type: 'video', size: '820 MB', time: '2026-09-03 08:41', state: 'cloud' },
+  {
+    id: 'qqmail', name: 'QQ邮箱提醒', time: '16:28', preview: "Kohl's: Enjoy an extra 25% off...",
+    avatar: 'mail', unread: true, muted: true,
+    messages: [
+      { type: 'time', text: '今天 16:28' },
+      { type: 'text', dir: 'in', text: "Kohl's: Enjoy an extra 25% off your next purchase. Valid through Sunday." },
     ],
   },
-}
-
-const ICON = {
-  folder: 'i-folder',
-  video: 'i-video',
-  image: 'i-image',
-  zip: 'i-zip',
-  pdf: 'i-pdf',
-  doc: 'i-doc',
-  audio: 'i-audio',
-  code: 'i-code',
-}
-
-// 传输任务
-const transfers = [
-  { dir: 'up', name: '素材包_2026Q3.zip', pct: 68, speed: '12.4 MB/s' },
-  { dir: 'down', name: '流浪地球3.4K.mkv', pct: 22, speed: '4.1 MB/s' },
-  { dir: 'done', name: '产品路线图.pdf', pct: 100, speed: '已完成' },
+  {
+    id: 'filehelper', name: '文件传输助手', time: '', preview: '',
+    avatar: 'file',
+    messages: [
+      { type: 'time', text: '今天 14:20' },
+      { type: 'file', dir: 'out', name: '素材包_2026Q3.zip', size: '4.7 GB' },
+      { type: 'file', dir: 'out', name: '产品路线图.pdf', size: '3.2 MB' },
+      { type: 'text', dir: 'out', text: '晚上回家记得同步到 NAS。' },
+    ],
+  },
+  {
+    id: 'bird', name: '小啄-维修', time: '09:57', preview: '[图片]',
+    avatar: 'bird', tag: '@啄木鸟家庭维修', muted: true,
+    messages: [
+      { type: 'time', text: '今天 09:57' },
+      { type: 'text', dir: 'in', text: '您好，我是啄木鸟家庭维修的客服小啄，请问有什么可以帮您？' },
+      { type: 'text', dir: 'in', text: '师傅会在上门前 30 分钟电话联系您，请保持手机畅通。' },
+    ],
+  },
+  {
+    id: 'family', name: '张永和 包头', time: '05:07', preview: '亲爱的家人早上好！☀️...',
+    avatar: 'love', muted: true,
+    messages: [
+      { type: 'time', text: '今天 05:07' },
+      { type: 'text', dir: 'in', text: '亲爱的家人早上好！☀️ 记得吃早饭～' },
+    ],
+  },
+  {
+    id: 'liranran', name: '李冉冉', time: '昨天 16:04', preview: '[图片]',
+    avatar: 'photo', tag: '@小米', muted: true,
+    messages: [
+      { type: 'time', text: '昨天 16:04' },
+      { type: 'images', dir: 'in', arts: ['c', 'd'] },
+    ],
+  },
+  {
+    id: 'ledger', name: '可类云记账', time: '昨天 14:56', preview: '今日支出 ¥36.00',
+    avatar: 'ledger', mini: true,
+    messages: [
+      { type: 'time', text: '昨天 14:56' },
+      { type: 'text', dir: 'in', text: '今日支出 ¥36.00\n餐饮 · 午餐' },
+    ],
+  },
 ]
+
+const CONTACTS = [
+  { group: 'A', items: [{ name: '阿杰', color: '#5b7fb5' }, { name: '安然', color: '#7b6bb0' }] },
+  { group: 'L', items: [{ name: '李冉冉', color: '#c06a7a' }, { name: '林晚', color: '#4f8f80' }] },
+  { group: 'X', items: [{ name: '小啄', color: '#d08a3e' }, { name: '徐一', color: '#5f7fb0' }] },
+  { group: 'Z', items: [{ name: '张永和', color: '#a0544e' }, { name: '周周', color: '#6d8a4f' }] },
+]
+
+const FAVS = [
+  { title: 'Spring Flowers 设计参考', meta: '图片 · 2 项', art: 'art-spring' },
+  { title: 'Crypto Punks Legacy', meta: '链接 · 今天', art: 'art-d' },
+  { title: '产品路线图.pdf', meta: '文件 · 3.2 MB', icon: 'i-file' },
+]
+
+const DISCOVER = [
+  { name: '朋友圈', icon: 'i-compass', color: '#3e9d5c', badge: '3' },
+  { name: '视频号', icon: 'i-play', color: '#e0703f' },
+  { name: '直播', icon: 'i-live', color: '#d24b4b' },
+  { name: '扫一扫', icon: 'i-scan', color: '#3f7fd0' },
+  { name: '搜一搜', icon: 'i-search', color: '#4a7fd0' },
+  { name: '小程序', icon: 'i-grid', color: '#7a5fd0' },
+  { name: '游戏', icon: 'i-game', color: '#3e9d5c' },
+]
+
+const VIEW_TITLE = { contacts: '通讯录', fav: '收藏', discover: '发现' }
 
 /* ===== 状态 ===== */
 
 const state = {
-  view: 'files',
-  path: '',            // 当前目录路径,'' 表示根
-  items: [],           // 当前列表数据
-  sel: -1,             // 单选行下标
-  checked: new Set(),  // 复选框选中的下标
+  view: 'chats',
+  activeId: 'note',
+  search: '',
 }
 
-/* ===== 渲染 ===== */
+/* ===== 会话列表 ===== */
 
-function pill(state_) {
-  if (state_ === 'cloud') {
-    return `<span class="pill cloud"><svg><use href="#i-cloud"/></svg>云端</span>`
-  }
-  if (state_ === 'local') {
-    return `<span class="pill local"><svg><use href="#i-check"/></svg>本地</span>`
-  }
-  if (state_ === 'down') {
-    return `<span class="pill down"><svg><use href="#i-download"/></svg>下载中</span>`
-  }
-  return ''
+function convAvatar(c) {
+  return `<span class="av-wrap">${avHTML(c.avatar)}${c.unread ? '<i class="badge"></i>' : ''}</span>`
 }
 
-function rowHTML(it, i) {
-  const isFolder = it.type === 'folder'
-  const cls = [
-    'row',
-    state.sel === i ? 'sel' : '',
-    state.checked.has(i) ? 'sel' : '',
-    state.view === 'trash' ? 'dim' : '',
-  ].filter(Boolean).join(' ')
-
-  return `<div class="${cls}" data-i="${i}">
-    <div class="c-chk">
-      <span class="chk ${state.checked.has(i) ? 'checked' : ''}">
-        <svg><use href="#i-check"/></svg>
-      </span>
-    </div>
-    <div class="c-name">
-      <span class="ft ${it.type}"><svg><use href="#${ICON[it.type] || 'i-doc'}"/></svg></span>
-      <span class="nm" title="${it.name}">${it.name}</span>
-    </div>
-    <div class="c-size">${it.size || '—'}</div>
-    <div class="c-time">${it.time || '—'}</div>
-    <div class="c-state">${isFolder ? '' : pill(it.state)}</div>
-    <div class="c-act">
-      <button class="row-more" data-more="${i}"><svg><use href="#i-more"/></svg></button>
+function convHTML(c) {
+  const active = state.view === 'chats' && c.id === state.activeId
+  return `<div class="conv ${active ? 'active' : ''}" data-id="${c.id}">
+    ${convAvatar(c)}
+    <div class="conv-main">
+      <div class="conv-top">
+        <span class="conv-name">${esc(c.name)}</span>
+        ${c.tag ? `<span class="conv-tag">${esc(c.tag)}</span>` : ''}
+        ${c.mini ? `<span class="conv-mini">${icon('i-grid')}</span>` : ''}
+        <span class="conv-time">${esc(c.time || '')}</span>
+      </div>
+      <div class="conv-bottom">
+        <span class="conv-preview">${esc(c.preview || '')}</span>
+        ${c.muted ? icon('i-mute', 'ico mute-ico') : ''}
+      </div>
     </div>
   </div>`
 }
 
-function renderList() {
-  const list = $('#list')
-  const items = state.items
+function contactHTML(c) {
+  return `<div class="contact" data-name="${esc(c.name)}">
+    <span class="av av-init" style="--c:${c.color}">${esc(c.name[0])}</span>
+    <span class="contact-name">${esc(c.name)}</span>
+  </div>`
+}
 
-  $('#count').textContent = items.length ? `共 ${items.length} 项` : ''
-  // 表头复选框跟着全选状态走
-  $('#chk-all').classList.toggle('checked', items.length > 0 && state.checked.size === items.length)
+function favHTML(f) {
+  const thumb = f.art
+    ? `<div class="fav-thumb ${f.art}"></div>`
+    : `<div class="fav-thumb">${icon(f.icon)}</div>`
+  return `<div class="fav-row" data-name="${esc(f.title)}">
+    ${thumb}
+    <div class="fav-main"><b>${esc(f.title)}</b><span>${esc(f.meta)}</span></div>
+  </div>`
+}
 
-  if (!items.length) {
-    list.innerHTML = `<div class="empty">
-      <svg><use href="#i-folder"/></svg>
-      <span>这个文件夹是空的</span>
-    </div>`
-    updateStatus()
+function discHTML(d) {
+  return `<div class="disc-row" data-name="${esc(d.name)}">
+    <span class="disc-ico" style="--c:${d.color}">${icon(d.icon)}</span>
+    <span class="disc-name">${esc(d.name)}</span>
+    ${d.badge ? `<span class="disc-badge">${d.badge}</span>` : ''}
+    <span class="disc-chev">${icon('i-chevron-right')}</span>
+  </div>`
+}
+
+function renderSide() {
+  const body = $('#side-body')
+  const q = state.search.trim().toLowerCase()
+
+  if (state.view === 'chats') {
+    const list = CHATS.filter((c) => !q || `${c.name} ${c.preview}`.toLowerCase().includes(q))
+    body.innerHTML = list.length ? list.map(convHTML).join('') : '<div class="side-empty">无搜索结果</div>'
     return
   }
 
-  list.innerHTML = items.map(rowHTML).join('')
-  updateStatus()
-}
-
-function renderCrumbs() {
-  const box = $('#crumbs')
-
-  if (state.view !== 'files') {
-    box.innerHTML = `<span class="crumb last">${VIEWS[state.view].label}</span>`
+  if (state.view === 'contacts') {
+    const groups = CONTACTS
+      .map((g) => ({ ...g, items: g.items.filter((c) => !q || c.name.toLowerCase().includes(q)) }))
+      .filter((g) => g.items.length)
+    body.innerHTML = groups.length
+      ? groups.map((g) => `<div class="sec-label">${g.group}</div>${g.items.map(contactHTML).join('')}`).join('')
+      : '<div class="side-empty">无搜索结果</div>'
     return
   }
 
-  const parts = state.path ? state.path.split('/') : []
-  const nodes = ['全部文件', ...parts]
-
-  box.innerHTML = nodes.map((n, i) => {
-    const isLast = i === nodes.length - 1
-    const sep = i > 0
-      ? `<span class="crumb-sep"><svg><use href="#i-chevron"/></svg></span>`
-      : ''
-    return `${sep}<button class="crumb ${isLast ? 'last' : ''}" data-depth="${i}">${n}</button>`
-  }).join('')
-}
-
-// 面包屑点击:截断到第 depth 层
-function gotoDepth(depth) {
-  if (depth === 0) {
-    state.path = ''
-  } else {
-    state.path = state.path.split('/').slice(0, depth).join('/')
+  if (state.view === 'fav') {
+    const list = FAVS.filter((f) => !q || f.title.toLowerCase().includes(q))
+    body.innerHTML = list.length ? list.map(favHTML).join('') : '<div class="side-empty">无搜索结果</div>'
+    return
   }
-  loadCurrent()
+
+  const list = DISCOVER.filter((d) => !q || d.name.toLowerCase().includes(q))
+  body.innerHTML = list.length ? list.map(discHTML).join('') : '<div class="side-empty">无搜索结果</div>'
 }
 
-function loadCurrent() {
-  if (state.view === 'files') {
-    state.items = VFS[state.path] || []
-  } else {
-    state.items = VIEWS[state.view].items
-  }
-  state.sel = -1
-  state.checked.clear()
-  renderCrumbs()
-  renderList()
-}
+/* ===== 消息 ===== */
 
-/* ===== 传输面板 ===== */
-
-function renderTransfers() {
-  const running = transfers.filter(t => t.dir !== 'done').length
-  $('#tr-badge').textContent = running
-  $('#tr-badge').style.display = running ? 'grid' : 'none'
-
-  $('#tr-body').innerHTML = transfers.map((t, i) => {
-    const done = t.dir === 'done'
-    const icon = done ? 'i-check' : t.dir === 'up' ? 'i-upload' : 'i-download'
-    const btn = done ? '' : `<button class="tr-btn" data-tr="${i}">
-        <svg><use href="#i-pause"/></svg></button>`
-
-    return `<div class="tr ${done ? 'done' : ''}">
-      <span class="tr-dir ${done ? 'done' : t.dir}"><svg><use href="#${icon}"/></svg></span>
-      <div class="tr-main">
-        <div class="tr-name" title="${t.name}">${t.name}</div>
-        <div class="tr-bar"><i style="width:${t.pct}%"></i></div>
+function springShotHTML() {
+  return `<div class="shot spring shot-spring" data-open="shot">
+    <div class="s-nav">
+      <span class="s-brand">CryptoPunks</span>
+      <span class="s-links"><span>HOME</span><span>ABOUT</span><span>EXPLORE</span></span>
+      <span class="s-connect">CONNECT</span>
+    </div>
+    <div class="s-body">
+      <div class="s-photo art-spring"></div>
+      <div class="s-info">
+        <span class="s-kicker">LIMITED EDITION</span>
+        <div class="s-title">Spring Flowers</div>
+        <div class="s-author"><i></i><span>0x7a3f...9f4c</span></div>
+        <div class="s-price">0.01 <small>ETH</small></div>
+        <div class="s-sub">ENDS IN 22H 41M</div>
+        <div class="s-actions"><span>BUY NOW</span><span>VIEW</span></div>
+        <div class="s-desc">Each piece is a unique digital artwork minted on-chain. 1 of 1 edition.</div>
       </div>
-      <span class="tr-pct">${t.pct}%</span>
-      <span class="tr-speed">${t.speed}</span>
-      ${btn || '<span></span>'}
-    </div>`
-  }).join('')
+    </div>
+  </div>`
 }
 
-// 让进度条动起来,纯视觉效果
-setInterval(() => {
-  let changed = false
-  transfers.forEach(t => {
-    if (t.dir === 'done') return
-    t.pct = Math.min(99, t.pct + Math.random() * 1.6)
-    changed = true
-  })
-  if (changed) renderTransfers()
-}, 900)
+function punksShotHTML() {
+  return `<div class="shot punks shot-punks" data-open="shot">
+    <div class="s-nav">
+      <span class="s-brand">Crypto Punks</span>
+      <span class="s-links"><span>HOME</span><span>ITEMS</span><span>ACTIVITY</span></span>
+      <span class="s-connect">CONNECT</span>
+    </div>
+    <div class="p-hero">
+      <div class="p-hero-art"></div>
+      <div class="p-hero-txt">
+        <h4>Crypto Punks Legacy</h4>
+        <span>COLLECTION · 10,000 ITEMS</span>
+      </div>
+    </div>
+    <div class="p-stats">
+      <div class="p-stat"><span>FLOOR</span><b>24.5 ETH</b></div>
+      <div class="p-stat"><span>VOLUME</span><b>1.2M ETH</b></div>
+      <div class="p-stat"><span>OWNERS</span><b>3,842</b></div>
+    </div>
+    <div class="p-grid">
+      <figure><div class="p-face portrait p1"></div><figcaption>Portrait of a Lady</figcaption></figure>
+      <figure><div class="p-face portrait p2"></div><figcaption>Portrait of a Woman</figcaption></figure>
+      <figure><div class="p-face portrait p3"></div><figcaption>Portrait of a Woman</figcaption></figure>
+      <figure><div class="p-face portrait p4"></div><figcaption>Portrait of a Young Lady</figcaption></figure>
+    </div>
+  </div>`
+}
 
-/* ===== 状态栏 / 提示 ===== */
+function fileHTML(m) {
+  return `<div class="file-card">
+    <span class="file-ico">${icon('i-file')}</span>
+    <div class="file-meta"><b>${esc(m.name)}</b><span>${esc(m.size)}</span></div>
+    <button class="file-dl" data-download title="下载">${icon('i-download')}</button>
+  </div>`
+}
 
-function updateStatus() {
-  const n = state.checked.size
-  const total = state.items.length
-  $('#st-left').textContent = n > 0 ? `共 ${total} 项 · 已选 ${n} 项` : `共 ${total} 项`
+function payHTML(m) {
+  return `<div class="pay-card">
+    <div class="pay-head">${icon('i-check')}微信支付</div>
+    <div class="pay-amt">¥${esc(m.amount)}</div>
+    <div class="pay-row"><span>收款方</span><span>${esc(m.merchant)}</span></div>
+    <div class="pay-row"><span>支付时间</span><span>${esc(m.payTime)}</span></div>
+  </div>`
+}
+
+function messageHTML(m, chat) {
+  if (m.type === 'time') {
+    return `<div class="msg-time">${esc(m.text)}</div>`
+  }
+
+  const out = m.dir === 'out'
+  let body = ''
+
+  if (m.type === 'text') {
+    body = `<div class="bubble ${out ? 'out' : 'in'}">${esc(m.text).replace(/\n/g, '<br>')}</div>`
+  } else if (m.type === 'images') {
+    body = `<div class="msg-images">${m.arts
+      .map((a) => `<span class="thumb ${a} art-${a}" data-open="thumb"></span>`)
+      .join('')}</div>`
+  } else if (m.type === 'shot') {
+    body = m.shot === 'spring' ? springShotHTML() : punksShotHTML()
+  } else if (m.type === 'file') {
+    body = fileHTML(m)
+  } else if (m.type === 'pay') {
+    body = payHTML(m)
+  }
+
+  const av = m.noAvatar ? '' : avHTML(out ? 'me' : chat.avatar)
+  const classes = ['msg', out ? 'out' : 'in', m.noAvatar ? 'no-avatar' : ''].filter(Boolean).join(' ')
+
+  return `<div class="${classes}">${out ? body + av : av + body}</div>`
+}
+
+function activeChat() {
+  if (state.activeId === 'note') return NOTE
+  return CHATS.find((c) => c.id === state.activeId) || NOTE
+}
+
+function renderMessages() {
+  const box = $('#msgs')
+  box.classList.remove('no-chat')
+  box.innerHTML = activeChat().messages.map((m) => messageHTML(m, activeChat())).join('')
+}
+
+function renderPaneEmpty(view) {
+  const data = {
+    contacts: { icon: 'i-contacts', title: '通讯录', hint: '选择联系人查看详情' },
+    fav: { icon: 'i-box', title: '收藏', hint: '收藏的内容会显示在这里' },
+    discover: { icon: 'i-compass', title: '发现', hint: '朋友圈、视频号、小程序都在这里' },
+  }[view]
+
+  const box = $('#msgs')
+  box.classList.add('no-chat')
+  box.innerHTML = `<div class="pane-empty">
+    <span class="pe-ico">${icon(data.icon)}</span>
+    <b>${data.title}</b>
+    <span>${data.hint}</span>
+  </div>`
+}
+
+/* ===== 视图切换 ===== */
+
+function paintRail() {
+  $$('.rail-btn[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view))
+}
+
+function setView(view) {
+  if (state.view === view) return
+  state.view = view
+  state.search = ''
+  $('#search').value = ''
+
+  paintRail()
+
+  const chats = view === 'chats'
+  $('.chat').classList.toggle('no-chat', !chats)
+  $('#chat-title').textContent = chats ? activeChat().name : VIEW_TITLE[view]
+
+  renderSide()
+
+  if (chats) {
+    renderMessages()
+    $('#side-body').scrollTop = 0
+  } else {
+    renderPaneEmpty(view)
+  }
+}
+
+function openChat(id) {
+  state.activeId = id
+
+  const chat = CHATS.find((c) => c.id === id)
+  if (chat) chat.unread = false
+
+  if (state.view !== 'chats') {
+    state.view = 'chats'
+    paintRail()
+    $('.chat').classList.remove('no-chat')
+  }
+
+  if (state.search) {
+    state.search = ''
+    $('#search').value = ''
+    renderSide()
+  } else {
+    $$('.conv').forEach((el) => el.classList.toggle('active', el.dataset.id === id))
+    const row = $(`.conv[data-id="${id}"]`)
+    const badge = row && row.querySelector('.badge')
+    if (badge) badge.remove()
+  }
+
+  $('#chat-title').textContent = activeChat().name
+  renderMessages()
+
+  const box = $('#msgs')
+  box.scrollTop = box.scrollHeight
+}
+
+/* ===== 浮层 ===== */
+
+function showPopmenu(anchor, items, opts = {}) {
+  const menu = $('#popmenu')
+  menu.innerHTML = items
+    .map((it) => (it.sep
+      ? '<div class="pop-sep"></div>'
+      : `<div class="pop-item ${it.danger ? 'danger' : ''}">${esc(it.label)}</div>`))
+    .join('')
+
+  menu.classList.add('show')
+  menu.style.visibility = 'hidden'
+
+  const r = anchor.getBoundingClientRect()
+  const w = menu.offsetWidth
+  const h = menu.offsetHeight
+  let left = opts.left != null
+    ? opts.left
+    : opts.align === 'right' ? r.right - w : r.left
+  let top = opts.up ? r.top - h - 6 : r.bottom + 6
+
+  left = Math.max(8, Math.min(left, innerWidth - w - 8))
+  top = Math.max(8, Math.min(top, innerHeight - h - 8))
+
+  menu.style.left = `${left}px`
+  menu.style.top = `${top}px`
+  menu.style.visibility = ''
+}
+
+function closePopmenu() {
+  $('#popmenu').classList.remove('show')
 }
 
 let toastTimer = null
@@ -282,209 +465,255 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 1600)
 }
 
-/* ===== 右键菜单 ===== */
+/* ===== 图片查看 ===== */
 
-const MENU = [
-  { label: '下载到本地' },
-  { label: '分享' },
-  { label: '重命名' },
-  { sep: true },
-  { label: '复制到…' },
-  { label: '删除', danger: true },
+function openViewer(el) {
+  const stage = $('#viewer-stage')
+  stage.innerHTML = ''
+
+  const clone = el.cloneNode(true)
+  clone.removeAttribute('data-open')
+  clone.style.zoom = el.classList.contains('thumb') ? 8 : 2.4
+  clone.style.cursor = 'default'
+
+  stage.appendChild(clone)
+  $('#viewer').classList.add('show')
+}
+
+function closeViewer() {
+  $('#viewer').classList.remove('show')
+  $('#viewer-stage').innerHTML = ''
+}
+
+/* ===== 表情 ===== */
+
+const EMOJIS = [
+  '😀', '😄', '😂', '🤣', '😊', '😍', '🥰', '😘',
+  '😎', '🤔', '😅', '😭', '😡', '👍', '👏', '🙏',
+  '💪', '🎉', '🌹', '🍀', '☀️', '🌙', '❤️', '💔',
+  '🔥', '✨', '🎁', '🍚', '☕', '🐶', '🐱', '🫶',
 ]
 
-function openMenu(x, y) {
-  const el = $('#ctxmenu')
-  el.innerHTML = MENU.map(m => m.sep
-    ? `<div class="ctx-sep"></div>`
-    : `<div class="ctx-item ${m.danger ? 'danger' : ''}">${m.label}</div>`
-  ).join('')
-  el.classList.add('show')
+function toggleEmoji(anchor) {
+  const pop = $('#emoji-pop')
+  if (pop.classList.contains('show')) {
+    pop.classList.remove('show')
+    return
+  }
 
-  // 贴边时往回收,别溢出窗口
-  const r = el.getBoundingClientRect()
-  el.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'
-  el.style.top = Math.min(y, innerHeight - r.height - 8) + 'px'
+  if (!pop.dataset.ready) {
+    pop.innerHTML = EMOJIS.map((e) => `<button type="button">${e}</button>`).join('')
+    pop.dataset.ready = '1'
+  }
+
+  pop.classList.add('show')
+  pop.style.visibility = 'hidden'
+
+  const r = anchor.getBoundingClientRect()
+  const w = pop.offsetWidth
+  const h = pop.offsetHeight
+  const left = Math.max(8, Math.min(r.left, innerWidth - w - 8))
+  const top = Math.max(8, r.top - h - 8)
+
+  pop.style.left = `${left}px`
+  pop.style.top = `${top}px`
+  pop.style.visibility = ''
 }
 
-function closeMenu() {
-  $('#ctxmenu').classList.remove('show')
+function insertAtCaret(text) {
+  const input = $('#input')
+  const start = input.selectionStart ?? input.value.length
+  const end = input.selectionEnd ?? start
+
+  input.value = input.value.slice(0, start) + text + input.value.slice(end)
+  const pos = start + text.length
+  input.selectionStart = input.selectionEnd = pos
 }
+
+/* ===== 发送 ===== */
+
+const input = $('#input')
+const sendBtn = $('#btn-send')
+
+function updateSend() {
+  sendBtn.disabled = !input.value.trim()
+}
+
+function sendText() {
+  const text = input.value.trim()
+  if (!text) return
+
+  const chat = activeChat()
+  chat.messages.push({ type: 'text', dir: 'out', text })
+
+  input.value = ''
+  updateSend()
+  renderMessages()
+
+  const box = $('#msgs')
+  box.scrollTop = box.scrollHeight
+}
+
+input.addEventListener('input', updateSend)
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    sendText()
+  }
+})
+
+sendBtn.addEventListener('click', sendText)
 
 /* ===== 事件 ===== */
 
-// 侧边栏
-$('#nav').addEventListener('click', (e) => {
-  const btn = e.target.closest('.nav-item')
-  if (!btn) return
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'))
-  btn.classList.add('active')
-
-  state.view = btn.dataset.view
-  state.path = ''
-  loadCurrent()
+// 左侧导航
+$$('.rail-btn[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => setView(btn.dataset.view))
 })
 
-// 面包屑
-$('#crumbs').addEventListener('click', (e) => {
-  const c = e.target.closest('.crumb')
-  if (c) gotoDepth(Number(c.dataset.depth))
+// 自己的头像 / 笔记入口
+$('#me-btn').addEventListener('click', () => {
+  if (state.view !== 'chats') {
+    state.view = 'chats'
+    state.search = ''
+    $('#search').value = ''
+    paintRail()
+    $('.chat').classList.remove('no-chat')
+    renderSide()
+  }
+  openChat('note')
 })
 
-// 列表:单击选中 / 双击进目录 / 复选框 / 行内更多
-$('#list').addEventListener('click', (e) => {
-  const chk = e.target.closest('.chk')
-  const more = e.target.closest('.row-more')
-  const row = e.target.closest('.row')
-  if (!row) return
-  const i = Number(row.dataset.i)
-
-  if (chk) {
-    state.checked.has(i) ? state.checked.delete(i) : state.checked.add(i)
-    renderList()
+// 中间列表
+$('#side-body').addEventListener('click', (e) => {
+  const conv = e.target.closest('.conv')
+  if (conv) {
+    openChat(conv.dataset.id)
     return
   }
 
-  if (more) {
-    const r = more.getBoundingClientRect()
-    openMenu(r.left - 130, r.bottom + 4)
-    return
-  }
-
-  state.sel = i
-  state.checked.clear()
-  renderList()
-})
-
-$('#list').addEventListener('dblclick', (e) => {
-  const row = e.target.closest('.row')
-  if (!row) return
-  const it = state.items[Number(row.dataset.i)]
-  if (it && it.type === 'folder' && state.view === 'files') {
-    state.path = state.path ? `${state.path}/${it.name}` : it.name
-    loadCurrent()
-  } else if (it) {
-    toast(`打开「${it.name}」——界面演示,暂无功能`)
-  }
-})
-
-$('#list').addEventListener('contextmenu', (e) => {
-  const row = e.target.closest('.row')
-  if (!row) return
-  e.preventDefault()
-  state.sel = Number(row.dataset.i)
-  state.checked.clear()
-  renderList()
-  openMenu(e.clientX, e.clientY)
-})
-
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('#ctxmenu')) closeMenu()
-})
-
-$('#ctxmenu').addEventListener('click', () => {
-  toast('界面演示,暂无功能')
-  closeMenu()
-})
-
-// 全选
-$('#chk-all').addEventListener('click', () => {
-  if (state.checked.size === state.items.length) {
-    state.checked.clear()
-  } else {
-    state.items.forEach((_, i) => state.checked.add(i))
-  }
-  renderList()
-})
-
-// 工具栏
-document.querySelector('.toolbar').addEventListener('click', (e) => {
-  const seg = e.target.closest('.seg-btn')
-  if (seg) {
-    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'))
-    seg.classList.add('active')
-    toast(seg.dataset.mode === 'grid' ? '网格视图还没做' : '列表视图')
-    return
-  }
-
-  const btn = e.target.closest('.btn')
-  if (!btn) return
-  const map = {
-    upload: '上传 —— 界面演示,暂无功能',
-    download: '下载 —— 界面演示,暂无功能',
-    newfolder: '新建文件夹 —— 界面演示,暂无功能',
-    more: '更多操作 —— 界面演示,暂无功能',
-    sort: '排序 —— 界面演示,暂无功能',
-  }
-  toast(map[btn.dataset.act] || '界面演示,暂无功能')
-})
-
-// 传输面板
-$('#tr-toggle').addEventListener('click', (e) => {
-  if (e.target.closest('.btn')) return
-  $('#transfers').classList.toggle('collapsed')
-})
-
-$('#transfers').addEventListener('click', (e) => {
-  const btn = e.target.closest('.btn')
-  if (btn) {
-    toast(btn.dataset.act === 'pause-all' ? '已全部暂停' : '已清除完成的传输')
-    return
-  }
-  const tr = e.target.closest('.tr-btn')
-  if (tr) toast('界面演示,暂无功能')
-})
-
-/* ===== 升级容量弹窗 ===== */
-
-const upgradeModal = $('#upgrade-modal')
-
-function openUpgrade() {
-  upgradeModal.classList.add('show')
-}
-
-function closeUpgrade() {
-  upgradeModal.classList.remove('show')
-}
-
-$('#btn-upgrade').addEventListener('click', openUpgrade)
-$('#up-close').addEventListener('click', closeUpgrade)
-$('#up-cancel').addEventListener('click', closeUpgrade)
-
-// 点遮罩关闭;点弹窗内部不关
-upgradeModal.addEventListener('click', (e) => {
-  if (e.target === upgradeModal) closeUpgrade()
-})
-
-// 选套餐
-$('#plans').addEventListener('click', (e) => {
-  const plan = e.target.closest('.plan')
-  if (!plan) return
-  document.querySelectorAll('.plan').forEach((p) => {
-    const on = p === plan
-    p.classList.toggle('sel', on)
-    p.setAttribute('aria-checked', String(on))
-  })
-})
-
-$('#up-confirm').addEventListener('click', () => {
-  const sel = document.querySelector('.plan.sel')
-  closeUpgrade()
-  toast(sel ? `已选择「${sel.dataset.name}」——界面演示,暂无支付` : '请先选择一个套餐')
+  const row = e.target.closest('.contact, .fav-row, .disc-row')
+  if (row) toast(`「${row.dataset.name}」——界面演示，暂无功能`)
 })
 
 // 搜索
-$('#search').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.value.trim()) {
-    toast(`搜索「${e.target.value.trim()}」——界面演示,暂无功能`)
+$('#search').addEventListener('input', (e) => {
+  state.search = e.target.value
+  renderSide()
+  $('#side-body').scrollTop = 0
+})
+
+// 聊天头部
+$('#btn-chat-info').addEventListener('click', () => toast('聊天信息 —— 界面演示'))
+$('#btn-call').addEventListener('click', () => toast('语音通话 —— 界面演示'))
+$('#btn-chat-more').addEventListener('click', (e) => {
+  e.stopPropagation()
+  showPopmenu(e.currentTarget, [
+    { label: '查找聊天记录' },
+    { label: '消息免打扰' },
+    { label: '清空聊天记录' },
+    { sep: true },
+    { label: '删除聊天' },
+  ], { align: 'right' })
+})
+
+// 输入区工具栏
+$('.comp-tools').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tbtn')
+  if (!btn) return
+
+  if (btn.dataset.tool === 'emoji') {
+    toggleEmoji(btn)
+    return
+  }
+
+  const label = {
+    file: '发送文件 —— 界面演示',
+    folder: '聊天文件 —— 界面演示',
+    shot: '截图 —— 界面演示',
+    voice: '语音消息 —— 界面演示',
+  }[btn.dataset.tool]
+
+  if (label) toast(label)
+})
+
+$('.comp-right [data-tool="call"]').addEventListener('click', () => toast('语音通话 —— 界面演示'))
+
+$('#emoji-pop').addEventListener('click', (e) => {
+  const btn = e.target.closest('button')
+  if (!btn) return
+
+  insertAtCaret(btn.textContent)
+  $('#emoji-pop').classList.remove('show')
+  updateSend()
+  input.focus()
+})
+
+// 菜单 / 加号
+$('#btn-menu').addEventListener('click', (e) => {
+  e.stopPropagation()
+  showPopmenu(e.currentTarget, [
+    { label: '设置' },
+    { label: '切换账号' },
+    { sep: true },
+    { label: '退出登录', danger: true },
+  ], { up: true, left: 65 })
+})
+
+$('#btn-add').addEventListener('click', (e) => {
+  e.stopPropagation()
+  showPopmenu(e.currentTarget, [
+    { label: '发起群聊' },
+    { label: '添加朋友' },
+    { label: '扫一扫' },
+    { label: '收付款' },
+  ], { align: 'right' })
+})
+
+$('#btn-phone').addEventListener('click', () => toast('手机助手 —— 界面演示'))
+
+$('#popmenu').addEventListener('click', (e) => {
+  const item = e.target.closest('.pop-item')
+  if (!item) return
+  closePopmenu()
+  toast('界面演示，暂无功能')
+})
+
+// 图片查看（只在消息区里触发）
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.thumb, .shot')
+  if (el && el.closest('#msgs')) openViewer(el)
+})
+
+$('#viewer').addEventListener('click', (e) => {
+  if (e.target === $('#viewer')) closeViewer()
+})
+
+$('#viewer-close').addEventListener('click', closeViewer)
+
+// 点空白处收起浮层
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#popmenu') && !e.target.closest('#btn-menu')
+    && !e.target.closest('#btn-add') && !e.target.closest('#btn-chat-more')) {
+    closePopmenu()
+  }
+  if (!e.target.closest('#emoji-pop') && !e.target.closest('[data-tool="emoji"]')) {
+    $('#emoji-pop').classList.remove('show')
   }
 })
 
-// ESC 关掉弹窗和右键菜单
+// 下载按钮
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-download]')) toast('开始下载 —— 界面演示')
+})
+
+// ESC
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
-  if (upgradeModal.classList.contains('show')) closeUpgrade()
-  closeMenu()
+  closePopmenu()
+  $('#emoji-pop').classList.remove('show')
+  closeViewer()
 })
 
 /* ===== 窗口控制 ===== */
@@ -494,25 +723,36 @@ $('#btn-min').addEventListener('click', () => {
 })
 
 $('#btn-max').addEventListener('click', () => {
-  if (isElectron) {
-    window.nasAPI.toggleMaximize()
-  } else {
-    toast('窗口控制仅在 Electron 中生效')
-  }
+  isElectron ? window.nasAPI.toggleMaximize() : toast('窗口控制仅在 Electron 中生效')
 })
 
 $('#btn-close').addEventListener('click', () => {
   isElectron ? window.nasAPI.close() : toast('窗口控制仅在 Electron 中生效')
 })
 
+$('#btn-pin').addEventListener('click', async () => {
+  if (!isElectron) {
+    toast('置顶仅在 Electron 中生效')
+    return
+  }
+  const pinned = await window.nasAPI.togglePin()
+  const btn = $('#btn-pin')
+  btn.classList.toggle('pinned', !!pinned)
+  btn.title = pinned ? '取消置顶' : '置顶'
+})
+
 if (isElectron) {
   window.nasAPI.onMaximized((max) => {
-    $('#btn-max').textContent = max ? '❐' : '▢'
-    $('#btn-max').title = max ? '向下还原' : '最大化'
+    const btn = $('#btn-max')
+    btn.innerHTML = `<svg class="ico"><use href="#${max ? 'i-win-restore' : 'i-win-max'}"/></svg>`
+    btn.title = max ? '向下还原' : '最大化'
   })
 }
 
 /* ===== 启动 ===== */
 
-loadCurrent()
-renderTransfers()
+renderSide()
+renderMessages()
+
+// 截图里列表刚好向下滚了 6px，第一行顶部被裁掉一点
+$('#side-body').scrollTop = 6
