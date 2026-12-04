@@ -889,16 +889,30 @@ if (isElectron) {
 
 const photosBody = $('#photos-body')
 const photosStatusEl = $('#photos-status')
+const photosFilterEl = $('#photos-filter-system')
 
 const photosState = {
   loaded: false,
   loading: false,
+  // 索引里的全部图片；images 是过滤后的展示列表
+  allImages: [],
   images: [],
   groups: [],
-  groupIndex: 0,
-  itemIndex: 0,
+  // 是否过滤 AppData / Program Files / Windows 等系统目录
+  systemFilter: false,
+  // 下一个要渲染的分组；折叠的月份会被直接跳过
+  cursorGroup: 0,
+  // 记住用户折叠过的月份，重新读取索引后仍然保持折叠
+  collapsedKeys: new Set(),
   version: '',
 }
+
+try {
+  photosState.systemFilter = localStorage.getItem('photos.systemFilter') === '1'
+} catch {
+  // 读不到偏好就用默认值
+}
+photosFilterEl.checked = photosState.systemFilter
 
 const PHOTO_BATCH = 120
 const THUMB_CONCURRENCY = 6
@@ -950,7 +964,8 @@ function renderPhotosStatus() {
   const time = s.builtAt
     ? new Date(s.builtAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
     : '—'
-  photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 张图片 · 索引更新于 ${esc(time)}`
+  const filterNote = photosState.systemFilter ? ' · 已过滤系统文件夹' : ''
+  photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 张图片${filterNote} · 索引更新于 ${esc(time)}`
 }
 
 function photoCellHTML(r) {
@@ -983,7 +998,14 @@ function buildPhotoGroups(images) {
   for (const r of sorted) {
     const key = monthKey(r.mtime)
     if (!cur || cur.key !== key) {
-      cur = { key, label: monthLabel(key, r.mtime), items: [] }
+      cur = {
+        key,
+        label: monthLabel(key, r.mtime),
+        items: [],
+        rendered: 0,
+        collapsed: photosState.collapsedKeys.has(key),
+        el: null,
+      }
       groups.push(cur)
     }
     cur.items.push(r)
@@ -991,48 +1013,118 @@ function buildPhotoGroups(images) {
   return groups
 }
 
+// 勾选「过滤系统文件夹」后排除的目录（整段匹配，任意盘符 / 用户名都适用）
+const SYSTEM_DIR_SEGMENTS = [
+  '\\appdata\\',
+  '\\program files\\',
+  '\\program files (x86)\\',
+  '\\windows\\',
+  '\\windows.old\\',
+  '\\programdata\\',
+  '\\$recycle.bin\\',
+  '\\system volume information\\',
+  '\\recovery\\',
+]
+
+function isSystemImagePath(path) {
+  const p = `\\${path.toLowerCase()}\\`
+  return SYSTEM_DIR_SEGMENTS.some((seg) => p.includes(seg))
+}
+
+function applyPhotoFilter() {
+  const all = photosState.allImages
+  photosState.images = photosState.systemFilter
+    ? all.filter((r) => !isSystemImagePath(r.path))
+    : all
+  photosState.groups = buildPhotoGroups(photosState.images)
+  renderPhotosGrid()
+  renderPhotosStatus()
+}
+
+function createPhotoSection(g) {
+  photosBody.insertAdjacentHTML('beforeend',
+    `<section class="photo-group${g.collapsed ? ' collapsed' : ''}" data-group="${esc(g.key)}">
+      <button type="button" class="photo-month">
+        ${icon('i-chevron-down', 'ico photo-month-chev')}
+        ${esc(g.label)}<span>${g.items.length} 张</span>
+      </button>
+      <div class="photo-grid"></div>
+    </section>`)
+  g.el = photosBody.lastElementChild
+  return g.el
+}
+
+function appendPhotoCells(g, start, take) {
+  const grid = $('.photo-grid', g.el)
+  const end = start + take
+
+  let html = ''
+  for (let i = start; i < end; i++) html += photoCellHTML(g.items[i])
+  grid.insertAdjacentHTML('beforeend', html)
+
+  // children 是实时的 HTMLCollection，按下标取新追加的格子
+  for (let i = start; i < end; i++) {
+    if (photosObserver) photosObserver.observe(grid.children[i])
+  }
+  g.rendered = end
+}
+
+// 展开时补齐这个月剩余还没渲染的格子，分帧插入避免一次性卡住
+function fillPhotoGroup(g) {
+  if (!g.el) return
+  let start = g.rendered
+  if (start >= g.items.length) return
+
+  const step = () => {
+    if (!g.el.isConnected) return
+    appendPhotoCells(g, start, Math.min(600, g.items.length - start))
+    start = g.rendered
+    if (start < g.items.length) requestAnimationFrame(step)
+  }
+  step()
+}
+
+function togglePhotoGroup(section) {
+  const key = section.dataset.group
+  const g = photosState.groups.find((x) => x.key === key)
+  if (!g) return
+
+  const collapsed = section.classList.toggle('collapsed')
+  g.collapsed = collapsed
+
+  if (collapsed) {
+    photosState.collapsedKeys.add(key)
+    // 收起后页面可能不够高，接着把后面还没渲染的月份补上
+    renderMorePhotos()
+  } else {
+    photosState.collapsedKeys.delete(key)
+    fillPhotoGroup(g)
+  }
+}
+
 function renderMorePhotos(depth = 0) {
   const groups = photosState.groups
 
   let added = 0
-  while (photosState.groupIndex < groups.length && added < PHOTO_BATCH) {
-    const g = groups[photosState.groupIndex]
+  while (photosState.cursorGroup < groups.length && added < PHOTO_BATCH) {
+    const g = groups[photosState.cursorGroup]
+    if (!g.el) createPhotoSection(g)
 
-    // 进入新月份时新建一个分组块
-    let section = photosBody.lastElementChild
-    if (!section || section.dataset.group !== g.key) {
-      photosBody.insertAdjacentHTML('beforeend',
-        `<section class="photo-group" data-group="${esc(g.key)}">
-          <h3 class="photo-month">${esc(g.label)}<span>${g.items.length} 张</span></h3>
-          <div class="photo-grid"></div>
-        </section>`)
-      section = photosBody.lastElementChild
-    }
-    const grid = $('.photo-grid', section)
-
-    const start = photosState.itemIndex
-    const take = Math.min(PHOTO_BATCH - added, g.items.length - start)
-
-    let html = ''
-    for (let i = start; i < start + take; i++) html += photoCellHTML(g.items[i])
-    grid.insertAdjacentHTML('beforeend', html)
-
-    // children 是实时的 HTMLCollection，按下标取新追加的格子
-    for (let i = start; i < start + take; i++) {
-      if (photosObserver) photosObserver.observe(grid.children[i])
+    // 折叠的月份直接跳过，不占渲染批次
+    if (g.collapsed || g.rendered >= g.items.length) {
+      photosState.cursorGroup++
+      continue
     }
 
-    photosState.itemIndex += take
+    const take = Math.min(PHOTO_BATCH - added, g.items.length - g.rendered)
+    appendPhotoCells(g, g.rendered, take)
     added += take
 
-    if (photosState.itemIndex >= g.items.length) {
-      photosState.groupIndex++
-      photosState.itemIndex = 0
-    }
+    if (g.rendered >= g.items.length) photosState.cursorGroup++
   }
 
   // 窗口足够高时首屏可能还没撑出滚动条，继续补一批
-  if (depth < 20 && photosState.groupIndex < groups.length && photosBody.scrollHeight <= photosBody.clientHeight) {
+  if (depth < 20 && photosState.cursorGroup < groups.length && photosBody.scrollHeight <= photosBody.clientHeight) {
     renderMorePhotos(depth + 1)
   }
 }
@@ -1054,15 +1146,14 @@ async function ensurePhotos() {
     const res = await window.nasAPI.photos.list()
     const images = (res && Array.isArray(res.images)) ? res.images : []
 
-    photosState.images = images
-    photosState.groups = buildPhotoGroups(images)
+    photosState.allImages = images
     photosState.loaded = true
     if (res && res.status) {
       fileState.status = res.status
       photosState.version = `${res.status.builtAt}:${res.status.files}`
     }
     thumbCache.clear()
-    renderPhotosGrid()
+    applyPhotoFilter()
   } catch {
     photosState.loaded = false
     photosBody.innerHTML = photosEmpty('读取失败', '无法从本机文件索引读取图片')
@@ -1074,14 +1165,15 @@ async function ensurePhotos() {
 
 function renderPhotosGrid() {
   if (!photosState.groups.length) {
-    photosBody.innerHTML = photosEmpty('这台电脑上还没有图片', '图片库的数据来自本机文件索引')
+    photosBody.innerHTML = photosState.systemFilter && photosState.allImages.length
+      ? photosEmpty('没有可显示的图片', '已过滤系统文件夹，取消勾选可查看全部图片')
+      : photosEmpty('这台电脑上还没有图片', '图片库的数据来自本机文件索引')
     return
   }
 
   photosBody.innerHTML = ''
   photosBody.scrollTop = 0
-  photosState.groupIndex = 0
-  photosState.itemIndex = 0
+  photosState.cursorGroup = 0
 
   if (photosObserver) photosObserver.disconnect()
   photosObserver = new IntersectionObserver((entries) => {
@@ -1162,6 +1254,14 @@ function enterPhotos() {
 let photoClickTimer = null
 
 photosBody.addEventListener('click', (e) => {
+  // 点月份标题：折叠 / 展开这个月
+  const month = e.target.closest('.photo-month')
+  if (month) {
+    const section = month.closest('.photo-group')
+    if (section) togglePhotoGroup(section)
+    return
+  }
+
   const cell = e.target.closest('.photo-cell')
   if (!cell) return
   clearTimeout(photoClickTimer)
@@ -1176,6 +1276,18 @@ photosBody.addEventListener('dblclick', (e) => {
   openPhotoPath(cell.dataset.path)
 })
 
+// 右键：属性（显示图片的实际路径）
+photosBody.addEventListener('contextmenu', (e) => {
+  const cell = e.target.closest('.photo-cell')
+  if (!cell) return
+  e.preventDefault()
+
+  const path = cell.dataset.path
+  showPopmenu(cell, [
+    { label: '属性', action: () => showPhotoProps(path) },
+  ], { left: e.clientX, top: e.clientY })
+})
+
 photosBody.addEventListener('scroll', () => {
   if (photosBody.scrollTop + photosBody.clientHeight > photosBody.scrollHeight - 500) renderMorePhotos()
 })
@@ -1186,6 +1298,17 @@ if (isElectron) {
     toast(started ? '正在重建索引…' : '索引正在重建中')
   })
 }
+
+// 过滤系统文件夹开关（记住选择）
+photosFilterEl.addEventListener('change', () => {
+  photosState.systemFilter = photosFilterEl.checked
+  try {
+    localStorage.setItem('photos.systemFilter', photosState.systemFilter ? '1' : '0')
+  } catch {
+    // 写不了偏好也不影响本次使用
+  }
+  if (photosState.loaded) applyPhotoFilter()
+})
 
 let photoViewSeq = 0
 
@@ -1213,6 +1336,25 @@ function openPhotoPath(path) {
   })
 }
 
+/* ===== 图片属性 ===== */
+
+function showPhotoProps(path) {
+  const i = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
+  $('#prop-name').textContent = i >= 0 ? path.slice(i + 1) : path
+  $('#prop-path').textContent = path
+  $('#prop-dialog').classList.add('show')
+}
+
+function closePhotoProps() {
+  $('#prop-dialog').classList.remove('show')
+}
+
+$('#prop-close').addEventListener('click', closePhotoProps)
+$('#prop-ok').addEventListener('click', closePhotoProps)
+$('#prop-dialog').addEventListener('click', (e) => {
+  if (e.target === $('#prop-dialog')) closePhotoProps()
+})
+
 /* ===== 浮层 ===== */
 
 function showPopmenu(anchor, items, opts = {}) {
@@ -1222,6 +1364,7 @@ function showPopmenu(anchor, items, opts = {}) {
       ? '<div class="pop-sep"></div>'
       : `<div class="pop-item ${it.danger ? 'danger' : ''}">${esc(it.label)}</div>`))
     .join('')
+  menu._actions = items.filter((it) => !it.sep).map((it) => it.action || null)
 
   menu.classList.add('show')
   menu.style.visibility = 'hidden'
@@ -1232,7 +1375,9 @@ function showPopmenu(anchor, items, opts = {}) {
   let left = opts.left != null
     ? opts.left
     : opts.align === 'right' ? r.right - w : r.left
-  let top = opts.up ? r.top - h - 6 : r.bottom + 6
+  let top = opts.top != null
+    ? opts.top
+    : opts.up ? r.top - h - 6 : r.bottom + 6
 
   left = Math.max(8, Math.min(left, innerWidth - w - 8))
   top = Math.max(8, Math.min(top, innerHeight - h - 8))
@@ -1470,8 +1615,14 @@ $('#btn-phone').addEventListener('click', () => toast('手机助手 —— 界�
 $('#popmenu').addEventListener('click', (e) => {
   const item = e.target.closest('.pop-item')
   if (!item) return
+
+  const menu = $('#popmenu')
+  const idx = $$('.pop-item', menu).indexOf(item)
+  const action = menu._actions && menu._actions[idx]
   closePopmenu()
-  toast('界面演示，暂无功能')
+
+  if (action) action()
+  else toast('界面演示，暂无功能')
 })
 
 // 图片查看（只在消息区里触发）
@@ -1508,6 +1659,7 @@ document.addEventListener('keydown', (e) => {
   closePopmenu()
   $('#emoji-pop').classList.remove('show')
   closeViewer()
+  closePhotoProps()
 })
 
 /* ===== 窗口控制 ===== */

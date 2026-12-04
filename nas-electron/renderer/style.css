@@ -958,19 +958,63 @@ svg {
   margin-bottom: 0;
 }
 
+.photos-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #8f8f90;
+  cursor: pointer;
+  user-select: none;
+}
+
+.photos-filter:hover {
+  color: #d2d2d3;
+}
+
+.photos-filter input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--green-bright);
+  cursor: pointer;
+}
+
 .photo-month {
   position: sticky;
   top: 0;
   z-index: 2;
+  width: calc(100% + 28px);
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   margin: 0 -14px 8px;
   padding: 12px 16px 8px;
+  border: 0;
+  text-align: left;
   font-size: 13px;
   font-weight: 500;
   color: #cfcfd0;
   background: var(--chat);
+}
+
+.photo-month:hover {
+  color: #fff;
+}
+
+.photo-month-chev {
+  width: 12px;
+  height: 12px;
+  opacity: .55;
+  transition: transform .15s ease;
+}
+
+.photo-group.collapsed .photo-month-chev {
+  transform: rotate(-90deg);
+}
+
+.photo-group.collapsed .photo-grid {
+  display: none;
 }
 
 .photo-month span {
@@ -1752,6 +1796,107 @@ svg {
 .viewer-close .ico {
   width: 14px;
   height: 14px;
+}
+
+/* ===== 属性弹窗 ===== */
+.dialog {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .45);
+  z-index: 1250;
+}
+
+.dialog.show {
+  display: flex;
+}
+
+.dialog-box {
+  width: 460px;
+  max-width: calc(100vw - 40px);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 10px;
+  background: #2b2b2c;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+
+.dialog-head {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e2e4;
+}
+
+.dialog-x {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9a9a9b;
+}
+
+.dialog-x:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+.dialog-x .ico {
+  width: 12px;
+  height: 12px;
+}
+
+.dialog-body {
+  padding: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.prop-label {
+  font-size: 11px;
+  color: #7c7c7e;
+  margin-bottom: 4px;
+}
+
+.prop-value {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #d8d8d9;
+  word-break: break-all;
+}
+
+.prop-value + .prop-label {
+  margin-top: 14px;
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px 16px;
+}
+
+.dialog-btn {
+  height: 32px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--green-bright);
+  color: #fff;
+  font-size: 12.5px;
+}
+
+.dialog-btn:hover {
+  background: #06ad56;
 }
 
 .toast {
