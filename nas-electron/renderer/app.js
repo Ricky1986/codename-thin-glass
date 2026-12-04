@@ -1034,9 +1034,7 @@ function buildPhotoGroups(images) {
         key,
         label: monthLabel(key, r.mtime),
         items: [],
-        rendered: 0,
         collapsed: photosState.collapsedKeys.has(key),
-        el: null,
       }
       groups.push(cur)
     }
@@ -1111,48 +1109,91 @@ function applyPhotoFilter() {
   renderPhotosStatus()
 }
 
-function createPhotoSection(g) {
-  photosBody.insertAdjacentHTML('beforeend',
-    `<section class="photo-group${g.collapsed ? ' collapsed' : ''}" data-group="${esc(g.key)}">
-      <button type="button" class="photo-month">
-        ${icon('i-chevron-down', 'ico photo-month-chev')}
-        ${esc(g.label)}<span>${g.items.length} 个</span>
-      </button>
-      <div class="photo-grid"></div>
-    </section>`)
-  g.el = photosBody.lastElementChild
-  return g.el
+/* 虚拟列表：每个月按 PHOTO_CHUNK 个媒体切成块，只渲染视口附近的块 */
+
+function photoContentWidth() {
+  return Math.max(240, photosBody.clientWidth - 28)
 }
 
-function appendPhotoCells(g, start, take) {
-  const grid = $('.photo-grid', g.el)
-  const end = start + take
+function estimateChunkHeight(items, width) {
+  let sum = 0
+  let labels = 0
+  for (const r of items) {
+    sum += (arCache.get(r.path) || PHOTO_DEFAULT_AR) * THUMB_H
+    if (r.dayFirst) labels++
+  }
+  const rows = Math.max(1, Math.ceil((sum + items.length * CHUNK_GAP) / (width + CHUNK_GAP)))
+  return rows * THUMB_H + (rows - 1) * CHUNK_GAP + Math.min(labels, rows) * DAY_LABEL_H
+}
+
+function onChunkIntersections(entries) {
+  for (const entry of entries) {
+    const chunk = entry.target._chunk
+    if (!chunk) continue
+    if (entry.isIntersecting) {
+      if (!chunk.group.collapsed) renderChunk(chunk)
+    } else if (chunk.rendered) {
+      pruneChunk(chunk)
+    }
+  }
+}
+
+function onChunkResize(entries) {
+  for (const entry of entries) {
+    const chunk = entry.target._chunk
+    if (!chunk || !chunk.rendered) continue
+
+    const newH = entry.target.offsetHeight
+    const oldH = chunk.height
+    if (Math.abs(newH - oldH) < 1) continue
+
+    chunk.height = newH
+    // 块在视口上方时，高度变化会让下面内容跳动，补偿滚动位置
+    const top = entry.target.getBoundingClientRect().top - photosBody.getBoundingClientRect().top
+    if (top + oldH <= 0) photosBody.scrollTop += newH - oldH
+  }
+}
+
+function renderChunk(chunk) {
+  if (chunk.rendered || chunk.group.collapsed) return
+
+  const el = chunk.el
+  const oldH = el.getBoundingClientRect().height
+  const top = el.getBoundingClientRect().top - photosBody.getBoundingClientRect().top
 
   let html = ''
-  for (let i = start; i < end; i++) html += photoCellHTML(g.items[i])
-  grid.insertAdjacentHTML('beforeend', html)
+  for (const r of chunk.items) html += photoCellHTML(r)
+  el.style.height = ''
+  el.innerHTML = html
 
-  // children 是实时的 HTMLCollection，按下标取新追加的格子（外层是 .photo-item）
-  for (let i = start; i < end; i++) {
-    const cell = grid.children[i] && grid.children[i].querySelector('.photo-cell')
-    if (cell && photosObserver) photosObserver.observe(cell)
+  for (const itemEl of el.children) {
+    const cell = itemEl.querySelector('.photo-cell')
+    if (!cell) continue
+    const ar = arCache.get(cell.dataset.path)
+    if (ar) itemEl.style.setProperty('--ar', ar)
+    if (photosObserver) photosObserver.observe(cell)
   }
-  g.rendered = end
+  chunk.rendered = true
+
+  const newH = el.offsetHeight
+  chunk.height = newH
+  if (newH !== oldH && top + oldH <= 0) photosBody.scrollTop += newH - oldH
 }
 
-// 展开时补齐这个月剩余还没渲染的格子，分帧插入避免一次性卡住
-function fillPhotoGroup(g) {
-  if (!g.el) return
-  let start = g.rendered
-  if (start >= g.items.length) return
+function pruneChunk(chunk) {
+  if (!chunk.rendered) return
 
-  const step = () => {
-    if (!g.el.isConnected) return
-    appendPhotoCells(g, start, Math.min(600, g.items.length - start))
-    start = g.rendered
-    if (start < g.items.length) requestAnimationFrame(step)
+  const el = chunk.el
+  const h = el.offsetHeight
+  for (const itemEl of el.children) {
+    const cell = itemEl.querySelector('.photo-cell')
+    if (cell && photosObserver) photosObserver.unobserve(cell)
   }
-  step()
+
+  chunk.rendered = false
+  chunk.height = h
+  el.innerHTML = ''
+  el.style.height = `${h}px`
 }
 
 function togglePhotoGroup(section) {
@@ -1160,43 +1201,16 @@ function togglePhotoGroup(section) {
   const g = photosState.groups.find((x) => x.key === key)
   if (!g) return
 
-  const collapsed = section.classList.toggle('collapsed')
-  g.collapsed = collapsed
-
-  if (collapsed) {
-    photosState.collapsedKeys.add(key)
-    // 收起后页面可能不够高，接着把后面还没渲染的月份补上
-    renderMorePhotos()
-  } else {
+  if (g.collapsed) {
+    section.classList.remove('collapsed')
+    g.collapsed = false
     photosState.collapsedKeys.delete(key)
-    fillPhotoGroup(g)
-  }
-}
-
-function renderMorePhotos(depth = 0) {
-  const groups = photosState.groups
-
-  let added = 0
-  while (photosState.cursorGroup < groups.length && added < PHOTO_BATCH) {
-    const g = groups[photosState.cursorGroup]
-    if (!g.el) createPhotoSection(g)
-
-    // 折叠的月份直接跳过，不占渲染批次
-    if (g.collapsed || g.rendered >= g.items.length) {
-      photosState.cursorGroup++
-      continue
-    }
-
-    const take = Math.min(PHOTO_BATCH - added, g.items.length - g.rendered)
-    appendPhotoCells(g, g.rendered, take)
-    added += take
-
-    if (g.rendered >= g.items.length) photosState.cursorGroup++
-  }
-
-  // 窗口足够高时首屏可能还没撑出滚动条，继续补一批
-  if (depth < 20 && photosState.cursorGroup < groups.length && photosBody.scrollHeight <= photosBody.clientHeight) {
-    renderMorePhotos(depth + 1)
+  } else {
+    // 先量高度再隐藏，保留折叠后的滚动高度
+    for (const chunk of g.chunks) pruneChunk(chunk)
+    section.classList.add('collapsed')
+    g.collapsed = true
+    photosState.collapsedKeys.add(key)
   }
 }
 
@@ -1246,7 +1260,7 @@ function renderPhotosGrid() {
 
   photosBody.innerHTML = ''
   photosBody.scrollTop = 0
-  photosState.cursorGroup = 0
+  photosState.chunks = []
 
   if (photosObserver) photosObserver.disconnect()
   photosObserver = new IntersectionObserver((entries) => {
@@ -1257,7 +1271,61 @@ function renderPhotosGrid() {
     }
   }, { root: photosBody, rootMargin: '300px 0px' })
 
-  renderMorePhotos()
+  if (chunkObserver) chunkObserver.disconnect()
+  if (chunkResizeObserver) chunkResizeObserver.disconnect()
+  chunkObserver = new IntersectionObserver(onChunkIntersections, { root: photosBody, rootMargin: '200% 0px' })
+  chunkResizeObserver = new ResizeObserver(onChunkResize)
+
+  const width = photoContentWidth()
+
+  let html = ''
+  for (const g of photosState.groups) {
+    g.chunks = []
+    html += `<section class="photo-group${g.collapsed ? ' collapsed' : ''}" data-group="${esc(g.key)}">
+      <button type="button" class="photo-month">
+        ${icon('i-chevron-down', 'ico photo-month-chev')}
+        ${esc(g.label)}<span>${g.items.length} 个</span>
+      </button>`
+
+    for (let i = 0; i < g.items.length; i += PHOTO_CHUNK) {
+      const chunk = {
+        group: g,
+        items: g.items.slice(i, i + PHOTO_CHUNK),
+        el: null,
+        rendered: false,
+        height: 0,
+      }
+      g.chunks.push(chunk)
+      photosState.chunks.push(chunk)
+      html += '<div class="photo-grid"></div>'
+    }
+
+    html += '</section>'
+  }
+  photosBody.innerHTML = html
+
+  const grids = $$('.photo-grid', photosBody)
+  let gi = 0
+  for (const chunk of photosState.chunks) {
+    const el = grids[gi++]
+    el._chunk = chunk
+    chunk.el = el
+
+    const h = estimateChunkHeight(chunk.items, width)
+    chunk.height = h
+    el.style.height = `${h}px`
+
+    chunkObserver.observe(el)
+    chunkResizeObserver.observe(el)
+  }
+
+  // 首屏先同步渲染几个块，避免白等一帧
+  let initial = 0
+  for (const chunk of photosState.chunks) {
+    if (chunk.group.collapsed) continue
+    renderChunk(chunk)
+    if (++initial >= 3) break
+  }
 }
 
 function queueThumb(cell) {
@@ -1306,7 +1374,10 @@ function applyThumb(cell, data) {
     img.onload = () => {
       const w = img.naturalWidth
       const h = img.naturalHeight
-      if (w && h && item) item.style.setProperty('--ar', (w / h).toFixed(4))
+      if (!w || !h) return
+      const ar = w / h
+      arCache.set(cell.dataset.path, ar)
+      if (item) item.style.setProperty('--ar', ar.toFixed(4))
     }
     img.src = data
   } else {
@@ -1363,10 +1434,6 @@ photosBody.addEventListener('contextmenu', (e) => {
   showPopmenu(cell, [
     { label: '属性', action: () => showPhotoProps(path) },
   ], { left: e.clientX, top: e.clientY })
-})
-
-photosBody.addEventListener('scroll', () => {
-  if (photosBody.scrollTop + photosBody.clientHeight > photosBody.scrollHeight - 500) renderMorePhotos()
 })
 
 if (isElectron) {

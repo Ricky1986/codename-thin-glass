@@ -976,8 +976,41 @@ svg {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--green-bright);
+  flex: none;
+  position: relative;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid #6a6a6c;
+  border-radius: 3px;
+  background: transparent;
   cursor: pointer;
+}
+
+.photos-filter input:checked {
+  border-color: var(--green-bright);
+  background: var(--green-bright);
+}
+
+.photos-filter input:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+/* 置灰时灰底 + 深色勾 */
+.photos-filter input:checked:disabled {
+  border-color: #6b6b6d;
+  background: #6b6b6d;
+}
+
+.photos-filter input:checked:disabled::after {
+  border-color: #262627;
 }
 
 .photos-filter:has(input:disabled) {
@@ -1037,6 +1070,11 @@ svg {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* 虚拟列表按块拆分，块之间保持和行一样的间距 */
+.photo-grid + .photo-grid {
+  margin-top: 6px;
 }
 
 .photo-item {
