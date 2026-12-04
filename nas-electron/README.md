@@ -32,7 +32,9 @@ npm start
 nas-electron/
 ├─ main.js              # 主进程：无边框窗口 + 窗口控制 / 置顶 / 文件搜索 IPC
 ├─ preload.js           # 暴露最小化/最大化/关闭/置顶/文件搜索
-├─ file-index.js        # 本机文件索引：遍历磁盘、缓存、即时搜索
+├─ file-index.js        # 文件搜索的 Electron 侧包装（和 worker 收发消息）
+├─ file-index-worker.js # 索引 / 搜索所在的 worker 线程
+├─ file-index-core.js   # 遍历磁盘、建索引、匹配算法
 ├─ renderer/
 │  ├─ index.html        # 三栏结构 + SVG 图标精灵
 │  ├─ style.css         # 全部样式
@@ -72,10 +74,11 @@ nas-electron/
 - 带路径分隔符时匹配完整路径，例如 `项目\src`（`/` 也认）
 - `↑` / `↓` 选择，`Enter` 或双击打开；行尾按钮在资源管理器中定位
 
-索引在主进程后台遍历所有磁盘（跳过 `$Recycle.Bin`、`System Volume Information`
-等系统目录和符号链接），结果缓存在用户数据目录的 `file-index.bin`，
-24 小时内启动直接复用；右上角 ↻ 可随时重建。首次建立索引需要一点时间，
-期间已经索引到的文件就能搜到。
+索引在主进程之外的 worker 线程里后台遍历所有磁盘（跳过 `$Recycle.Bin`、
+`System Volume Information` 等系统目录和符号链接），建索引时顺手存一份小写文件名，
+输入时直接 `includes`，不做防抖；结果先显示，大小 / 修改时间随后异步补齐。
+索引缓存在用户数据目录的 `file-index.bin`，24 小时内启动直接复用；右上角 ↻ 可随时重建。
+首次建立索引需要一点时间，期间已经索引到的文件就能搜到。
 
 ## 素材说明
 

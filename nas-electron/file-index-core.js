@@ -1,0 +1,365 @@
+/* ============================================================
+   本机文件索引的核心逻辑（运行在 worker 线程里）
+   - 后台并发 readdir 遍历所有磁盘
+   - 建索引时顺手存一份小写文件名，查询时只做 includes，避免每次切片 + 正则
+   - 索引结果缓存到 userData，24 小时内启动可直接用
+   - 支持通配符 * ?、空格分隔多关键词、路径搜索
+   ============================================================ */
+
+const fs = require('fs')
+const fsp = require('fs/promises')
+const path = require('path')
+const v8 = require('v8')
+
+const CONCURRENCY = 8
+const MAX_MATCHES = 3000
+const RESULT_LIMIT = 200
+const CACHE_TTL = 24 * 60 * 60 * 1000
+const CACHE_VERSION = 2
+
+// 这些系统目录体积大且基本不会去搜，跳过以免拖慢首次建索引
+const SKIP_DIRS = new Set([
+  'System Volume Information',
+  '$Recycle.Bin',
+  '$WinREAgent',
+  'Recovery',
+  'Config.Msi',
+  '$SysReset',
+  '$Extend',
+  'Windows.old',
+])
+
+const SKIP_FILES = new Set([
+  'pagefile.sys',
+  'hiberfil.sys',
+  'swapfile.sys',
+  'DumpStack.log.tmp',
+])
+
+function listDrives() {
+  if (process.platform !== 'win32') return ['/']
+
+  const drives = []
+  for (let c = 65; c <= 90; c++) {
+    const root = `${String.fromCharCode(c)}:\\`
+    try {
+      if (fs.statSync(root).isDirectory()) drives.push(root)
+    } catch {
+      // 盘符不存在 / 光驱无盘
+    }
+  }
+  return drives
+}
+
+function baseName(p) {
+  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
+  return i >= 0 ? p.slice(i + 1) : p
+}
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// 把用户输入拆成若干匹配器：
+// - 普通词：小写字符串，查询时用 includes
+// - 含通配符的词：大小写不敏感正则
+function buildQuery(raw) {
+  const trimmed = String(raw || '').trim()
+  if (!trimmed) return null
+
+  const pathMode = /[\\/]/.test(trimmed)
+  // Windows 路径用反斜杠，允许用户直接输入 / 分隔
+  const normalized = process.platform === 'win32' ? trimmed.replace(/\//g, '\\') : trimmed
+  const parts = normalized.split(/\s+/).filter(Boolean)
+  const terms = []
+  const pathRegs = []
+
+  for (const part of parts) {
+    const src = escapeRe(part).replace(/\\\*/g, '.*').replace(/\\\?/g, '.')
+    try {
+      if (/[*?]/.test(part)) {
+        terms.push({ re: new RegExp(src, 'i') })
+      } else {
+        terms.push({ text: part.toLowerCase() })
+      }
+      pathRegs.push(new RegExp(src, 'i'))
+    } catch {
+      // 无效表达式直接忽略
+    }
+  }
+  if (!terms.length) return null
+
+  return { terms, pathRegs, pathMode, first: parts[0].toLowerCase() }
+}
+
+// 文件名匹配：预先存好的小写名字，普通词走原生 includes
+function matchesName(lower, terms) {
+  for (let i = 0; i < terms.length; i++) {
+    const t = terms[i]
+    if (t.text != null) {
+      if (!lower.includes(t.text)) return false
+    } else {
+      t.re.lastIndex = 0
+      if (!t.re.test(lower)) return false
+    }
+  }
+  return true
+}
+
+function matchesPath(p, regs) {
+  for (const re of regs) {
+    re.lastIndex = 0
+    if (!re.test(p)) return false
+  }
+  return true
+}
+
+function createFileIndex({ cacheDir, onProgress, roots } = {}) {
+  const state = {
+    files: [],
+    fileNames: [],
+    dirs: [],
+    dirNames: [],
+    drives: [],
+    scanning: false,
+    scanned: 0,
+    builtAt: 0,
+  }
+
+  const cacheFile = cacheDir ? path.join(cacheDir, 'file-index.bin') : null
+  let busy = false
+  let lastEmit = 0
+
+  function currentDrives() {
+    return Array.isArray(roots) && roots.length ? roots.slice() : listDrives()
+  }
+
+  function status() {
+    return {
+      scanning: state.scanning,
+      scanned: state.scanned,
+      files: state.files.length,
+      dirs: state.dirs.length,
+      drives: state.drives,
+      builtAt: state.builtAt,
+    }
+  }
+
+  function emit(force = false) {
+    if (!onProgress) return
+    const now = Date.now()
+    if (!force && now - lastEmit < 250) return
+    lastEmit = now
+    onProgress(status())
+  }
+
+  function scan(files, fileNames, dirs, dirNames) {
+    const stack = state.drives.slice()
+    let active = 0
+    let scanned = 0
+    let done = false
+
+    return new Promise((resolve) => {
+      const pump = () => {
+        if (done) return
+
+        while (active < CONCURRENCY && stack.length) {
+          const dir = stack.pop()
+          active++
+
+          fsp.readdir(dir, { withFileTypes: true })
+            .then((entries) => {
+              for (const ent of entries) {
+                // 跳过符号链接 / junction，避免目录环
+                if (ent.isSymbolicLink()) continue
+
+                const lowerName = ent.name.toLowerCase()
+
+                if (ent.isDirectory()) {
+                  if (SKIP_DIRS.has(ent.name)) continue
+                  const full = path.join(dir, ent.name)
+                  dirs.push(full)
+                  dirNames.push(lowerName)
+                  stack.push(full)
+                } else if (ent.isFile()) {
+                  if (SKIP_FILES.has(ent.name)) continue
+                  files.push(path.join(dir, ent.name))
+                  fileNames.push(lowerName)
+                } else {
+                  continue
+                }
+
+                scanned++
+              }
+              state.scanned = scanned
+              emit()
+            })
+            .catch(() => {
+              // 权限不足 / 目录已被删除，忽略
+            })
+            .then(() => {
+              active--
+              pump()
+            })
+        }
+
+        if (!active && !stack.length) {
+          done = true
+          resolve(scanned)
+        }
+      }
+
+      pump()
+    })
+  }
+
+  async function loadCache() {
+    if (!cacheFile) return
+    try {
+      const buf = await fsp.readFile(cacheFile)
+      const data = v8.deserialize(buf)
+      if (!data || data.v !== CACHE_VERSION) return
+      if (!Array.isArray(data.files) || !Array.isArray(data.fileNames)) return
+      if (!Array.isArray(data.dirs) || !Array.isArray(data.dirNames)) return
+      if (data.fileNames.length !== data.files.length) return
+      if (data.dirNames.length !== data.dirs.length) return
+
+      state.files = data.files
+      state.fileNames = data.fileNames
+      state.dirs = data.dirs
+      state.dirNames = data.dirNames
+      state.builtAt = data.builtAt || 0
+      state.scanned = data.files.length + data.dirs.length
+    } catch {
+      // 没有缓存 / 缓存损坏
+    }
+  }
+
+  async function saveCache(files, fileNames, dirs, dirNames) {
+    if (!cacheFile) return
+    try {
+      const buf = v8.serialize({
+        v: CACHE_VERSION,
+        files,
+        fileNames,
+        dirs,
+        dirNames,
+        builtAt: Date.now(),
+      })
+      await fsp.writeFile(cacheFile, buf)
+    } catch {
+      // 写缓存失败不影响搜索
+    }
+  }
+
+  function rebuild() {
+    if (busy) return false
+    busy = true
+
+    const files = []
+    const fileNames = []
+    const dirs = []
+    const dirNames = []
+
+    state.files = files
+    state.fileNames = fileNames
+    state.dirs = dirs
+    state.dirNames = dirNames
+    state.scanned = 0
+    state.builtAt = 0
+    state.scanning = true
+    state.drives = currentDrives()
+    emit(true)
+
+    scan(files, fileNames, dirs, dirNames).then((scanned) => {
+      state.scanned = scanned
+      state.builtAt = Date.now()
+      state.scanning = false
+      busy = false
+      emit(true)
+      saveCache(files, fileNames, dirs, dirNames)
+    })
+
+    return true
+  }
+
+  function searchRows(q) {
+    const out = []
+    const terms = q.terms
+    const first = q.first
+
+    const pushMatch = (p, lower, isDir) => {
+      const name = baseName(p)
+      const rank = lower === first ? 0 : lower.startsWith(first) ? 1 : 2
+      out.push({ path: p, name, isDir, rank, len: name.length })
+    }
+
+    // 单个普通词是最常见的情况，直接内联 includes，避免每条都过一遍匹配函数
+    const single = terms.length === 1 ? terms[0] : null
+    const needle = single && single.text != null ? single.text : null
+    const singleRe = single && single.text == null ? single.re : null
+
+    function scanNames(paths, names, isDir) {
+      for (let i = 0; i < paths.length; i++) {
+        if (out.length >= MAX_MATCHES) break
+
+        const lower = names[i]
+        if (needle !== null) {
+          if (!lower.includes(needle)) continue
+        } else if (singleRe) {
+          singleRe.lastIndex = 0
+          if (!singleRe.test(lower)) continue
+        } else if (!matchesName(lower, terms)) {
+          continue
+        }
+
+        pushMatch(paths[i], lower, isDir)
+      }
+    }
+
+    if (q.pathMode) {
+      for (const p of state.files) {
+        if (out.length >= MAX_MATCHES) break
+        if (!matchesPath(p, q.pathRegs)) continue
+        pushMatch(p, baseName(p).toLowerCase(), false)
+      }
+      for (const p of state.dirs) {
+        if (out.length >= MAX_MATCHES) break
+        if (!matchesPath(p, q.pathRegs)) continue
+        pushMatch(p, baseName(p).toLowerCase(), true)
+      }
+    } else {
+      scanNames(state.files, state.fileNames, false)
+      scanNames(state.dirs, state.dirNames, true)
+    }
+
+    out.sort((a, b) => a.rank - b.rank || a.len - b.len || a.path.localeCompare(b.path))
+    return out.slice(0, RESULT_LIMIT)
+  }
+
+  function search(raw) {
+    if (!String(raw || '').trim()) return { results: [], status: status() }
+
+    const q = buildQuery(raw)
+    if (!q) return { results: [], status: status() }
+
+    const rows = searchRows(q)
+    return {
+      results: rows.map((r) => ({ name: r.name, path: r.path, isDir: r.isDir })),
+      status: status(),
+    }
+  }
+
+  async function init() {
+    await loadCache()
+    state.drives = currentDrives()
+    emit(true)
+
+    const stale = !state.files.length || Date.now() - state.builtAt > CACHE_TTL
+    if (stale) rebuild()
+  }
+
+  return { init, rebuild, search, status }
+}
+
+module.exports = { createFileIndex, listDrives }

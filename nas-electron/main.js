@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const path = require('path')
+const fsp = require('fs/promises')
 const { createFileIndex } = require('./file-index')
 
 /** @type {BrowserWindow|null} */
@@ -71,6 +72,22 @@ ipcMain.handle('files:search', async (_e, query) => {
 
 ipcMain.handle('files:reindex', () => (fileIndex ? fileIndex.rebuild() : false))
 
+// 搜索结果先返回，大小 / 修改时间由渲染进程再单独查询，避免阻塞结果
+ipcMain.handle('files:stat', async (_e, targets) => {
+  if (!Array.isArray(targets)) return []
+
+  const list = targets.slice(0, 500)
+  return Promise.all(list.map(async (target) => {
+    if (typeof target !== 'string' || !target) return { size: null, mtime: null }
+    try {
+      const st = await fsp.stat(target)
+      return { size: st.size, mtime: st.mtimeMs }
+    } catch {
+      return { size: null, mtime: null }
+    }
+  }))
+})
+
 ipcMain.handle('files:open', (_e, target) => {
   if (typeof target !== 'string' || !target) return '无效路径'
   return shell.openPath(target)
@@ -89,7 +106,7 @@ app.whenReady().then(() => {
     cacheDir: app.getPath('userData'),
     onProgress: sendFileProgress,
   })
-  fileIndex.init()
+  fileIndex.init().catch(() => {})
 
   // macOS:点 dock 图标且没有窗口时重建
   app.on('activate', () => {

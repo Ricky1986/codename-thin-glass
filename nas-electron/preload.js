@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('nasAPI', {
   onMaximized: (cb) => ipcRenderer.on('window:maximized', (_e, v) => cb(v)),
   files: {
     search: (query) => ipcRenderer.invoke('files:search', query),
+    stat: (targets) => ipcRenderer.invoke('files:stat', targets),
     status: () => ipcRenderer.invoke('files:status'),
     reindex: () => ipcRenderer.invoke('files:reindex'),
     open: (target) => ipcRenderer.invoke('files:open', target),

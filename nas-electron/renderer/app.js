@@ -579,36 +579,81 @@ function renderFilesStatus() {
   filesStatusEl.innerHTML = `已索引 <b>${fmt(s.files)}</b> 个文件、<b>${fmt(s.dirs)}</b> 个文件夹 · ${esc(time)}`
 }
 
-let filesTimer = null
+let searchBusy = false
+let searchPending = null
 
+// 不设防抖：立刻搜；如果上一次还没回来，只记住最新的一次，回来后再补发
 function scheduleFileSearch() {
-  clearTimeout(filesTimer)
-  filesTimer = setTimeout(runFileSearch, 140)
+  requestFileSearch(fileState.query)
 }
 
-async function runFileSearch() {
+async function requestFileSearch(q) {
   if (!isElectron) return
 
-  const q = fileState.query
-  const seq = ++fileState.seq
+  if (searchBusy) {
+    searchPending = q
+    return
+  }
+
+  searchBusy = true
   fileState.searching = true
+  const seq = ++fileState.seq
 
   try {
     const res = await window.nasAPI.files.search(q)
-    if (seq !== fileState.seq) return
-
-    fileState.results = q.trim() ? (res.results || []) : []
-    if (fileState.selected >= fileState.results.length) fileState.selected = -1
-    if (res.status) fileState.status = res.status
+    if (seq === fileState.seq && q === fileState.query) {
+      fileState.results = q.trim() ? (res.results || []) : []
+      if (fileState.selected >= fileState.results.length) fileState.selected = -1
+      if (res.status) fileState.status = res.status
+      fileState.searching = false
+      renderFilesBody()
+      renderFilesStatus()
+      loadFileStats(seq, q)
+    }
   } catch {
-    if (seq !== fileState.seq) return
-    fileState.results = []
+    if (seq === fileState.seq && q === fileState.query) {
+      fileState.results = []
+      fileState.searching = false
+      renderFilesBody()
+    }
   }
 
-  if (seq !== fileState.seq) return
-  fileState.searching = false
-  renderFilesBody()
-  renderFilesStatus()
+  searchBusy = false
+
+  if (searchPending !== null) {
+    const next = searchPending
+    searchPending = null
+    if (next !== q) requestFileSearch(next)
+  }
+}
+
+// 结果先显示，大小 / 修改时间异步补上（只改单元格，不重建列表，保住滚动位置）
+async function loadFileStats(seq, q) {
+  const paths = fileState.results.map((r) => r.path)
+  if (!paths.length) return
+
+  try {
+    const stats = await window.nasAPI.files.stat(paths)
+    if (seq !== fileState.seq || q !== fileState.query) return
+    if (!Array.isArray(stats)) return
+
+    const rows = $$('.frow', filesBody)
+    for (let i = 0; i < stats.length; i++) {
+      const r = fileState.results[i]
+      const row = rows[i]
+      if (!r || !row) continue
+
+      r.size = stats[i].size
+      r.mtime = stats[i].mtime
+
+      const sizeEl = $('.frow-size', row)
+      const dateEl = $('.frow-date', row)
+      if (sizeEl && !r.isDir) sizeEl.textContent = fmtSize(r.size)
+      if (dateEl) dateEl.textContent = fmtTime(r.mtime)
+    }
+  } catch {
+    // 拿不到大小 / 时间就不显示
+  }
 }
 
 function selectFileRow(i) {
@@ -644,6 +689,7 @@ function clearFileSearch() {
   fileState.selected = -1
   fileState.searching = false
   fileState.seq++
+  searchPending = null
   $('#files-clear').hidden = true
   renderFilesBody()
   filesQ.focus()
@@ -658,7 +704,9 @@ filesQ.addEventListener('input', () => {
     fileState.results = []
     fileState.searching = false
     fileState.seq++
+    searchPending = null
     renderFilesBody()
+    return
   } else if (!fileState.results.length) {
     fileState.searching = true
     renderFilesBody()
@@ -679,7 +727,7 @@ filesQ.addEventListener('keydown', (e) => {
     if (fileState.selected >= 0) {
       openFilePath(fileState.results[fileState.selected].path)
     } else {
-      runFileSearch()
+      scheduleFileSearch()
     }
   }
 })
