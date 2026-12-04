@@ -1,0 +1,247 @@
+/* ============================================================
+   设置 —— 独立窗口
+   ============================================================ */
+
+:root {
+  --text: #e2e2e4;
+  --dim: #858587;
+  --mute: #6e6e70;
+
+  --green-bright: #07c160;
+
+  --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: #2b2b2c;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button:focus {
+  outline: none;
+}
+
+/* 默认描边图标；实心图形在 symbol 内单独写 fill */
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.ico {
+  display: block;
+}
+
+/* 无边框窗口的拖动区 */
+.settings-drag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  -webkit-app-region: drag;
+}
+
+.settings-shell {
+  height: 100%;
+  display: flex;
+}
+
+/* 左侧导航 */
+.settings-nav {
+  flex: none;
+  width: 180px;
+  padding: 46px 0 12px;
+}
+
+.settings-nav-item {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: #c8c8ca;
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.settings-nav-item .ico {
+  width: 16px;
+  height: 16px;
+  color: #9a9a9b;
+}
+
+.settings-nav-item:hover {
+  background: rgba(255, 255, 255, .06);
+}
+
+.settings-nav-item.active {
+  background: var(--green-bright);
+  color: #fff;
+}
+
+.settings-nav-item.active .ico {
+  color: #fff;
+}
+
+/* 右侧内容 */
+.settings-pane {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 46px 40px 26px;
+}
+
+.settings-title {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9a9a9b;
+  -webkit-app-region: no-drag;
+}
+
+.settings-x:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+.settings-x .ico {
+  width: 12px;
+  height: 12px;
+}
+
+.settings-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-page[hidden] {
+  display: none;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.settings-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-row-main b {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-row-main span {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.settings-chip {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .07);
+  color: #d8d8d9;
+  font-size: 12px;
+}
+
+.settings-chip:hover {
+  background: rgba(255, 255, 255, .13);
+}
+
+.settings-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 8px);
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 7px;
+  background: rgba(45, 45, 47, .96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 10;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

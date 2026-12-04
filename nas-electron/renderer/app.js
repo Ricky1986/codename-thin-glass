@@ -1520,33 +1520,14 @@ $('#prop-dialog').addEventListener('click', (e) => {
 
 /* ===== 设置 ===== */
 
-function paintSettings(pane) {
-  $$('.settings-nav-item').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane))
-  $$('.settings-page').forEach((p) => { p.hidden = p.dataset.pane !== pane })
-}
-
+// 设置是独立窗口：Electron 里由主进程开新窗口，浏览器预览用弹出窗口模拟
 function openSettings() {
-  paintSettings('about')
-  $('#settings-dialog').classList.add('show')
+  if (isElectron) {
+    window.nasAPI.openSettings()
+    return
+  }
+  window.open('settings.html', 'settings', 'width=780,height=580')
 }
-
-function closeSettings() {
-  $('#settings-dialog').classList.remove('show')
-}
-
-// 浏览器里直接打开时没有 nasAPI，版本号退回占位符
-const appVersions = (window.nasAPI && window.nasAPI.versions) || {}
-$('#settings-electron').textContent = appVersions.electron || '—'
-$('#settings-chromium').textContent = appVersions.chromium || '—'
-
-$('#settings-close').addEventListener('click', closeSettings)
-$('#settings-dialog').addEventListener('click', (e) => {
-  if (e.target === $('#settings-dialog')) closeSettings()
-  else if (e.target.closest('[data-demo]')) toast('界面演示，暂无功能')
-})
-$$('.settings-nav-item').forEach((b) => {
-  b.addEventListener('click', () => paintSettings(b.dataset.pane))
-})
 
 /* ===== 浮层 ===== */
 
@@ -1853,7 +1834,6 @@ document.addEventListener('keydown', (e) => {
   $('#emoji-pop').classList.remove('show')
   closeViewer()
   closePhotoProps()
-  closeSettings()
 })
 
 /* ===== 窗口控制 ===== */

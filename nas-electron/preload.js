@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('nasAPI', {
   close: () => ipcRenderer.send('window:close'),
   togglePin: () => ipcRenderer.invoke('window:toggle-pin'),
   onMaximized: (cb) => ipcRenderer.on('window:maximized', (_e, v) => cb(v)),
+  openSettings: () => ipcRenderer.invoke('settings:open'),
+  closeSettings: () => ipcRenderer.send('settings:close'),
   files: {
     search: (query) => ipcRenderer.invoke('files:search', query),
     stat: (targets) => ipcRenderer.invoke('files:stat', targets),

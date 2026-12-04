@@ -30,8 +30,8 @@ npm start
 
 ```
 nas-electron/
-├─ main.js              # 主进程：无边框窗口 + 窗口控制 / 置顶 / 文件搜索 IPC
-├─ preload.js           # 暴露最小化/最大化/关闭/置顶/文件搜索
+├─ main.js              # 主进程：无边框窗口 + 窗口控制 / 置顶 / 设置窗口 / 文件搜索 IPC
+├─ preload.js           # 暴露最小化/最大化/关闭/置顶/设置窗口/版本号/文件搜索
 ├─ file-index.js        # 文件搜索的 Electron 侧包装（和 worker 收发消息）
 ├─ file-index-worker.js # 索引 / 搜索所在的 worker 线程
 ├─ file-index-core.js   # 遍历磁盘、建索引、匹配算法
@@ -39,6 +39,9 @@ nas-electron/
 │  ├─ index.html        # 三栏结构 + SVG 图标精灵
 │  ├─ style.css         # 全部样式
 │  ├─ app.js            # 假数据 + 交互
+│  ├─ settings.html     # 设置窗口（独立窗口）
+│  ├─ settings.css      # 设置窗口样式
+│  ├─ settings.js       # 设置窗口交互
 │  └─ assets/           # 离线生成的花丛 / 肖像位图（缩略图与消息卡片用）
 └─ package.json
 ```
@@ -53,6 +56,7 @@ nas-electron/
 - **消息类型** —— 文本气泡、多图消息、网站截图卡片、文件卡片、微信支付凭证
 - **输入区** —— 回车发送、Shift + 回车换行、表情面板、发送按钮随输入启用
 - **浮层** —— 设置菜单、发起群聊菜单、聊天更多菜单、图片查看器、Toast
+- **设置窗口** —— 独立于主窗口，账号与存储 / 通用 / 关于，含 Electron / Chromium 版本号
 
 ### 视图说明
 

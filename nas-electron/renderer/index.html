@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-  <title>微信</title>
+  <title>可类云桌面版</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -38,21 +38,6 @@
     </symbol>
     <symbol id="i-menu" viewBox="0 0 24 24">
       <path d="M4 7.5h16M4 12h16M4 16.5h16" stroke-width="1.8" />
-    </symbol>
-
-    <!-- 设置 -->
-    <symbol id="i-user" viewBox="0 0 24 24">
-      <circle cx="12" cy="8.1" r="3.5" />
-      <path d="M5.1 20c.4-3.9 3.1-6.1 6.9-6.1s6.5 2.2 6.9 6.1" />
-    </symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="3.1" />
-      <path d="M12 3.3v2.5M12 18.2v2.5M20.7 12h-2.5M5.8 12H3.3M18.1 5.9l-1.8 1.8M7.7 16.3l-1.8 1.8M18.1 18.1l-1.8-1.8M7.7 7.7 5.9 5.9" />
-    </symbol>
-    <symbol id="i-info" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="8.6" />
-      <path d="M12 11.1v5.3" />
-      <circle cx="12" cy="8" r=".95" fill="currentColor" stroke="none" />
     </symbol>
 
     <!-- 通用 -->
@@ -426,60 +411,6 @@
       <svg class="ico"><use href="#i-win-close" /></svg>
     </button>
     <div class="viewer-stage" id="viewer-stage"></div>
-  </div>
-
-  <!-- ===== 设置 ===== -->
-  <div class="dialog" id="settings-dialog">
-    <div class="dialog-box settings-box">
-      <aside class="settings-nav">
-        <button class="settings-nav-item" data-pane="account">
-          <svg class="ico"><use href="#i-user" /></svg><span>账号与存储</span>
-        </button>
-        <button class="settings-nav-item" data-pane="general">
-          <svg class="ico"><use href="#i-settings" /></svg><span>通用</span>
-        </button>
-        <button class="settings-nav-item active" data-pane="about">
-          <svg class="ico"><use href="#i-info" /></svg><span>关于</span>
-        </button>
-      </aside>
-
-      <section class="settings-pane">
-        <button class="dialog-x settings-x" id="settings-close" title="关闭">
-          <svg class="ico"><use href="#i-win-close" /></svg>
-        </button>
-
-        <h2 class="settings-title">可类云桌面版</h2>
-
-        <div class="settings-page" data-pane="about">
-          <div class="settings-row">
-            <div class="settings-row-main">
-              <b>版本信息</b>
-              <span>4.2.0.53</span>
-            </div>
-            <button class="settings-chip" data-demo>更新</button>
-          </div>
-          <div class="settings-row">
-            <div class="settings-row-main">
-              <b>Electron 版本</b>
-              <span id="settings-electron">—</span>
-            </div>
-          </div>
-          <div class="settings-row">
-            <div class="settings-row-main">
-              <b>Chromium 版本</b>
-              <span id="settings-chromium">—</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-page" data-pane="account" hidden>
-          <div class="settings-empty">界面演示，暂无功能</div>
-        </div>
-        <div class="settings-page" data-pane="general" hidden>
-          <div class="settings-empty">界面演示，暂无功能</div>
-        </div>
-      </section>
-    </div>
   </div>
 
   <!-- ===== 属性弹窗 ===== -->

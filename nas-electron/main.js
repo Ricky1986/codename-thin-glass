@@ -41,7 +41,11 @@ function createWindow() {
   win.on('maximize', pushState)
   win.on('unmaximize', pushState)
 
-  win.on('closed', () => { win = null })
+  win.on('closed', () => {
+    win = null
+    // 主窗口关闭就退出应用，独立设置窗口一起收掉
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close()
+  })
 }
 
 ipcMain.on('window:minimize', () => win && win.minimize())
@@ -59,6 +63,47 @@ ipcMain.handle('window:toggle-pin', () => {
   const next = !win.isAlwaysOnTop()
   win.setAlwaysOnTop(next, 'floating')
   return next
+})
+
+// ===== 设置窗口（独立于主窗口） =====
+
+/** @type {BrowserWindow|null} */
+let settingsWin = null
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.focus()
+    return
+  }
+
+  settingsWin = new BrowserWindow({
+    width: 780,
+    height: 580,
+    useContentSize: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    frame: false,
+    backgroundColor: '#2b2b2c',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+
+  settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'))
+
+  settingsWin.once('ready-to-show', () => settingsWin.show())
+  settingsWin.on('closed', () => { settingsWin = null })
+}
+
+ipcMain.handle('settings:open', () => openSettingsWindow())
+
+ipcMain.on('settings:close', () => {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close()
 })
 
 // ===== 本机文件搜索 =====
