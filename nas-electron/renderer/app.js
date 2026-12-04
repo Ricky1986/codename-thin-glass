@@ -448,6 +448,8 @@ const fileState = {
   searching: false,
   status: null,
   seq: 0,
+  // key: null 表示保持搜索排名；点击表头后按 name / path / size / mtime 排序
+  sort: { key: null, dir: 'asc' },
 }
 
 const filesQ = $('#files-q')
@@ -519,16 +521,85 @@ function filesEmpty(title, hint) {
   </div></div>`
 }
 
+function parentPath(p) {
+  const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
+  return i > 0 ? p.slice(0, i) : p
+}
+
 function fileRowHTML(r, i, regs) {
-  return `<div class="frow ${i === fileState.selected ? 'sel' : ''}" data-i="${i}">
+  const dir = r.dir || parentPath(r.path)
+  return `<div class="frow ${i === fileState.selected ? 'sel' : ''}" data-i="${i}" title="${esc(r.path)}">
     <span class="frow-ico ${r.isDir ? 'is-dir' : ''}">${icon(r.isDir ? 'i-folder' : 'i-file')}</span>
-    <div class="frow-main">
-      <div class="frow-name" title="${esc(r.name)}">${highlight(r.name, regs)}</div>
-      <div class="frow-dir" title="${esc(r.dir || '')}">${esc(r.dir || '')}</div>
-    </div>
+    <div class="frow-name" title="${esc(r.name)}">${highlight(r.name, regs)}</div>
+    <div class="frow-path" title="${esc(r.path)}">${esc(dir)}</div>
     <span class="frow-size">${r.isDir ? '文件夹' : fmtSize(r.size)}</span>
     <span class="frow-date">${fmtTime(r.mtime)}</span>
     <button class="frow-reveal" data-reveal="${esc(r.path)}" title="在资源管理器中显示">${icon('i-locate')}</button>
+  </div>`
+}
+
+const filesCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+
+function fileSortValue(r, key) {
+  if (key === 'name') return r.name
+  if (key === 'path') return r.dir || parentPath(r.path)
+  if (key === 'size') return r.isDir ? null : (r.size == null ? null : r.size)
+  return r.mtime == null ? null : r.mtime
+}
+
+// 原地排序 fileState.results（选中项按新顺序失效，调用前重置）
+function applyFileSort() {
+  const { key, dir } = fileState.sort
+  if (!key) return
+
+  const sign = dir === 'desc' ? -1 : 1
+  const byName = (a, b) => filesCollator.compare(a.name, b.name) || filesCollator.compare(a.path, b.path)
+
+  fileState.results.sort((a, b) => {
+    if (key === 'size' || key === 'mtime') {
+      const va = fileSortValue(a, key)
+      const vb = fileSortValue(b, key)
+      // 大小 / 时间未知的条目始终排在最后
+      if (va == null && vb == null) return byName(a, b)
+      if (va == null) return 1
+      if (vb == null) return -1
+      const c = va - vb
+      return c !== 0 ? c * sign : byName(a, b)
+    }
+
+    const va = fileSortValue(a, key)
+    const vb = fileSortValue(b, key)
+    const c = filesCollator.compare(va, vb)
+    return c !== 0 ? c * sign : byName(a, b)
+  })
+}
+
+function toggleFileSort(key) {
+  const sort = fileState.sort
+  if (sort.key === key) {
+    sort.dir = sort.dir === 'asc' ? 'desc' : 'asc'
+  } else {
+    sort.key = key
+    // 名称 / 路径默认升序，大小 / 时间默认降序（大的、新的在前）
+    sort.dir = key === 'size' || key === 'mtime' ? 'desc' : 'asc'
+  }
+
+  fileState.selected = -1
+  applyFileSort()
+  renderFilesBody()
+  filesBody.scrollTop = 0
+}
+
+function filesColHeadHTML() {
+  const { key, dir } = fileState.sort
+  const mark = (k) => `<i class="sort-mark">${key === k ? (dir === 'asc' ? '↑' : '↓') : ''}</i>`
+  return `<div class="files-col-head">
+    <span></span>
+    <button class="col-sort" data-sort="name">名称${mark('name')}</button>
+    <button class="col-sort" data-sort="path">路径${mark('path')}</button>
+    <button class="col-sort col-num" data-sort="size">大小${mark('size')}</button>
+    <button class="col-sort col-num" data-sort="mtime">修改时间${mark('mtime')}</button>
+    <span></span>
   </div>`
 }
 
@@ -550,7 +621,8 @@ function renderFilesBody() {
   }
 
   const regs = queryRegs(q)
-  filesBody.innerHTML = fileState.results.map((r, i) => fileRowHTML(r, i, regs)).join('')
+  filesBody.innerHTML = filesColHeadHTML()
+    + fileState.results.map((r, i) => fileRowHTML(r, i, regs)).join('')
 }
 
 function renderFilesStatus() {
@@ -604,6 +676,7 @@ async function requestFileSearch(q) {
     if (seq === fileState.seq && q === fileState.query) {
       fileState.results = q.trim() ? (res.results || []) : []
       if (fileState.selected >= fileState.results.length) fileState.selected = -1
+      applyFileSort()
       if (res.status) fileState.status = res.status
       fileState.searching = false
       renderFilesBody()
@@ -650,6 +723,19 @@ async function loadFileStats(seq, q) {
       const dateEl = $('.frow-date', row)
       if (sizeEl && !r.isDir) sizeEl.textContent = fmtSize(r.size)
       if (dateEl) dateEl.textContent = fmtTime(r.mtime)
+    }
+
+    // 按大小 / 时间排序时，拿到 stat 后需要重新排一次
+    const key = fileState.sort.key
+    if (key === 'size' || key === 'mtime') {
+      const selectedPath = fileState.selected >= 0
+        ? (fileState.results[fileState.selected] || {}).path
+        : null
+      applyFileSort()
+      fileState.selected = selectedPath
+        ? fileState.results.findIndex((r) => r.path === selectedPath)
+        : -1
+      renderFilesBody()
     }
   } catch {
     // 拿不到大小 / 时间就不显示
@@ -744,6 +830,12 @@ $('#files-reindex').addEventListener('click', async () => {
 })
 
 filesBody.addEventListener('click', (e) => {
+  const sortBtn = e.target.closest('[data-sort]')
+  if (sortBtn) {
+    toggleFileSort(sortBtn.dataset.sort)
+    return
+  }
+
   const reveal = e.target.closest('[data-reveal]')
   if (reveal) {
     if (isElectron) window.nasAPI.files.reveal(reveal.dataset.reveal)

@@ -1002,7 +1002,6 @@ svg {
   min-height: 0;
   overflow-y: auto;
   overflow-y: overlay;
-  padding: 4px 0;
 }
 
 .files-body::-webkit-scrollbar {
@@ -1038,13 +1037,57 @@ svg {
   color: #5f5f60;
 }
 
-/* 结果行 */
-.frow {
-  display: flex;
+/* 结果行：图标 / 名称 / 路径 / 大小 / 修改时间 / 定位 */
+.frow,
+.files-col-head {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.5fr) 76px 120px 24px;
   align-items: center;
   gap: 10px;
-  height: 48px;
   padding: 0 16px;
+}
+
+.files-col-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  border-bottom: 1px solid #262627;
+  background: var(--chat);
+  font-size: 11px;
+  color: #6a6a6c;
+  user-select: none;
+}
+
+.files-col-head .col-sort {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.files-col-head .col-sort:hover {
+  color: #b8b8ba;
+}
+
+.files-col-head .col-num {
+  justify-content: flex-end;
+}
+
+.sort-mark {
+  font-style: normal;
+  font-size: 10px;
+  color: #4ea1e0;
+}
+
+.frow {
+  height: 40px;
   color: #c8c8c9;
   user-select: none;
 }
@@ -1058,7 +1101,6 @@ svg {
 }
 
 .frow-ico {
-  flex: none;
   width: 28px;
   height: 28px;
   display: grid;
@@ -1078,15 +1120,8 @@ svg {
   stroke-width: 1.4;
 }
 
-.frow-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
 .frow-name {
+  min-width: 0;
   font-size: 13px;
   color: #dcdcdd;
   white-space: nowrap;
@@ -1101,7 +1136,8 @@ svg {
   font-weight: 600;
 }
 
-.frow-dir {
+.frow-path {
+  min-width: 0;
   font-size: 11px;
   color: #6d6d6e;
   white-space: nowrap;
@@ -1110,8 +1146,6 @@ svg {
 }
 
 .frow-size {
-  flex: none;
-  width: 76px;
   text-align: right;
   font-size: 11px;
   color: #8a8a8b;
@@ -1119,8 +1153,6 @@ svg {
 }
 
 .frow-date {
-  flex: none;
-  width: 120px;
   text-align: right;
   font-size: 11px;
   color: #77777a;
