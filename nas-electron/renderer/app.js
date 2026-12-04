@@ -930,8 +930,8 @@ photosVideosEl.checked = photosState.videosOnly
 
 const PHOTO_CHUNK = 100
 const THUMB_H = 150
-const CHUNK_GAP = 6
-const DAY_LABEL_H = 20
+const ITEM_GAP = 6
+const ROW_GAP = 36
 const PHOTO_DEFAULT_AR = 4 / 3
 const THUMB_CONCURRENCY = 6
 const THUMB_CACHE_MAX = 1200
@@ -1043,7 +1043,9 @@ function buildPhotoGroups(images) {
       const d = new Date(r.mtime)
       const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
       r.dayFirst = dayKey !== lastDay
-      r.dayLabel = r.dayFirst ? `${d.getMonth() + 1}月${d.getDate()}日` : ''
+      r.dayLabel = r.dayFirst
+        ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+        : ''
       lastDay = dayKey
     } else {
       r.dayFirst = false
@@ -1117,13 +1119,9 @@ function photoContentWidth() {
 
 function estimateChunkHeight(items, width) {
   let sum = 0
-  let labels = 0
-  for (const r of items) {
-    sum += (arCache.get(r.path) || PHOTO_DEFAULT_AR) * THUMB_H
-    if (r.dayFirst) labels++
-  }
-  const rows = Math.max(1, Math.ceil((sum + items.length * CHUNK_GAP) / (width + CHUNK_GAP)))
-  return rows * THUMB_H + (rows - 1) * CHUNK_GAP + Math.min(labels, rows) * DAY_LABEL_H
+  for (const r of items) sum += (arCache.get(r.path) || PHOTO_DEFAULT_AR) * THUMB_H
+  const rows = Math.max(1, Math.ceil((sum + items.length * ITEM_GAP) / (width + ITEM_GAP)))
+  return rows * THUMB_H + (rows - 1) * ROW_GAP
 }
 
 function onChunkIntersections(entries) {
