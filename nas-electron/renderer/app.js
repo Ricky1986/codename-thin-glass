@@ -481,7 +481,8 @@ function queryRegs(q) {
     const src = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       .replace(/\\\*/g, '.*')
       .replace(/\\\?/g, '.')
-    return new RegExp(src, 'gi')
+    // 与后端一致：含通配符的词匹配整个文件名
+    return new RegExp(/[*?]/.test(t) ? `^${src}$` : src, 'gi')
   })
 }
 

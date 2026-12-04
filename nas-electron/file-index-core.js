@@ -60,9 +60,30 @@ function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-// 把用户输入拆成若干匹配器：
-// - 普通词：小写字符串，查询时用 includes
-// - 含通配符的词：大小写不敏感正则
+// 把用户输入拆成若干匹配器。普通词和小写后的简单通配符都走字符串操作：
+// - foo      -> includes
+// - *foo     -> endsWith
+// - foo*     -> startsWith
+// - *foo*    -> includes
+// - 其他含 ? / 多个 * 的模式 -> 正则（匹配的是小写名字，不再需要 i）
+function compileNameTerm(part) {
+  const lower = part.toLowerCase()
+  if (!/[*?]/.test(part)) return { text: lower }
+
+  let m = /^\*([^*?]+)$/.exec(lower)
+  if (m) return { suffix: m[1] }
+
+  m = /^([^*?]+)\*$/.exec(lower)
+  if (m) return { prefix: m[1] }
+
+  m = /^\*([^*?]+)\*$/.exec(lower)
+  if (m) return { contains: m[1] }
+
+  const src = escapeRe(lower).replace(/\\\*/g, '.*').replace(/\\\?/g, '.')
+  // 通配符匹配的是整个文件名，必须首尾锚定
+  return { re: new RegExp(`^${src}$`) }
+}
+
 function buildQuery(raw) {
   const trimmed = String(raw || '').trim()
   if (!trimmed) return null
@@ -77,11 +98,7 @@ function buildQuery(raw) {
   for (const part of parts) {
     const src = escapeRe(part).replace(/\\\*/g, '.*').replace(/\\\?/g, '.')
     try {
-      if (/[*?]/.test(part)) {
-        terms.push({ re: new RegExp(src, 'i') })
-      } else {
-        terms.push({ text: part.toLowerCase() })
-      }
+      terms.push(compileNameTerm(part))
       pathRegs.push(new RegExp(src, 'i'))
     } catch {
       // 无效表达式直接忽略
@@ -92,12 +109,18 @@ function buildQuery(raw) {
   return { terms, pathRegs, pathMode, first: parts[0].toLowerCase() }
 }
 
-// 文件名匹配：预先存好的小写名字，普通词走原生 includes
+// 多词匹配：所有词都要命中
 function matchesName(lower, terms) {
   for (let i = 0; i < terms.length; i++) {
     const t = terms[i]
     if (t.text != null) {
       if (!lower.includes(t.text)) return false
+    } else if (t.contains != null) {
+      if (!lower.includes(t.contains)) return false
+    } else if (t.suffix != null) {
+      if (!lower.endsWith(t.suffix)) return false
+    } else if (t.prefix != null) {
+      if (!lower.startsWith(t.prefix)) return false
     } else {
       t.re.lastIndex = 0
       if (!t.re.test(lower)) return false
@@ -294,24 +317,47 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
       out.push({ path: p, name, isDir, rank, len: name.length })
     }
 
-    // 单个普通词是最常见的情况，直接内联 includes，避免每条都过一遍匹配函数
-    const single = terms.length === 1 ? terms[0] : null
-    const needle = single && single.text != null ? single.text : null
-    const singleRe = single && single.text == null ? single.re : null
+    // 单个关键词是最常见的情况，按匹配类型内联成字符串操作，避免每条都过一遍匹配函数
+    let mode = 0 // 0=多词，1=includes，2=endsWith，3=startsWith，4=正则
+    let value = ''
+    let singleRe = null
+
+    if (terms.length === 1) {
+      const t = terms[0]
+      if (t.text != null) {
+        mode = 1
+        value = t.text
+      } else if (t.contains != null) {
+        mode = 1
+        value = t.contains
+      } else if (t.suffix != null) {
+        mode = 2
+        value = t.suffix
+      } else if (t.prefix != null) {
+        mode = 3
+        value = t.prefix
+      } else {
+        mode = 4
+        singleRe = t.re
+      }
+    }
 
     function scanNames(paths, names, isDir) {
       for (let i = 0; i < paths.length; i++) {
         if (out.length >= MAX_MATCHES) break
 
         const lower = names[i]
-        if (needle !== null) {
-          if (!lower.includes(needle)) continue
-        } else if (singleRe) {
+        let ok
+
+        if (mode === 1) ok = lower.includes(value)
+        else if (mode === 2) ok = lower.endsWith(value)
+        else if (mode === 3) ok = lower.startsWith(value)
+        else if (mode === 4) {
           singleRe.lastIndex = 0
-          if (!singleRe.test(lower)) continue
-        } else if (!matchesName(lower, terms)) {
-          continue
-        }
+          ok = singleRe.test(lower)
+        } else ok = matchesName(lower, terms)
+
+        if (!ok) continue
 
         pushMatch(paths[i], lower, isDir)
       }
