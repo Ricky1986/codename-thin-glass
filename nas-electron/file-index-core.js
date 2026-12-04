@@ -36,17 +36,24 @@ const SKIP_FILES = new Set([
   'DumpStack.log.tmp',
 ])
 
-// 图片库只收常见位图 / 照片格式，svg、ico 这类不计入
+// 图片库收录常见位图 / 照片和视频；svg、ico 这类不计入
 const IMAGE_EXTS = new Set([
   '.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.bmp',
   '.tif', '.tiff', '.avif', '.heic', '.heif',
 ])
 
-function imageExt(lowerName) {
+const VIDEO_EXTS = new Set([
+  '.mp4', '.m4v', '.mov', '.mkv', '.avi', '.wmv', '.webm', '.flv',
+  '.mpg', '.mpeg', '.m2ts', '.3gp', '.ogv',
+])
+
+function mediaKind(lowerName) {
   const dot = lowerName.lastIndexOf('.')
   if (dot <= 0) return null
   const ext = lowerName.slice(dot)
-  return IMAGE_EXTS.has(ext) ? ext : null
+  if (IMAGE_EXTS.has(ext)) return 'image'
+  if (VIDEO_EXTS.has(ext)) return 'video'
+  return null
 }
 
 function listDrives() {
@@ -417,22 +424,23 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     }
   }
 
-  // 图片库：从文件索引按扩展名筛出图片，再补上修改时间（按月分组用）
-  async function images() {
-    const paths = []
+  // 图片库：从文件索引按扩展名筛出图片 / 视频，再补上修改时间（按月分组用）
+  async function media() {
+    const items = []
     for (let i = 0; i < state.files.length; i++) {
-      if (imageExt(state.fileNames[i])) paths.push(state.files[i])
+      const kind = mediaKind(state.fileNames[i])
+      if (kind) items.push({ path: state.files[i], kind })
     }
 
     // 索引重建中（builtAt 还是 0）列表是残缺的，不读也不写磁盘缓存
     const stable = !state.scanning && !!state.builtAt
-    const key = `${state.builtAt}:${state.files.length}:${paths.length}`
+    const key = `${state.builtAt}:${state.files.length}:${items.length}`
     if (imageCache && imageCache.key === key) {
       return { images: imageCache.rows, status: status() }
     }
 
     if (!imageBuild) {
-      imageBuild = buildImages(stable, key, paths)
+      imageBuild = buildMedia(stable, key, items)
       const build = imageBuild
       const done = () => { if (imageBuild === build) imageBuild = null }
       build.then(done, done)
@@ -444,13 +452,13 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     return { images: rows, status: status() }
   }
 
-  async function buildImages(stable, key, paths) {
+  async function buildMedia(stable, key, items) {
     if (stable) {
       const cached = await loadImageCache(key)
       if (cached) return cached
     }
 
-    const rows = await buildImageRows(paths)
+    const rows = await buildMediaRows(items)
     if (stable) saveImageCache(key, rows)
     return rows
   }
@@ -479,25 +487,25 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     }
   }
 
-  async function buildImageRows(paths) {
-    const out = new Array(paths.length)
+  async function buildMediaRows(items) {
+    const out = new Array(items.length)
     let next = 0
 
     async function run() {
-      while (next < paths.length) {
+      while (next < items.length) {
         const i = next++
-        const p = paths[i]
+        const item = items[i]
         let mtime = 0
         try {
-          mtime = (await fsp.stat(p)).mtimeMs
+          mtime = (await fsp.stat(item.path)).mtimeMs
         } catch {
           // 文件刚被删掉 / 没权限：归到「未知时间」
         }
-        out[i] = { path: p, name: baseName(p), mtime }
+        out[i] = { path: item.path, name: baseName(item.path), mtime, kind: item.kind }
       }
     }
 
-    const workers = Math.min(IMAGE_STAT_CONCURRENCY, paths.length)
+    const workers = Math.min(IMAGE_STAT_CONCURRENCY, items.length)
     await Promise.all(Array.from({ length: workers }, run))
     return out
   }
@@ -511,7 +519,7 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     if (stale) rebuild()
   }
 
-  return { init, rebuild, search, images, status }
+  return { init, rebuild, search, media, status }
 }
 
 module.exports = { createFileIndex, listDrives }

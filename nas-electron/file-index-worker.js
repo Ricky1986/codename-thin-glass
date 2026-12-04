@@ -24,8 +24,8 @@ parentPort.on('message', (msg) => {
   try {
     if (type === 'search') {
       parentPort.postMessage({ id, ok: true, result: core.search(msg.query) })
-    } else if (type === 'images') {
-      core.images()
+    } else if (type === 'media') {
+      core.media()
         .then((result) => parentPort.postMessage({ id, ok: true, result }))
         .catch((err) => parentPort.postMessage({ id, ok: false, error: String(err && err.message || err) }))
     } else if (type === 'status') {

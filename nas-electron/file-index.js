@@ -80,7 +80,7 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     init: () => ready,
     rebuild: () => call('rebuild'),
     search: (query) => call('search', { query }),
-    images: () => call('images'),
+    media: () => call('media'),
     status: () => latestStatus,
   }
 }

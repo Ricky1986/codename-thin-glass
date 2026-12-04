@@ -160,7 +160,7 @@ ipcMain.handle('photos:list', async () => {
   } catch {
     // worker 挂了就用当前状态
   }
-  return fileIndex.images()
+  return fileIndex.media()
 })
 
 ipcMain.handle('photos:thumb', async (_e, target) => {

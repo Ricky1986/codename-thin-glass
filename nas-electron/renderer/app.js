@@ -950,7 +950,7 @@ function renderPhotosStatus() {
   if (s.scanning) {
     const drives = (s.drives || []).map((d) => d.slice(0, 1)).join(' ')
     if (photosState.loaded) {
-      photosStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项 · 当前显示 <b>${fmt(photosState.images.length)}</b> 张图片`
+      photosStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项 · 当前显示 <b>${fmt(photosState.images.length)}</b> 个`
     } else {
       photosStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项`
     }
@@ -966,12 +966,13 @@ function renderPhotosStatus() {
     ? new Date(s.builtAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
     : '—'
   const filterNote = photosState.systemFilter ? ' · 已过滤系统文件夹' : ''
-  photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 张图片${filterNote} · 索引更新于 ${esc(time)}`
+  photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 个图片/视频${filterNote} · 索引更新于 ${esc(time)}`
 }
 
 function photoCellHTML(r) {
-  return `<button class="photo-cell" data-path="${esc(r.path)}" title="${esc(r.name)}">
-    <span class="photo-ph"></span>
+  const video = r.kind === 'video'
+  return `<button class="photo-cell${video ? ' is-video' : ''}" data-path="${esc(r.path)}" data-kind="${video ? 'video' : 'image'}" title="${esc(r.name)}">
+    <span class="photo-ph"></span>${video ? '<span class="photo-play"></span>' : ''}
   </button>`
 }
 
@@ -1058,7 +1059,7 @@ function createPhotoSection(g) {
     `<section class="photo-group${g.collapsed ? ' collapsed' : ''}" data-group="${esc(g.key)}">
       <button type="button" class="photo-month">
         ${icon('i-chevron-down', 'ico photo-month-chev')}
-        ${esc(g.label)}<span>${g.items.length} 张</span>
+        ${esc(g.label)}<span>${g.items.length} 个</span>
       </button>
       <div class="photo-grid"></div>
     </section>`)
@@ -1178,8 +1179,8 @@ async function ensurePhotos() {
 function renderPhotosGrid() {
   if (!photosState.groups.length) {
     photosBody.innerHTML = photosState.systemFilter && photosState.allImages.length
-      ? photosEmpty('没有可显示的图片', '已过滤系统文件夹，取消勾选可查看全部图片')
-      : photosEmpty('这台电脑上还没有图片', '图片库的数据来自本机文件索引')
+      ? photosEmpty('没有可显示的图片或视频', '已过滤系统文件夹，取消勾选可查看全部')
+      : photosEmpty('这台电脑上还没有图片或视频', '图片库的数据来自本机文件索引')
     return
   }
 
@@ -1235,9 +1236,10 @@ function pumpThumbs() {
 }
 
 function applyThumb(cell, data) {
+  const play = cell.dataset.kind === 'video' ? '<span class="photo-play"></span>' : ''
   if (data) {
     cell.classList.add('has-img')
-    cell.innerHTML = '<img alt="" draggable="false">'
+    cell.innerHTML = `<img alt="" draggable="false">${play}`
     const img = cell.firstElementChild
     // 缩略图与原图同比例，加载后按真实比例调整这一格的宽度
     img.onload = () => {
@@ -1278,7 +1280,9 @@ photosBody.addEventListener('click', (e) => {
   if (!cell) return
   clearTimeout(photoClickTimer)
   const path = cell.dataset.path
-  photoClickTimer = setTimeout(() => openPhotoViewer(path), 180)
+  const video = cell.dataset.kind === 'video'
+  // 视频用系统播放器打开，图片在应用内预览
+  photoClickTimer = setTimeout(() => (video ? openPhotoPath(path) : openPhotoViewer(path)), 180)
 })
 
 photosBody.addEventListener('dblclick', (e) => {
