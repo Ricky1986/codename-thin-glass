@@ -96,6 +96,11 @@
     <symbol id="i-folder" viewBox="0 0 24 24">
       <path d="M3.6 7.4a2 2 0 0 1 2-2h3.1a2 2 0 0 1 1.55.74l1.05 1.26h7.1a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
     </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect x="3.6" y="5.2" width="16.8" height="13.6" rx="2" />
+      <circle cx="9" cy="10.2" r="1.6" />
+      <path d="m4.4 17.2 4.7-4.4 3.2 2.8 3-2.5 4.3 3.9" />
+    </symbol>
     <symbol id="i-scissors" viewBox="0 0 24 24">
       <circle cx="6.9" cy="6.4" r="2.2" />
       <circle cx="6.9" cy="17.6" r="2.2" />
@@ -269,6 +274,9 @@
           <button class="rail-btn" data-view="files" title="文件">
             <svg class="ico rail-ico"><use href="#i-folder" /></svg>
           </button>
+          <button class="rail-btn" data-view="photos" title="图片库">
+            <svg class="ico rail-ico"><use href="#i-image" /></svg>
+          </button>
         </nav>
 
         <div class="spacer"></div>
@@ -364,6 +372,19 @@
         </header>
         <div class="files-body" id="files-body"></div>
         <div class="files-status" id="files-status"></div>
+      </main>
+
+      <!-- ===== 图片库 ===== -->
+      <main class="files photos" id="photos" hidden>
+        <header class="files-head">
+          <h1>图片库</h1>
+          <div class="spacer"></div>
+          <button class="files-btn" id="photos-reindex" title="重建索引">
+            <svg class="ico"><use href="#i-refresh" /></svg>
+          </button>
+        </header>
+        <div class="photos-body" id="photos-body"></div>
+        <div class="files-status" id="photos-status"></div>
       </main>
 
     </div>

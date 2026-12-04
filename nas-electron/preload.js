@@ -16,4 +16,10 @@ contextBridge.exposeInMainWorld('nasAPI', {
     reveal: (target) => ipcRenderer.invoke('files:reveal', target),
     onProgress: (cb) => ipcRenderer.on('files:progress', (_e, v) => cb(v)),
   },
+  photos: {
+    list: () => ipcRenderer.invoke('photos:list'),
+    thumb: (target) => ipcRenderer.invoke('photos:thumb', target),
+    view: (target) => ipcRenderer.invoke('photos:view', target),
+    open: (target) => ipcRenderer.invoke('photos:open', target),
+  },
 })

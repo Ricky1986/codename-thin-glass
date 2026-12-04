@@ -36,6 +36,19 @@ const SKIP_FILES = new Set([
   'DumpStack.log.tmp',
 ])
 
+// 图片库只收常见位图 / 照片格式，svg、ico 这类不计入
+const IMAGE_EXTS = new Set([
+  '.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.bmp',
+  '.tif', '.tiff', '.avif', '.heic', '.heif',
+])
+
+function imageExt(lowerName) {
+  const dot = lowerName.lastIndexOf('.')
+  if (dot <= 0) return null
+  const ext = lowerName.slice(dot)
+  return IMAGE_EXTS.has(ext) ? ext : null
+}
+
 function listDrives() {
   if (process.platform !== 'win32') return ['/']
 
@@ -150,8 +163,15 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
   }
 
   const cacheFile = cacheDir ? path.join(cacheDir, 'file-index.bin') : null
+  const imageCacheFile = cacheDir ? path.join(cacheDir, 'image-index.bin') : null
   let busy = false
   let lastEmit = 0
+
+  // 图片库需要文件的修改时间（按月分组），索引里没存，第一次取时并发 stat 后再缓存
+  const IMAGE_STAT_CONCURRENCY = 32
+  const IMAGE_CACHE_VERSION = 1
+  let imageCache = null
+  let imageBuild = null
 
   function currentDrives() {
     return Array.isArray(roots) && roots.length ? roots.slice() : listDrives()
@@ -278,6 +298,7 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
   function rebuild() {
     if (busy) return false
     busy = true
+    imageCache = null
 
     const files = []
     const fileNames = []
@@ -396,6 +417,91 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     }
   }
 
+  // 图片库：从文件索引按扩展名筛出图片，再补上修改时间（按月分组用）
+  async function images() {
+    const paths = []
+    for (let i = 0; i < state.files.length; i++) {
+      if (imageExt(state.fileNames[i])) paths.push(state.files[i])
+    }
+
+    // 索引重建中（builtAt 还是 0）列表是残缺的，不读也不写磁盘缓存
+    const stable = !state.scanning && !!state.builtAt
+    const key = `${state.builtAt}:${state.files.length}:${paths.length}`
+    if (imageCache && imageCache.key === key) {
+      return { images: imageCache.rows, status: status() }
+    }
+
+    if (!imageBuild) {
+      imageBuild = buildImages(stable, key, paths)
+      const build = imageBuild
+      const done = () => { if (imageBuild === build) imageBuild = null }
+      build.then(done, done)
+    }
+    const rows = await imageBuild
+
+    // 索引扫描时两次调用的 key 可能不同，只缓存与之匹配的结果
+    if (!imageCache || imageCache.key === key) imageCache = { key, rows }
+    return { images: rows, status: status() }
+  }
+
+  async function buildImages(stable, key, paths) {
+    if (stable) {
+      const cached = await loadImageCache(key)
+      if (cached) return cached
+    }
+
+    const rows = await buildImageRows(paths)
+    if (stable) saveImageCache(key, rows)
+    return rows
+  }
+
+  async function loadImageCache(key) {
+    if (!imageCacheFile) return null
+    try {
+      const buf = await fsp.readFile(imageCacheFile)
+      const data = v8.deserialize(buf)
+      if (!data || data.v !== IMAGE_CACHE_VERSION || data.key !== key) return null
+      if (!Array.isArray(data.rows)) return null
+      return data.rows
+    } catch {
+      // 没有缓存 / 缓存损坏
+      return null
+    }
+  }
+
+  async function saveImageCache(key, rows) {
+    if (!imageCacheFile) return
+    try {
+      const buf = v8.serialize({ v: IMAGE_CACHE_VERSION, key, rows })
+      await fsp.writeFile(imageCacheFile, buf)
+    } catch {
+      // 写缓存失败不影响展示
+    }
+  }
+
+  async function buildImageRows(paths) {
+    const out = new Array(paths.length)
+    let next = 0
+
+    async function run() {
+      while (next < paths.length) {
+        const i = next++
+        const p = paths[i]
+        let mtime = 0
+        try {
+          mtime = (await fsp.stat(p)).mtimeMs
+        } catch {
+          // 文件刚被删掉 / 没权限：归到「未知时间」
+        }
+        out[i] = { path: p, name: baseName(p), mtime }
+      }
+    }
+
+    const workers = Math.min(IMAGE_STAT_CONCURRENCY, paths.length)
+    await Promise.all(Array.from({ length: workers }, run))
+    return out
+  }
+
   async function init() {
     await loadCache()
     state.drives = currentDrives()
@@ -405,7 +511,7 @@ function createFileIndex({ cacheDir, onProgress, roots } = {}) {
     if (stale) rebuild()
   }
 
-  return { init, rebuild, search, status }
+  return { init, rebuild, search, images, status }
 }
 
 module.exports = { createFileIndex, listDrives }

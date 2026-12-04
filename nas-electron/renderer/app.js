@@ -381,14 +381,21 @@ function setView(view) {
   paintRail()
 
   const isFiles = view === 'files'
-  $('.side').hidden = isFiles
-  $('.chat').hidden = isFiles
+  const isPhotos = view === 'photos'
+  $('.side').hidden = isFiles || isPhotos
+  $('.chat').hidden = isFiles || isPhotos
   $('#files').hidden = !isFiles
+  $('#photos').hidden = !isPhotos
 
   if (isFiles) {
     renderFilesBody()
     renderFilesStatus()
     $('#files-q').focus()
+    return
+  }
+
+  if (isPhotos) {
+    enterPhotos()
     return
   }
 
@@ -418,6 +425,7 @@ function openChat(id) {
     $('.side').hidden = false
     $('.chat').hidden = false
     $('#files').hidden = true
+    $('#photos').hidden = true
     $('.chat').classList.remove('no-chat')
   }
 
@@ -858,14 +866,342 @@ filesBody.addEventListener('dblclick', (e) => {
 
 if (isElectron) {
   window.nasAPI.files.onProgress((s) => {
+    const wasIndexing = !!(fileState.status && fileState.status.scanning)
     fileState.status = s
     if (state.view === 'files') renderFilesStatus()
+    if (state.view === 'photos') renderPhotosStatus()
+
+    // 索引重建完成，图片列表可能变了
+    if (wasIndexing && !s.scanning) {
+      photosState.loaded = false
+      if (state.view === 'photos') ensurePhotos()
+    }
   })
 
   window.nasAPI.files.status().then((s) => {
     fileState.status = s
     if (state.view === 'files') renderFilesStatus()
+    if (state.view === 'photos') renderPhotosStatus()
   }).catch(() => {})
+}
+
+/* ===== 图片库 ===== */
+
+const photosBody = $('#photos-body')
+const photosStatusEl = $('#photos-status')
+
+const photosState = {
+  loaded: false,
+  loading: false,
+  images: [],
+  groups: [],
+  groupIndex: 0,
+  itemIndex: 0,
+  version: '',
+}
+
+const PHOTO_BATCH = 120
+const THUMB_CONCURRENCY = 6
+const THUMB_CACHE_MAX = 1200
+const photosCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+
+const thumbCache = new Map()
+const thumbQueue = []
+let thumbActive = 0
+let photosObserver = null
+
+function photosEmpty(title, hint) {
+  return `<div class="photos-empty"><div class="pane-empty">
+    <span class="pe-ico">${icon('i-image')}</span>
+    <b>${esc(title)}</b>
+    <span>${esc(hint)}</span>
+  </div></div>`
+}
+
+function renderPhotosStatus() {
+  if (!isElectron) {
+    photosStatusEl.textContent = ''
+    return
+  }
+
+  const s = fileState.status
+  if (!s) {
+    photosStatusEl.textContent = '正在读取索引…'
+    return
+  }
+
+  const fmt = (n) => (n || 0).toLocaleString('zh-CN')
+
+  if (s.scanning) {
+    const drives = (s.drives || []).map((d) => d.slice(0, 1)).join(' ')
+    if (photosState.loaded) {
+      photosStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项 · 当前显示 <b>${fmt(photosState.images.length)}</b> 张图片`
+    } else {
+      photosStatusEl.innerHTML = `<span class="fs-dot"></span>正在索引 ${esc(drives)} · 已发现 <b>${fmt(s.scanned)}</b> 项`
+    }
+    return
+  }
+
+  if (!photosState.loaded) {
+    photosStatusEl.textContent = ''
+    return
+  }
+
+  const time = s.builtAt
+    ? new Date(s.builtAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    : '—'
+  photosStatusEl.innerHTML = `共 <b>${fmt(photosState.images.length)}</b> 张图片 · 索引更新于 ${esc(time)}`
+}
+
+function photoCellHTML(r) {
+  return `<button class="photo-cell" data-path="${esc(r.path)}" title="${esc(r.name)}">
+    <span class="photo-ph"></span>
+  </button>`
+}
+
+function monthKey(ms) {
+  if (!ms) return 'unknown'
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function monthLabel(key, ms) {
+  if (key === 'unknown') return '未知时间'
+  const d = new Date(ms)
+  return `${d.getFullYear()}年${d.getMonth() + 1}月`
+}
+
+// 按修改时间倒序，再按月切成组
+function buildPhotoGroups(images) {
+  const sorted = images.slice().sort((a, b) => {
+    const diff = (b.mtime || 0) - (a.mtime || 0)
+    return diff || photosCollator.compare(a.path, b.path)
+  })
+
+  const groups = []
+  let cur = null
+  for (const r of sorted) {
+    const key = monthKey(r.mtime)
+    if (!cur || cur.key !== key) {
+      cur = { key, label: monthLabel(key, r.mtime), items: [] }
+      groups.push(cur)
+    }
+    cur.items.push(r)
+  }
+  return groups
+}
+
+function renderMorePhotos(depth = 0) {
+  const groups = photosState.groups
+
+  let added = 0
+  while (photosState.groupIndex < groups.length && added < PHOTO_BATCH) {
+    const g = groups[photosState.groupIndex]
+
+    // 进入新月份时新建一个分组块
+    let section = photosBody.lastElementChild
+    if (!section || section.dataset.group !== g.key) {
+      photosBody.insertAdjacentHTML('beforeend',
+        `<section class="photo-group" data-group="${esc(g.key)}">
+          <h3 class="photo-month">${esc(g.label)}<span>${g.items.length} 张</span></h3>
+          <div class="photo-grid"></div>
+        </section>`)
+      section = photosBody.lastElementChild
+    }
+    const grid = $('.photo-grid', section)
+
+    const start = photosState.itemIndex
+    const take = Math.min(PHOTO_BATCH - added, g.items.length - start)
+
+    let html = ''
+    for (let i = start; i < start + take; i++) html += photoCellHTML(g.items[i])
+    grid.insertAdjacentHTML('beforeend', html)
+
+    // children 是实时的 HTMLCollection，按下标取新追加的格子
+    for (let i = start; i < start + take; i++) {
+      if (photosObserver) photosObserver.observe(grid.children[i])
+    }
+
+    photosState.itemIndex += take
+    added += take
+
+    if (photosState.itemIndex >= g.items.length) {
+      photosState.groupIndex++
+      photosState.itemIndex = 0
+    }
+  }
+
+  // 窗口足够高时首屏可能还没撑出滚动条，继续补一批
+  if (depth < 20 && photosState.groupIndex < groups.length && photosBody.scrollHeight <= photosBody.clientHeight) {
+    renderMorePhotos(depth + 1)
+  }
+}
+
+async function ensurePhotos() {
+  if (!isElectron) {
+    photosBody.innerHTML = photosEmpty('仅桌面端可用', '图片库需要在 nas-electron 中运行')
+    return
+  }
+  if (photosState.loading) return
+
+  const version = fileState.status ? `${fileState.status.builtAt}:${fileState.status.files}` : ''
+  if (photosState.loaded && photosState.version === version) return
+
+  photosState.loading = true
+  if (!photosState.loaded) photosBody.innerHTML = `<div class="files-tip">正在读取图片信息…</div>`
+
+  try {
+    const res = await window.nasAPI.photos.list()
+    const images = (res && Array.isArray(res.images)) ? res.images : []
+
+    photosState.images = images
+    photosState.groups = buildPhotoGroups(images)
+    photosState.loaded = true
+    if (res && res.status) {
+      fileState.status = res.status
+      photosState.version = `${res.status.builtAt}:${res.status.files}`
+    }
+    thumbCache.clear()
+    renderPhotosGrid()
+  } catch {
+    photosState.loaded = false
+    photosBody.innerHTML = photosEmpty('读取失败', '无法从本机文件索引读取图片')
+  } finally {
+    photosState.loading = false
+    renderPhotosStatus()
+  }
+}
+
+function renderPhotosGrid() {
+  if (!photosState.groups.length) {
+    photosBody.innerHTML = photosEmpty('这台电脑上还没有图片', '图片库的数据来自本机文件索引')
+    return
+  }
+
+  photosBody.innerHTML = ''
+  photosBody.scrollTop = 0
+  photosState.groupIndex = 0
+  photosState.itemIndex = 0
+
+  if (photosObserver) photosObserver.disconnect()
+  photosObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      photosObserver.unobserve(entry.target)
+      queueThumb(entry.target)
+    }
+  }, { root: photosBody, rootMargin: '300px 0px' })
+
+  renderMorePhotos()
+}
+
+function queueThumb(cell) {
+  const path = cell.dataset.path
+  const cached = thumbCache.get(path)
+  if (cached !== undefined) {
+    applyThumb(cell, cached)
+    return
+  }
+  thumbQueue.push(cell)
+  pumpThumbs()
+}
+
+function pumpThumbs() {
+  while (thumbActive < THUMB_CONCURRENCY && thumbQueue.length) {
+    const cell = thumbQueue.shift()
+    if (!cell || !cell.isConnected) continue
+    thumbActive++
+    window.nasAPI.photos.thumb(cell.dataset.path)
+      .then((data) => {
+        if (!cell.isConnected) return
+        if (data) {
+          if (thumbCache.size >= THUMB_CACHE_MAX) thumbCache.delete(thumbCache.keys().next().value)
+          thumbCache.set(cell.dataset.path, data)
+        }
+        applyThumb(cell, data)
+      })
+      .catch(() => {
+        if (cell.isConnected) applyThumb(cell, null)
+      })
+      .finally(() => {
+        thumbActive--
+        pumpThumbs()
+      })
+  }
+}
+
+function applyThumb(cell, data) {
+  if (data) {
+    cell.innerHTML = `<img src="${data}" alt="" draggable="false">`
+    cell.classList.add('has-img')
+  } else {
+    cell.innerHTML = `<span class="photo-broken">${icon('i-image')}</span>`
+    cell.classList.add('broken')
+  }
+}
+
+function enterPhotos() {
+  if (!isElectron) {
+    photosBody.innerHTML = photosEmpty('仅桌面端可用', '图片库需要在 nas-electron 中运行')
+    return
+  }
+  renderPhotosStatus()
+  ensurePhotos()
+}
+
+// 点击图片在应用内预览；双击用系统默认程序打开
+let photoClickTimer = null
+
+photosBody.addEventListener('click', (e) => {
+  const cell = e.target.closest('.photo-cell')
+  if (!cell) return
+  clearTimeout(photoClickTimer)
+  const path = cell.dataset.path
+  photoClickTimer = setTimeout(() => openPhotoViewer(path), 180)
+})
+
+photosBody.addEventListener('dblclick', (e) => {
+  const cell = e.target.closest('.photo-cell')
+  if (!cell) return
+  clearTimeout(photoClickTimer)
+  openPhotoPath(cell.dataset.path)
+})
+
+photosBody.addEventListener('scroll', () => {
+  if (photosBody.scrollTop + photosBody.clientHeight > photosBody.scrollHeight - 500) renderMorePhotos()
+})
+
+if (isElectron) {
+  $('#photos-reindex').addEventListener('click', async () => {
+    const started = await window.nasAPI.files.reindex()
+    toast(started ? '正在重建索引…' : '索引正在重建中')
+  })
+}
+
+let photoViewSeq = 0
+
+async function openPhotoViewer(path) {
+  if (!isElectron) return
+  const stage = $('#viewer-stage')
+  const seq = ++photoViewSeq
+  stage.innerHTML = `<div class="files-tip">正在加载…</div>`
+  $('#viewer').classList.add('show')
+
+  try {
+    const data = await window.nasAPI.photos.view(path)
+    if (seq !== photoViewSeq || !$('#viewer').classList.contains('show')) return
+    stage.innerHTML = data
+      ? `<img class="viewer-img" src="${data}" alt="">`
+      : `<div class="files-tip">无法预览这张图片，双击可用默认程序打开</div>`
+  } catch {
+    if (seq === photoViewSeq) stage.innerHTML = `<div class="files-tip">无法预览这张图片</div>`
+  }
+}
+
+function openPhotoPath(path) {
+  window.nasAPI.photos.open(path).then((err) => {
+    if (err) toast(`无法打开：${err}`)
+  })
 }
 
 /* ===== 浮层 ===== */
@@ -1027,6 +1363,7 @@ $('#me-btn').addEventListener('click', () => {
     $('.side').hidden = false
     $('.chat').hidden = false
     $('#files').hidden = true
+    $('#photos').hidden = true
     $('.chat').classList.remove('no-chat')
     renderSide()
   }

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, nativeImage } = require('electron')
 const path = require('path')
 const fsp = require('fs/promises')
 const { createFileIndex } = require('./file-index')
@@ -97,6 +97,100 @@ ipcMain.handle('files:reveal', (_e, target) => {
   if (typeof target !== 'string' || !target) return false
   shell.showItemInFolder(target)
   return true
+})
+
+// ===== 本机图片库 =====
+
+// 优先让系统缩略图服务解码（快且带 EXIF 方向），失败再退回完整解码
+async function decodeImage(target, maxSide) {
+  try {
+    const img = await nativeImage.createThumbnailFromPath(target, { width: maxSide, height: maxSide })
+    if (img && !img.isEmpty()) return img
+  } catch {
+    // 没有缩略图提供器 / 格式不支持
+  }
+  try {
+    const img = nativeImage.createFromPath(target)
+    return img && !img.isEmpty() ? img : null
+  } catch {
+    return null
+  }
+}
+
+function hasAlpha(img) {
+  try {
+    const bmp = img.toBitmap()
+    for (let i = 3; i < bmp.length; i += 4) {
+      if (bmp[i] < 255) return true
+    }
+  } catch {
+    // 读不到像素就当不透明
+  }
+  return false
+}
+
+function imageDataURL(img, maxSide, quality) {
+  if (!img) return null
+  try {
+    const { width, height } = img.getSize()
+    if (!width || !height) return null
+    const scaled = width <= maxSide && height <= maxSide
+      ? img
+      : (width >= height ? img.resize({ width: maxSide, quality: 'good' }) : img.resize({ height: maxSide, quality: 'good' }))
+
+    // 透明图（PNG 图标之类）保留 PNG，避免背景变黑；照片走 JPEG 省体积
+    if (hasAlpha(scaled)) {
+      return `data:image/png;base64,${scaled.toPNG().toString('base64')}`
+    }
+    return `data:image/jpeg;base64,${scaled.toJPEG(quality).toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+// 缩略图缓存：滚动时同一张图不必反复解码
+const thumbCache = new Map()
+const THUMB_CACHE_MAX = 800
+
+ipcMain.handle('photos:list', async () => {
+  if (!fileIndex) return { images: [], status: null }
+  // 首次启动时缓存还在 worker 里加载，等索引 ready 再取，避免拿到空列表
+  try {
+    await fileIndex.init()
+  } catch {
+    // worker 挂了就用当前状态
+  }
+  return fileIndex.images()
+})
+
+ipcMain.handle('photos:thumb', async (_e, target) => {
+  if (typeof target !== 'string' || !target) return null
+  if (thumbCache.has(target)) return thumbCache.get(target)
+
+  const data = imageDataURL(await decodeImage(target, 240), 240, 76)
+
+  if (thumbCache.size >= THUMB_CACHE_MAX) thumbCache.delete(thumbCache.keys().next().value)
+  thumbCache.set(target, data)
+  return data
+})
+
+ipcMain.handle('photos:view', async (_e, target) => {
+  if (typeof target !== 'string' || !target) return null
+
+  // 超大文件不预览，避免整张解码进内存
+  try {
+    const st = await fsp.stat(target)
+    if (st.size > 80 * 1024 * 1024) return null
+  } catch {
+    return null
+  }
+
+  return imageDataURL(await decodeImage(target, 1280), 1280, 88)
+})
+
+ipcMain.handle('photos:open', (_e, target) => {
+  if (typeof target !== 'string' || !target) return '无效路径'
+  return shell.openPath(target)
 })
 
 app.whenReady().then(() => {
