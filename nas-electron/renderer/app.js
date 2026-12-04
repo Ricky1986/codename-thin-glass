@@ -898,8 +898,8 @@ const photosState = {
   allImages: [],
   images: [],
   groups: [],
-  // 是否过滤 AppData / Program Files / Windows 等系统目录
-  systemFilter: false,
+  // 是否过滤 AppData / Program Files / Windows 等系统目录（默认开启）
+  systemFilter: true,
   // 下一个要渲染的分组；折叠的月份会被直接跳过
   cursorGroup: 0,
   // 记住用户折叠过的月份，重新读取索引后仍然保持折叠
@@ -908,9 +908,10 @@ const photosState = {
 }
 
 try {
-  photosState.systemFilter = localStorage.getItem('photos.systemFilter') === '1'
+  const saved = localStorage.getItem('photos.systemFilter')
+  photosState.systemFilter = saved == null ? true : saved === '1'
 } catch {
-  // 读不到偏好就用默认值
+  // 读不到偏好就用默认值（开启）
 }
 photosFilterEl.checked = photosState.systemFilter
 
@@ -1027,8 +1028,19 @@ const SYSTEM_DIR_SEGMENTS = [
 ]
 
 function isSystemImagePath(path) {
-  const p = `\\${path.toLowerCase()}\\`
-  return SYSTEM_DIR_SEGMENTS.some((seg) => p.includes(seg))
+  const p = path.toLowerCase()
+  const wrapped = `\\${p}\\`
+  if (SYSTEM_DIR_SEGMENTS.some((seg) => wrapped.includes(seg))) return true
+
+  // C:\Users\<用户> 下以 . 开头的文件夹（.claude、.vscode、.cache 等）
+  const home = /^[a-z]:\\users\\[^\\]+\\/.exec(p)
+  if (home) {
+    const dirs = p.slice(home[0].length).split('\\')
+    dirs.pop() // 最后一段是文件名
+    if (dirs.some((seg) => seg.startsWith('.'))) return true
+  }
+
+  return false
 }
 
 function applyPhotoFilter() {
