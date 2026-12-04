@@ -379,6 +379,13 @@ function setView(view) {
 
   paintRail()
 
+  const isFiles = view === 'files'
+  $('.side').hidden = isFiles
+  $('.chat').hidden = isFiles
+  $('#files').hidden = !isFiles
+
+  if (isFiles) return
+
   const chats = view === 'chats'
   $('.chat').classList.toggle('no-chat', !chats)
   $('#chat-title').textContent = chats ? activeChat().name : VIEW_TITLE[view]
@@ -579,6 +586,9 @@ $('#me-btn').addEventListener('click', () => {
     state.search = ''
     $('#search').value = ''
     paintRail()
+    $('.side').hidden = false
+    $('.chat').hidden = false
+    $('#files').hidden = true
     $('.chat').classList.remove('no-chat')
     renderSide()
   }

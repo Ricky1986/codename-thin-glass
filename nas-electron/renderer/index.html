@@ -258,6 +258,9 @@
             <span class="rail-dot"></span>
             <svg class="ico rail-ico"><use href="#i-compass" /></svg>
           </button>
+          <button class="rail-btn" data-view="files" title="文件">
+            <svg class="ico rail-ico"><use href="#i-folder" /></svg>
+          </button>
         </nav>
 
         <div class="spacer"></div>
@@ -333,6 +336,22 @@
               </button>
               <button class="send" id="btn-send" disabled>发送</button>
             </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ===== 文件页 ===== -->
+      <main class="files" id="files" hidden>
+        <header class="files-head">
+          <h1>文件</h1>
+        </header>
+        <div class="files-body">
+          <div class="pane-empty">
+            <span class="pe-ico">
+              <svg class="ico"><use href="#i-folder" /></svg>
+            </span>
+            <b>暂无文件</b>
+            <span>文件空间还是空的</span>
           </div>
         </div>
       </main>

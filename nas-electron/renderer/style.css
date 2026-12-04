@@ -881,6 +881,45 @@ svg {
   color: #5f5f60;
 }
 
+/* ===== 文件页 ===== */
+.side[hidden],
+.chat[hidden],
+.files[hidden] {
+  display: none;
+}
+
+.files {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--chat);
+}
+
+.files-head {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 22px;
+  border-bottom: 1px solid #262627;
+}
+
+.files-head h1 {
+  font-size: 15px;
+  font-weight: 500;
+  color: #dcdcdd;
+  letter-spacing: .2px;
+}
+
+.files-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ===== 输入区 ===== */
 .composer {
   height: 132px;
