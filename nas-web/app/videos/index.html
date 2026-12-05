@@ -344,6 +344,62 @@
     .audio-toggle:hover{
       background:#0958d9;
     }
+
+    /* 首次进入的滚动提示: 盖住整个视频区, 点「我知道了」后不再出现。
+       #app 的起点是 body 的 8px 内边距处, 所以这个盒子与 .video-box 严丝合缝 */
+    #app{
+      position:relative;
+    }
+
+    .video-tip{
+      position:absolute;
+      top:0;
+      left:var(--nav-width);
+      right:var(--video-gap-right);
+      height:calc(100vh - var(--video-margin-bottom));
+      z-index:6;
+      border-radius:15px;
+      background:rgba(0,0,0,.62);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:14px;
+      text-align:center;
+      user-select:none;
+    }
+
+    .video-tip-main{
+      font-size:16px;
+      line-height:1.5;
+      color:#fff;
+    }
+
+    .video-tip-main b{
+      font-weight:700;
+    }
+
+    .video-tip-sub{
+      font-size:13px;
+      line-height:1.5;
+      color:rgba(255,255,255,.75);
+    }
+
+    .video-tip-btn{
+      margin-top:10px;
+      padding:8px 26px;
+      border:0;
+      border-radius:6px;
+      background:#fe2c55;
+      color:#fff;
+      font-size:14px;
+      line-height:1.2;
+      cursor:pointer;
+    }
+
+    .video-tip-btn:hover{
+      background:#e6274c;
+    }
   </style>
 </head>
 
@@ -458,6 +514,16 @@
     <!-- 自动打开时是静音的: 给访客一个显式的开声音入口, 点了就撤掉自己 -->
     <button class="audio-toggle" v-if="muted && !showGrid" @click="muted = false">打开声音</button>
 
+    <!-- 首次进入的滚动提示: 盖住视频区, 点「我知道了」后不再出现。
+         「我喜欢的」卡片列表不用翻页, 那里不显示 -->
+    <div class="video-tip" v-if="tipVisible && !showGrid" @click.self="dismissTip">
+      <p class="video-tip-main">
+        滚动<b>“鼠标”</b>或点按<b>“键盘上下键”</b>查看更多推荐视频
+      </p>
+      <p class="video-tip-sub">同时支持点击屏幕上的「上下按钮」切换视频</p>
+      <button class="video-tip-btn" @click="dismissTip">我知道了</button>
+    </div>
+
     <!-- 我喜欢的: 卡片列表 -->
     <div class="liked-box" v-show="showGrid">
       <div class="liked-grid">
@@ -568,6 +634,7 @@
       infoVideo: null, //正在弹信息框的那个视频, null=没弹
       listVisible: false, //播放列表弹窗开着没
       shortcutVisible: false, //快捷键说明弹窗开着没
+      tipVisible: true, //首次进入的滚动提示; 关掉后记进 localStorage, 不再出现
       favorite: false,
       infoVisible: true,
       muted: false, //桌面自动打开时带 ?demo_autoplay=1: 先静音播, 由右下角按钮打开声音
@@ -641,6 +708,11 @@
       // 替访客直接播起来，静音才不会被浏览器的自动播放策略拦。
       // 用户点图标打开没有标记，正常出声播放。
       this.muted = new URLSearchParams(location.search).get('demo_autoplay') === '1'
+
+      // 滚动提示只弹一次: 关过的访客不再打扰
+      try {
+        this.tipVisible = !localStorage.getItem('videos_tip_done')
+      } catch (e) {}
     },
     mounted() {
       this.getList()
@@ -791,8 +863,20 @@
         this.isActive = event && event.type === 'blur' ? false : document.hasFocus()
       },
 
+      // 关掉滚动提示: 记一笔, 下次进来就不再弹
+      dismissTip() {
+        this.tipVisible = false
+
+        try {
+          localStorage.setItem('videos_tip_done', '1')
+        } catch (e) {}
+      },
+
       //翻一个视频: direction 1=下一个, -1=上一个
       step(direction) {
+        //用键盘或左侧按钮翻页了, 提示就没必要再留着
+        if (this.tipVisible) this.dismissTip()
+
         //等待时不可用
         if (this.stopMoving) return
 
