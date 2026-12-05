@@ -14,13 +14,49 @@
 
   <script src="./config.js"></script>
   <script>
-    // 未登录（localStorage 无 access_token）则跳转到登录页。
-    // 与后端控制台 view/index/index.tp.php 同一套判断,同样放在 <body> 之前同步执行,
-    // 免得先闪一下桌面再跳走。
-    // 前后端分离后登录页是 nas-web 自己的 login.html,不再走后端的 /login 路由。
-    if (!localStorage.getItem('access_token')) {
-      window.location.href = './login.html';
-    }
+    // 打开桌面先确认是不是演示模式（和 login.html 同一个 /site/demoMode）。
+    // 演示站点不用登录：向 /login/demoLogin 换 8 号用户（演示账号）的 access_token，
+    // 写进 localStorage 后重新载入一次 —— 这一轮页面脚本已经按「没有令牌」跑过了，
+    // 重新载入才能都带上授权。
+    // 非演示模式保持原来的行为：没有 access_token 就跳登录页。
+    // 判定期间给 html 挂 demo-checking，先把桌面按住（见 #desktop 那条样式），
+    // 免得令牌还没到位就先闪一下。
+    document.documentElement.classList.add('demo-checking');
+
+    (function () {
+      var current = localStorage.getItem('access_token');
+
+      function finish() {
+        document.documentElement.classList.remove('demo-checking');
+        if (!localStorage.getItem('access_token')) {
+          window.location.href = './login.html';
+        }
+      }
+
+      fetch(nasApi('/site/demoMode'))
+        .then(function (res) { return res.json(); })
+        .then(function (res) {
+          if (!res || res.code != 200 || !res.data || !res.data.demo_mode) {
+            finish();
+            return;
+          }
+          return fetch(nasApi('/login/demoLogin'), { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .then(function (r) {
+              if (!r || r.code != 200 || !r.data || !r.data.access_token) {
+                finish();
+                return;
+              }
+              if (r.data.access_token === current) {
+                finish();
+                return;
+              }
+              localStorage.setItem('access_token', r.data.access_token);
+              window.location.reload();
+            });
+        })
+        .catch(function () { finish(); });
+    })();
   </script>
 
   <style>
@@ -98,6 +134,12 @@
 
     #desktop.ready {
       visibility: visible;
+    }
+
+    /* 演示模式判定还没回来的时候先按住桌面（见 <head> 里那段脚本）。
+       #desktop 自己 .ready 之后是 visible，得用 !important 盖住 */
+    html.demo-checking #desktop {
+      visibility: hidden !important;
     }
 
     /* ===== 桌面图标 ===== */

@@ -78,6 +78,7 @@ func (a *App) routes() {
 	// 登录
 	a.POST("/login/doLogin", a.doLogin)
 	a.POST("/login/verifyCode", a.verifyCode)
+	a.POST("/login/demoLogin", a.demoLogin)
 	a.POST("/admin/login/login", a.adminLogin)
 
 	// 桌面

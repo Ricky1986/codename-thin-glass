@@ -25,14 +25,16 @@ func (a *App) siteDomain(c *web.Ctx) {
 	c.OK(map[string]any{"domain": currentDomain(c.R)})
 }
 
-// siteDemoMode 判断当前访问域名是否等于 .env 里的 DEMO_DOMAIN。
+// isDemoMode 判断当前访问域名是否等于 .env 里的 DEMO_DOMAIN。
 // 没配 DEMO_DOMAIN 时永远返回 false。
-func (a *App) siteDemoMode(c *web.Ctx) {
+func (a *App) isDemoMode(r *http.Request) bool {
 	demoDomain := strings.TrimSpace(a.Cfg.GetDefault("DEMO_DOMAIN", ""))
-	demoMode := demoDomain != "" && strings.EqualFold(currentDomain(c.R), demoDomain)
+	return demoDomain != "" && strings.EqualFold(currentDomain(r), demoDomain)
+}
 
+func (a *App) siteDemoMode(c *web.Ctx) {
 	c.W.Header().Set("Cache-Control", "no-store")
-	c.OK(map[string]any{"demo_mode": demoMode})
+	c.OK(map[string]any{"demo_mode": a.isDemoMode(c.R)})
 }
 
 func (a *App) instanceAdd(c *web.Ctx) {

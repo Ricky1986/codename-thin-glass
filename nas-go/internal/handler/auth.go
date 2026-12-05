@@ -166,6 +166,57 @@ func (a *App) verifyCode(c *web.Ctx) {
 	})
 }
 
+// demoLogin 是演示站点的免登录入口：只有访问域名命中 .env 的 DEMO_DOMAIN 时，
+// 才给 8 号用户（演示账号）签发 access_token。已经发过就复用最新的一枚，
+// 免得每个访客都往 vb_user_access_token 里多写一行。
+func (a *App) demoLogin(c *web.Ctx) {
+	if !a.isDemoMode(c.R) {
+		c.Fail(403, "非演示模式")
+		return
+	}
+
+	const demoUserID = 8
+	ctx := c.R.Context()
+
+	user, err := a.Store.QueryOne(ctx, "SELECT id FROM vb_user WHERE id=? LIMIT 1", demoUserID)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if user == nil {
+		c.Fail(404, "演示用户不存在")
+		return
+	}
+
+	token, err := a.Store.Value(ctx, "SELECT access_token FROM vb_user_access_token WHERE user_id=? ORDER BY id DESC LIMIT 1", demoUserID)
+	if err != nil {
+		c.ServerError(err)
+		return
+	}
+	if token != nil && store.ToString(token) != "" {
+		c.OK(map[string]any{"user_id": demoUserID, "access_token": store.ToString(token)})
+		return
+	}
+
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		c.ServerError(err)
+		return
+	}
+	newToken := hex.EncodeToString(raw)
+
+	if _, err := a.Store.InsertRow(ctx, "vb_user_access_token", map[string]any{
+		"access_token": newToken,
+		"user_id":      demoUserID,
+		"update_at":    time.Now().Unix(),
+	}); err != nil {
+		c.ServerError(err)
+		return
+	}
+
+	c.OK(map[string]any{"user_id": demoUserID, "access_token": newToken})
+}
+
 func (a *App) adminLogin(c *web.Ctx) {
 	username := c.Str("username")
 	password := c.Str("password")
