@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>滚动鼠标滚轮 · Canvas</title>
+<style>
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #F4EFE7;
+    color: #8C8173;
+    font-family: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .stage { width: min(86vw, 80vh, 560px); aspect-ratio: 1 / 1; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .caption { font-size: 13px; letter-spacing: .24em; user-select: none; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="scene" aria-label="一只手按住鼠标滚轮，向下滚动"></canvas>
+  </div>
+  <div class="caption">滚动鼠标滚轮</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const stage = canvas.parentElement;
+
+  const D = 480;                 // 设计稿尺寸，所有坐标都按 480×480 来画
+  const LOOP = 2.3;              // 一次按压循环的时长（秒）
+
+  // 指尖在滚轮上的关键帧：x/y 是画面里指尖圆心的坐标，rate 是滚轮转速（0~1）
+  const KEYS = [
+    { t: 0.00, x: 252, y: 200, rate: 0.00 },
+    { t: 0.18, x: 251, y: 196, rate: 0.00 },
+    { t: 0.92, x: 256, y: 216, rate: 1.00 },
+    { t: 1.14, x: 256, y: 216, rate: 0.25 },
+    { t: 1.75, x: 252, y: 200, rate: 0.00 },
+    { t: 2.30, x: 252, y: 200, rate: 0.00 },
+  ];
+
+  const MOUSE = { x: 127, y: 130, w: 196, h: 320, r: [96, 96, 72, 72] };
+  const WHEEL = { x: 212, y: 176, w: 26, h: 70, r: 13 };
+  const FB = { x: 400, y: 170 };  // 食指根部
+  // 另外三根蜷起的手指：掌根 → 指端
+  const THUMB = { base: { x: 432, y: 292 }, ctrl: { x: 400, y: 330 }, tip: { x: 368, y: 342 }, w: 48 };
+  const SIDE_FINGERS = [
+    { base: { x: 398, y: 245 }, ctrl: { x: 350, y: 246 }, tip: { x: 315, y: 272 }, w: 42 },
+    { base: { x: 400, y: 282 }, ctrl: { x: 354, y: 284 }, tip: { x: 322, y: 310 }, w: 38 },
+    { base: { x: 403, y: 300 }, ctrl: { x: 362, y: 304 }, tip: { x: 328, y: 330 }, w: 34 },
+  ];
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let dpr = 1, cw = 0, ch = 0;
+  let time = 0;
+  let wheelScroll = 0;           // 滚轮刻度滚过的距离（px），只增不减，取模使用
+  let last = performance.now();
+
+  /* ---------- 尺寸 ---------- */
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = Math.max(1, rect.width);
+    ch = Math.max(1, rect.height);
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  /* ---------- 时间轴 ---------- */
+
+  const smooth = u => u * u * (3 - 2 * u);
+
+  function sample(t) {
+    const tt = ((t % LOOP) + LOOP) % LOOP;
+    let i = 0;
+    while (i < KEYS.length - 1 && tt >= KEYS[i + 1].t) i++;
+    const a = KEYS[i];
+    const b = KEYS[Math.min(i + 1, KEYS.length - 1)];
+    const u = smooth(Math.min(1, Math.max(0, (tt - a.t) / Math.max(1e-6, b.t - a.t))));
+    return {
+      x: a.x + (b.x - a.x) * u,
+      y: a.y + (b.y - a.y) * u,
+      rate: a.rate + (b.rate - a.rate) * u,
+    };
+  }
+
+  /* ---------- 绘制 ---------- */
+
+  function draw(st) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+
+    const s = Math.min(cw, ch) / D;
+    ctx.save();
+    ctx.translate((cw - D * s) / 2, (ch - D * s) / 2);
+    ctx.scale(s, s);
+
+    backdrop();
+    groundShadow();
+    palm();
+    mouseBody();
+    seams();
+    wheel();
+    chevrons(st);
+    sideFingers();
+    thumb();
+    pressShadow(st);
+    finger(st);
+
+    ctx.restore();
+  }
+
+  function backdrop() {
+    const g = ctx.createRadialGradient(240, 300, 30, 240, 300, 232);
+    g.addColorStop(0, '#EDE5D6');
+    g.addColorStop(0.65, '#F0E9DC');
+    g.addColorStop(1, '#F4EFE7');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(240, 300, 232, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function groundShadow() {
+    ctx.save();
+    ctx.translate(225, 458);
+    ctx.scale(1, 0.14);
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+    g.addColorStop(0, 'rgba(84,58,32,0.20)');
+    g.addColorStop(0.6, 'rgba(84,58,32,0.10)');
+    g.addColorStop(1, 'rgba(84,58,32,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- 手 ---------- */
+
+  // 所有皮肤部件共用同一套光影，叠在一起不会出现拼缝
+  function skinGradient() {
+    const g = ctx.createLinearGradient(280, 20, 470, 320);
+    g.addColorStop(0, '#FAD4B1');
+    g.addColorStop(0.45, '#F1BB90');
+    g.addColorStop(1, '#DDA074');
+    return g;
+  }
+
+  // 圆头胶囊路径（世界坐标，不改 CTM，方便共用渐变）
+  function capsulePath(x1, y1, x2, y2, w) {
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    const r = w / 2;
+    ctx.beginPath();
+    ctx.arc(x1, y1, r, a + Math.PI / 2, a + Math.PI * 1.5);
+    ctx.arc(x2, y2, r, a - Math.PI / 2, a + Math.PI / 2);
+    ctx.closePath();
+  }
+
+  /* 手背和袖口，画在鼠标后面 */
+  function palm() {
+    // 手背：竖着贴在鼠标右侧
+    ctx.beginPath();
+    ctx.ellipse(407, 220, 52, 85, -0.12, 0, Math.PI * 2);
+    ctx.fillStyle = skinGradient();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,85,55,0.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 袖口：盖住手腕，让手的来处交代得清楚
+    ctx.save();
+    ctx.translate(414, 132);
+    ctx.rotate(0.5);
+    const g = ctx.createLinearGradient(0, -16, 0, 16);
+    g.addColorStop(0, '#5C8275');
+    g.addColorStop(1, '#3C5A51');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(-45, -16, 90, 32, 9);
+    ctx.fill();
+    // 袖口内侧的阴影
+    ctx.strokeStyle = 'rgba(30,45,40,0.35)';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-34, 12.5);
+    ctx.lineTo(34, 12.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function mouseBody() {
+    ctx.save();
+    ctx.shadowColor = 'rgba(84,56,30,0.26)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetX = 14;
+    ctx.shadowOffsetY = 20;
+    const g = ctx.createLinearGradient(127, 130, 323, 450);
+    g.addColorStop(0, '#FFFDF8');
+    g.addColorStop(0.5, '#F8F3EA');
+    g.addColorStop(1, '#ECE4D5');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(MOUSE.x, MOUSE.y, MOUSE.w, MOUSE.h, MOUSE.r);
+    ctx.fill();
+    ctx.restore();
+
+    // 左上高光
+    ctx.save();
+    const hg = ctx.createRadialGradient(185, 205, 10, 185, 205, 165);
+    hg.addColorStop(0, 'rgba(255,255,255,0.85)');
+    hg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.roundRect(MOUSE.x, MOUSE.y, MOUSE.w, MOUSE.h, MOUSE.r);
+    ctx.fill();
+    ctx.restore();
+
+    // 边缘
+    ctx.strokeStyle = 'rgba(198,186,165,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(MOUSE.x, MOUSE.y, MOUSE.w, MOUSE.h, MOUSE.r);
+    ctx.stroke();
+  }
+
+  function seams() {
+    // 顶部中缝
+    ctx.save();
+    ctx.strokeStyle = 'rgba(156,143,122,0.42)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(225, 130);
+    ctx.lineTo(225, 171);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function wheel() {
+    // 滚轮体
+    ctx.save();
+    ctx.shadowColor = 'rgba(50,35,20,0.25)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#2E2B27';
+    ctx.beginPath();
+    ctx.roundRect(WHEEL.x, WHEEL.y, WHEEL.w, WHEEL.h, WHEEL.r);
+    ctx.fill();
+    ctx.restore();
+
+    // 滚动刻度
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(WHEEL.x, WHEEL.y, WHEEL.w, WHEEL.h, WHEEL.r);
+    ctx.clip();
+    const spacing = 15;
+    const off = ((wheelScroll % spacing) + spacing) % spacing;
+    ctx.strokeStyle = 'rgba(246,239,227,0.92)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (let y = WHEEL.y + off - spacing * 2; y < WHEEL.y + WHEEL.h + spacing; y += spacing) {
+      ctx.beginPath();
+      ctx.moveTo(WHEEL.x + 7, y);
+      ctx.lineTo(WHEEL.x + WHEEL.w - 7, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 顶部光泽
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(WHEEL.x, WHEEL.y, WHEEL.w, WHEEL.h, WHEEL.r);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, WHEEL.y, 0, WHEEL.y + 34);
+    g.addColorStop(0, 'rgba(255,255,255,0.14)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(WHEEL.x, WHEEL.y, WHEEL.w, 34);
+    ctx.restore();
+  }
+
+  // 滚轮下方的小箭头，向下流动，提示滚动方向
+  function chevrons(st) {
+    if (st.rate <= 0.02) return;
+    const step = 24;
+    const spanY = 40;
+    const baseY = 278;
+    ctx.save();
+    ctx.strokeStyle = '#E2603F';
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 2; i++) {
+      const p = (((wheelScroll / step + i * 0.5) % 1) + 1) % 1;
+      const a = Math.sin(p * Math.PI) * Math.min(1, st.rate * 1.8) * 0.95;
+      if (a < 0.02) continue;
+      const y = baseY + p * spanY;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.moveTo(214, y);
+      ctx.lineTo(225, y + 11);
+      ctx.lineTo(236, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 蜷起的三根手指，搭在鼠标右侧
+  function sideFingers() {
+    for (const f of SIDE_FINGERS) {
+      // 指身：用圆头曲线描边，指尖自然往下收
+      ctx.save();
+      ctx.lineWidth = f.w;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = skinGradient();
+      ctx.shadowColor = 'rgba(80,50,25,0.12)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      ctx.moveTo(f.base.x, f.base.y);
+      ctx.quadraticCurveTo(f.ctrl.x, f.ctrl.y, f.tip.x, f.tip.y);
+      ctx.strokeStyle = 'rgba(150,85,55,0.20)';
+      ctx.lineWidth = f.w + 2.2;
+      ctx.stroke();
+      ctx.strokeStyle = skinGradient();
+      ctx.lineWidth = f.w;
+      ctx.stroke();
+      ctx.restore();
+
+      // 指甲：顺着指尖方向的切线摆
+      const tx = f.tip.x - f.ctrl.x;
+      const ty = f.tip.y - f.ctrl.y;
+      const ang = Math.atan2(tx, ty);
+
+      ctx.save();
+      ctx.translate(f.tip.x, f.tip.y);
+      ctx.rotate(-ang);
+      ctx.fillStyle = '#F7DAC2';
+      ctx.strokeStyle = 'rgba(150,85,55,0.18)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-8, -f.w * 0.5, 16, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 拇指从掌根下方绕出来
+  function thumb() {
+    ctx.save();
+    ctx.lineWidth = THUMB.w;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = skinGradient();
+    ctx.shadowColor = 'rgba(80,50,25,0.12)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.moveTo(THUMB.base.x, THUMB.base.y);
+    ctx.quadraticCurveTo(THUMB.ctrl.x, THUMB.ctrl.y, THUMB.tip.x, THUMB.tip.y);
+    ctx.strokeStyle = 'rgba(150,85,55,0.20)';
+    ctx.lineWidth = THUMB.w + 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = skinGradient();
+    ctx.lineWidth = THUMB.w;
+    ctx.stroke();
+    ctx.restore();
+
+    const tx = THUMB.tip.x - THUMB.ctrl.x;
+    const ty = THUMB.tip.y - THUMB.ctrl.y;
+    const ang = Math.atan2(tx, ty);
+
+    ctx.save();
+    ctx.translate(THUMB.tip.x, THUMB.tip.y);
+    ctx.rotate(-ang);
+    ctx.fillStyle = '#F7DAC2';
+    ctx.strokeStyle = 'rgba(150,85,55,0.18)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-10, -THUMB.w * 0.5, 20, 26, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function pressShadow(st) {
+    ctx.save();
+    ctx.translate(st.x + 2, st.y + 14);
+    ctx.scale(1, 0.55);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 40);
+    g.addColorStop(0, 'rgba(80,50,25,0.20)');
+    g.addColorStop(1, 'rgba(80,50,25,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function finger(st) {
+    const w = 46, r = w / 2;
+    const dx = st.x - FB.x;
+    const dy = st.y - FB.y;
+    const len = Math.hypot(dx, dy);
+    const ang = Math.atan2(dx, dy);
+
+    capsulePath(FB.x, FB.y, st.x, st.y, w);
+    ctx.fillStyle = skinGradient();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(150,85,55,0.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(FB.x, FB.y);
+    ctx.rotate(-ang);
+
+    // 指甲
+    ctx.fillStyle = '#F9DFC9';
+    ctx.strokeStyle = 'rgba(150,85,55,0.18)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-13, len - 30, 26, 34, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    // 侧面高光
+    ctx.strokeStyle = 'rgba(255,240,225,0.32)';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, len * 0.26);
+    ctx.lineTo(-10, len * 0.6);
+    ctx.stroke();
+
+    // 指节褶皱
+    ctx.strokeStyle = 'rgba(150,80,50,0.20)';
+    ctx.lineWidth = 2.2;
+    const c1 = len * 0.66, c2 = len * 0.84;
+    ctx.beginPath();
+    ctx.moveTo(-14, c1);
+    ctx.quadraticCurveTo(0, c1 + 7, 14, c1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-11, c2);
+    ctx.quadraticCurveTo(0, c2 + 6, 11, c2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /* ---------- 主循环 ---------- */
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+
+    let st;
+    if (reduced) {
+      st = { x: 252, y: 204, rate: 0 };
+    } else {
+      time += dt;
+      st = sample(time);
+      wheelScroll += st.rate * 46 * dt;
+    }
+
+    draw(st);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

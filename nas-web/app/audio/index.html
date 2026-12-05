@@ -8,6 +8,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>音乐</title>
+
+  <!-- 样式是随 JS 模块一起加载的，在那之前浏览器会先用 UA 默认白底画一帧，
+       深色应用打开时就会闪一下白。这里把 color-scheme 和根元素底色提前钉死，
+       首帧就是黑的，和 base.css 里的配色保持一致。 -->
+  <meta name="color-scheme" content="dark">
+  <style>html,body{background:#0d0d0f}@media (width>=600px){body{background:#08080a}}</style>
   <script type="module" crossorigin src="./assets/index-DeSil5t-.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-BuOlwckk.css">
 </head>

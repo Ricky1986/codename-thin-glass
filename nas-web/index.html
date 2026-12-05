@@ -332,13 +332,22 @@
     }
 
     /* layer 给 type 2 的 iframe 挂了 .layui-layer-load:白底 + 转圈图,
-       直到 iframe 完全加载完才由它的 onload 摘掉。视频页是黑底的,
-       自动开窗时这层白底就是那下白闪 —— 视频页自己还没开始画,
-       盖不住父页面的底色。只把视频窗口这层换成黑的,其他应用不动。
-       #videos 是 openApp 写在 .layui-layer-content 上的稳定 id(app.json 的 id)。 */
+       直到 iframe 完全加载完才由它的 onload 摘掉。桌面是深色的,这层白底
+       会让每个应用在开窗时都白闪一下 —— 应用自己还没开始画,盖不住它。
+       统一换成窗口的深色底;视频、音频的内容本身更深,单独覆盖。
+       #videos / #audio 是 openApp 写在 .layui-layer-content 上的稳定 id(app.json 的 id)。 */
+    .layui-layer.app-layer iframe.layui-layer-load {
+      background-color: #1c1e28;
+    }
+
     #videos.layui-layer-content,
     #videos.layui-layer-content iframe.layui-layer-load {
       background-color: #000;
+    }
+
+    #audio.layui-layer-content,
+    #audio.layui-layer-content iframe.layui-layer-load {
+      background-color: #0d0d0f;
     }
 
     /* 最大化:尺寸由这几条 !important 定,inline 的宽高原地留着不动 ——
@@ -1486,7 +1495,7 @@
 
     // ===== 演示模式自动打开「视频」「音频」 =====
     // 演示站给来访者看的是内容，不该停在空桌面上：确认是演示模式就替人点一下
-    // 这两个应用 —— 视频靠右、音频靠左（见 alignWinSide）。判定复用 <head> 里
+    // 这两个应用 —— 视频靠右、音频靠左并稍微往里（见 alignWinSide）。判定复用 <head> 里
     // 那次 /site/demoMode（window.nasDemoModeReady），不另请求一遍。
     // 开窗要等三样齐：判定回来、layer 到位（openApp 第一件事就是判它）、首屏放行
     // （见 bootReady —— 早开的话窗口会先盖在「⟳ 加载中」上面）。三样都是异步的，
@@ -1513,7 +1522,8 @@
       // winOrder 末尾，z-index 发号也最高。窗口大小都和手动打开时一样，只换位置。
       if (audio) {
         openApp(audio);
-        alignWinSide(audio.url, 'left');
+        // 比默认的 60px 再往里一些：音频窗口稍微靠右一点（用户要求）
+        alignWinSide(audio.url, 'left', 120);
       }
       if (videos) {
         // 自动打开和点图标打开走的是同一个 openApp，靠这个标记让视频页知道
@@ -2133,17 +2143,17 @@
     }
 
     // 把窗口摆到屏幕左/右侧（演示模式自动打开「视频」「音频」用，见 maybeOpenDemoApp）。
-    // 宽度不动，只改左边界：左边留 60px，右边是「视口宽 - 窗口宽 - 60px」
-    // （60px 和默认左边距一样宽）。
+    // 宽度不动，只改左边界：左边留 margin，右边是「视口宽 - 窗口宽 - margin」
+    // （margin 默认 60px，和默认左边距一样宽；音频那边传得更大，好稍微靠右一点）。
     // 记进 config.offset 的 left：右侧用百分比，因为窗口自己的宽度也是按百分比算的，
     // layer 在浏览器改大小时会照它重新摆一次（见 placeHalf 那条注释），两边一起跟着
-    // 视口走，右边缘才一直贴着右边；左侧是固定 60px，不会随视口比例缩小。
+    // 视口走，右边缘才一直贴着右边；左侧是固定像素，不会随视口比例缩小。
     // 0 在 layer 里是假值（会被当成"没给"、退回居中，见 placeHalf），所以写成 '0%'。
-    function alignWinSide(url, side) {
+    function alignWinSide(url, side, margin) {
       var w = wins[url];
       if (!w) return;
 
-      var margin = 60;
+      margin = margin || 60;
       var left = side === 'left'
         ? margin
         : Math.max(0, window.innerWidth - w.layero.outerWidth() - margin);
