@@ -345,7 +345,7 @@
       background:#0958d9;
     }
 
-    /* 滚动提示: 盖住整个视频区, 点「我知道了」收起(刷新页面会再出现)。
+    /* 首次访问的滚动提示: 盖住整个视频区; 显示过一次之后访问就不再出现。
        #app 的起点是 body 的 8px 内边距处, 所以这个盒子与 .video-box 严丝合缝 */
     #app{
       position:relative;
@@ -526,7 +526,7 @@
     <!-- 自动打开时是静音的: 给访客一个显式的开声音入口, 点了就撤掉自己 -->
     <button class="audio-toggle" v-if="muted && !showGrid" @click="muted = false">打开声音</button>
 
-    <!-- 滚动提示: 盖住视频区, 点「我知道了」收起, 刷新页面会再出现。
+    <!-- 首次访问的滚动提示: 盖住视频区, 只有第一次访问会弹。
          「我喜欢的」卡片列表不用翻页, 那里不显示 -->
     <div class="video-tip" v-if="tipVisible && !showGrid" :class="tipLeave && 'leave-' + tipLeave"
       @wheel.prevent="handleTipWheel" @click.self="dismissTip">
@@ -637,6 +637,10 @@
 <script>
   const $ = layui.$
 
+  // 首次访问的滚动提示只在没看过的人那里弹。键名带版本号:
+  // 以后提示本身大改(比如这次的滚轮动画), 换个新键就能让所有人再看一次
+  const TIP_SEEN_KEY = 'videos_tip_seen_v1'
+
   const app = new Vue({
     el: '#app',
     data: {
@@ -648,7 +652,7 @@
       infoVideo: null, //正在弹信息框的那个视频, null=没弹
       listVisible: false, //播放列表弹窗开着没
       shortcutVisible: false, //快捷键说明弹窗开着没
-      tipVisible: true, //滚动提示; 点「我知道了」后收起, 刷新页面会再出现
+      tipVisible: true, //首次访问的滚动提示; 本次显示后记进 localStorage, 以后不再弹
       tipLeave: '', //蒙层正在滑出: down=向下滚时向下滑, up=向上滚时向上滑; 空=还没滑
       favorite: false,
       infoVisible: true,
@@ -723,6 +727,13 @@
       // 替访客直接播起来，静音才不会被浏览器的自动播放策略拦。
       // 用户点图标打开没有标记，正常出声播放。
       this.muted = new URLSearchParams(location.search).get('demo_autoplay') === '1'
+
+      // 滚动提示只弹一次: 这次只要显示了, 就记下来, 刷新(也就是第二次访问)不再弹。
+      // 存储被禁用 / 无痕模式读写会抛异常, 那时按第一次算, 每次访问都会提示
+      try {
+        this.tipVisible = localStorage.getItem(TIP_SEEN_KEY) !== '1'
+        if (this.tipVisible) localStorage.setItem(TIP_SEEN_KEY, '1')
+      } catch (e) {}
     },
     mounted() {
       this.getList()
@@ -873,7 +884,7 @@
         this.isActive = event && event.type === 'blur' ? false : document.hasFocus()
       },
 
-      // 关掉滚动提示
+      // 关掉滚动提示。标记在 created 里显示时就写过了, 这里只负责收起
       dismissTip() {
         this.tipVisible = false
       },
@@ -887,7 +898,7 @@
         this.tipLeave = event.deltaY > 0 ? 'down' : 'up'
 
         setTimeout(() => {
-          this.tipVisible = false
+          this.dismissTip()
         }, 320)
       },
 
