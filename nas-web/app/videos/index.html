@@ -1109,10 +1109,13 @@
   })
 
   // 提示里的手指拨滚轮动画(参考 scroll-study)。canvas 跟着 v-if 走, 一旦提示收起、
-  // 节点脱离文档, 循环就在自己的下一帧里发现并停掉, 不用跟 Vue 生命周期挂钩
-  ;(function () {
+  // 节点脱离文档, 循环就在自己的下一帧里发现并停掉, 不用跟 Vue 生命周期挂钩。
+  // 写成函数: 回访时提示默认不渲染, 控制台 show_modal=1 重新弹出后要能把动画补上
+  function setupTipCue() {
     var canvas = document.querySelector('.video-tip-cue')
-    if (!canvas) return
+    // 同一个 canvas 只绑一次, 否则重复调用会叠出好几条 rAF 循环
+    if (!canvas || canvas.__tipCueBound) return
+    canvas.__tipCueBound = true
 
     var ctx = canvas.getContext('2d')
     var motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -1199,7 +1202,29 @@
 
     // 等提示完成第一次布局再量尺寸, 否则拿到的是 0×0
     requestAnimationFrame(resize)
-  })()
+  }
+
+  setupTipCue()
+
+  // 调试用: 在控制台输入 show_modal=1 重新弹出提示蒙层(已经看过也能弹)。
+  // 控制台里 show_modal=1 本身就是一次赋值, 用访问器把这个赋值接住。
+  // 只负责显示, 不改 localStorage 里的「已看过」标记, 不影响下次访问的判断
+  Object.defineProperty(window, 'show_modal', {
+    configurable: true,
+    set: function (value) {
+      if (!Number(value)) return
+
+      // 「我喜欢的」卡片列表里提示被藏起来, 先切回播放器
+      if (app.showGrid) app.view = 'all'
+
+      // 收起时可能停在滑出位置, 不清掉会带着 leave 类渲染在视频区外面
+      app.tipLeave = ''
+      app.tipVisible = true
+
+      // 回访时 canvas 是重新挂上来的, 动画得重新初始化
+      app.$nextTick(setupTipCue)
+    },
+  })
 </script>
 
 </html>
