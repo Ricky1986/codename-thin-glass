@@ -3,6 +3,35 @@ const path = require('path')
 const fsp = require('fs/promises')
 const { createFileIndex } = require('./file-index')
 
+// ===== Windows 11 系统描边 =====
+// 无边框窗口在 Win11 上仍会被 DWM 画一圈 1px 描边，高 DPI 下会放大成 2~3 物理像素。
+// Electron 33 没有暴露改描边的 API，这里直接调 dwmapi 把颜色设为「不画」。
+// 失败（比如 Win10、拿不到 koffi）时保持系统默认，不影响启动。
+let removeWindowBorder = () => {}
+try {
+  const koffi = require('koffi')
+  const dwmapi = koffi.load('dwmapi.dll')
+  const DwmSetWindowAttribute = dwmapi.func(
+    'int DwmSetWindowAttribute(uintptr_t hwnd, int dwAttribute, void *pvAttribute, int cbAttribute)'
+  )
+  const DWMWA_BORDER_COLOR = 34
+  const DWMWA_COLOR_NONE = 0xFFFFFFFE
+
+  removeWindowBorder = (target) => {
+    try {
+      const handle = target.getNativeWindowHandle()
+      const hwnd = handle.length >= 8 ? Number(handle.readBigUInt64LE(0)) : handle.readUInt32LE(0)
+      const color = Buffer.alloc(4)
+      color.writeUInt32LE(DWMWA_COLOR_NONE, 0)
+      DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, color, 4)
+    } catch {
+      // 改不了就用系统默认描边
+    }
+  }
+} catch {
+  // 非 Windows 或缺少 koffi
+}
+
 /** @type {BrowserWindow|null} */
 let win = null
 
@@ -30,6 +59,8 @@ function createWindow() {
       nodeIntegration: false,
     },
   })
+
+  removeWindowBorder(win)
 
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'))
 
@@ -93,6 +124,8 @@ function openSettingsWindow() {
       nodeIntegration: false,
     },
   })
+
+  removeWindowBorder(settingsWin)
 
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'))
 

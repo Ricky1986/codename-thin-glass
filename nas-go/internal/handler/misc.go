@@ -2,9 +2,38 @@ package handler
 
 import (
 	"context"
+	"net"
+	"net/http"
+	"strings"
 
 	"nas-go/internal/web"
 )
+
+// currentDomain 取本次请求的域名（去掉端口）。
+// nginx 反代时已经用 proxy_set_header Host $host 把浏览器访问的域名传过来。
+func currentDomain(r *http.Request) string {
+	host := strings.TrimSpace(r.Host)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return host
+}
+
+// siteDomain 返回当前请求使用的域名，供静态页展示。
+func (a *App) siteDomain(c *web.Ctx) {
+	c.W.Header().Set("Cache-Control", "no-store")
+	c.OK(map[string]any{"domain": currentDomain(c.R)})
+}
+
+// siteDemoMode 判断当前访问域名是否等于 .env 里的 DEMO_DOMAIN。
+// 没配 DEMO_DOMAIN 时永远返回 false。
+func (a *App) siteDemoMode(c *web.Ctx) {
+	demoDomain := strings.TrimSpace(a.Cfg.GetDefault("DEMO_DOMAIN", ""))
+	demoMode := demoDomain != "" && strings.EqualFold(currentDomain(c.R), demoDomain)
+
+	c.W.Header().Set("Cache-Control", "no-store")
+	c.OK(map[string]any{"demo_mode": demoMode})
+}
 
 func (a *App) instanceAdd(c *web.Ctx) {
 	c.OK(map[string]any{

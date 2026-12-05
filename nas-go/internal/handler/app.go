@@ -72,6 +72,8 @@ func (a *App) routes() {
 	a.GET("/think", a.think)
 	a.GET("/hello/{name}", a.hello)
 	a.GET("/login", a.loginRedirect)
+	a.GET("/site/domain", a.siteDomain)
+	a.GET("/site/demoMode", a.siteDemoMode)
 
 	// 登录
 	a.POST("/login/doLogin", a.doLogin)
