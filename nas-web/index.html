@@ -23,6 +23,11 @@
     // 免得令牌还没到位就先闪一下。
     document.documentElement.classList.add('demo-checking');
 
+    // 判定结果挂成 promise（true = 演示模式）：文件末尾的主脚本在演示模式下要
+    // 自动打开「视频」应用，它得等这次 /site/demoMode 回来才知道是不是演示模式；
+    // fetch 是异步的，所以把这一次的结果交出去，别让主脚本再请求一遍。
+    window.nasDemoModeReady = null;
+
     (function () {
       var current = localStorage.getItem('access_token');
 
@@ -33,29 +38,32 @@
         }
       }
 
-      fetch(nasApi('/site/demoMode'))
+      window.nasDemoModeReady = fetch(nasApi('/site/demoMode'))
         .then(function (res) { return res.json(); })
         .then(function (res) {
           if (!res || res.code != 200 || !res.data || !res.data.demo_mode) {
             finish();
-            return;
+            return false;
           }
           return fetch(nasApi('/login/demoLogin'), { method: 'POST' })
             .then(function (r) { return r.json(); })
             .then(function (r) {
               if (!r || r.code != 200 || !r.data || !r.data.access_token) {
                 finish();
-                return;
+                return false;
               }
               if (r.data.access_token === current) {
                 finish();
-                return;
+                return true;
               }
               localStorage.setItem('access_token', r.data.access_token);
               window.location.reload();
+              // 这个页面马上就没了：交回 false，别让它在跳转前抢着自动开窗，
+              // 重新载入后的那一轮会照常打开
+              return false;
             });
         })
-        .catch(function () { finish(); });
+        .catch(function () { finish(); return false; });
     })();
   </script>
 
@@ -1422,6 +1430,8 @@
       whenRendered(function() {
         desktop.classList.add('ready');
         $('boot-loading').remove();
+        desktopShown = true;
+        maybeOpenDemoApp();
       });
     }
 
@@ -1462,6 +1472,37 @@
 
       if (!jobs.length) { frameThenShow(); return; }
       Promise.all(jobs).then(frameThenShow, frameThenShow);
+    }
+
+    // ===== 演示模式自动打开「视频」 =====
+    // 演示站给来访者看的是内容，不该停在空桌面上：确认是演示模式就替人点一下
+    // 「视频」图标。判定复用 <head> 里那次 /site/demoMode（window.nasDemoModeReady），
+    // 不另请求一遍。
+    // 开窗要等三样齐：判定回来、layer 到位（openApp 第一件事就是判它）、首屏放行
+    // （见 bootReady —— 早开的话窗口会先盖在「⟳ 加载中」上面）。三样都是异步的，
+    // 谁后到谁补最后这一下，下面的 flag 就记着各自到没到。
+    var demoOpenWanted = false; // 判定确认是演示模式
+    var demoOpenDone = false; // 这一轮已经替人开过
+    var layerLoaded = false; // layui 的 layer 拿到手（见文件末尾 layui.use）
+    var desktopShown = false; // 首屏闸门放行（见 bootReady）
+
+    function maybeOpenDemoApp() {
+      if (demoOpenDone || !demoOpenWanted || !layerLoaded || !desktopShown) return;
+
+      // 认清单里的 id 而不是名字：名字会改，id 才是稳定标识（同 open_app 那条）
+      var app = APPS.filter(function(a) { return String(a.id) === 'videos'; })[0];
+      if (!app) return; // 清单里没有视频（或 app.json 没加载出来）就不开
+
+      demoOpenDone = true;
+      openApp(app);
+    }
+
+    if (window.nasDemoModeReady) {
+      window.nasDemoModeReady.then(function(isDemo) {
+        if (!isDemo) return;
+        demoOpenWanted = true;
+        maybeOpenDemoApp();
+      });
     }
 
     // ===== 桌面图标 =====
@@ -2966,6 +3007,8 @@
       layui.use(function() {
         layer = layui.layer;
         $jq = layui.$;
+        layerLoaded = true;
+        maybeOpenDemoApp(); // 演示模式下还等首屏放行，见上面那段
         // 首次进入提示
         setTimeout(function() {
           showToast('💡 单击图标,在窗口中打开应用');
