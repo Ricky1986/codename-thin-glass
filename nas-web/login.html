@@ -183,10 +183,15 @@
   const app = new Vue({
       data: {
           mobile: '',
-          code: ''
+          code: '',
+          isDemo: false
       },
       methods: {
           sendCode: function () {
+              if (this.isDemo) {
+                  layer.msg('验证码是：demo')
+                  return
+              }
               if (!this.mobile) {
                   layer.msg('请输入手机号')
                   return
@@ -207,6 +212,14 @@
                   })
           },
           login: function () {
+              if (this.isDemo) {
+                  if (this.mobile !== 'demo') {
+                      layer.msg('演示模式只允许demo用户')
+                      return
+                  }
+                  window.location.href = '/'
+                  return
+              }
               if (!this.mobile) layer.msg('请输入手机号')
               else if (!this.code) layer.msg('请输入验证码')
               else {
@@ -246,6 +259,10 @@
         var desc = document.getElementById('site-desc')
         desc.textContent = '演示模式'
         desc.style.color = '#ffa500'
+        // 演示模式下自动填入演示账号
+        app.isDemo = true
+        app.mobile = 'demo'
+        app.code = 'demo'
       }
     })
     .catch(function (error) {
