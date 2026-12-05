@@ -81,10 +81,7 @@
           <div class="left-2agO8">
             <div class="mic-name-15p8i">可类云</div>
             <div class="mic-desc-2D7Dl"
-              style="width:360px;">私有云解决方案</div>
-            <div style="margin-top:8px;font-size:13px;color:rgba(255,255,255,.55);">
-              当前域名：<span id="current-domain">—</span>
-            </div>
+              id="site-desc" style="width:360px;">私有云解决方案</div>
 
 
 
@@ -241,12 +238,14 @@
       }
   }).$mount('#app')
 
-  // 页面上显示后端看到的当前访问域名
-  fetch(nasApi('/site/domain'))
+  // 演示模式下把副标题改成「演示模式」
+  fetch(nasApi('/site/demoMode'))
     .then(function (res) { return res.json() })
     .then(function (res) {
-      if (res.code == 200 && res.data && res.data.domain) {
-        document.getElementById('current-domain').textContent = res.data.domain
+      if (res.code == 200 && res.data && res.data.demo_mode) {
+        var desc = document.getElementById('site-desc')
+        desc.textContent = '演示模式'
+        desc.style.color = '#ffa500'
       }
     })
     .catch(function (error) {
