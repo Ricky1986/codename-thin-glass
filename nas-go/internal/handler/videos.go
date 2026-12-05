@@ -3,12 +3,24 @@ package handler
 import (
 	"math/rand"
 	"strconv"
+	"strings"
 
 	"nas-go/internal/store"
 	"nas-go/internal/web"
 )
 
-var recommendedVideos = map[int]struct{}{134022: {}, 134023: {}, 134024: {}}
+// 演示站只展示这些作者的视频：访客看到的内容要可控
+var demoVideoAuthors = map[string]struct{}{
+	"力克·胡哲":       {},
+	"赞美之泉儿童敬拜":    {},
+	"赞美之泉":        {},
+	"FGA Worship": {},
+}
+
+func demoAuthorAllowed(author string) bool {
+	_, ok := demoVideoAuthors[strings.TrimSpace(author)]
+	return ok
+}
 
 func (a *App) videosList(c *web.Ctx) {
 	rows, err := a.Store.Query(c.R.Context(), "SELECT * FROM vb_file WHERE uri LIKE '%.mp4'")
@@ -34,11 +46,6 @@ func (a *App) videosList(c *web.Ctx) {
 			delete(video, "create_at")
 		}
 		video["metadata"] = meta
-		weight := 0
-		if _, ok := recommendedVideos[id]; ok {
-			weight++
-		}
-		video["weight"] = weight
 		video["event_time"] = 0
 		video["comment_count"] = 0
 
@@ -87,21 +94,34 @@ func (a *App) videosList(c *web.Ctx) {
 		}
 	}
 
+	// 演示模式下只留下白名单作者的视频
+	if a.isDemoMode(c.R) {
+		videos = filterDemoVideos(videos)
+	}
+
 	sorted := sortVideos(videos)
 	c.JSON(200, "", sorted)
 }
 
+// filterDemoVideos 按 metadata.author 过滤演示站可见的视频
+func filterDemoVideos(videos []map[string]any) []map[string]any {
+	out := make([]map[string]any, 0, len(videos))
+	for _, video := range videos {
+		meta, _ := video["metadata"].(map[string]any)
+		if demoAuthorAllowed(store.ToString(meta["author"])) {
+			out = append(out, video)
+		}
+	}
+	return out
+}
+
 // sortVideos 复刻 PHP 版的混排规则：
-// 推荐视频在最前；其余每组 10 个由 6 个 2018 年后的 + 4 个 2018 年前的随机组成。
+// 每组 10 个由 6 个 2018 年后的 + 4 个 2018 年前的随机组成。
 func sortVideos(videos []map[string]any) []map[string]any {
 	const cutoff = int64(1514736000) // 2018-01-01 Asia/Shanghai
 
-	var recommended, newOnes, oldOnes []map[string]any
+	var newOnes, oldOnes []map[string]any
 	for _, v := range videos {
-		if store.ToInt64(v["weight"]) == 1 {
-			recommended = append(recommended, v)
-			continue
-		}
 		if store.ToInt64(v["event_time"]) >= cutoff {
 			newOnes = append(newOnes, v)
 		} else {
@@ -109,7 +129,6 @@ func sortVideos(videos []map[string]any) []map[string]any {
 		}
 	}
 
-	rand.Shuffle(len(recommended), func(i, j int) { recommended[i], recommended[j] = recommended[j], recommended[i] })
 	rand.Shuffle(len(newOnes), func(i, j int) { newOnes[i], newOnes[j] = newOnes[j], newOnes[i] })
 	rand.Shuffle(len(oldOnes), func(i, j int) { oldOnes[i], oldOnes[j] = oldOnes[j], oldOnes[i] })
 
@@ -158,7 +177,7 @@ func sortVideos(videos []map[string]any) []map[string]any {
 		mixed = append(mixed, chunk...)
 	}
 
-	return append(recommended, mixed...)
+	return mixed
 }
 
 func (a *App) videosLikes(c *web.Ctx) {
@@ -264,9 +283,14 @@ func (a *App) videosLiked(c *web.Ctx) {
 		}
 	}
 
+	demo := a.isDemoMode(c.R)
 	list := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
 		if v, ok := byID[id]; ok {
+			// 演示模式下只留白名单作者的视频
+			if demo && !demoAuthorAllowed(authors[id]) {
+				continue
+			}
 			list = append(list, v)
 		}
 	}
