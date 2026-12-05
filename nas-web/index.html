@@ -1506,7 +1506,9 @@
         alignWinSide(audio.url, 'left');
       }
       if (videos) {
-        openApp(videos);
+        // 自动打开和点图标打开走的是同一个 openApp，靠这个标记让视频页知道
+        // 「这次是演示站替访客打开的」，好静音自动播放
+        openApp(videos, null, true);
         alignWinSide(videos.url, 'right');
       }
     }
@@ -2025,7 +2027,7 @@
 
     // contentUrl 可选:省了就用应用自己的 url。搜索框靠它把关键词带进来,
     // 但窗口身份始终认 app.url —— 「同一个应用只开一个窗口」那条判断不能跟着变
-    function openApp(app, contentUrl) {
+    function openApp(app, contentUrl, demoAutoplay) {
       if (!layer) return; // layui 没加载出来,点了不响应就是了
 
       // 放在下面那个「已经开着就只还原」的判断之前：窗口本来就开着时再点一次,
@@ -2048,7 +2050,11 @@
 
       // 打开时给地址挂一个时间戳,让这次加载不撞浏览器缓存
       var target = contentUrl || url;
-      var content = target + (target.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+      var sep = target.indexOf('?') === -1 ? '?' : '&';
+      var content = target + sep + '_t=' + Date.now();
+      // 演示站自动打开视频时带上的标记: 视频页据此静音自动播放;
+      // 用户点图标打开不传, 正常出声
+      if (demoAutoplay) content += '&demo_autoplay=1';
 
       var index = layer.open({
         type: 2,
