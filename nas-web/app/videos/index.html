@@ -313,6 +313,26 @@
     .liked-count i{
       font-weight:400;
     }
+
+    /* 自动打开时视频是静音的, 右下角给一个显式的开声音入口 */
+    .audio-toggle{
+      position:fixed;
+      right:calc(var(--video-gap-right) + 88px);
+      bottom:80px;
+      z-index:5;
+      padding:8px 16px;
+      border:0;
+      border-radius:18px;
+      background:#1677ff;
+      color:#fff;
+      font-size:14px;
+      line-height:1.2;
+      cursor:pointer;
+    }
+
+    .audio-toggle:hover{
+      background:#0958d9;
+    }
   </style>
 </head>
 
@@ -363,7 +383,7 @@
             </div>
 
             <video ref="videos" class="x" :data-id="video.id" :src="video.uri" controls :loop="!autoNext"
-              preload="auto" style="z-index:2" :class="fit?'video-fit':''" :muted="demoAutoplay" @ended="handleEnded"></video>
+              preload="auto" style="z-index:2" :class="fit?'video-fit':''" :muted="muted" @ended="handleEnded"></video>
 
             <!-- 从「我喜欢的」播放器退回卡片列表 -->
             <div class="back-liked" v-show="view === 'likedPlayer' && infoVisible" @click="switchTab('liked')">
@@ -423,6 +443,9 @@
       </div>
     </div>
     </template>
+
+    <!-- 自动打开时是静音的: 给访客一个显式的开声音入口, 点了就撤掉自己 -->
+    <button class="audio-toggle" v-if="muted && !showGrid" @click="muted = false">打开音频</button>
 
     <!-- 我喜欢的: 卡片列表 -->
     <div class="liked-box" v-show="showGrid">
@@ -536,7 +559,7 @@
       shortcutVisible: false, //快捷键说明弹窗开着没
       favorite: false,
       infoVisible: true,
-      demoAutoplay: false, //桌面自动打开时带 ?demo_autoplay=1: 静音 + 自动播放
+      muted: false, //桌面自动打开时带 ?demo_autoplay=1: 先静音播, 由右下角按钮打开声音
       isActive: false, //焦点在不在这份文档里; 桌面上可能有好几个窗口, 最前面的不一定是在用的那个
       fit: false,
       autoNext: false, //连播: 播完自动播放下一个
@@ -606,7 +629,7 @@
       // 桌面自动打开视频时会带上这个标记（见 index.html 的 openApp）：
       // 替访客直接播起来，静音才不会被浏览器的自动播放策略拦。
       // 用户点图标打开没有标记，正常出声播放。
-      this.demoAutoplay = new URLSearchParams(location.search).get('demo_autoplay') === '1'
+      this.muted = new URLSearchParams(location.search).get('demo_autoplay') === '1'
     },
     mounted() {
       this.getList()
