@@ -5,6 +5,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <!-- 这个页面默认在桌面的 iframe 里打开。外链样式还没到之前，浏览器会先用
+       UA 默认色画一帧，深色页面就闪一下白。这里把 color-scheme 和根元素底色
+       提前钉死，首帧就是黑的；下面的外链样式再慢也露不出白底。 -->
+  <meta name="color-scheme" content="dark">
+  <style>
+    html,
+    body {
+      background: #000;
+    }
+  </style>
+
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.11.0/css/layui.css">
   <link rel="stylesheet" href="/app/videos/style.css">
   <link rel="stylesheet" href="//static.class4ever.com/font-awesome/v5.15.2/css/all.min.css">

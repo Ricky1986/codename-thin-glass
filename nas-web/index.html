@@ -331,6 +331,16 @@
       overflow: hidden;
     }
 
+    /* layer 给 type 2 的 iframe 挂了 .layui-layer-load:白底 + 转圈图,
+       直到 iframe 完全加载完才由它的 onload 摘掉。视频页是黑底的,
+       自动开窗时这层白底就是那下白闪 —— 视频页自己还没开始画,
+       盖不住父页面的底色。只把视频窗口这层换成黑的,其他应用不动。
+       #videos 是 openApp 写在 .layui-layer-content 上的稳定 id(app.json 的 id)。 */
+    #videos.layui-layer-content,
+    #videos.layui-layer-content iframe.layui-layer-load {
+      background-color: #000;
+    }
+
     /* 最大化:尺寸由这几条 !important 定,inline 的宽高原地留着不动 ——
        最大化前的值就是还原时要写回去的值。
        顶上比任务栏下沿再高 40px(正好一个标题栏),让标题栏压住任务栏那一条;
