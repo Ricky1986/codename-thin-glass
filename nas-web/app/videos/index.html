@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <script src="/config.js"></script>
   <link rel="stylesheet" href="//static.class4ever.com/layui/v2.11.0/css/layui.css">
   <link rel="stylesheet" href="/app/videos/style.css">
   <link rel="stylesheet" href="//static.class4ever.com/font-awesome/v5.15.2/css/all.min.css">
@@ -363,7 +364,7 @@
             </div>
 
             <video ref="videos" class="x" :data-id="video.id" :src="video.uri" controls :loop="!autoNext"
-              preload="auto" style="z-index:2" :class="fit?'video-fit':''" @ended="handleEnded"></video>
+              preload="auto" style="z-index:2" :class="fit?'video-fit':''" :muted="isDemo" @ended="handleEnded"></video>
 
             <!-- 从「我喜欢的」播放器退回卡片列表 -->
             <div class="back-liked" v-show="view === 'likedPlayer' && infoVisible" @click="switchTab('liked')">
@@ -536,6 +537,7 @@
       shortcutVisible: false, //快捷键说明弹窗开着没
       favorite: false,
       infoVisible: true,
+      isDemo: false, //演示模式（看 /site/demoMode，和 login.html 同一个判定）
       isActive: false, //焦点在不在这份文档里; 桌面上可能有好几个窗口, 最前面的不一定是在用的那个
       fit: false,
       autoNext: false, //连播: 播完自动播放下一个
@@ -604,6 +606,7 @@
     mounted() {
       this.getList()
       this.getAutoNext()
+      this.getDemoMode()
 
       document.addEventListener('keydown', this.handleKeydown)
 
@@ -647,6 +650,26 @@
         }
 
         return res
+      },
+
+      //读是不是演示模式。和 login.html 一样走 /site/demoMode
+      getDemoMode() {
+        fetch(nasApi('/site/demoMode'))
+          .then(function (res) { return res.json() })
+          .then(function (res) {
+            if (res.code == 200 && res.data && res.data.demo_mode) {
+              app.isDemo = true
+
+              // 演示站要替访客直接播起来：静音后浏览器才允许不经点击自动播放。
+              // 等 muted 落到 DOM 上再播，否则 play() 仍按「有声自动播放」被拦
+              app.$nextTick(function () {
+                app.playCurrent()
+              })
+            }
+          })
+          .catch(function (error) {
+            console.log(error)
+          })
       },
 
       //取得列表
