@@ -345,7 +345,7 @@
       background:#0958d9;
     }
 
-    /* 首次进入的滚动提示: 盖住整个视频区, 点「我知道了」后不再出现。
+    /* 滚动提示: 盖住整个视频区, 点「我知道了」收起(刷新页面会再出现)。
        #app 的起点是 body 的 8px 内边距处, 所以这个盒子与 .video-box 严丝合缝 */
     #app{
       position:relative;
@@ -367,6 +367,13 @@
       gap:14px;
       text-align:center;
       user-select:none;
+    }
+
+    /* 提示里的手指拨滚轮动画 */
+    .video-tip-cue{
+      width:min(200px, 50vw);
+      aspect-ratio:200 / 160;
+      pointer-events:none;
     }
 
     .video-tip-main{
@@ -514,9 +521,11 @@
     <!-- 自动打开时是静音的: 给访客一个显式的开声音入口, 点了就撤掉自己 -->
     <button class="audio-toggle" v-if="muted && !showGrid" @click="muted = false">打开声音</button>
 
-    <!-- 首次进入的滚动提示: 盖住视频区, 点「我知道了」后不再出现。
+    <!-- 滚动提示: 盖住视频区, 点「我知道了」收起, 刷新页面会再出现。
          「我喜欢的」卡片列表不用翻页, 那里不显示 -->
     <div class="video-tip" v-if="tipVisible && !showGrid" @click.self="dismissTip">
+      <canvas class="video-tip-cue" width="200" height="160" role="img"
+        aria-label="手指轻轻向下拨动鼠标滚轮的循环示意动画"></canvas>
       <p class="video-tip-main">
         滚动<b>“鼠标”</b>或点按<b>“键盘上下键”</b>查看更多推荐视频
       </p>
@@ -634,7 +643,7 @@
       infoVideo: null, //正在弹信息框的那个视频, null=没弹
       listVisible: false, //播放列表弹窗开着没
       shortcutVisible: false, //快捷键说明弹窗开着没
-      tipVisible: true, //首次进入的滚动提示; 关掉后记进 localStorage, 不再出现
+      tipVisible: true, //滚动提示; 点「我知道了」后收起, 刷新页面会再出现
       favorite: false,
       infoVisible: true,
       muted: false, //桌面自动打开时带 ?demo_autoplay=1: 先静音播, 由右下角按钮打开声音
@@ -708,11 +717,6 @@
       // 替访客直接播起来，静音才不会被浏览器的自动播放策略拦。
       // 用户点图标打开没有标记，正常出声播放。
       this.muted = new URLSearchParams(location.search).get('demo_autoplay') === '1'
-
-      // 滚动提示只弹一次: 关过的访客不再打扰
-      try {
-        this.tipVisible = !localStorage.getItem('videos_tip_done')
-      } catch (e) {}
     },
     mounted() {
       this.getList()
@@ -863,13 +867,9 @@
         this.isActive = event && event.type === 'blur' ? false : document.hasFocus()
       },
 
-      // 关掉滚动提示: 记一笔, 下次进来就不再弹
+      // 关掉滚动提示
       dismissTip() {
         this.tipVisible = false
-
-        try {
-          localStorage.setItem('videos_tip_done', '1')
-        } catch (e) {}
       },
 
       //翻一个视频: direction 1=下一个, -1=上一个
@@ -1077,6 +1077,99 @@
       }
     }
   })
+
+  // 提示里的手指拨滚轮动画(参考 scroll-study)。canvas 跟着 v-if 走, 一旦提示收起、
+  // 节点脱离文档, 循环就在自己的下一帧里发现并停掉, 不用跟 Vue 生命周期挂钩
+  ;(function () {
+    var canvas = document.querySelector('.video-tip-cue')
+    if (!canvas) return
+
+    var ctx = canvas.getContext('2d')
+    var motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+    var accent = '#c0efa6'
+    var frameId = 0
+
+    function path(d, fill, stroke, width) {
+      var p = new Path2D(d)
+      if (fill) { ctx.fillStyle = fill; ctx.fill(p) }
+      if (stroke) { ctx.lineWidth = width || 1; ctx.strokeStyle = stroke; ctx.stroke(p) }
+    }
+
+    function rect(x, y, w, h, radius, fill, stroke, thickness) {
+      ctx.beginPath()
+      ctx.roundRect(x, y, w, h, radius)
+      if (fill) { ctx.fillStyle = fill; ctx.fill() }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = thickness || 1; ctx.stroke() }
+    }
+
+    function drawGesture(phase) {
+      var motion = motionPreference.matches ? 0 : 1
+      var stroke = phase < .50 ? (1 - Math.cos(phase / .50 * Math.PI)) / 2 :
+        phase < .82 ? (1 + Math.cos((phase - .50) / .32 * Math.PI)) / 2 : 0
+      var returnLift = phase > .50 && phase < .82 ? Math.sin((phase - .50) / .32 * Math.PI) : 0
+
+      ctx.save()
+      ctx.translate(77, 38); ctx.rotate(-.10)
+      ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4
+      rect(-34, -12, 68, 108, 32, '#202b24')
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
+      rect(-34, -12, 68, 108, 32, null, '#edf3e9', 2.8)
+      path('M0 -11V4 M0 38V46 M-33 44Q0 50 33 44', null, '#879b88', 1.35)
+      rect(-6, 4, 12, 31, 6, '#526c4e', accent, 1.8)
+
+      ctx.save()
+      rect(-4, 6, 8, 27, 4)
+      ctx.clip()
+      var scroll = motion * (phase < .5 ? stroke * 10 : 10)
+      for (var y = -1; y < 39; y += 5) path('M-4 ' + (y + scroll % 5) + 'h8', null, accent, 1.4)
+      ctx.restore()
+
+      ctx.save()
+      ctx.translate(2 + motion * returnLift * 3, 9 + motion * stroke * 9)
+      ctx.rotate(-.64)
+      // 伸出的食指搭在滚轮上, 其余手指收着
+      var hand = 'M0 46V4C0 -3 10 -3 10 4V36V24C10 17 22 17 22 24V39V28C22 21 34 21 34 28V43V32C34 26 45 26 45 33V54Q45 64 40 74L40 82Q40 86 36 86H13Q9 86 9 82V77Q3 72 -3 65L-17 48C-22 42 -15 36 -10 41L0 50Z'
+      path(hand, '#26372b', '#eef4e9', 2.2)
+      path('M10 77Q24 80 39 76', null, '#a0b39e', 1.15)
+      ctx.restore(); ctx.restore()
+    }
+
+    function render(now) {
+      frameId = 0
+      if (!canvas.isConnected) return // 提示已经收起
+
+      ctx.setTransform(canvas.width / 200, 0, 0, canvas.height / 160, 0, 0)
+      ctx.clearRect(0, 0, 200, 160)
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      drawGesture((now % 2250) / 2250)
+
+      if (!document.hidden && !motionPreference.matches) frameId = requestAnimationFrame(render)
+    }
+
+    function redraw() {
+      if (!frameId) frameId = requestAnimationFrame(render)
+    }
+
+    function resize() {
+      var box = canvas.getBoundingClientRect()
+      var dpr = Math.min(devicePixelRatio || 1, 3)
+      canvas.width = Math.max(1, Math.round(box.width * dpr))
+      canvas.height = Math.max(1, Math.round(box.height * dpr))
+      redraw()
+    }
+
+    new ResizeObserver(resize).observe(canvas)
+    motionPreference.addEventListener('change', redraw)
+    document.addEventListener('visibilitychange', function () {
+      cancelAnimationFrame(frameId)
+      frameId = 0
+      if (!document.hidden) redraw()
+    })
+
+    // 等提示完成第一次布局再量尺寸, 否则拿到的是 0×0
+    requestAnimationFrame(resize)
+  })()
 </script>
 
 </html>
