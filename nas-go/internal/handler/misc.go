@@ -25,11 +25,20 @@ func (a *App) siteDomain(c *web.Ctx) {
 	c.OK(map[string]any{"domain": currentDomain(c.R)})
 }
 
-// isDemoMode 判断当前访问域名是否等于 .env 里的 DEMO_DOMAIN。
-// 没配 DEMO_DOMAIN 时永远返回 false。
+// isDemoMode 判断当前访问域名是否命中 .env 里的 DEMO_DOMAINS。
+// DEMO_DOMAINS 是逗号分隔的域名列表，可填多个；没配时永远返回 false。
 func (a *App) isDemoMode(r *http.Request) bool {
-	demoDomain := strings.TrimSpace(a.Cfg.GetDefault("DEMO_DOMAIN", ""))
-	return demoDomain != "" && strings.EqualFold(currentDomain(r), demoDomain)
+	domain := currentDomain(r)
+	if domain == "" {
+		return false
+	}
+	for _, item := range strings.Split(a.Cfg.GetDefault("DEMO_DOMAINS", ""), ",") {
+		item = strings.TrimSpace(item)
+		if item != "" && strings.EqualFold(domain, item) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *App) siteDemoMode(c *web.Ctx) {

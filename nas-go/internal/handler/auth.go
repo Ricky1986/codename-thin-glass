@@ -166,7 +166,7 @@ func (a *App) verifyCode(c *web.Ctx) {
 	})
 }
 
-// demoLogin 是演示站点的免登录入口：只有访问域名命中 .env 的 DEMO_DOMAIN 时，
+// demoLogin 是演示站点的免登录入口：只有访问域名命中 .env 的 DEMO_DOMAINS 时，
 // 才给 8 号用户（演示账号）签发 access_token。已经发过就复用最新的一枚，
 // 免得每个访客都往 vb_user_access_token 里多写一行。
 func (a *App) demoLogin(c *web.Ctx) {

@@ -692,6 +692,10 @@ APP_DEBUG = 1
 # 演示模式：1 开启，0 关闭
 DEMO_MODE = 0
 
+# 演示域名：访问域名命中列表中的任意一个时进入演示模式，多个用逗号分隔。
+# 例如 DEMO_DOMAINS = demo, www.baidu.com, demo.mydomain.com
+# DEMO_DOMAINS =
+
 DB_TYPE = mysql
 DB_HOST =
 DB_NAME =
