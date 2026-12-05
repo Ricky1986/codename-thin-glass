@@ -367,6 +367,16 @@
       gap:14px;
       text-align:center;
       user-select:none;
+      transition:transform .3s ease;
+    }
+
+    /* 在蒙层上滚轮: 顺着滚动方向整块滑出视频区 */
+    .video-tip.leave-down{
+      transform:translateY(100%);
+    }
+
+    .video-tip.leave-up{
+      transform:translateY(-100%);
     }
 
     /* 提示里的手指拨滚轮动画 */
@@ -374,6 +384,7 @@
       width:min(200px, 50vw);
       aspect-ratio:200 / 160;
       pointer-events:none;
+      opacity:.8;
     }
 
     .video-tip-main{
@@ -517,7 +528,8 @@
 
     <!-- 滚动提示: 盖住视频区, 点「我知道了」收起, 刷新页面会再出现。
          「我喜欢的」卡片列表不用翻页, 那里不显示 -->
-    <div class="video-tip" v-if="tipVisible && !showGrid" @click.self="dismissTip">
+    <div class="video-tip" v-if="tipVisible && !showGrid" :class="tipLeave && 'leave-' + tipLeave"
+      @wheel.prevent="handleTipWheel" @click.self="dismissTip">
       <canvas class="video-tip-cue" width="200" height="160" role="img"
         aria-label="手指轻轻向下拨动鼠标滚轮的循环示意动画"></canvas>
       <p class="video-tip-main">
@@ -637,6 +649,7 @@
       listVisible: false, //播放列表弹窗开着没
       shortcutVisible: false, //快捷键说明弹窗开着没
       tipVisible: true, //滚动提示; 点「我知道了」后收起, 刷新页面会再出现
+      tipLeave: '', //蒙层正在滑出: down=向下滚时向下滑, up=向上滚时向上滑; 空=还没滑
       favorite: false,
       infoVisible: true,
       muted: false, //桌面自动打开时带 ?demo_autoplay=1: 先静音播, 由右下角按钮打开声音
@@ -863,6 +876,19 @@
       // 关掉滚动提示
       dismissTip() {
         this.tipVisible = false
+      },
+
+      // 在蒙层上滚轮: 顺着滚动方向滑出去, 滑完再移除。
+      // 时机跟 .video-tip 的 transition 对齐; 用定时器而不是 transitionend,
+      // 系统关掉动画时也不会卡住不消失
+      handleTipWheel(event) {
+        if (!event.deltaY || this.tipLeave) return
+
+        this.tipLeave = event.deltaY > 0 ? 'down' : 'up'
+
+        setTimeout(() => {
+          this.tipVisible = false
+        }, 320)
       },
 
       //翻一个视频: direction 1=下一个, -1=上一个
