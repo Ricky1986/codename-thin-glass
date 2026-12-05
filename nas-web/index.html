@@ -1474,10 +1474,10 @@
       Promise.all(jobs).then(frameThenShow, frameThenShow);
     }
 
-    // ===== 演示模式自动打开「视频」 =====
+    // ===== 演示模式自动打开「视频」「音频」 =====
     // 演示站给来访者看的是内容，不该停在空桌面上：确认是演示模式就替人点一下
-    // 「视频」图标。判定复用 <head> 里那次 /site/demoMode（window.nasDemoModeReady），
-    // 不另请求一遍。
+    // 这两个应用 —— 视频靠右、音频靠左（见 alignWinSide）。判定复用 <head> 里
+    // 那次 /site/demoMode（window.nasDemoModeReady），不另请求一遍。
     // 开窗要等三样齐：判定回来、layer 到位（openApp 第一件事就是判它）、首屏放行
     // （见 bootReady —— 早开的话窗口会先盖在「⟳ 加载中」上面）。三样都是异步的，
     // 谁后到谁补最后这一下，下面的 flag 就记着各自到没到。
@@ -1490,11 +1490,25 @@
       if (demoOpenDone || !demoOpenWanted || !layerLoaded || !desktopShown) return;
 
       // 认清单里的 id 而不是名字：名字会改，id 才是稳定标识（同 open_app 那条）
-      var app = APPS.filter(function(a) { return String(a.id) === 'videos'; })[0];
-      if (!app) return; // 清单里没有视频（或 app.json 没加载出来）就不开
+      var findByAppId = function(id) {
+        return APPS.filter(function(a) { return String(a.id) === id; })[0];
+      };
+      var videos = findByAppId('videos');
+      var audio = findByAppId('audio');
+      if (!videos && !audio) return; // 清单里两条都没有（或 app.json 没加载出来）就不开
 
       demoOpenDone = true;
-      openApp(app);
+
+      // 先开音频、后开视频：视频在上层、音频在下层（用户要求）—— 后开的进
+      // winOrder 末尾，z-index 发号也最高。窗口大小都和手动打开时一样，只换位置。
+      if (audio) {
+        openApp(audio);
+        alignWinSide(audio.url, 'left');
+      }
+      if (videos) {
+        openApp(videos);
+        alignWinSide(videos.url, 'right');
+      }
     }
 
     if (window.nasDemoModeReady) {
@@ -2100,6 +2114,30 @@
       winOrder.push(url);
       addTaskBtn(app); // 先加按钮,raiseWin 里的高亮才点得着它
       raiseWin(url);
+    }
+
+    // 把窗口摆到屏幕左/右侧（演示模式自动打开「视频」「音频」用，见 maybeOpenDemoApp）。
+    // 宽度不动，只改左边界：左边留 60px，右边是「视口宽 - 窗口宽 - 60px」
+    // （60px 和默认左边距一样宽）。
+    // 记进 config.offset 的 left：右侧用百分比，因为窗口自己的宽度也是按百分比算的，
+    // layer 在浏览器改大小时会照它重新摆一次（见 placeHalf 那条注释），两边一起跟着
+    // 视口走，右边缘才一直贴着右边；左侧是固定 60px，不会随视口比例缩小。
+    // 0 在 layer 里是假值（会被当成"没给"、退回居中，见 placeHalf），所以写成 '0%'。
+    function alignWinSide(url, side) {
+      var w = wins[url];
+      if (!w) return;
+
+      var margin = 60;
+      var left = side === 'left'
+        ? margin
+        : Math.max(0, window.innerWidth - w.layero.outerWidth() - margin);
+      w.layero[0].style.left = left + 'px';
+
+      var config = w.layero.data('config');
+      if (config) {
+        config.offset = [config.offset[0],
+          side === 'left' ? margin + 'px' : (left / window.innerWidth * 100) + '%'];
+      }
     }
 
     // ===== 外部入口:open_audio(file_id) =====
