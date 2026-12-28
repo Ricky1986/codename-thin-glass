@@ -2,6 +2,7 @@ package handler
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"log"
 	"math/big"
@@ -13,9 +14,17 @@ import (
 	"nas-go/internal/web"
 )
 
-// isAllowedLoginMobile 是登录验证码的号码白名单，内部测试阶段写死。
-func isAllowedLoginMobile(mobile string) bool {
-	return strings.HasSuffix(mobile, "0413") || strings.HasSuffix(mobile, "6413")
+// isAllowedLoginMobile 判断手机号是否在后缀白名单里。
+// 白名单来自 .env 的 LOGIN_MOBILE_SUFFIXES（逗号分隔），没配时不允许任何号码登录。
+func (a *App) isAllowedLoginMobile(mobile string) bool {
+	raw := a.Cfg.GetDefault("LOGIN_MOBILE_SUFFIXES", "")
+	for _, suffix := range strings.Split(raw, ",") {
+		suffix = strings.TrimSpace(suffix)
+		if suffix != "" && strings.HasSuffix(mobile, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func randomDigits(n int, max int64) string {
@@ -38,7 +47,7 @@ func (a *App) doLogin(c *web.Ctx) {
 		c.Fail(400, "手机号不能为空")
 		return
 	}
-	if !isAllowedLoginMobile(mobile) {
+	if !a.isAllowedLoginMobile(mobile) {
 		c.Fail(403, "该手机号暂不允许登录")
 		return
 	}
@@ -103,7 +112,7 @@ func (a *App) verifyCode(c *web.Ctx) {
 		c.Fail(400, "手机号和验证码不能为空")
 		return
 	}
-	if !isAllowedLoginMobile(mobile) {
+	if !a.isAllowedLoginMobile(mobile) {
 		c.Fail(403, "该手机号暂不允许登录")
 		return
 	}
@@ -126,8 +135,9 @@ func (a *App) verifyCode(c *web.Ctx) {
 		return
 	}
 
-	// TODO(原样保留): 测试用万能验证码，将来删掉
-	if code != "9527" {
+	// 测试用万能验证码从 .env 的 LOGIN_UNIVERSAL_CODE 读取，留空则关闭。
+	universalCode := a.Cfg.GetDefault("LOGIN_UNIVERSAL_CODE", "")
+	if universalCode == "" || subtle.ConstantTimeCompare([]byte(code), []byte(universalCode)) != 1 {
 		if sms == nil || rowString(sms, "sms_password") == "" || sms["create_time"] == nil {
 			c.Fail(400, "请先获取验证码")
 			return
@@ -217,10 +227,20 @@ func (a *App) demoLogin(c *web.Ctx) {
 	c.OK(map[string]any{"user_id": demoUserID, "access_token": newToken})
 }
 
+// adminLogin 校验管理员账号。凭据从 .env 的 ADMIN_USERNAME / ADMIN_PASSWORD 读取，
+// 没配置时直接拒绝，避免把密码写死在代码里。
 func (a *App) adminLogin(c *web.Ctx) {
+	adminUser := a.Cfg.GetDefault("ADMIN_USERNAME", "")
+	adminPass := a.Cfg.GetDefault("ADMIN_PASSWORD", "")
+	if adminUser == "" || adminPass == "" {
+		c.Fail(403, "管理员登录未配置")
+		return
+	}
 	username := c.Str("username")
 	password := c.Str("password")
-	if username == "ricky" && password == "admin888" {
+	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(adminUser)) == 1
+	passOK := subtle.ConstantTimeCompare([]byte(password), []byte(adminPass)) == 1
+	if userOK && passOK {
 		c.JSON(200, "登录成功", map[string]any{"username": username})
 		return
 	}
